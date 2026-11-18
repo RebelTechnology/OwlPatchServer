@@ -1,13 +1,11 @@
 // Creating, updating and deleting patches: POST /patches, PUT and DELETE /patch/:id.
-import crypto from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { API_KEY, patchFixture, startApi, WORDPRESS_BASE_URL } from './helpers/harness.js';
+import { patchFixture, PUBLIC_BASE_URL, startApi } from './helpers/harness.js';
 
 let api;
 let alice; // cookie of a normal user, WordPress id 7
 let bob; // cookie of another normal user, WordPress id 8
 let admin; // cookie of an administrator, WordPress id 1
-let token; // the API user
 
 const create = (patch, opts = {}) => api.request('POST', '/patches', { body: { patch }, ...opts });
 // PUT needs `author` in the body (it is required by validation, then overwritten for non-administrators).
@@ -16,12 +14,9 @@ const stored = async id => api.collection.findOne({ _id: id });
 
 beforeAll(async () => {
   api = await startApi();
-  alice = api.wordpress.addUser('alice', { id: 7 });
-  bob = api.wordpress.addUser('bob', { id: 8 });
-  admin = api.wordpress.addUser('root', { id: 1, admin: true });
-  const nonce = 'n';
-  const apiKeyHash = crypto.createHash('sha256').update(nonce + API_KEY).digest('hex');
-  token = (await api.request('POST', '/session', { body: { nonce, apiKeyHash } })).body.token;
+  alice = api.addUser('alice', { id: 7 });
+  bob = api.addUser('bob', { id: 8 });
+  admin = api.addUser('root', { id: 1, admin: true });
 });
 afterAll(() => api.close());
 beforeEach(() => api.collection.remove({}));
@@ -34,13 +29,13 @@ describe('POST /patches', () => {
     expect(api.collection.docs).toHaveLength(0);
   });
 
-  it('saves the patch, returns it with its id, seoName and WordPress url, and fills in defaults', async () => {
+  it('saves the patch, returns it with its id, seoName and url, and fills in defaults', async () => {
     const before = Date.now();
     const { status, body } = await create({ name: 'My Patch! v2', description: 'd', instructions: 'i' }, { cookie: alice });
     expect(status).toBe(200);
     expect(body).toMatchObject({ success: true, message: 'New patch saved.', seoName: 'My_Patch_v2' });
     expect(body._id).toMatch(/^[0-9a-f]{24}$/);
-    expect(body.url).toBe(`${WORDPRESS_BASE_URL}/patch-library/patch/My_Patch_v2`);
+    expect(body.url).toBe(`${PUBLIC_BASE_URL}/patch/My_Patch_v2`);
     expect(body.patch).toMatchObject({
       _id: body._id,
       name: 'My Patch! v2',
@@ -125,10 +120,6 @@ describe('POST /patches', () => {
       expect(api.collection.docs).toHaveLength(0);
     });
 
-    it('is "API user" for the API token', async () => {
-      const { body } = await create({ name: 'p', author: { name: 'Someone else' } }, { token });
-      expect(body.patch.author).toEqual({ name: 'API user' });
-    });
   });
 
   describe('administrator-only fields', () => {
@@ -140,12 +131,6 @@ describe('POST /patches', () => {
     it('creationTimeUtc is kept when an administrator sets it', async () => {
       const { body } = await create({ name: 'p', creationTimeUtc: '1000' }, { cookie: admin });
       expect(body.patch.creationTimeUtc).toBe(1000);
-    });
-
-    it('published, downloadCount and creationTimeUtc are ignored for the API token', async () => {
-      const { body } = await create({ name: 'p', published: true, downloadCount: 500, creationTimeUtc: 1000 }, { token });
-      expect(body.patch).toMatchObject({ published: false, downloadCount: 0 });
-      expect(body.patch.creationTimeUtc).toBeGreaterThan(1000);
     });
 
     it('downloadCount and starList are accepted from an ordinary user (not restricted today)', async () => {
@@ -312,12 +297,6 @@ describe('PUT /patch/:id', () => {
     expect(body.message).toBe('Access denied (1).');
   });
 
-  it('is not allowed for the API token', async () => {
-    const { status, body } = await update(id, { _id: id, name: 'Mine' }, { token });
-    expect(status).toBe(401);
-    expect(body.message).toBe('Access denied (2).');
-  });
-
   it('updates the owner\'s patch and returns it', async () => {
     const original = await stored(id);
     const { status, body } = await update(id, { _id: id, name: 'Renamed', description: 'new', instructions: 'i', published: true, tags: ['b'] }, { cookie: alice });
@@ -423,13 +402,6 @@ describe('DELETE /patch/:id', () => {
     expect(body.message).toBe('Access denied (1).');
   });
 
-  it('is not allowed for the API token', async () => {
-    const { status, body } = await api.request('DELETE', `/patch/${id}`, { token });
-    expect(status).toBe(401);
-    expect(body).toEqual({ success: false, status: 401, message: 'Access denied (2).' });
-    expect(await stored(id)).not.toBeNull();
-  });
-
   it('rejects a malformed id with 400', async () => {
     const { status, body } = await api.request('DELETE', '/patch/abc', { cookie: alice });
     expect(status).toBe(400);
@@ -462,3 +434,4 @@ describe('DELETE /patch/:id', () => {
     expect(await stored(id)).toBeNull();
   });
 });
+

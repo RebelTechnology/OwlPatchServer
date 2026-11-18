@@ -8,8 +8,9 @@ const request = require('request');
 const config = require('./config');
 
 const {
-  wordpress: {
-    patchFilesSourcePath
+  // Where the API stores source files (PH3 replaces the Heavy build and this reads with the compiler service).
+  uploads: {
+    path: patchFilesSourcePath
   },
   patchBuilder : {
     buildSourcePath,

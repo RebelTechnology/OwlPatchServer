@@ -7,13 +7,9 @@ const joi = require('joi');
   'API_PORT',
   'MONGO_CONNECTION_STRING',
   'MONGO_COLLECTION',
-  'JWT_SECRET',
-  'API_KEY',
-  'PATCH_UPLOAD_SECRET',
-  'WORDPRESS_BASE_URL',
-  'WORDPRESS_XML_RPC_USERNAME',
-  'WORDPRESS_XML_RPC_PASSWORD',
-  'PATCH_SOURCE_URL_FRAGMENT',
+  'PUBLIC_BASE_URL',
+  'SESSION_SECRET',
+  'UPLOAD_PATH',
   'PATCH_BUILDER_PATH',
   'HEAVY_BUILD_SCRIPT_PATH',
   'C_PATH',
@@ -26,26 +22,96 @@ const joi = require('joi');
   }
 });
 
+const flag = (name, fallback) => {
+  const value = process.env[name];
+  if (value === undefined || value === '') {
+    return fallback;
+  }
+  return !/^(0|false|no|off)$/i.test(value);
+};
+
+const int = (name, fallback) => {
+  const value = process.env[name];
+  return value === undefined || value === '' ? fallback : parseInt(value, 10);
+};
+
+const publicBaseUrl = process.env.PUBLIC_BASE_URL.replace(/\/+$/, '');
+
+/**
+ * An OIDC provider is enabled when OIDC_<NAME>_ISSUER is set; its client id and secret are then required.
+ * The redirect URI is the same for every provider (the API's /login/callback behind the /api proxy).
+ */
+const provider = (name, defaults) => {
+  const prefix = `OIDC_${name.toUpperCase()}_`;
+  const env = key => process.env[prefix + key];
+  const issuer = env('ISSUER') || defaults.issuer;
+  if (!issuer) {
+    return null;
+  }
+  return {
+    issuer,
+    clientId: env('CLIENT_ID'),
+    clientSecret: env('CLIENT_SECRET'),
+    redirectUri: env('REDIRECT_URI') || `${publicBaseUrl}/api/login/callback`,
+    scope: env('SCOPE') || 'openid profile email',
+    claims: {
+      wpUserId: env('CLAIM_WP_USER_ID') || defaults.claims.wpUserId,
+      displayName: env('CLAIM_DISPLAY_NAME') || defaults.claims.displayName,
+      admin: env('CLAIM_ADMIN') || defaults.claims.admin,
+    },
+  };
+};
+
+const providers = {};
+// Google is only enabled when its client id is given (the issuer is fixed).
+const wordpress = provider('wordpress', {
+  claims: { wpUserId: 'wp_user_id', displayName: 'name', admin: 'wp_admin' },
+});
+if (wordpress) {
+  providers.wordpress = wordpress;
+}
+if (process.env.OIDC_GOOGLE_CLIENT_ID || process.env.OIDC_GOOGLE_ISSUER) {
+  const google = provider('google', {
+    issuer: 'https://accounts.google.com',
+    claims: { wpUserId: null, displayName: 'name', admin: null },
+  });
+  if (google) {
+    providers.google = google;
+  }
+}
+
 const config = {
   env: process.env.NODE_ENV,
   api: {
     port: process.env.API_PORT,
-    key: process.env.API_KEY,
-    jwtSecret: process.env.JWT_SECRET,
   },
+  publicBaseUrl,
   mongo: {
     connectionString: process.env.MONGO_CONNECTION_STRING,
     collection: process.env.MONGO_COLLECTION,
   },
-  wordpress: {
-    baseUrl: process.env.WORDPRESS_BASE_URL,
-    patchUploadSecret: process.env.PATCH_UPLOAD_SECRET,
-    xmlRpc: {
-      username: process.env.WORDPRESS_XML_RPC_USERNAME,
-      password: process.env.WORDPRESS_XML_RPC_PASSWORD,
-    },
-    patchSourceUrlFragment: process.env.PATCH_SOURCE_URL_FRAGMENT,
-    patchFilesSourcePath: process.env.PATCH_FILES_SOURCE_PATH
+  session: {
+    secret: process.env.SESSION_SECRET,
+    cookieName: process.env.SESSION_COOKIE_NAME || 'opl_session',
+    idleSeconds: int('SESSION_IDLE_SECONDS', 7 * 24 * 3600),
+    // Always on in production. Browsers accept Secure cookies from 127.0.0.1 and localhost
+    // over plain http; switch off only for a development host that is neither.
+    cookieSecure: flag('SESSION_COOKIE_SECURE', true),
+  },
+  oidc: {
+    providers,
+  },
+  uploads: {
+    path: process.env.UPLOAD_PATH,
+    maxFileBytes: int('UPLOAD_MAX_FILE_BYTES', 256000),
+    maxFiles: int('UPLOAD_MAX_FILES', 20),
+    tmpMaxAgeSeconds: int('UPLOAD_TMP_MAX_AGE_SECONDS', 24 * 3600),
+  },
+  // The three switches of ESC1 (see lib/policy.js). Defaults keep today's behaviour.
+  policy: {
+    strictAuthor: flag('POLICY_STRICT_AUTHOR', false),
+    serverOwnedFields: flag('POLICY_SERVER_OWNED_FIELDS', false),
+    hideUnpublished: flag('POLICY_HIDE_UNPUBLISHED', false),
   },
   patchBuilder: {
     path: process.env.PATCH_BUILDER_PATH,
@@ -59,27 +125,52 @@ const config = {
   }
 };
 
+const providerSchema = joi.object().keys({
+  issuer: joi.string().uri({ scheme: [ 'http', 'https' ] }).required(),
+  clientId: joi.string().required(),
+  clientSecret: joi.string().required(),
+  redirectUri: joi.string().uri({ scheme: [ 'http', 'https' ] }).required(),
+  scope: joi.string().required(),
+  claims: joi.object().keys({
+    wpUserId: joi.string().allow(null),
+    displayName: joi.string().required(),
+    admin: joi.string().allow(null),
+  }).required(),
+});
+
 const configSchema = joi.object().keys({
   env: joi.string().valid([ 'staging', 'production' ]).required(),
   api: joi.object().keys({
     port: joi.number().min(1024).max(65535).required(),
-    key: joi.string().required(),
-    jwtSecret: joi.string().required(),
   }).required(),
+  publicBaseUrl: joi.string().uri({ scheme: [ 'http', 'https' ] }).required(),
   mongo: joi.object().keys({
     connectionString: joi.string().required(),
     collection: joi.string().required(),
   }),
-  wordpress: joi.object().keys({
-    baseUrl: joi.string().required(),
-    patchUploadSecret: joi.string().required(),
-    xmlRpc: joi.object().keys({
-      username: joi.string().required(),
-      password: joi.string().required(),
-    }),
-    patchSourceUrlFragment: joi.string().required(),
-    patchFilesSourcePath: joi.string().required(),
-  }),
+  session: joi.object().keys({
+    secret: joi.string().min(16).required(),
+    cookieName: joi.string().regex(/^[A-Za-z0-9_-]+$/).required(),
+    idleSeconds: joi.number().integer().min(60).required(),
+    cookieSecure: joi.boolean().required(),
+  }).required(),
+  oidc: joi.object().keys({
+    providers: joi.object().keys({
+      wordpress: providerSchema,
+      google: providerSchema,
+    }).required(),
+  }).required(),
+  uploads: joi.object().keys({
+    path: joi.string().required(),
+    maxFileBytes: joi.number().integer().min(1).required(),
+    maxFiles: joi.number().integer().min(1).required(),
+    tmpMaxAgeSeconds: joi.number().integer().min(60).required(),
+  }).required(),
+  policy: joi.object().keys({
+    strictAuthor: joi.boolean().required(),
+    serverOwnedFields: joi.boolean().required(),
+    hideUnpublished: joi.boolean().required(),
+  }).required(),
   patchBuilder: joi.object().keys({
     path: joi.string().required(),
     heavyBuildScriptPath: joi.string().required(),

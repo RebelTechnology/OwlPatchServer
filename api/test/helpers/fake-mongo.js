@@ -60,6 +60,12 @@ const matchCondition = (values, condition) => {
       if (op === '$ne') {
         return !values.some(value => same(value, condition.$ne));
       }
+      if (op === '$in') {
+        return values.some(value => condition.$in.some(candidate => same(value, candidate)));
+      }
+      if (op === '$elemMatch') {
+        return values.some(value => Array.isArray(value) && value.some(item => matches(item, condition.$elemMatch)));
+      }
       throw new Error(`fake-mongo: unsupported query operator ${op}`);
     });
   }
@@ -192,6 +198,8 @@ const applyUpdate = (doc, update) => {
       } else if (op === '$pull') {
         const list = Array.isArray(current) ? current : [];
         setPath(out, path, list.filter(item => !matches(item, arg)));
+      } else if (op === '$set') {
+        setPath(out, path, clone(arg));
       } else if (op === '$inc') {
         setPath(out, path, (current || 0) + arg);
       } else {
@@ -202,9 +210,29 @@ const applyUpdate = (doc, update) => {
   return out;
 };
 
+const duplicateKey = () => Object.assign(new Error('E11000 duplicate key error'), { code: 11000 });
+
 class FakeCollection {
   constructor() {
     this.docs = [];
+    this.uniques = []; // field names with a unique index (single-field indexes only)
+  }
+
+  index(fields, options = {}) {
+    const keys = Object.keys(fields);
+    if (options.unique && keys.length === 1) {
+      this.uniques.push(keys[0]);
+    }
+    return Promise.resolve(keys.join('_'));
+  }
+
+  _checkUnique(doc, ignore) {
+    this.uniques.forEach(field => {
+      const value = getPath(doc, field);
+      if (value !== undefined && this.docs.some(other => other !== ignore && getPath(other, field) === value)) {
+        throw duplicateKey();
+      }
+    });
   }
 
   // The result of `find` and friends is a copy, as with a real driver.
@@ -247,6 +275,7 @@ class FakeCollection {
       if (data._id === undefined) {
         data._id = toObjectId();
       }
+      this._checkUnique(data);
       this.docs.push(clone(data));
       return clone(data);
     });

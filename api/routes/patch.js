@@ -4,56 +4,40 @@ const router = require('express').Router();
 
 const Patch = require('../lib/patch');
 const PatchModel = require('../models/patch');
-const { getUserInfoBatch } = require('../lib/wordpress-bridge.js');
-const { authTypes, API_USER_NAME } = require('../middleware/auth/constants');
+const UserModel = require('../models/user');
 const errorResponse = require('../lib/error-response');
-const wordpressBridge = require('../lib/wordpress-bridge');
 const patchBuild = require('../lib/patch-build');
-const config = require('../lib/config');
+const patchFiles = require('../lib/patch-files');
+const policy = require('../lib/policy');
+const { isValidPatchId, requireValidPatchId } = require('../lib/ids');
+const { requireUser } = require('../middleware/session');
 
-/**
- * Returns the WordPress user's "display name" for the given WordPress user ID.
- *
- * @todo FIXME Move this function somewhere else.
- *
- * @param {number} wordpressId
- * @return {Promise<string>}
- */
-const getUserWpDisplayName = wordpressId => {
-
-  // FIXME - This should not be a batch call - This should call instead 'getUserInfo()'
-  return getUserInfoBatch([ parseInt(wordpressId) ])
-    .then(result => {
-      if (wordpressId in result) {
-        return result[wordpressId].display_name;
-      }
-    });
-};
+const currentUser = res => (res.locals.authenticated ? res.locals.userInfo : null);
 
 /**
  * Convenience function to process patch data as retrieved from the database and
- * add some extra fields to it.
+ * add some extra fields to it: the author's display name (from `users`) and the available builds.
  *
- * @param  {Object} result
- * @return {Promise<Patch>}
+ * @param  {Object} db
+ * @param  {?Object} user - the caller, for lib/policy.js
+ * @return {function(Object): Promise<Patch>}
  */
-const processPatch = result => {
+const processPatch = (db, user) => result => {
 
-  if (!result) {
+  if (!result || !policy.canView(user, result)) {
     throw { message: 'Patch not found.', status: 404, public: true };
   }
 
-  let patch = result;
+  const patch = result;
 
-  // Get WordPress user's display name
   let p = Promise.resolve();
   if (patch.author.wordpressId) {
-    p = p.then(() => getUserWpDisplayName(patch.author.wordpressId));
+    p = new UserModel(db).getByWpUserId(patch.author.wordpressId);
   }
   return p
-    .then(wordpressDisplayName => {
-      if (wordpressDisplayName) {
-        patch.author.name = wordpressDisplayName;
+    .then(author => {
+      if (author && author.displayName) {
+        patch.author.name = author.displayName;
       }
       // Get available builds
       Object.assign(patch, patchBuild.getInfo(patch));
@@ -62,18 +46,9 @@ const processPatch = result => {
 };
 
 /**
- * Retrieves a single patch.
- *
- * GET /patch/{id}
+ * Whether the user may change the patch: the owner (`author.wordpressId` is their wpUserId) or an admin.
  */
-router.get('/:id', (req, res) => {
-  const patchModel = new PatchModel(req.db);
-  patchModel
-    .getById(req.params.id)
-    .then(processPatch)
-    .then(patch => res.status(200).json({ success: true, result: patch }))
-    .catch(error => errorResponse(error, res));
-});
+const canEdit = (user, patch) => user.isAdmin || (!!patch.author.wordpressId && patch.author.wordpressId === user.wpUserId);
 
 /**
  * Retrieves a patch by its SEO name.
@@ -83,14 +58,56 @@ router.get('/:id', (req, res) => {
 router.get('/', (req, res) => {
 
   if (!req.query.seoName || typeof req.query.seoName !== 'string') {
-    const status = 500;
-    return res.status(status).json({ message: 'Invalid seoName.', status });
+    return errorResponse({ public: true, status: 400, message: 'Invalid seoName.' }, res);
   }
 
   const patchModel = new PatchModel(req.db);
   patchModel
     .getBySeoName(req.query.seoName)
-    .then(processPatch)
+    .then(processPatch(req.db, currentUser(res)))
+    .then(patch => res.status(200).json({ success: true, result: patch }))
+    .catch(error => errorResponse(error, res));
+});
+
+/**
+ * Serves a source file of a patch (or one uploaded for a patch that is not saved yet).
+ * The file is shown as plain text and never run as anything else.
+ *
+ * GET /patch/{id}/files/{name}
+ */
+router.get('/:id/files/:name', (req, res) => {
+  const { id, name } = req.params;
+  if (!isValidPatchId(id) && !patchFiles.isTmpDir(id)) {
+    return errorResponse({ public: true, status: 400, message: 'Invalid patch ID.' }, res);
+  }
+  const file = patchFiles.filePath(id, name);
+  if (!file) {
+    return errorResponse({ public: true, status: 404, message: 'File not found.' }, res);
+  }
+  res.set({
+    'Content-Type': 'text/plain; charset=utf-8',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Disposition': 'inline',
+    'Content-Security-Policy': 'sandbox',
+  });
+  res.sendFile(file.name, { root: file.root, dotfiles: 'deny', headers: {}, cacheControl: false }, error => {
+    if (error && !res.headersSent) {
+      res.removeHeader('Content-Disposition');
+      errorResponse({ public: true, status: 404, message: 'File not found.' }, res);
+    }
+  });
+});
+
+/**
+ * Retrieves a single patch.
+ *
+ * GET /patch/{id}
+ */
+router.get('/:id', requireValidPatchId, (req, res) => {
+  const patchModel = new PatchModel(req.db);
+  patchModel
+    .getById(req.params.id)
+    .then(processPatch(req.db, currentUser(res)))
     .then(patch => res.status(200).json({ success: true, result: patch }))
     .catch(error => errorResponse(error, res));
 });
@@ -100,27 +117,13 @@ router.get('/', (req, res) => {
  *
  * PUT /patch/{id}
  */
-router.put('/:id', (req, res) => {
+router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
 
-  // Is user authenticated?
-  if (!res.locals.authenticated) {
-    return errorResponse({ message: 'Access denied (1).', status: 401, public: true }, res);
-  }
-
-  const userInfo = res.locals.userInfo;
-  if (authTypes.AUTH_TYPE_WORDPRESS !== userInfo.type) { // API users cannot edit patches!
-    return errorResponse({ message: 'Access denied (2).', status: 401, public: true }, res);
-  }
-
-  let isWpAdmin = userInfo.wpAdmin;
-  let wpUserId = userInfo.wpUserId;
-  process.stdout.write('User is' + (isWpAdmin ? '' : ' *NOT*') + ' a WP admin.\n');
-  process.stdout.write('WP user ID is ' + wpUserId + '\n');
+  const user = res.locals.userInfo;
 
   const patchModel = new PatchModel(req.db);
   const updatedPatch = new Patch();
   Object.assign(updatedPatch, req.body.patch);
-
 
   Promise.resolve()
     .then(() => updatedPatch.generateSeoName()) // throws a validation error if the name is not a valid string
@@ -140,36 +143,34 @@ router.put('/:id', (req, res) => {
         throw { message: 'Patch not found!', status: 400, public: true };
       }
 
-      if (!isWpAdmin && (!patch.author.wordpressId || patch.author.wordpressId !== wpUserId)) {
+      if (!canEdit(user, patch)) {
         throw { message: 'You are not authorized to edit this patch.', status: 401, public: true };
       }
 
-      updatedPatch.sanitize();
+      // The author: see lib/policy.js, ESC1 (a).
+      const requestedAuthor = updatedPatch.author;
+      const known = policy.needsKnownUsers(user, requestedAuthor)
+        ? new UserModel(req.db).getByWpUserIds([ requestedAuthor.wordpressId ]).then(users => new Set(users.keys()))
+        : Promise.resolve(null);
+      return known.then(knownIds => {
+        updatedPatch.sanitize();
+        updatedPatch.author = policy.chooseAuthor(user, requestedAuthor, false, knownIds);
+        policy.restrictServerOwnedFields(updatedPatch, patch, user); // ESC1 (b)
 
-      // If not a WP admin, we set the current WP user as patch author,
-      // disregarding any authorship info s/he sent. If a WP admin, we blindy
-      // trust the authorship information.
-      if (!isWpAdmin) {
-        updatedPatch.author = { wordpressId: wpUserId };
-      }
-
-      if (!isWpAdmin) {
-        updatedPatch.creationTimeUtc = patch.creationTimeUtc;
-      } else {
-        if (!updatedPatch.creationTimeUtc) {
+        if (!user.isAdmin) {
+          updatedPatch.creationTimeUtc = patch.creationTimeUtc;
+        } else if (!updatedPatch.creationTimeUtc) {
           updatedPatch.creationTimeUtc = patch.creationTimeUtc;
         }
-      }
 
-      process.stdout.write('Patch to be updated: \n' + JSON.stringify(updatedPatch, null, 4) + '\n');
-      return patchModel.update(updatedPatch._id, updatedPatch);
+        return patchModel.update(updatedPatch._id, updatedPatch);
+      });
     })
     .then(() => {
       return patchModel.getById(updatedPatch._id);
     })
-    .then(processPatch)
+    .then(processPatch(req.db, user))
     .then(patch => {
-      process.stdout.write('Patch ' + updatedPatch._id + ' updated.\n');
       const response = {
         message: 'Patch updated.',
         patch: patch, // send updated patch back to the client so patch state is updated
@@ -183,32 +184,15 @@ router.put('/:id', (req, res) => {
 });
 
 /**
- * Deletes a patch.
+ * Deletes a patch, and its source files.
  *
  * DELETE /patch/{id}
  */
-router.delete('/:id', (req, res) => {
+router.delete('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
 
-  // Is user authenticated?
-  if (!res.locals.authenticated) {
-    return errorResponse({ message: 'Access denied (1).', status: 401, public: true }, res);
-  }
-
-  const userInfo = res.locals.userInfo;
-  if (authTypes.AUTH_TYPE_WORDPRESS !== userInfo.type) { // API users cannot delete patches!
-    return errorResponse({ message: 'Access denied (2).', status: 401, public: true }, res);
-  }
-
-  let isWpAdmin = userInfo.wpAdmin;
-  let wpUserId = userInfo.wpUserId;
-  process.stdout.write('User is' + (isWpAdmin ? '' : ' *NOT*') + ' a WP admin.\n');
-  process.stdout.write('WP user ID = ' + wpUserId + '\n');
-
+  const user = res.locals.userInfo;
   const patchModel = new PatchModel(req.db);
   const id = req.params.id;
-  if (!/^[a-f\d]{24}$/i.test(id)) { // FIXME - This code should not be here
-    return errorResponse({ public: true, status: 400, message: 'Invalid patch ID.' }, res);
-  }
 
   // Retrieve patch before deleting it
   patchModel.getById(id) // FIXME - Use findOneAndDelete() for atomic delete instead
@@ -218,48 +202,41 @@ router.delete('/:id', (req, res) => {
         throw { message: 'Patch not found.', status: 404, public: true };
       }
 
-      // Check if user can delete patch
-      if (!isWpAdmin && (!patch.author.wordpressId || patch.author.wordpressId !== wpUserId)) {
+      if (!canEdit(user, patch)) {
         throw { message: 'You are not authorized to delete this patch.', status: 401, public: true };
       }
 
-      process.stdout.write('Deleting...\n'); // FIXME
       return patchModel.delete(id); // Actually delete patch
     })
     .then(() => {
-      process.stdout.write('Patch deleted!\n'); // FIXME
+      patchFiles.removeDir(id);
       return res.status(200).json({ success: true, message: 'Patch deleted successfully.' });
     })
     .catch(error => errorResponse(error, res));
 });
 
-
 /**
  * Add the authenticated user's star to the patch by Id
  *
  * POST /patch/{id}/star
- *
  */
-router.post('/:id/star', (req,res) => {
+router.post('/:id/star', requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
 
-  // Is user authenticated?
-  if (!res.locals.authenticated) {
-    return errorResponse({ message: 'Access denied (1).', status: 401, public: true }, res);
-  }
-
-  const userInfo = res.locals.userInfo;
-  if (authTypes.AUTH_TYPE_WORDPRESS !== userInfo.type) { // API users cannot star patches.
-    return errorResponse({ message: 'Access denied (2).', status: 401, public: true }, res);
-  }
-
+  const user = res.locals.userInfo;
   const id = req.params.id;
   const star = {
-    userId : userInfo.id,
+    userId : user.wpUserId,
     timeStamp : new Date().getTime()
   };
 
   const patchModel = new PatchModel(req.db);
-  patchModel.addStar(id, star)
+  patchModel.getById(id)
+    .then(patch => {
+      if (!patch) {
+        throw { message: 'Patch not found.', status: 404, public: true };
+      }
+      return patchModel.addStar(id, star);
+    })
     .then(result => {
 
       if (!result.ok) {
@@ -275,23 +252,13 @@ router.post('/:id/star', (req,res) => {
  * Remove the authenticated user's star from the specified patch by Id
  *
  * DELETE /patch/{id}/star
- *
  */
-router.delete('/:id/star', (req,res) => {
+router.delete('/:id/star', requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
 
-  // Is user authenticated?
-  if (!res.locals.authenticated) {
-    return errorResponse({ message: 'Access denied (1).', status: 401, public: true }, res);
-  }
-
-  const userInfo = res.locals.userInfo;
-  if (authTypes.AUTH_TYPE_WORDPRESS !== userInfo.type) { // API users cannot star patches.
-    return errorResponse({ message: 'Access denied (2).', status: 401, public: true }, res);
-  }
-
+  const user = res.locals.userInfo;
   const id = req.params.id;
   const star = {
-    userId : userInfo.id
+    userId : user.wpUserId
   };
 
   const patchModel = new PatchModel(req.db);
@@ -308,119 +275,36 @@ router.delete('/:id/star', (req,res) => {
 });
 
 /**
- * Uploads one or more source files.
+ * Uploads one or more source files for a patch (the owner or an admin).
  *
- * POST /patch/{id}/sources
+ * POST /patch/{id}/files   multipart/form-data, field `files` (one or more)
  *
- * Request payload format:
- * {
- *   files: [
- *     {
- *       name: 'Gain.hpp',
- *       data: 'base64 encoded file content'
- *     },
- *     ...
- *   ]
- * }
+ * 200 { files: [{ name, path, err, msg }] }, one entry per file; `path` is the URL path the file is served
+ * under, to be added to the patch's `github` list when the patch is saved.
  */
-router.post('/:id/sources', (req, res) => {
+router.post('/:id/files', requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
 
-  const successfulUploads = [];
-  const failedUploads = [];
-
-  // Is user authenticated?
-  if (!res.locals.authenticated) {
-    return errorResponse({ message: 'Access denied (1).', status: 401, public: true }, res);
-  }
-
-  // Only API users can upload sources. WordPress users will do it through the website.
-  if (authTypes.AUTH_TYPE_TOKEN !== res.locals.userInfo.type) {
-    return errorResponse({ message: 'Access denied (2).', status: 401, public: true }, res);
-  }
-
-  // Validate patch ID
+  const user = res.locals.userInfo;
   const id = req.params.id;
-  if (!/^[a-f\d]{24}$/i.test(id)) { // FIXME - This code should not be here
-    return errorResponse({ public: true, status: 400, message: 'Invalid patch ID.' }, res);
-  }
-
-  // Validate files
-  const { files } = req.body;
-  if (!files || !Array.isArray(files) || !files.length) {
-    return errorResponse({ public: true, status: 400, message: 'No files specified.' }, res);
-  }
-  for (let i = 0; i < files.length; i++) {
-    if (!files[i].name || typeof files[i].name !== 'string') {
-      return errorResponse({ public: true, status: 400, message: 'Invalid file name.' }, res);
-    }
-    if (!files[i].data || typeof files[i].data !== 'string') {
-      return errorResponse({ public: true, status: 400, message: 'Invalid file data.' }, res);
-    }
-  }
-
   const patchModel = new PatchModel(req.db);
-  let patch;
+
   patchModel.getById(id)
-    .then(result => {
-      patch = result;
+    .then(patch => {
       if (!patch) {
-        throw { message: 'Patch not found.', status: 400, public: true };
+        throw { message: 'Patch not found.', status: 404, public: true };
       }
-
-      if (!patch.author.name || patch.author.name !== API_USER_NAME) {
-        throw { message: 'Access denied (3).', status: 401, public: true };
+      if (!canEdit(user, patch)) {
+        throw { message: 'You are not authorized to edit this patch.', status: 401, public: true };
       }
-
-      return wordpressBridge.uploadSources(id, files);
+      return patchFiles.parseMultipart(req);
     })
-    .then(result => {
-      process.stderr.write("file upload result: "+JSON.stringify(result));
-      if (!result) {
-        throw new Error();
+    .then(upload => {
+      if (!upload.files.length) {
+        throw { message: 'No files uploaded.', status: 400, public: true };
       }
-
-      if (result.err) {
-        throw new Error('Error while uploading patch source(s).');
-      }
-
-      // Check that every single upload succeeded...
-      if (!Array.isArray(result.files)) {
-        throw new Error();
-      }
-
-      for (let file of result.files) {
-        if (file.err) {
-          failedUploads.push(file.name);
-          continue;
-        } else {
-          successfulUploads.push(file.name);
-        }
-      }
-
-      const sourceUrls = successfulUploads.map(uploadedFile => {
-        // Example:
-        // https://staging.hoxtonowl.com/wp-content/uploads/patch-files/563b9a3031062254525b5831/TestTonePatch.hpp
-        return `${config.wordpress.baseUrl}/${config.wordpress.patchSourceUrlFragment}/${id}/${uploadedFile}`;
-      });
-      if (!sourceUrls.length) { // nothing to record (addSources rejects an empty list)
-        return;
-      }
-      return patchModel.addSources(id, sourceUrls);
+      return patchFiles.storeFiles(upload, id);
     })
-    .then(() => {
-      const response = { success: !failedUploads.length };
-      if (successfulUploads.length && !failedUploads.length) {
-        response.message = 'Success.';
-      } else if (!successfulUploads.length && failedUploads.length) {
-        response.message = 'Error uploading source file(s).';
-      } else if (successfulUploads.length && failedUploads.length) {
-        response.message = 'Some files could not be uploaded.';
-      }
-      response.successfulUploads = successfulUploads;
-      response.failedUploads = failedUploads;
-
-      return res.status(response.success ? 200 : 400).json(response);
-    })
+    .then(files => res.status(200).json({ files }))
     .catch(error => errorResponse(error, res));
 });
 

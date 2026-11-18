@@ -11,6 +11,9 @@ class PatchFieldValidationError extends Error {
   }
 }
 
+// A source file stored by this API: /api/patch/<patch id, or tmp-<hash> before the patch is saved>/files/<name>
+const API_FILE_PATH = /^\/api\/patch\/(?:[a-f\d]{24}|tmp-[a-f\d]{32})\/files\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+
 const requiredParameterProperties = [
   { name: 'id', type: 'number' }, 
   { name: 'name', type: 'string' },
@@ -282,6 +285,16 @@ const patchFieldValidators = {
           throw err;
         }
 
+        // A file stored by this API, as a path: /api/patch/<id>/files/<name>
+        if (val[i].charAt(0) === '/') {
+          if (!API_FILE_PATH.test(val[i])) {
+            const err = new PatchFieldValidationError('github', 'URL does not seem to belong to a source file hosted on our servers.');
+            err.index = i;
+            throw err;
+          }
+          continue;
+        }
+
         url = urlParser.parse(val[i]);
 
         if (url.protocol !== 'http:' && url.protocol !== 'https:') {
@@ -299,7 +312,8 @@ const patchFieldValidators = {
         if (validRebelTechHosts.indexOf(url.host) > -1) {
           // e.g.: http://hoxtonowl.localhost:8000/wp-content/uploads/patch-files/tmp55f9a1bd53df71.81542285/Chorus2Patch.hpp
           // url.path = /wp-content/uploads/patch-files/tmp55f9a1bd53df71.81542285/Chorus2Patch.hpp
-          if (!/^\/wp-content\/uploads\/patch\-files\/[a-z0-9\-]+\/.+$/i.test(url.path)) { // FIXME - Use process.env.PATCH_SOURCE_URL_FRAGMENT instead
+          // The old form is accepted while the stored URLs are migrated (PH4); the new form is /api/patch/<id>/files/<name>.
+          if (!/^\/wp-content\/uploads\/patch\-files\/[a-z0-9\-]+\/.+$/i.test(url.path) && !API_FILE_PATH.test(url.pathname || '')) {
             const err = new PatchFieldValidationError('github', 'URL does not seem to belong to a source file hosted on our servers.');
             err.index = i;
             throw err;

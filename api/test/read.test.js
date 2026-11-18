@@ -2,15 +2,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { patchFixture, startApi, WORDPRESS_BASE_URL } from './helpers/harness.js';
+import { patchFixture, startApi } from './helpers/harness.js';
 
 let api;
 let ids;
 
 beforeAll(async () => {
   api = await startApi();
-  api.wordpress.addUser('alice', { id: 7, displayName: 'Alice Wonder' });
-  api.wordpress.addUser('zed', { id: 9, displayName: 'zed' });
+  api.addUser('alice', { id: 7, displayName: 'Alice Wonder' });
+  api.addUser('zed', { id: 9, displayName: 'zed' });
   const insert = async doc => String((await api.collection.insert(doc))._id);
   ids = {
     reverb: await insert(patchFixture({ name: 'reverb one', seoName: 'reverb_one', author: { wordpressId: 7 }, tags: ['Reverb', 'delay'] })),
@@ -121,21 +121,22 @@ describe('GET /patch/:id and GET /patch/?seoName=', () => {
     expect(body.message).toBe('Patch not found.');
   });
 
-  it('answers a missing seoName with 500 (as the route always has)', async () => {
+  it('answers a missing seoName with 400 in the standard error shape', async () => {
     const { status, body } = await api.request('GET', '/patch/');
-    expect(status).toBe(500);
-    expect(body).toEqual({ message: 'Invalid seoName.', status: 500 });
+    expect(status).toBe(400);
+    expect(body).toEqual({ success: false, message: 'Invalid seoName.', status: 400 });
   });
 
-  it('answers 500 for a malformed id (the database driver rejects it before the lookup)', async () => {
+  it('answers 400 for a malformed id', async () => {
     const { status, body } = await api.request('GET', '/patch/abc');
-    expect(status).toBe(500);
-    expect(body.message).toMatch(/24 hex/);
+    expect(status).toBe(400);
+    expect(body).toEqual({ success: false, status: 400, message: 'Invalid patch ID.' });
   });
 
   it('does not accept a seoName that is not a string', async () => {
-    const { status } = await api.request('GET', '/patch/?seoName[$ne]=x');
-    expect(status).toBe(500);
+    const { status, body } = await api.request('GET', '/patch/?seoName[$ne]=x');
+    expect(status).toBe(400);
+    expect(body.message).toBe('Invalid seoName.');
   });
 });
 
@@ -176,10 +177,5 @@ describe('unknown routes', () => {
     const { status, body } = await api.request('GET', '/nothing-here');
     expect(status).toBe(404);
     expect(body).toEqual({ message: 'Not Found', error: {} });
-  });
-
-  it('keep the WordPress base URL out of read responses', async () => {
-    const { body } = await api.request('GET', `/patch/${ids.reverb}`);
-    expect(JSON.stringify(body)).not.toContain(WORDPRESS_BASE_URL);
   });
 });

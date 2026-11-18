@@ -33,8 +33,9 @@ same state (disposable databases only). Source: `test/fixtures/api/patches.json`
 snapshot exists (each list entry merged with its `patch-<seoName>.json`); otherwise
 `synthetic.js`: 10 patches covering every compilation type (cpp, faust, pd, heavy, gen,
 soul, maximilian), a multi-file patch, a patch named `Dr. Strange's "Über" Delay – ✓`, an
-unpublished patch, and stars (`starList` of `{userId, timeStamp}`; there is no users
-collection: users are WordPress users, referenced by `author.wordpressId`).
+unpublished patch, and stars (`starList` of `{userId, timeStamp}`). The seed holds no `users` collection (the
+API creates users at login; the migration, PH4, loads the real ones), so author names of
+seeded WordPress authors are not resolved until their users exist.
 `--dry-run` prints the count without touching Mongo; `--synthetic` ignores the snapshot.
 
 ### Gate check
@@ -44,19 +45,28 @@ collection: users are WordPress users, referenced by `author.wordpressId`).
 checks nothing is published beyond 127.0.0.1, then removes containers, network, image and
 env file, also on failure. The Docker build cache is kept for speed; `STACK_PRUNE=1` prunes it.
 
-### Dummy WordPress settings
+### API settings
 
-`api/lib/config.js` throws unless every one of these is set, so the stack supplies dummies:
-`WORDPRESS_BASE_URL`, `WORDPRESS_XML_RPC_USERNAME`, `WORDPRESS_XML_RPC_PASSWORD`,
-`PATCH_SOURCE_URL_FRAGMENT`, `PATCH_FILES_SOURCE_PATH`, `PATCH_BUILDER_PATH`,
-`HEAVY_BUILD_SCRIPT_PATH`, `BUILD_SOURCE_PATH`, `BUILD_TEMP_PATH`, `SYSEX_PATH`, `JS_PATH`,
+`api/lib/config.js` reads these (and throws when a required one is missing or invalid; `api/example.env` lists
+them all):
+
+- `PUBLIC_BASE_URL`: the site's public origin. It is the default OIDC redirect URI's base
+  (`<PUBLIC_BASE_URL>/api/login/callback`) and the `url` that `POST /patches` returns. The dev stack uses
+  `http://127.0.0.1:${API_HOST_PORT}`.
+- `SESSION_SECRET`: keys the hash under which sessions and login states are stored in Mongo. The dev compose file
+  has a default; set `SESSION_SECRET` in the env file to change it. Never reuse it outside a dev stack.
+- `UPLOAD_PATH`: where the API stores patch source files (`<UPLOAD_PATH>/<patchId>/<name>`).
+- `OIDC_WORDPRESS_ISSUER`, `OIDC_WORDPRESS_CLIENT_ID`, `OIDC_WORDPRESS_CLIENT_SECRET` (and `OIDC_GOOGLE_CLIENT_ID`,
+  `OIDC_GOOGLE_CLIENT_SECRET`): a provider with no issuer (Google: no client id) is off, and
+  `/login?provider=<it>` answers 400. The dev stack leaves both off. `test/oidc/provider.js` is a mock provider
+  for tests; `ci/full.d/60-oidc-flow.sh` runs the whole login flow against it.
+
+The stack no longer needs any WordPress setting.
+
+### Dummy patch-builder settings
+
+`api/lib/config.js` also throws unless every one of these is set, so the stack supplies dummies:
+`PATCH_BUILDER_PATH`, `HEAVY_BUILD_SCRIPT_PATH`, `BUILD_SOURCE_PATH`, `BUILD_TEMP_PATH`, `SYSEX_PATH`, `JS_PATH`,
 `C_PATH`, `JS_BUILD_TYPE`. (`config.js` also joi-validates them, so empty values fail.)
-They only matter for the list request; what needs the real thing:
-
-- `GET /authors` and `GET /patch/...` for patches with `author.wordpressId` call WordPress over XML-RPC (`lib/wordpress-bridge.js`).
-- Cookie authentication (`middleware/auth/wordpress.js`) calls WordPress; token (JWT) auth does not.
-- Uploading and building patches uses the PHP patch builder and the paths above.
-
-The PH2 changes that remove the need: OIDC replaces the WordPress cookie/XML-RPC lookups
-(users and display names come from the token or the user store), and the compiler service
-(PH3) replaces `patch-builder.php` and the build paths. Until then these stay dummies.
+They only matter for the build routes; the compiler service (PH3) replaces `patch-builder.php` and these paths,
+and then these dummies go too.
