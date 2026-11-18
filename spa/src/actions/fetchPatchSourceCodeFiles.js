@@ -1,4 +1,4 @@
-import { parseUrl } from 'utils';
+import { parseUrl, isGitHubUrl } from 'utils';
 
 import clearPatchSourceCodeFiles from './clearPatchSourceCodeFiles';
 
@@ -43,7 +43,7 @@ const isGithubFile = (fileUrl) => {
   if(!fileUrl){
     return false;
   }
-  return parseUrl(fileUrl).authority.indexOf('github.com') > -1;
+  return isGitHubUrl(fileUrl);
 };
 
 const fetchHostedFile = (fileUrl) => {
