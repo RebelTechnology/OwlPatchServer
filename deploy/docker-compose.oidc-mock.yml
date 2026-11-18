@@ -1,0 +1,37 @@
+# Test override, not for production: adds the mock OpenID Connect provider (test/oidc/provider.js) to the stack.
+#
+#   deploy/compose.sh --env-file <env> -f deploy/docker-compose.yml -f deploy/docker-compose.oidc-mock.yml up -d
+#
+# The provider shares the API container's network namespace, so the API reaches it at http://127.0.0.1:4010
+# (the issuer the env file must name in OIDC_WORDPRESS_ISSUER) and nothing else can. It signs in the user below
+# (wp_user_id 42) without asking. The client id, secret and redirect URI (<PUBLIC_BASE_URL>/api/login/callback)
+# come from the same OIDC_WORDPRESS_* variables as the API's.
+
+services:
+  oidc:
+    image: node:20-bookworm-slim
+    container_name: ${COMPOSE_PROJECT_NAME}-oidc
+    init: true
+    user: "${OPL_UID}:${OPL_GID}"
+    network_mode: "service:api"
+    depends_on:
+      api:
+        condition: service_started
+    volumes:
+      - ../test/oidc:/oidc:ro
+    command:
+      - node
+      - /oidc/provider.js
+      - --port
+      - "4010"
+      - --client-id
+      - ${OIDC_WORDPRESS_CLIENT_ID}
+      - --client-secret
+      - ${OIDC_WORDPRESS_CLIENT_SECRET}
+      - --redirect-uri
+      - ${PUBLIC_BASE_URL}/api/login/callback
+      - --identity
+      - '{"sub":"mock-user","name":"Mock User","wp_user_id":42}'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
