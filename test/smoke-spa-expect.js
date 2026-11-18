@@ -11,6 +11,12 @@ const path = require('path');
 const { createHandler } = require('./fixtures/serve');
 
 const handler = createHandler(process.argv[2]);
+// What this fixture set proves in the smoke. The real API snapshot has only the API JSON
+// (fetch.js does not download the uploaded sources or the web builds, which the live-site
+// rules keep us from bulk-fetching); the synthetic set carries the sources and a web build.
+// So the list/search/filter assertions run on whichever set is asked for, and the patch-page
+// preview and source assertions (WEB_*, MULTI_*, PD_*, GEN_*) are emitted only when the set
+// has local sources, i.e. the synthetic set.
 const read = request => {
   const e = handler.manifest.entries.find(x => x.request === request);
   if (!e) throw new Error('not in the fixtures: ' + request);
@@ -18,7 +24,17 @@ const read = request => {
 };
 const detail = seoName => read('/api/patch/?seoName=' + encodeURIComponent(seoName)).result;
 
+// The live /api/patches/ list carries author.wordpressId but not author.name; the SPA fills
+// the name in from /api/authors/ (spa/src/reducers/patches.js addMissingAuthorNamesToPatches).
+// Mirror that here so the author filter, the author total and search match what the SPA shows.
+const authors = read('/api/authors/').result;
+const authorName = new Map(authors.filter(a => a.wordpressId != null).map(a => [a.wordpressId, a.name]));
 const all = read('/api/patches/').result;
+for (const p of all) {
+  if (p.author && p.author.wordpressId != null && !p.author.name && authorName.has(p.author.wordpressId)) {
+    p.author.name = authorName.get(p.author.wordpressId);
+  }
+}
 const pub = all.filter(p => p.published);
 const authorsOf = list => new Set(list.map(p => p.author.wordpressId || p.author.name)).size;
 const byTime = pub.slice().sort((a, b) => b.creationTimeUtc - a.creationTimeUtc);
@@ -39,25 +55,25 @@ const [author, authorCount] = most(p => [p.author.name]);
 const [tag, tagCount] = most(p => (p.tags || []).filter(t => pub.some(q => !(q.tags || []).includes(t))));
 
 // Search: a word from the most recent patch's name, matched as the SPA does (name,
-// description, author name, tags; case-insensitive substring).
-const term = byTime[0].name.split(/\s+/).filter(w => w.length > 3).pop().toLowerCase();
+// description, author name, tags; case-insensitive substring). Pick the newest patch
+// whose name has a word long enough to be a useful term.
+const termOf = name => (name.split(/\s+/).filter(w => w.length > 3).pop() || '').toLowerCase();
+const term = (byTime.map(p => termOf(p.name)).find(t => t) || termOf(pub[0].name));
 const searchCount = pub.filter(p => [p.name, p.description, p.author.name].concat(p.tags || [])
   .some(s => s && s.toLowerCase().includes(term))).length;
 
-// The patch page: a patch with a web build, for the preview; a multi-file patch; a Pd and a
-// gen patch for the source views.
-const details = pub.map(p => detail(p.seoName));
-const pick = (label, test) => {
-  const d = details.find(test);
-  if (!d) throw new Error('no patch in the fixtures for ' + label);
-  return d;
-};
-const web = pick('the preview', d => d.jsAvailable);
-const multiFile = d => (d.github || []).length > 1;
-const multi = details.find(d => multiFile(d) && /[^ -~]|["']/.test(d.name)) || pick('a multi-file source', multiFile);
-const pd = pick('a Pd source', d => (d.github || []).some(u => /\.pd$/i.test(u)));
-const gen = pick('a gen source', d => (d.github || []).some(u => /\.gendsp$/i.test(u)));
 const priv = all.find(p => !p.published);
+
+// A patch for the patch page's About tab: a public patch with parameters and a SysEx build,
+// so the About assertions (name, parameters, "SysEx") are meaningful. Its detail is fetched
+// from the mock, so it works on any set, including the real snapshot. Prefer one with the most
+// parameters.
+const aboutDetails = pub.map(p => detail(p.seoName));
+const about = aboutDetails
+  .filter(d => (d.parameters || []).length && d.sysExAvailable)
+  .sort((a, b) => (b.parameters || []).length - (a.parameters || []).length)[0]
+  || aboutDetails.find(d => (d.parameters || []).length)
+  || aboutDetails[0];
 
 const q = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
 const out = {
@@ -70,10 +86,35 @@ const out = {
   TAG: tag, TAG_COUNT: tagCount, TAG_AUTHORS: authorsOf(pub.filter(p => (p.tags || []).includes(tag))),
   SEARCH_TERM: term, SEARCH_COUNT: searchCount,
   PRIVATE_NAME: priv ? priv.name : '',
-  WEB_SEO: web.seoName, WEB_NAME: web.name,
-  WEB_PARAMS: (web.parameters || []).map(p => p.name).join('|'),
-  WEB_FILE: web.github[0].split('/').pop(),
-  MULTI_SEO: multi.seoName, MULTI_NAME: multi.name, MULTI_FILES: multi.github.map(u => u.split('/').pop()).join('|'),
-  PD_SEO: pd.seoName, GEN_SEO: gen.seoName,
+  ABOUT_SEO: about.seoName, ABOUT_NAME: about.name,
+  ABOUT_PARAMS: (about.parameters || []).map(p => p.name).join('|'),
+  ABOUT_SYSEX: about.sysExAvailable ? '1' : '',
 };
+
+// The patch-page preview and source assertions need the uploaded sources and a web build,
+// which only the synthetic set carries locally. HAS_SOURCES says whether the smoke should
+// run that block; when it can, pick a web-build patch for the preview, a multi-file patch,
+// and a Pd and a gen patch for the source views.
+const hasLocalSources = handler.manifest.entries.some(e => e.request.startsWith('/wp-content/uploads/patch-files/'));
+out.HAS_SOURCES = hasLocalSources ? '1' : '';
+if (hasLocalSources) {
+  const details = aboutDetails;
+  const pick = (label, test) => {
+    const d = details.find(test);
+    if (!d) throw new Error('no patch in the fixtures for ' + label);
+    return d;
+  };
+  const web = pick('the preview', d => d.jsAvailable);
+  const multiFile = d => (d.github || []).length > 1;
+  const multi = details.find(d => multiFile(d) && /[^ -~]|["']/.test(d.name)) || pick('a multi-file source', multiFile);
+  const pd = pick('a Pd source', d => (d.github || []).some(u => /\.pd$/i.test(u)));
+  const gen = pick('a gen source', d => (d.github || []).some(u => /\.gendsp$/i.test(u)));
+  Object.assign(out, {
+    WEB_SEO: web.seoName, WEB_NAME: web.name,
+    WEB_PARAMS: (web.parameters || []).map(p => p.name).join('|'),
+    WEB_FILE: web.github[0].split('/').pop(),
+    MULTI_SEO: multi.seoName, MULTI_NAME: multi.name, MULTI_FILES: multi.github.map(u => u.split('/').pop()).join('|'),
+    PD_SEO: pd.seoName, GEN_SEO: gen.seoName,
+  });
+}
 for (const [k, v] of Object.entries(out)) console.log(`${k}=${q(v)}`);

@@ -6,10 +6,15 @@
 #
 #   test/smoke-spa.sh            (from the repo root or anywhere; builds spa/dist if missing)
 #
-# Uses the synthetic fixtures (test/fixtures/synthetic): they have the sources and the web
-# build the patch page needs. Expected counts come from the fixtures (test/smoke-spa-expect.js).
-# Servers bind 127.0.0.1 on free ports; the browser is headless, in its own agent-browser
-# session and container (named after $LOOP_SESSION), closed on exit.
+# Two fixture sets back the smoke. The list, search, filter, About-tab, device and login
+# assertions run against the real API snapshot (test/fixtures/api, written by fetch.js) when it
+# exists, so DEL1 is proven on the real patch library; they fall back to the synthetic set
+# otherwise. The web-audio preview and the source views need the uploaded sources and a web
+# build, which the snapshot does not carry (fetch.js fetches only the API JSON; the live-site
+# rules keep us from bulk-downloading sources), so that block always runs against the synthetic
+# set (test/fixtures/synthetic), which has them. Expected counts come from the fixtures
+# (test/smoke-spa-expect.js). Servers bind 127.0.0.1 on free ports; the browser is headless, in
+# its own agent-browser session and container (named after $LOOP_SESSION), closed on exit.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 ROOT=$(pwd)
@@ -74,12 +79,12 @@ wait_for() {
   ab wait --fn "$1" >/dev/null 2>&1 || fail "timed out waiting for $2"
 }
 
-# visit <path under />: a fresh page load.
+# visit <path under /> [base url]: a fresh page load (default base $BASE).
 visit() {
   ab open "about:blank" >/dev/null 2>&1
   ab errors --clear >/dev/null 2>&1
   ab console --clear >/dev/null 2>&1
-  ab open "$BASE/$1" >/dev/null 2>&1 || fail "could not open $1"
+  ab open "${2:-$BASE}/$1" >/dev/null 2>&1 || fail "could not open $1"
 }
 
 # list_check <path> <count> <authors> [first name]: tiles and the counter after the list loads.
@@ -102,9 +107,15 @@ if [ ! -s spa/dist/index.html ]; then
   (cd spa && { [ -d node_modules ] || npm ci --no-audit --no-fund --prefer-offline; } && npm run build) \
     > "$OUT/build.log" 2>&1 || { echo "SPA build failed, see $OUT/build.log"; exit 1; }
 fi
-eval "$(node test/smoke-spa-expect.js synthetic)" || { echo "could not read the fixtures"; exit 1; }
 
-node test/spa-server.js --fixtures synthetic --port-file "$OUT/spa.port" > "$OUT/spa-server.log" 2>&1 &
+# The main server serves the real API snapshot when it exists (auto), else the synthetic set;
+# the list, search, filter, About, device and login sections run against it. The preview and
+# the source views need sources and a web build, so they run against a second server pinned to
+# the synthetic set (its expectations are read into SYN_* variables).
+eval "$(node test/smoke-spa-expect.js auto)" || { echo "could not read the fixtures"; exit 1; }
+eval "$(node test/smoke-spa-expect.js synthetic | sed 's/^/SYN_/')" || { echo "could not read the synthetic fixtures"; exit 1; }
+
+node test/spa-server.js --fixtures auto --port-file "$OUT/spa.port" > "$OUT/spa-server.log" 2>&1 &
 pids="$pids $!"
 i=0
 while [ ! -s "$OUT/spa.port" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
@@ -112,6 +123,14 @@ while [ ! -s "$OUT/spa.port" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); don
 PORT=$(cat "$OUT/spa.port")
 BASE="http://127.0.0.1:$PORT"
 echo "SPA on $BASE ($FIXTURE_SET fixtures, $PUBLIC_COUNT public patches by $AUTHOR_TOTAL authors)"
+
+node test/spa-server.js --fixtures synthetic --port-file "$OUT/spa-syn.port" > "$OUT/spa-server-syn.log" 2>&1 &
+pids="$pids $!"
+i=0
+while [ ! -s "$OUT/spa-syn.port" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
+[ -s "$OUT/spa-syn.port" ] || { echo "synthetic spa server did not start:"; cat "$OUT/spa-server-syn.log"; exit 1; }
+SYNBASE="http://127.0.0.1:$(cat "$OUT/spa-syn.port")"
+echo "synthetic SPA on $SYNBASE (for the preview and the source views)"
 
 ab set viewport 1280 900 >/dev/null 2>&1 || { echo "agent-browser did not start"; exit 1; }
 
@@ -137,22 +156,29 @@ expect_text '#patch-counter' "$SEARCH_COUNT public patch"
 check_errors
 
 # --- a patch page, every tab ---------------------------------------------------------------
+# About and Device render from the patch detail alone, so they run against the main server
+# (the real snapshot when present). The Emulate (web-audio preview) and Source tabs need the
+# uploaded sources and a web build, which only the synthetic set has, so they run against the
+# synthetic server ($SYNBASE), driven by the SYN_* expectations.
 TAB='.patch-library > ul.tab-nav > li'
-step="patch $WEB_SEO, About"
-visit "patch/$(enc "$WEB_SEO")"
+step="patch $ABOUT_SEO, About"
+visit "patch/$(enc "$ABOUT_SEO")"
 wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
-expect_text '.patch-library' "$WEB_NAME"
+expect_text '.patch-library' "$ABOUT_NAME"
 expect_text "$TAB:nth-child(1)" "About"
-for p in $(echo "$WEB_PARAMS" | tr ' |' '_ '); do expect_text '.white-box2' "$(echo "$p" | tr '_' ' ')"; done
-expect_text '.white-box2' "SysEx"
+for p in $(echo "$ABOUT_PARAMS" | tr ' |' '_ '); do expect_text '.white-box2' "$(echo "$p" | tr '_' ' ')"; done
+[ -n "$ABOUT_SYSEX" ] && expect_text '.white-box2' "SysEx"
 check_errors
 
-step="patch $WEB_SEO, Device"
+step="patch $ABOUT_SEO, Device"
 ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Device tab"
 expect_text '.white-box2' "Connect to device"
 check_errors
 
-step="patch $WEB_SEO, Emulate"
+step="patch $SYN_WEB_SEO, Emulate (synthetic)"
+visit "patch/$(enc "$SYN_WEB_SEO")" "$SYNBASE"
+wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
+expect_text '.patch-library' "$SYN_WEB_NAME"
 ab click "$TAB:nth-child(3)" >/dev/null 2>&1 || fail "no Emulate tab"
 wait_for "[...document.querySelectorAll('.patch-preview-buttons button')].some(b => b.textContent.trim() === 'Play' && !b.disabled)" "an enabled Play button"
 ab find role button click --name Play >/dev/null 2>&1 || fail "could not press Play"
@@ -165,25 +191,25 @@ ab find role button click --name "Stop Audio" >/dev/null 2>&1 || fail "could not
 expect_text '.patch-preview-buttons' "Start Audio"
 check_errors
 
-step="patch $WEB_SEO, Source"
+step="patch $SYN_WEB_SEO, Source (synthetic)"
 ab click "$TAB:nth-child(4)" >/dev/null 2>&1 || fail "no Source tab"
 wait_for "document.querySelectorAll('#github-files .ace_line').length > 3" "the source in the editor"
-expect_text '#github-files .tab-nav' "$WEB_FILE"
+expect_text '#github-files .tab-nav' "$SYN_WEB_FILE"
 check_errors
 
-step="patch $MULTI_SEO, Source (#Source in the URL)"
-visit "patch/$(enc "$MULTI_SEO")#Source"
-wait_for "document.querySelectorAll('#github-files .tab-nav li').length === $(echo "$MULTI_FILES" | tr '|' '\n' | wc -l)" "a tab per source file"
-expect_text '.patch-library' "$MULTI_NAME"
-for f in $(echo "$MULTI_FILES" | tr '|' ' '); do expect_text '#github-files .tab-nav' "$f"; done
+step="patch $SYN_MULTI_SEO, Source (#Source in the URL, synthetic)"
+visit "patch/$(enc "$SYN_MULTI_SEO")#Source" "$SYNBASE"
+wait_for "document.querySelectorAll('#github-files .tab-nav li').length === $(echo "$SYN_MULTI_FILES" | tr '|' '\n' | wc -l)" "a tab per source file"
+expect_text '.patch-library' "$SYN_MULTI_NAME"
+for f in $(echo "$SYN_MULTI_FILES" | tr '|' ' '); do expect_text '#github-files .tab-nav' "$f"; done
 wait_for "document.querySelectorAll('#github-files .ace_line').length > 3" "the first file in the editor"
 ab click '#github-files .tab-nav li:nth-child(2)' >/dev/null 2>&1 || fail "no second file tab"
 wait_for "document.querySelector('#github-files .tab-nav li:nth-child(2)').classList.contains('active') && document.querySelectorAll('#github-files .ace_line').length > 3" "the second file in the editor"
 check_errors
 
-for seo in "$PD_SEO" "$GEN_SEO"; do
-  step="patch $seo, Source"
-  visit "patch/$(enc "$seo")#Source"
+for seo in "$SYN_PD_SEO" "$SYN_GEN_SEO"; do
+  step="patch $seo, Source (synthetic)"
+  visit "patch/$(enc "$seo")#Source" "$SYNBASE"
   wait_for "document.querySelectorAll('#github-files .tab-content svg').length > 0" "the patch drawing"
   check_errors
 done
@@ -241,9 +267,9 @@ done
 check_errors
 ab set viewport 1280 900 >/dev/null 2>&1
 
-# --- the Vite dev server, against the same mock ------------------------------------------
+# --- the Vite dev server, against the main mock ------------------------------------------
 step="vite dev"
-node test/fixtures/serve.js "$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')" synthetic \
+node test/fixtures/serve.js "$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')" auto \
   > "$OUT/mock.log" 2>&1 &
 pids="$pids $!"
 i=0
@@ -305,7 +331,7 @@ else
   ab open "about:blank" >/dev/null 2>&1; ab errors --clear >/dev/null 2>&1; ab console --clear >/dev/null 2>&1
   ab open "http://127.0.0.1:$DEV_PORT/patches/latest" >/dev/null 2>&1 || fail "could not open the dev server"
   wait_for "document.querySelectorAll('.patch-tile').length === $PUBLIC_COUNT" "$PUBLIC_COUNT patch tiles from the dev server"
-  ab open "http://127.0.0.1:$DEV_PORT/patch/$(enc "$WEB_SEO")" >/dev/null 2>&1
+  ab open "http://127.0.0.1:$DEV_PORT/patch/$(enc "$ABOUT_SEO")" >/dev/null 2>&1
   wait_for "document.querySelectorAll('$TAB').length === 4" "the patch page from the dev server"
   check_errors
 fi
