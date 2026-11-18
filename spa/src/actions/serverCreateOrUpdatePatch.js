@@ -7,26 +7,6 @@ const redirectToPatchDetails = patchSeoName => {
   customHistory.push('/patch/'+ patchSeoName + '#Source');
 }
 
-const replaceTempDir = (fileUrl, patchId) => {
-  const tempDirRegex = /\/tmp-.+\//;
-  if(!tempDirRegex.test(fileUrl)){
-    return fileUrl;
-  }
-
-  return fileUrl.replace(tempDirRegex, '/' + patchId + '/');
-}
-
-const replaceTempDirInPatchSourceFileUrls = patch => {
-  if(!patch || !patch.github || !patch.github.length){
-    return patch;
-  }
-
-  return {
-    ...patch,
-    github: patch.github.map(fileUrl => replaceTempDir(fileUrl, patch._id))
-  }
-}
-
 const serverCreateOrUpdatePatch = (patch, options = {}) => {
   return (dispatch) => {
     dispatch({
@@ -35,6 +15,12 @@ const serverCreateOrUpdatePatch = (patch, options = {}) => {
 
     let path = '/patches/';
     let method = 'POST';
+    // POST /patches moves the files uploaded under this token to the new patch and answers the
+    // patch with their URLs rewritten (docs/api.md), so the answer is stored as is.
+    const body = { patch };
+    if(!patch._id && options.fileUploadToken){
+      body.fileUploadToken = options.fileUploadToken;
+    }
 
     if(patch._id){
       path = '/patch/' + patch._id;
@@ -47,7 +33,7 @@ const serverCreateOrUpdatePatch = (patch, options = {}) => {
         'Content-Type': 'application/json'
       },
       method: method,
-      body: JSON.stringify({ patch })
+      body: JSON.stringify(body)
     })
       .then(response => {
         return response.json().then(json => {
@@ -86,7 +72,7 @@ const serverCreateOrUpdatePatch = (patch, options = {}) => {
 
           dispatch({
             type: 'PATCH_SAVED',
-            patch: replaceTempDirInPatchSourceFileUrls(json.patch)
+            patch: json.patch
           });
 
           if(options.compile){

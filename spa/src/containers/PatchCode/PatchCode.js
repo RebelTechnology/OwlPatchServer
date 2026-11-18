@@ -6,7 +6,7 @@ import {
   serverSavePatchFiles
 } from 'actions';
 import classNames from 'classnames';
-import { parseUrl } from 'utils';
+import { isGitHubUrl, isHostedUrl } from 'utils';
 import { GenPatchFileSVG, Icon } from 'components';
 import customHistory from '../../customHistory';
 import pdfu from 'pd-fileutils';
@@ -87,8 +87,7 @@ class PatchCode extends Component {
       return false;
     }
 
-    const domain = parseUrl(fileUrl).authority;
-    return domain.indexOf('github.com') > -1;
+    return isGitHubUrl(fileUrl);
   }
 
   isHostedFile(fileUrl){
@@ -96,8 +95,7 @@ class PatchCode extends Component {
       return false;
     }
 
-    const domain = parseUrl(fileUrl).authority;
-    return domain.indexOf('rebeltech.org') > -1 || domain.indexOf('hoxtonowl.com') > -1;
+    return isHostedUrl(fileUrl);
   }
 
   getDownloadUrl(fileUrl){
