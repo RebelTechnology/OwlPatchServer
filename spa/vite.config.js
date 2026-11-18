@@ -58,8 +58,8 @@ const apiProxy = {
 };
 
 export default defineConfig({
-  // PH2 moves the app to '/'.
-  base: '/patch-library/',
+  // PH2 (DEL3): the app serves at '/', not WordPress's /patch-library/.
+  base: '/',
   // webpack provided `global`; some of the dependencies (d3, pd-fileutils) still use it.
   define: { global: 'globalThis' },
   plugins: [jsxInJs(), d3This(), devServerPlugin()],
