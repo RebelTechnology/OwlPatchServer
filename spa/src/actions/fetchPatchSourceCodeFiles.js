@@ -48,7 +48,7 @@ const isGithubFile = (fileUrl) => {
 
 const fetchHostedFile = (fileUrl) => {
   if(!fileUrl){
-    throw new error('no file url specified');
+    throw new Error('no file url specified');
   }
 
   // Fetch same-origin by path so a private patch's cookie is sent; the API serves the file at
@@ -85,12 +85,12 @@ const constructGithubApiFileUrl = (fileUrl) => {
 
 const fetchGithubFile = (fileUrl) => {
   if(!fileUrl){
-    throw new error('no file url specified');
+    throw new Error('no file url specified');
   }
   return fetch(constructGithubApiFileUrl(fileUrl), {method: 'GET', mode: 'cors'})
     .then(response => {
       if(response.status >= 400){
-        throw new Error(response.statusText + ' ' + url);
+        throw new Error(response.statusText + ' ' + fileUrl);
       } else {
         return response.json();
       }
