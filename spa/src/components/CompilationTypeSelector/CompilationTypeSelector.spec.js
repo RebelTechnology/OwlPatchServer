@@ -33,10 +33,9 @@ describe('CompilationTypeSelector', () => {
     expect(fieldset).to.have.length(1);
   });
 
-  // Stale since the maximilian, soul and heavy types were added: the component renders 7 options.
-  it.skip('renders an option for each compilation type', () => {
-    const fieldset = wrapper.find('option');
-    expect(fieldset).to.have.length(4);
+  it('renders an option for each compilation type', () => {
+    const options = wrapper.find('option');
+    expect(options.map(o => o.props().value)).to.deep.equal(['cpp', 'pd', 'heavy', 'faust', 'gen', 'maximilian', 'soul']);
   });
 
   it('selects the correct option onload', () => {
@@ -59,52 +58,49 @@ describe('CompilationTypeSelector', () => {
   });
 
 
-  // Stale: the component only reports the type from componentWillReceiveProps (see its
-  // "find out why this is not called" todo), never on mount.
-  describe.skip('onChangeHandler returns correct comilationType when mainFileName is passed in', () => {
+  // The type is inferred from the main file's extension when no type is set yet (on mount), or
+  // when the type is still the default 'cpp' and a main file is chosen (on update). A type the
+  // user has chosen is never overridden.
+  describe('infers the compilation type from the main file name', () => {
+    const mainFile = name => ({name, path: name, type: "gitHub", mainFile: true, timeStamp: 1475156840382});
+    const cases = [
+      ['fakefile.pd', 'pd'], ['fakefile.dsp', 'faust'], ['fakefile.gendsp', 'gen'],
+      ['fakefile.soul', 'soul'], ['fakefile.hpp', 'cpp'], ['fakefile', 'cpp'],
+    ];
 
-    it('.pd files should return \'pd\' compilation type', () => {
-      const onCompilationTypeChange = sinon.spy();
-      const mockMainFile = {name: "fakefile.pd", path: "fakefile.pd", type: "gitHub", mainFile: true, timeStamp: 1475156840382};
-      let wrapper = mount(
-        <CompilationTypeSelector
-          compilationType={ compilationType }
-          onCompilationTypeChange={ onCompilationTypeChange }
-          mainSourceFile={ mockMainFile } />
-      );
-
-      expect(onCompilationTypeChange.calledOnce).to.be.true;
-      expect(onCompilationTypeChange.calledWith('pd')).to.be.true;
+    cases.forEach(([fileName, expected]) => {
+      it(`on mount without a type: ${fileName} gives '${expected}'`, () => {
+        const onCompilationTypeChange = sinon.spy();
+        mount(
+          <CompilationTypeSelector
+            onCompilationTypeChange={ onCompilationTypeChange }
+            mainSourceFile={ mainFile(fileName) } />
+        );
+        expect(onCompilationTypeChange.calledOnce).to.be.true;
+        expect(onCompilationTypeChange.calledWith(expected)).to.be.true;
+      });
     });
 
-    it('.dsp files should return \'faust\' compilation type', () => {
+    it('when a main file is chosen while the type is the default cpp', () => {
       const onCompilationTypeChange = sinon.spy();
-      const mockMainFile = {name: "fakefile.dsp", path: "fakefile.dsp", type: "gitHub", mainFile: true, timeStamp: 1475156840382};
-      let wrapper = mount(
-        <CompilationTypeSelector
-          compilationType={ compilationType }
-          onCompilationTypeChange={ onCompilationTypeChange }
-          mainSourceFile={ mockMainFile } />
+      const wrapper = mount(
+        <CompilationTypeSelector compilationType="cpp" onCompilationTypeChange={ onCompilationTypeChange } />
       );
-
+      expect(onCompilationTypeChange.called).to.be.false;
+      wrapper.setProps({ mainSourceFile: mainFile('fakefile.dsp') });
       expect(onCompilationTypeChange.calledOnce).to.be.true;
       expect(onCompilationTypeChange.calledWith('faust')).to.be.true;
     });
 
-    it('other files should return \'cpp\' compilation type', () => {
+    it('never overrides a type that is already set', () => {
       const onCompilationTypeChange = sinon.spy();
-      const mockMainFile = {name: "fakefile.hpp", path: "fakefile.hpp", type: "gitHub", mainFile: true, timeStamp: 1475156840382};
-      let wrapper = mount(
-        <CompilationTypeSelector
-          compilationType={ compilationType }
-          onCompilationTypeChange={ onCompilationTypeChange }
-          mainSourceFile={ mockMainFile } />
+      const wrapper = mount(
+        <CompilationTypeSelector compilationType="pd" onCompilationTypeChange={ onCompilationTypeChange }
+          mainSourceFile={ mainFile('fakefile.dsp') } />
       );
-
-      expect(onCompilationTypeChange.calledOnce).to.be.true;
-      expect(onCompilationTypeChange.calledWith('cpp')).to.be.true;
+      wrapper.setProps({ mainSourceFile: mainFile('other.gendsp') });
+      expect(onCompilationTypeChange.called).to.be.false;
     });
   });
-
 
 });
