@@ -45,16 +45,12 @@ services:
       OIDC_WORDPRESS_CLIENT_SECRET: ${OIDC_WORDPRESS_CLIENT_SECRET:-}
       OIDC_GOOGLE_CLIENT_ID: ${OIDC_GOOGLE_CLIENT_ID:-}
       OIDC_GOOGLE_CLIENT_SECRET: ${OIDC_GOOGLE_CLIENT_SECRET:-}
-      # The API refuses to start without these. They are dummies: nothing here builds patches.
-      # See deploy/README.md for what makes them go away (PH3).
-      PATCH_BUILDER_PATH: /nonexistent/patch-builder.php
-      HEAVY_BUILD_SCRIPT_PATH: /nonexistent/compile-heavy.sh
-      BUILD_SOURCE_PATH: /tmp/build-src
-      BUILD_TEMP_PATH: /tmp/build-tmp
+      # Where builds are stored. Patches are compiled by the compiler service (compiler/, PH3), which this stack
+      # does not run yet (PH4 adds it on an internal network): PUT /builds/:id answers 502 here.
+      COMPILER_URL: http://compiler:8080
       SYSEX_PATH: /tmp/build
       JS_PATH: /tmp/build-js
       C_PATH: /tmp/build-c
-      JS_BUILD_TYPE: min
     ports:
       - "127.0.0.1:${API_HOST_PORT}:3000"
 

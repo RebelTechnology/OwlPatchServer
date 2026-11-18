@@ -59,3 +59,9 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   commit.
 - The upload extension check compared case-sensitively, so `Gain.CPP` was refused although `Gain.cpp` is allowed; it
   now compares in lowercase. Same commit.
+- The Heavy build (`api/lib/patch-build-heavy.js`) ran a shell command with the patch name and every parameter name
+  pasted in double quotes (`PATCHNAME="${patch.name}" ... sh compile-heavy.sh`), so a patch owner could run commands
+  on the API host by naming a patch or parameter with `"`, `$(...)` or a backtick. It also only found uploaded
+  sources under the WordPress URL form, so a Heavy patch with files stored by the new API (`/api/patch/<id>/files/`)
+  could not be built. The API now sends the sources to the compiler service and runs no command at all. Fixed in
+  "API: build patches with the compiler service instead of the PHP builder".

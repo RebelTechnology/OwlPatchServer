@@ -51,10 +51,8 @@ export const startApi = async ({ env = {}, oidc = false } = {}) => {
     PUBLIC_BASE_URL,
     SESSION_SECRET,
     UPLOAD_PATH: path.join(dir, 'uploads'),
-    PATCH_BUILDER_PATH: path.join(dir, 'patch-builder.php'),
-    HEAVY_BUILD_SCRIPT_PATH: path.join(dir, 'heavy.sh'),
-    BUILD_SOURCE_PATH: path.join(dir, 'build-src'),
-    BUILD_TEMP_PATH: path.join(dir, 'build-tmp'),
+    // Nothing listens here: a test that compiles starts a stub compiler and passes its COMPILER_URL.
+    COMPILER_URL: 'http://127.0.0.1:9',
     SYSEX_PATH: dirs.sysex,
     JS_PATH: dirs.js,
     C_PATH: dirs.c,

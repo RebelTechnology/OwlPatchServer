@@ -10,12 +10,9 @@ const joi = require('joi');
   'PUBLIC_BASE_URL',
   'SESSION_SECRET',
   'UPLOAD_PATH',
-  'PATCH_BUILDER_PATH',
-  'HEAVY_BUILD_SCRIPT_PATH',
   'C_PATH',
   'SYSEX_PATH',
   'JS_PATH',
-  'JS_BUILD_TYPE',
 ].forEach(name => {
   if (!process.env[name]) {
     throw new Error(`Environment variable ${name} is missing!`);
@@ -34,6 +31,8 @@ const int = (name, fallback) => {
   const value = process.env[name];
   return value === undefined || value === '' ? fallback : parseInt(value, 10);
 };
+
+const compileTimeout = int('COMPILE_TIMEOUT', 180);
 
 const publicBaseUrl = process.env.PUBLIC_BASE_URL.replace(/\/+$/, '');
 
@@ -113,16 +112,27 @@ const config = {
     serverOwnedFields: flag('POLICY_SERVER_OWNED_FIELDS', false),
     hideUnpublished: flag('POLICY_HIDE_UNPUBLISHED', false),
   },
-  patchBuilder: {
-    path: process.env.PATCH_BUILDER_PATH,
-    buildSourcePath: process.env.BUILD_SOURCE_PATH,
-    buildTempPath: process.env.BUILD_TEMP_PATH,
-    heavyBuildScriptPath: process.env.HEAVY_BUILD_SCRIPT_PATH,
+  // Where builds are stored and served from (lib/patch-build.js): the same layout as the PHP builder's.
+  builds: {
     sysexPath: process.env.SYSEX_PATH,
     cPath: process.env.C_PATH,
     jsPath: process.env.JS_PATH,
-    jsBuildType: process.env.JS_BUILD_TYPE,
-  }
+    jsBuildType: process.env.JS_BUILD_TYPE || 'min',
+  },
+  // The compiler service (compiler/README.md, lib/compiler-client.js). `timeoutSeconds` is the service's own
+  // COMPILE_TIMEOUT (set the same value on both); the client waits strictly longer, so a slow compile is
+  // answered by the service (HTTP 200, success: false) and not cut off by the API.
+  compiler: {
+    url: (process.env.COMPILER_URL || 'http://compiler:8080').replace(/\/+$/, ''),
+    timeoutSeconds: compileTimeout,
+    clientTimeoutSeconds: int('COMPILER_CLIENT_TIMEOUT', compileTimeout + 30),
+    maxResponseBytes: int('COMPILER_MAX_RESPONSE', 64 * 1024 * 1024),
+  },
+  // Sources of a patch kept on GitHub are read through its contents API (overridable for tests).
+  github: {
+    apiUrl: (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, ''),
+    timeoutSeconds: int('GITHUB_TIMEOUT', 20),
+  },
 };
 
 const providerSchema = joi.object().keys({
@@ -171,15 +181,21 @@ const configSchema = joi.object().keys({
     serverOwnedFields: joi.boolean().required(),
     hideUnpublished: joi.boolean().required(),
   }).required(),
-  patchBuilder: joi.object().keys({
-    path: joi.string().required(),
-    heavyBuildScriptPath: joi.string().required(),
-    buildSourcePath: joi.string().required(),
-    buildTempPath: joi.string().required(),
+  builds: joi.object().keys({
     sysexPath: joi.string().required(),
     cPath: joi.string().required(),
     jsPath: joi.string().required(),
     jsBuildType: joi.string().valid([ 'min', 'js' ]).required(),
+  }).required(),
+  compiler: joi.object().keys({
+    url: joi.string().uri({ scheme: [ 'http', 'https' ] }).required(),
+    timeoutSeconds: joi.number().integer().min(1).required(),
+    clientTimeoutSeconds: joi.number().integer().min(1).required(),
+    maxResponseBytes: joi.number().integer().min(1024).required(),
+  }).required(),
+  github: joi.object().keys({
+    apiUrl: joi.string().uri({ scheme: [ 'http', 'https' ] }).required(),
+    timeoutSeconds: joi.number().integer().min(1).required(),
   }).required(),
 });
 
@@ -189,5 +205,11 @@ joi.validate(config, configSchema, err => {
     throw err;
   }
 });
+
+// The API must give up strictly after the compiler does (compiler/README.md: every client time-out in front of
+// it must be longer).
+if (config.compiler.clientTimeoutSeconds <= config.compiler.timeoutSeconds) {
+  throw new Error(`COMPILER_CLIENT_TIMEOUT (${config.compiler.clientTimeoutSeconds} s) must be longer than COMPILE_TIMEOUT (${config.compiler.timeoutSeconds} s).`);
+}
 
 module.exports = config;

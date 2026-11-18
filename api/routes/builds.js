@@ -1,15 +1,12 @@
 'use strict';
 
 const router = require('express').Router();
-const exec = require('child-process-promise').exec;
 
 const PatchModel = require('../models/patch');
 const { requireValidPatchId } = require('../lib/ids');
 const { requireUser } = require('../middleware/session');
-const { download: downloadBuild } = require('../lib/patch-build');
-const { buildHeavy } = require('../lib/patch-build-heavy');
+const { download: downloadBuild, build } = require('../lib/patch-build');
 const errorResponse = require('../lib/error-response');
-const config = require('../lib/config');
 
 /**
  * Convenience function for validating and normalizing the build format.
@@ -69,7 +66,7 @@ router.get('/:id', requireValidPatchId, function (req, res) {
 });
 
 /**
- * Builds the specified patch.
+ * Builds the specified patch with the compiler service (lib/patch-build.js) and stores the builds.
  *
  * PUT /builds/{patchId}
  */
@@ -101,61 +98,17 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied.'), (req, res
         throw { status: 401, public: true, message: 'You are not authorized to compile this patch.' };
       }
 
-      // Compile patch for heavy
-      if (patch.compilationType === 'heavy') {
-
-        process.stdout.write('Compiling with Heavy\n');
-        
-        return buildHeavy(patch).then(({ success, stdout, stderr }) => {
-          res.status(200).json({
-            message: success ? 'Compilation succeeded' : 'Compilation failed',
-            stdout,
-            stderr,
-            success,
-            status: 200,
-          });
-        });
-
-      }
-
-      // Compile for other types
-      let cmd = 'php ' + config.patchBuilder.path;
-      if (format === 'js') {
-        cmd += ' --web';
-      }
-      if (patch.compilationType === 'gen') {
-        cmd += ' --gen';
-      } else if (patch.compilationType === 'maximilian') {
-        cmd += ' --maximilian';
-      }
-      cmd += ' ' + id;
-      process.stdout.write('Running command "' + cmd + '"...\n');
-      return exec(cmd)
-        .then(result => {
-          const response = {
-            message: 'Compilation succeeded.',
-            stdout: result.stdout,
-            stderr: result.stderr,
-            success: true,
-            status: 200,
-          };
-          process.stdout.write('Success!\n');
-          return res.status(200).json(response);
-        })
-        .fail(result => {
-          const status = 200; // Status is '200 OK' because the compilation failed but the API call did not.
-          const response = {
-            message: 'Compilation failed.',
-            stdout: result.stdout,
-            stderr: result.stderr,
-            success: false,
-            status,
-          };
-          process.stderr.write('Failure!\n');
-          return res.status(status).json(response);
-        });
+      return build(patch, format).then(response => {
+        process.stdout.write(`Compiling ${id}: ${response.success ? 'success' : 'failure'}\n`);
+        res.status(200).json(response);
+      });
     })
-    .catch(error => errorResponse(error, res));
+    .catch(error => {
+      if (error && error.status === 503 && error.retryAfter) {
+        res.setHeader('Retry-After', String(error.retryAfter));
+      }
+      return errorResponse(error, res);
+    });
 });
 
 

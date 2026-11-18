@@ -63,10 +63,10 @@ them all):
 
 The stack no longer needs any WordPress setting.
 
-### Dummy patch-builder settings
+### Build settings
 
-`api/lib/config.js` also throws unless every one of these is set, so the stack supplies dummies:
-`PATCH_BUILDER_PATH`, `HEAVY_BUILD_SCRIPT_PATH`, `BUILD_SOURCE_PATH`, `BUILD_TEMP_PATH`, `SYSEX_PATH`, `JS_PATH`,
-`C_PATH`, `JS_BUILD_TYPE`. (`config.js` also joi-validates them, so empty values fail.)
-They only matter for the build routes; the compiler service (PH3) replaces `patch-builder.php` and these paths,
-and then these dummies go too.
+`api/lib/config.js` throws unless `SYSEX_PATH`, `JS_PATH` and `C_PATH` (where builds are stored) are set, so the
+stack sets them to directories in the container. Patches are compiled by the compiler service (`compiler/`,
+`COMPILER_URL`, `COMPILE_TIMEOUT`; see `docs/api.md`, `PUT /builds/:id`), which this stack does not run yet (PH4):
+here `PUT /builds/:id` answers `502`. The PHP builder's settings (`PATCH_BUILDER_PATH`, `HEAVY_BUILD_SCRIPT_PATH`,
+`BUILD_SOURCE_PATH`, `BUILD_TEMP_PATH`) are gone; `JS_BUILD_TYPE` is optional (default `min`).
