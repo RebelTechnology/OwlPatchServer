@@ -1,0 +1,12 @@
+#!/usr/bin/env node
+
+const debug = require('debug')('owl-api');
+const app = require('../app');
+
+const config = require('../lib/config');
+
+app.set('port', config.api.port || 3000);
+
+const server = app.listen(app.get('port'), () => {
+  debug('Express server listening on port ' + server.address().port);
+});

@@ -1,0 +1,4 @@
+# OWL API
+/node_modules
+/*.log
+/.env
