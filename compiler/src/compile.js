@@ -6,10 +6,11 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const { makeArgs } = require('./request');
+const { makeArgs, makeTargets } = require('./request');
 const { metadataH } = require('./metadata');
-const { targets } = require('./types');
+const { types, targets } = require('./types');
 const { run } = require('./run');
+const { exportHeavy } = require('./heavy');
 
 // The environment make sees: nothing from the request, nothing from the service's own environment
 // beyond what the toolchain needs.
@@ -20,6 +21,7 @@ function makeEnv(cfg, home) {
   env.HOME = home;
   env.TMPDIR = home;
   env.EMCC_TEMP_DIR = home; // emscripten's scratch; its config points at a root-owned directory
+  env.PYTHONDONTWRITEBYTECODE = '1'; // hvcc runs from the root-owned toolchain
   return env;
 }
 
@@ -36,19 +38,36 @@ async function compile(job, cfg) {
     await fs.promises.mkdir(path.join(dirs.build, 'Source'), { recursive: true, mode: 0o700 });
     await fs.promises.mkdir(dirs.src, { mode: 0o700 });
     await fs.promises.mkdir(dirs.tmp, { mode: 0o700 });
+    const type = types[job.compilationType];
     for (const f of job.files) {
       // request.js only lets through plain file names; 'wx' refuses to follow or overwrite anything.
-      await fs.promises.writeFile(path.join(dirs.src, f.name), f.content, { flag: 'wx', mode: 0o600 });
+      const dir = type.mainInBuildDir && f.name === job.main ? dirs.build : dirs.src;
+      await fs.promises.writeFile(path.join(dir, f.name), f.content, { flag: 'wx', mode: 0o600 });
     }
     await fs.promises.writeFile(path.join(dirs.build, 'Source', 'metadata.h'), metadataH(job), { flag: 'wx' });
 
-    const args = makeArgs(job, dirs, cfg);
-    const r = await run(cfg.make, args, {
-      cwd: cfg.owlDir,
-      env: makeEnv(cfg, dirs.tmp),
-      timeoutMs: cfg.timeoutS * 1000,
-      maxLogBytes: cfg.maxLogBytes,
-    });
+    const deadline = started + cfg.timeoutS * 1000;
+    const env = makeEnv(cfg, dirs.tmp);
+    const remaining = () => Math.max(1000, deadline - Date.now());
+    const make = makeTargets(job);
+    let r = { code: 0, signal: null, timedOut: false, stdout: '', stderr: '' };
+    if (make.length) {
+      r = await run(cfg.make, makeArgs(job, dirs, cfg), {
+        cwd: cfg.owlDir,
+        env,
+        timeoutMs: remaining(),
+        maxLogBytes: cfg.maxLogBytes,
+      });
+    }
+    let heavyFailed = false;
+    if (!r.timedOut && r.code === 0 && job.targets.indexOf('heavy') !== -1) {
+      const h = await exportHeavy(job, dirs, path.join(root, 'heavy'), path.join(dirs.build, targets.heavy.file),
+        cfg, env, remaining());
+      r.stdout += h.stdout;
+      r.stderr += h.stderr;
+      r.timedOut = !!h.timedOut;
+      heavyFailed = !h.ok && !h.timedOut;
+    }
 
     const result = {
       success: false,
@@ -62,6 +81,9 @@ async function compile(job, cfg) {
     if (r.timedOut) {
       result.message = 'Compilation timed out after ' + cfg.timeoutS + ' s.';
       result.stderr += 'ERROR: Patch build timed out!\n';
+    } else if (heavyFailed) {
+      result.message = 'Compilation failed.';
+      result.stderr += 'ERROR: Heavy export failed.\n';
     } else if (r.code !== 0) {
       result.message = 'Compilation failed.';
       result.stderr += 'ERROR: Patch build failed (make exit code ' + r.code + (r.signal ? ', ' + r.signal : '') + ').\n';

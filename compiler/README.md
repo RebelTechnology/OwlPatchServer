@@ -2,8 +2,8 @@
 
 The patch compiler (GOALS.md DEL4, PLAN.md PH3): the published OwlProgram toolchain image with a
 small HTTP service on top. Sources and metadata in; logs and build outputs out. It replaces
-`patch-builder.php`. This is the PH3 skeleton: the C++ path works end to end; the other
-compilation types, the compile matrix and the API side are still to come (see "Not done yet").
+`patch-builder.php`. Every compilation type is wired and the compile matrix (A and C) passes; matrix B,
+the API side and the hardware sample are still to come (see "Not done yet").
 
 ## Files
 
@@ -15,11 +15,14 @@ compilation types, the compile matrix and the API side are still to come (see "N
   12.18), so it avoids syntax newer than that (`?.`, `??`).
   - `server.js`: HTTP, the concurrency limit; `request.js`: validation and make arguments;
     `types.js`: one entry per compilation type; `names.js`, `metadata.js`: names for make and
-    for C; `compile.js`: one job; `run.js`: a command with a time-out; `config.js`.
+    for C; `compile.js`: one job; `heavy.js`, `zipdir.py`: the Heavy C export; `run.js`: a command
+    with a time-out; `config.js`.
 - `test/`: `unit.test.js` (`node --test compiler/test/unit.test.js`, offline, with
-  `fake-make.sh`), `compile-check.sh` (the gate check, `ci/quick.d/70-compile-cpp.sh`),
+  `fake-make.sh`), `compile-check.sh` (the quick gate check, `ci/quick.d/70-compile-cpp.sh`),
+  `compile-matrix.sh` and `matrix.js` (the compile matrix, `ci/full.d/71-compile-matrix.sh`),
   `syx.js` (OWL sysex checker), `webjs.js` (runs a web build without a browser), `post.js` (a
-  client run inside the container), `fixtures/Gain` (a two-file C++ patch).
+  client run inside the container), `slow-make.sh` (the time-out case), `fixtures/` (see "The
+  compile matrix").
 
 ## The image
 
@@ -34,11 +37,15 @@ it is filled in the image, nothing is downloaded).
 
 Run it with no network, no capabilities and a tmpfs for the jobs, as `compile-check.sh` does:
 
-    docker run -d --name <name> --network none --cap-drop ALL --security-opt no-new-privileges \
+    docker run -d --init --name <name> --network none --cap-drop ALL --security-opt no-new-privileges \
       --memory 2g --pids-limit 512 --tmpfs /jobs:rw,uid=10001,gid=10001,mode=0700,size=512m \
       opl-compiler:0.1.0
 
-In compose (PH4, DEL5) it sits on an internal network with the API only, with no published port.
+`--init` matters: a time-out kills make's process group, and the orphans of a killed make
+(`sleep`, a compiler) are re-parented to the container's first process, which for the service is
+node and does not reap them, so every time-out would leave zombies and eat into `--pids-limit`. In
+compose (PH4, DEL5) it sits on an internal network with the API only, with no published port, and
+needs `init: true`.
 
 ## HTTP
 
@@ -59,8 +66,9 @@ In compose (PH4, DEL5) it sits on an internal network with the API only, with no
 }
 ```
 
-- `compilationType` defaults to `cpp`; `inputs`/`outputs` to 2 (0 to 16); `main` to the first
-  file (as `patch-builder.php` did); `targets` to both. `parameters` are the patch's, as the API
+- `compilationType` defaults to `cpp`; `inputs`/`outputs` to 2 (0 to 16); `main` to the first file
+  that may be the main file for the type (`patch-builder.php` took the first file); `targets` to
+  `["sysex", "web"]`, and for `pd`/`heavy` also `"heavy"`. `parameters` are the patch's, as the API
   stores them (`id` a number; buttons, `type: "bool"`, from 80).
 - The answer is the shape the SPA already reads from `POST /builds/:id`, plus the outputs:
 
@@ -79,6 +87,23 @@ In compose (PH4, DEL5) it sits on an internal network with the API only, with no
 }
 ```
 
+- The compilation types (`src/types.js`; the table is the contract):
+
+| `compilationType` | files accepted (extensions) | main file | make variables |
+|---|---|---|---|
+| `cpp` | `h hh hpp c cc cpp` | `.hpp`, `.h` or `.cpp`, base name a C identifier (the patch class) | `PATCHFILE=`, `PATCHCLASS=` |
+| `faust` | `dsp lib h hh hpp` | `.dsp` | `FAUST=<base>` |
+| `pd`, `heavy` (the same) | `pd` | `.pd` | `HEAVY=<base>` |
+| `gen` | `h hh hpp cpp gendsp genexpr maxpat maxproj` | one of `.h .cpp .gendsp .genexpr .maxpat .maxproj`, base an identifier | `GEN=<base>` |
+| `soul` | `soul soulpatch h hpp` | `.soul` or `.soulpatch`, base an identifier (the graph's name) | `SOUL=<base>`, `SOULFILE=<main>` |
+| `maximilian` | `h hh hpp cpp` | `.cpp`, base an identifier | `MAXIMILIAN=<base>` |
+
+  `targets`: `sysex` (`patch.syx`), `web` (`patch.min.js`) and, for `pd`/`heavy` only, `heavy`: the
+  Heavy C export, `patch.zip`, the output of hvcc's `c`, `unity`, `wwise`, `bela`, `fabric` and
+  `pdext` generators (`compile-heavy.sh` also asked for `vst2`, which fails in this hvcc), holding
+  `c/HvHeavy.cpp`. hvcc runs locally; `patch-builder.php`'s `HEAVYTOKEN` was for an online compiler
+  and is not needed. A compile that asks only for `heavy` skips make.
+
 - A compile error or a time-out is HTTP 200 with `success: false`, the compiler's output in
   `stdout`/`stderr` and no `outputs`, as the live API answers it.
 - `400` a bad request (unsafe file name, extension not allowed for the type, bad numbers, no
@@ -96,6 +121,7 @@ Environment variables (defaults in `src/config.js` and the Dockerfile):
 | `COMPILER_PORT` | `8080` | |
 | `COMPILER_MAX_FILE`, `COMPILER_MAX_FILES`, `COMPILER_MAX_BODY` | 256 kB, 32, 16 MB | |
 | `COMPILER_KEEP_JOBS` | unset | `1` keeps job directories (debugging) |
+| `COMPILER_MAKE`, `COMPILER_PYTHON2`, `COMPILER_PYTHON3` | `make`, `python2.7`, `python3` | commands the service runs (the matrix's time-out case swaps make for `test/slow-make.sh`); python2.7 runs hvcc, python3 zips the Heavy export |
 
 ## How a compile runs, and why it is safe
 
@@ -109,9 +135,11 @@ Environment variables (defaults in `src/config.js` and the Dockerfile):
   `A-Za-z0-9_.+-` replaced by `_` (a space too: the Makefile's unquoted `printf` would split it).
   The real name goes only into `metadata.h`, as an escaped C string (`names.cString`: quotes,
   backslashes, `?`, and every non-printable or non-ASCII byte as octal escapes). The same goes for
-  parameter names. So `My Patch` shows as `My_Patch` where OwlProgram uses `PATCHNAME` (the web
-  build's patch name, the device's program name); PH3's compile matrix decides whether that
-  needs an OwlProgram change.
+  parameter names. So `My Patch` shows as `My_Patch` where OwlProgram uses `PATCHNAME`: the web
+  build's patch name and the device's program name. See "Patch names" below.
+- The compile time-out covers the whole job (make, then the Heavy export), not each command.
+- One file is not written to `src/`: a Maximilian patch's main `.cpp` goes to `build/`, because
+  OwlProgram's `web.mk` would compile it a second time on its own (see "Maximilian").
 - The main file's base name is the patch class, so it must be a C identifier.
 
 ## web.mk's minifier
@@ -122,6 +150,70 @@ image does not install (the live server had it). The service passes
 terser, which takes the same `-o OUT IN` and without `-c`/`-m` does the same whitespace-only
 minification. `COMPILER_MINIFIER` overrides it. Installing uglify-js in OwlProgram's image would
 make this unnecessary.
+
+## Patch names (backlog 32d7069e)
+
+The compile matrix (`C-names-reach-device`, `C-hostile-patch-names`) shows what happens to a name with
+spaces, quotes or non-ASCII characters:
+
+- The web build's patch name (`WEB_getPatchName`) and the device's program name (the `.string` in
+  `progname.s`, 23 characters, and the name registered with the patch) are the make name: `My Patch`
+  becomes `My_Patch`, `Say "hi"` `Say__hi_`, `Réverb` `R_verb`.
+- The real name is only in `metadata.h`, and OwlProgram reads that file only for `gen` patches
+  (`GenSource/GenPatch.hpp`, for parameter names). No other type shows it anywhere.
+- OwlProgram cannot be given the real name as it is: `Makefile` pastes `$(PATCHNAME)` unquoted into
+  `printf '.string "%.23s"\r\n' $(PATCHNAME)`, and `registerpatch.cpp` and the `-DPATCHNAME=` flag in
+  `compile.mk` and `web.mk` put it into C source and shell text unescaped.
+- The live server had the same limit and was worse: `patch-builder.php` passed the name through
+  `escapeshellarg`, so make got `PATCHNAME=My Patch` and the unquoted `printf` wrote two `.string`
+  lines; the device saw `My`. A name with a quote or `$` broke the build or the shell.
+
+So no OwlProgram change is needed for the matrix (names compile safely, and are more readable on a
+device than on the live site), and none was made. Real names on the device would need an OwlProgram
+change on its own: a make variable holding a C-escaped name (the service already makes one for
+`metadata.h`) used by the four places above, and `"$$PATCHNAME"` in the `printf`. That is a feature,
+not a fix, and is left to the operator to ask for.
+
+## Maximilian
+
+`maximilian.mk` writes `#include "<name>.cpp"` into `MaximilianPatch`'s class body, so the patch's
+main `.cpp` declares members and defines `setup()` and `play()` (`test/fixtures/Maximilian`).
+`compile.mk` leaves that file out of the sources it compiles, but `web.mk` filters the wrong
+variable, so the web build compiled it on its own and failed. The service puts the main file in the
+job's `build/` directory (on the include path, never globbed) so both builds work with the published
+image. An OwlProgram fix would be `PATCH_CPP_SRC := $(filter-out $(PATCHSOURCE)/$(MAXIMILIAN).cpp, ...)` in `web.mk`.
+
+## The compile matrix
+
+`test/compile-matrix.sh` (full gate, `ci/full.d/71-compile-matrix.sh`; about 3 minutes) starts one
+container named `$LOOP_SESSION-compiler-matrix` (`--init`, no network, no published port), runs
+`test/matrix.js` against it and removes it. After the run it checks that `/jobs` is empty and that
+nothing was written outside `/jobs` and emscripten's cache. `compile-matrix.sh A` or `C`, or a case
+id after that, runs part of it; the outputs are in `build/compile-matrix/out/`.
+
+- **Matrix A**, a known-good patch per type, from OwlProgram's `TestPatches/` (`fixtures/`): `Cpp`
+  (CppTest), `Gain` (two files, the main file second), `Faust` (FaustTest.dsp), `Heavy` (HeavyTest.pd,
+  once as `pd` and once as `heavy`, with the Heavy export), `Gen` (MIDItestMinMax), `Soul`
+  (SineSynth.soul), `Maximilian` (MaxiSine.cpp, written for the matrix: TestPatches has none). The
+  generated sources in TestPatches (`FaustPatch.hpp`, `SineSynth.hpp`) are not fixtures: the
+  service generates them. Each answer must have `success: true`; the `.syx` must be well formed
+  (`syx.js`), the `.min.js` must load, start, show the patch name and the expected parameters and give
+  finite, non-silent audio (`webjs.js`; the Faust patch gets its button pressed, the Soul synth a MIDI
+  note), the Heavy zip must hold `c/HvHeavy.cpp`.
+- **Matrix C**, failures: a syntax error (cpp, faust, pd; `200`, `success: false`, the compiler's
+  error), a missing header, no files / a missing main file (`400`), bad extensions (`400`), a file of
+  256 kB + 1 (`413`; 256 kB itself is accepted), 18 unsafe file names (`400`), seven patch and
+  parameter names with `"`, `$()`, `;`, backticks, newlines, `*/`, quotes and non-ASCII (they
+  compile; no command in them runs; the `.syx` and the web build are valid), the third of three
+  concurrent compiles (`503` with `Retry-After`, answered at once; the running two finish), and a
+  time-out. The time-out case runs a second service process in the same container with
+  `COMPILE_TIMEOUT=80` (the service's floor; it never goes lower) and `COMPILER_MAKE` set to
+  `test/slow-make.sh`, which never ends and leaves a child; the check waits the full 80 s (beside the
+  rest of the matrix), then wants `200`, `success: false`, "timed out" and no process left. A real
+  patch that takes over 80 s to compile does not exist; faking the time-out with a patch would be a
+  tight check.
+- **Matrix B**, about 20 real library patches, is not done: it needs sources fetched once from the
+  live site and GitHub.
 
 ## The gate check
 
@@ -134,11 +226,8 @@ with the images present; the first run pulls the OwlProgram image (about 5 GB).
 
 ## Not done yet (PH3)
 
-- The other compilation types: `faust`, `pd`/`heavy` (Heavy C `.zip`), `gen`, `soul`,
-  `maximilian`. Each is an entry in `src/types.js` (extensions, main file, make variables);
-  `patch-builder.php` and the API's `lib/patch-build-heavy.js` show what each needs.
-- The compile matrix (`test/compile-matrix.sh`, matrices A, B, C) in `ci/full.d`, the browser
-  preview check and the hardware sample for the operator.
+- Matrix B (about 20 real library patches), the browser preview check (matrix A checks the web
+  build in a VM, without a browser) and the hardware sample for the operator.
 - Time-out and concurrency tuning against real patches.
 - The API side: send the files, store the outputs, keep the response the SPA shows; remove
   `patch-builder.php` and the API's patch-builder settings.

@@ -52,7 +52,7 @@ fs.writeFileSync(process.argv[1] + "/broken.json", JSON.stringify(broken));
 
 echo "== start $name"
 docker rm -f "$name" >/dev/null 2>&1
-docker run -d --name "$name" --network none \
+docker run -d --init --name "$name" --network none \
   --cap-drop ALL --security-opt no-new-privileges --memory 2g --pids-limit 512 \
   --tmpfs /jobs:rw,uid=10001,gid=10001,mode=0700,size=512m \
   -v "$PWD/compiler/test:/check:ro" -v "$PWD/$out:/req:ro" \

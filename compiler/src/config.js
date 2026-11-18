@@ -21,6 +21,8 @@ function load(env) {
     owlDir: env.OWL_DIR || '/owl',
     jobsDir: env.COMPILER_JOBS_DIR || '/jobs',
     make: env.COMPILER_MAKE || 'make',
+    python2: env.COMPILER_PYTHON2 || 'python2.7', // hvcc
+    python3: env.COMPILER_PYTHON3 || 'python3', // zipdir.py
     // web.mk's minifier (types.js says why it is not OwlProgram's own).
     minifier: env.COMPILER_MINIFIER || '/opt/emsdk/upstream/emscripten/node_modules/terser/bin/terser',
     timeoutS: intFromEnv(env, 'COMPILE_TIMEOUT', DEFAULT_TIMEOUT_S),

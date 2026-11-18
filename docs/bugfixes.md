@@ -59,3 +59,8 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   commit.
 - The upload extension check compared case-sensitively, so `Gain.CPP` was refused although `Gain.cpp` is allowed; it
   now compares in lowercase. Same commit.
+- OwlProgram's `web.mk` compiles a Maximilian patch's main `.cpp` on its own as well as inside
+  `MaximilianPatch` (`compile.mk` leaves it out, `web.mk` filters the wrong variable), so a Maximilian patch's web
+  build failed with "unknown type name 'maxiOsc'". The compiler service writes that one file to the job's build
+  directory, which is on the include path and never globbed, so the published image builds it without an OwlProgram
+  change (`compiler/src/types.js`, "compiler: the remaining compilation types and the compile matrix").
