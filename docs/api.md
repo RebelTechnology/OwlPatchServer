@@ -1,9 +1,10 @@
 # API contract
 
-What the patch library API does today, as the SPA (`spa/src/actions`, `spa/src/containers`) and the WordPress
-theme use it, and what changes in PH2 (DEL2, DEL3). Everything under "Endpoints" is pinned by the Vitest tests in
-`api/test/`; a test name usually matches a sentence here. Section "Target changes" is a proposal, with two points
-marked **Decision for the operator**.
+What the patch library API does, as the SPA (`spa/src/actions`, `spa/src/containers`) uses it. Sign-in is OpenID
+Connect with a session cookie (DEL2, PH2); WordPress takes no part in the API any more. Everything under "Endpoints" is
+pinned by the Vitest tests in `api/test/`; a test name usually matches a sentence here. "Still open" lists what waits
+for the operator's answer to ESC1 (the escalation about who may set an author, which fields a user may set and who sees
+unpublished patches), and the switches that make each a small change.
 
 The API is `api/` (Express, MongoDB through monk). It is served under `/api` on the site (the reverse proxy strips
 the prefix, `ProxyPass http://localhost:3000/` in `OwlServer/web/apache`: the SPA calls `/api/patches/`, the app routes `/patches`). `API_END_POINT` in `spa/src/constants.js`
@@ -22,24 +23,69 @@ is `//<host>/api`.
   with no `success`; an unknown path is `404 {"message": "Not Found", "error": {}}`.
 - The SPA tests `response.status >= 400` on the JSON body, not only on the HTTP status, so errors must keep
   `status` in the body.
+- **State-changing requests need the header `X-Requested-With`** (any non-empty value, for example
+  `XMLHttpRequest`): every `POST`, `PUT` and `DELETE`, also the anonymous ones and the multipart uploads, answers
+  `403 { success: false, status: 403, message: "Missing X-Requested-With header." }` without it. `GET`, `HEAD` and
+  `OPTIONS` never need it. With `SameSite=Lax` cookies this is the CSRF protection: a page on another site cannot add
+  the header to a request that carries the user's cookie. **The SPA's `fetch` wrapper must add it to every non-GET
+  request** (`headers: { 'X-Requested-With': 'XMLHttpRequest' }`) and use `credentials: 'same-origin'`.
+- The API is under `/api` on the site: the paths in this document are the API's own (`/patches`); on the site they
+  are `/api/patches`. The login and callback URLs below are written with `/api` where they appear in a browser.
 
-### Authentication today
+### Authentication
 
-There are three ways to be authenticated. A request is tried against them in this order; the first that succeeds
-sets the user for the request. A failed attempt is silent (the request continues anonymous) except an expired
-token.
+A user signs in with an OpenID Connect provider: **WordPress** (the site's own, the usual way) or **Google**. The
+result is a session, and the session is the only way to be authenticated: no API key, no token, no WordPress
+cookie. A request without a valid session is anonymous.
 
-1. **WordPress cookie.** A cookie named `wordpress_logged_in_*` (sent by the browser; the SPA uses
-   `credentials: 'same-origin'`), or `credentials: { type: 'wp', cookie: '<value>' }` in the JSON body (used by
-   the WordPress upload plugin, which calls the API on behalf of the logged-in user). The API asks WordPress over
-   XML-RPC (`owl.validateAuthCookie`, then `owl.getUserInfo`) and gets the user's `id`, `display_name` and
-   `admin` flag. User kind: **WordPress user**, with `wpUserId` and `wpAdmin`.
-2. **Bearer token.** `Authorization: Bearer <JWT>`, signed with `JWT_SECRET`, valid for two weeks after its
-   `iat` (`401 "auth: Token expired!"`). Obtained from `POST /session` with the API key. User kind: **API user**
-   (author name `API user`), for external tools; it can create patches and upload sources to patches it created.
-3. Anonymous.
+- **Session cookie** `opl_session`: a random opaque id, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age` the
+  idle time. The server keeps only a keyed hash of the id, in the `sessions` collection, with the user and the time
+  of last use; a session unused for `SESSION_IDLE_SECONDS` (7 days) ends (and Mongo's TTL index removes it). Using the
+  session renews it. Every login makes a new session id; one that came with the login request is ended.
+- **Users** (`users` collection): `{ _id, wpUserId, displayName, isAdmin, identities: [{ provider, subject }],
+  createdAt }`. `wpUserId` is the number that `author.wordpressId` and `starList.userId` hold.
+  - A **WordPress** login matches the user whose `wpUserId` is the `wp_user_id` claim (the migrated users have
+    `identities: []`; the identity is added at the first login), or creates one with that id. A user that exists
+    through another provider or another WordPress subject is not matched: the login fails.
+  - A **Google** login matches by `(google, sub)`, or creates a user with a new `wpUserId` one above the largest
+    `wpUserId` in use anywhere (users, `author.wordpressId`, `starList.userId`); the unique index on `wpUserId`
+    makes concurrent first logins retry. Google users are never administrators, and are not linked to a WordPress
+    user by e-mail address.
+  - `displayName` is updated from the claims at every login, and `isAdmin` too (WordPress: the claim `wp_admin` is
+    true, or the `roles` claim contains `administrator`; both claim names are settings). **`isAdmin` comes from the
+    provider's claims only, never from the client.** A change applies to the next request, not the next login,
+    when it is made in `users`.
+  - Claim names (WordPress provider, `OIDC_WORDPRESS_CLAIM_*`): `wp_user_id` (required, positive integer), `name`
+    (display name), `wp_admin`. The WordPress side of PH4 (DEL7) must issue them.
+- "Admin" below is a user with `isAdmin`. "Owner" of a patch is the user whose `wpUserId` equals the patch's
+  `author.wordpressId`.
 
-"Admin" below means a WordPress user whose WordPress role is administrator.
+#### `GET /api/login?provider=<wordpress|google>&returnTo=<path>`
+
+Starts the authorisation code flow with PKCE (`S256`), `state` and `nonce`: `302` to the provider. `returnTo` is where
+the browser goes afterwards: a path on this site (one slash, then not `/` or `\`; no control characters), else `/`.
+`400 "Unknown provider."` for a provider that is not configured. `502` when the provider cannot be reached. The
+SPA's `login` route is a chooser page that links here.
+
+#### `GET /api/login/callback`
+
+The redirect URI to register with each provider: `<PUBLIC_BASE_URL>/api/login/callback`. Checks the `state` against
+the one stored on the server and the login cookie of the same browser (one use, ten minutes), exchanges the code,
+checks the ID token, signs the user in and answers `302` to `returnTo`, with the session cookie.
+Any failure answers `302 /login?error=<reason>` (the SPA's chooser page) and no session: `denied` (the user or the
+provider refused), `invalid_state` (unknown, replayed, expired or another browser's state), `failed` (anything else,
+for example a missing `wp_user_id` claim).
+
+#### `POST /api/logout`
+
+Ends the session and clears the cookie: `204`, also when there was none. Needs `X-Requested-With`.
+
+#### `GET /api/me`
+
+`200 { loggedIn: false }`, or `200 { loggedIn: true, id, wpUserId, displayName, isAdmin }` (`id` is the user's `_id`
+as a string). Never cached (`Cache-Control: no-store`). It replaces `admin-ajax.php?action=owl-get-current-user-info`: the
+SPA's `currentUser.ID` is `wpUserId` (the author id and the star `userId`), `display_name` is `displayName`, `isAdmin`
+and `loggedIn` keep their meaning.
 
 ## Data
 
@@ -59,16 +105,16 @@ Stored fields (anything else is dropped on create and update, see `api/lib/patch
 | `parameters` | array | Items `{ id: number, name: string 1–255, io: 'input'\|'output', type: 'bool'\|'float' }`; other properties dropped. Default: A, B, C, D, Exp (float inputs 0–4) and Pushbutton (bool input 80). |
 | `tags` | array of string | Trimmed. |
 | `soundcloud` | array of string | Each `http(s)://[www.]soundcloud.com/<user>/<track>`. |
-| `github` | array of string | Source file URLs (the name is historical). Each is a GitHub blob URL (`https://github.com/<o>/<r>/blob/<branch>/<path>`) or a file on a RebelTech host under `/wp-content/uploads/patch-files/<dir>/<file>`; other hosts and protocols are refused. |
+| `github` | array of string | Source file URLs (the name is historical). Each is a GitHub blob URL (`https://github.com/<o>/<r>/blob/<branch>/<path>`), or a file stored by this API: the path `/api/patch/<patchId>/files/<name>` (or `.../patch/tmp-<32 hex>/files/<name>`, a file uploaded before the patch was saved), alone or on a RebelTech host. The old form `<host>/wp-content/uploads/patch-files/<dir>/<file>` is still accepted until the migration (PH4) rewrites the stored URLs. Other hosts, protocols and paths are refused. |
 | `cycles`, `bytes` | integer ≥ 0 | Must already be integers (no rounding). |
 | `creationTimeUtc` | integer | Milliseconds since the epoch. |
 | `published` | boolean | `'0'` and anything falsy → false, other values → true. |
 | `downloadCount` | integer ≥ 0 | Incremented by SysEx downloads. |
-| `starList` | array | `[{ userId: <WordPress user id>, timeStamp: <ms> }]`. |
+| `starList` | array | `[{ userId: <wpUserId>, timeStamp: <ms> }]`. |
 
 Responses for a single patch add, computed on read (not stored):
 
-- `author.name`: the WordPress display name when `author.wordpressId` is set.
+- `author.name`: the `displayName` of the user whose `wpUserId` is `author.wordpressId`, when there is one (read from the `users` collection; nothing external is called).
 - `sysExAvailable`, `jsAvailable`, `cAvailable` (booleans) and, when true, `sysExLastUpdated`, `jsLastUpdated`,
   `cLastUpdated` (dates): which builds exist on disk.
 
@@ -90,55 +136,57 @@ message: "Patch name already taken."`. The SPA marks `field` in the form (`githu
 
 ## Endpoints
 
-"WP user" is a WordPress user, "API user" is the Bearer token. Anonymous means no valid authentication.
+Sign-in and session endpoints are above. Anonymous means no valid session. Every id parameter that is not a
+24-character hex string answers `400 { success: false, status: 400, message: "Invalid patch ID." }`, on every route.
 
 ### `GET /patches`
 
 Anonymous. Lists patches, sorted by name ignoring case.
 Query filters (strings, exact match): `author.name`, `author.wordpressId` (digits). Others are ignored.
 
-`200 { success: true, count, result: [<summary>] }`. **All** patches are listed, including unpublished ones (a
-FIXME in the route): the SPA shows "My patches" by filtering this list in the browser (`author.name` equals the
-user's display name or `author.wordpressId` equals the user's id).
+`200 { success: true, count, result: [<summary>] }`. **All** patches are listed, including unpublished ones: see "Still
+open (ESC1) (c)". The SPA shows "My patches" by filtering this list in the browser (`author.wordpressId` equals the
+user's `wpUserId`).
 
 ### `GET /patch/:id` and `GET /patch/?seoName=<seoName>`
 
 Anonymous. `200 { success: true, result: <patch> }`.
-- `404 "Patch not found."` for an unknown id or seoName.
-- `GET /patch/` without a string `seoName` is `500 { message: "Invalid seoName.", status: 500 }` (no `success`).
-- `GET /patch/:id` with a malformed id is `500` (the id is cast by the database driver before lookup; not
-  specific to this route).
+- `404 "Patch not found."` for an unknown id or seoName (and for an unpublished patch the caller may not see, if the
+  ESC1 (c) switch is on).
+- `GET /patch/` without a string `seoName` is `400 { success: false, status: 400, message: "Invalid seoName." }`.
 - The SPA only calls the `seoName` form and treats a `404` as "patch not found".
 
 ### `POST /patches`
 
-Create a patch. Body `{ patch: {…} }` (and optionally `credentials`).
+Create a patch. Body `{ patch: {…}, fileUploadToken?: <string> }`.
 
 - Anonymous: `401 "Access denied."`.
-- Author: for a WP user the author is `{ wordpressId: <the user's id> }`, whatever the body says. For an API
-  user it is `{ name: "API user" }`, and `creationTimeUtc`, `published` and `downloadCount` are ignored.
-  **An admin cannot choose the author:** the route replaces `author` with an empty object when the admin sends
-  an `author.wordpressId`, and validation then answers `400 "Illegal author schema (1)."` (an admin sending no
-  author is the author). See "Target changes".
+- Author: the user (`{ wordpressId: <wpUserId> }`), whatever the body says. **An admin cannot choose the author:** the
+  route replaces `author` with an empty object when the admin sends an `author.wordpressId`, and validation then
+  answers `400 "Illegal author schema (1)."` (an admin sending no author is the author). See "Still open (ESC1) (a)".
 - `creationTimeUtc` is the time of the request, except that an admin may set it.
 - Missing `name` → `untitled-<hex>`. Missing `patch` entirely creates such an unnamed draft.
-- Default values and field cleaning as in the table above; unknown fields are dropped. Not restricted today for
-  WP users: `downloadCount`, `starList` and `published` are taken from the body.
+- Default values and field cleaning as in the table above; unknown fields are dropped. Not restricted today:
+  `downloadCount`, `starList` and `published` are taken from the body (see "Still open (ESC1) (b)").
+- `fileUploadToken`: the token answered by `POST /uploads`. The files uploaded under it (by this user) move to the new
+  patch's directory, and the entries of `github` that name them (`/api/patch/tmp-…/files/<name>`, alone or on a
+  RebelTech host) are rewritten to `/api/patch/<new id>/files/<name>`. A token with no files is harmless; a malformed
+  token is `400 "Invalid file upload token."`.
 - `200 { success: true, message: "New patch saved.", patch: <patch as stored>, _id, seoName, url }`, where `url`
-  is `<WORDPRESS_BASE_URL>/patch-library/patch/<seoName>`.
+  is `<PUBLIC_BASE_URL>/patch/<seoName>`.
 - `400` validation errors, `400 "Patch name already taken."`.
 
 ### `PUT /patch/:id`
 
 Replace a patch. Body `{ patch: {…} }`; **the patch to update is `patch._id` from the body**, the id in the URL
-is not used. All fields are replaced: stored fields missing from the body are removed (defaults are re-applied).
-`author` must be in the body (required by validation).
+must be well formed (`400` otherwise) but is not otherwise used. All fields are replaced: stored fields missing from
+the body are removed (defaults are re-applied). `author` must be in the body (required by validation).
 
-- Anonymous: `401 "Access denied (1)."`. API user: `401 "Access denied (2)."`.
-- Not the owner and not an admin: `401 "You are not authorized to edit this patch."`. Owner means
-  `patch.author.wordpressId` equals the user's id.
+- Anonymous: `401 "Access denied (1)."`.
+- Not the owner and not an admin: `401 "You are not authorized to edit this patch."`.
 - A non-admin's `author` is set to themselves and `creationTimeUtc` is kept. An admin's `author` is trusted
-  as sent (no check that the user exists), and `creationTimeUtc` is kept when the admin sends none.
+  as sent (no check that the user exists), and `creationTimeUtc` is kept when the admin sends none (see
+  "Still open (ESC1) (a)").
 - `400 "Patch not found!"` when `_id` matches nothing; `400` validation errors (also a missing or non-string
   `name`); `400 "Patch name already taken."` (the patch's own name does not count).
 - `200 { success: true, message: "Patch updated.", patch: <patch, as GET returns it>, _id, seoName }`. The SPA
@@ -146,36 +194,64 @@ is not used. All fields are replaced: stored fields missing from the body are re
 
 ### `DELETE /patch/:id`
 
-- Anonymous: `401 "Access denied (1)."`. API user: `401 "Access denied (2)."`.
+- Anonymous: `401 "Access denied (1)."`.
 - `400 "Invalid patch ID."`, `404 "Patch not found."`, `401 "You are not authorized to delete this patch."` (not
   owner, not admin).
-- `200 { success: true, message: "Patch deleted successfully." }`. Uploaded source files are not removed by the
-  API (see "WordPress endpoints the SPA calls": the WordPress plugin has a delete action that nothing calls).
+- `200 { success: true, message: "Patch deleted successfully." }`. The patch's source files (its upload directory)
+  are deleted with it.
 
 ### `POST /patch/:id/star`, `DELETE /patch/:id/star`
 
 Star or unstar the patch for the current user; the SPA sends no body (`Content-Type: application/json`).
-WP users only: anonymous `401 "Access denied (1)."`, API user `401 "Access denied (2)."`.
+Signed-in users only: anonymous `401 "Access denied (1)."`. `userId` is the user's `wpUserId` (what the SPA calls
+`currentUser.ID`).
 
 - `POST`: `200 { success: true, result: { userId, timeStamp } }`. A user has at most one star per patch (a second
-  `POST` changes nothing). A patch id that does not exist also answers `200` (nothing is stored).
+  `POST` changes nothing). A patch id that does not exist is `404 "Patch not found."`.
 - `DELETE`: `200 { success: true }`, also when there was no star.
-- A malformed id is `500 "Internal error."`.
-- `userId` is the WordPress user id (`currentUser.ID` in the SPA).
+- A malformed id is `400 "Invalid patch ID."`.
 
-### `POST /patch/:id/sources` (API user only)
+### `POST /patch/:id/files`
 
-Uploads source files for a patch created by the API user, to WordPress, and appends their URLs to `github`.
-Body `{ files: [{ name, data: <base64> }] }`.
+Uploads source files for an existing patch: the owner or an admin. `multipart/form-data`, one or more parts named
+`files` (a file part, any other part name is ignored). Needs `X-Requested-With`.
 
-- Anonymous `401 "Access denied (1)."`; WP user `401 "Access denied (2)."`; patch not created by the API user
-  (`author.name` is not `API user`) `401 "Access denied (3)."`.
-- `400` `Invalid patch ID.`, `No files specified.`, `Invalid file name.`, `Invalid file data.`, `Patch not found.`.
-- `200 { success: true, message: "Success.", successfulUploads: [name], failedUploads: [] }`; if some files
-  failed `400 { success: false, message: "Some files could not be uploaded.", … }`; if all failed
-  `400 { message: "Error uploading source file(s).", … }`. The URL recorded for a file is
-  `<WORDPRESS_BASE_URL>/wp-content/uploads/patch-files/<patchId>/<name>`, without duplicates.
-- Not used by the SPA (WP users upload through WordPress, below). The size and extension limits are WordPress's.
+- `200 { files: [{ name, path, err, msg }] }`, one entry per file in the order sent. `name` is the stored name,
+  `path` the file's URL path (`/api/patch/<patchId>/files/<name>`, present when it was stored), `err` a boolean and
+  `msg` `"File uploaded successfully."` or why it failed. The SPA adds the `path` of each successful file to the
+  patch's `github` and saves the patch (`PUT`); nothing else records the file.
+- **Limits, checked in the API, on each file on its own** (a bad file does not stop the others, and the request
+  still answers `200`): at most **256000 bytes** (`"File is too large."`); the extension (after the last dot,
+  compared **in lowercase**, so `.CPP` is accepted) one of `c h cc cpp hpp s pd dsp maxproj maxpat gendsp genexpr
+  soul soulpatch` (`"File extension not valid."`); no `.php`, `.phtml`, `.phar`... and no content that starts with
+  `<?php` (`"File type not allowed."`); a name with nothing usable left (`"Invalid file name."`). At most 20 files per
+  request (`400 "At most 20 files per request."`).
+- **Names** are reduced to `[A-Za-z0-9._-]`: everything up to the last `/` or `\` is dropped, any other character
+  becomes `_`, leading dots become `_`, at most 200 characters. Files are written directly below the patch's
+  directory and nowhere else. A file with the name of an existing one replaces it.
+- `401 "Access denied (1)."` anonymous; `401 "You are not authorized to edit this patch."`; `404 "Patch not found."`;
+  `400 "Invalid patch ID."`; `400 "No files uploaded."`; `400 "Expected a multipart/form-data request."`.
+
+### `POST /uploads`
+
+Uploads source files for a patch that is not saved yet: any signed-in user. Same request, limits and names as
+`POST /patch/:id/files`, plus an optional text field `fileUploadToken` (8 to 64 characters of `A-Za-z0-9_-`; send it
+before the files, or in any order: the server reads the whole request). Without one the API makes a token up.
+
+- `200 { fileUploadToken, files: [{ name, path, err, msg }] }`. The files are in a temporary directory that belongs to
+  the user and the token; `path` is `/api/patch/tmp-<32 hex>/files/<name>`. Send the token again to add more files to
+  the same directory, and in the body of `POST /patches` to move them to the new patch. Unclaimed temporary directories
+  are deleted after 24 hours (`UPLOAD_TMP_MAX_AGE_SECONDS`). Another user cannot claim a token: the directory name
+  depends on the user too.
+- `401 "Access denied."` anonymous; `400 "Invalid file upload token."`; `400 "No files uploaded."`.
+
+### `GET /patch/:id/files/:name`
+
+Anonymous. Serves a stored source file (`:id` is a patch id or a `tmp-<32 hex>` directory). `200`, the file as
+`Content-Type: text/plain; charset=utf-8`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`,
+`Content-Security-Policy: sandbox`: never as HTML or script, whatever it contains. `404 "File not found."` for an
+unknown file or a name that is not `[A-Za-z0-9._-]` (no dot-files, no path); `400 "Invalid patch ID."`. This replaces
+`/wp-content/uploads/patch-files/<dir>/<file>`; the SPA fetches it to show the code.
 
 ### `GET /authors`, `GET /tags`
 
@@ -183,7 +259,8 @@ Anonymous. `200 { success: true, count, result }`.
 Query `onlyForPublicPatches`: default true; `0` or `false` includes unpublished patches.
 
 - `/authors`: `[{ name, wordpressId? }]`, sorted by `name` ignoring case. Authors with a `wordpressId` get their
-  WordPress display name (one XML-RPC call for all of them); the others are listed by their stored name.
+  `displayName` from `users` (an author with no user is left out, as one WordPress did not know was); the others are
+  listed by their stored name.
 - `/tags`: `[string]`, each tag once, sorted ignoring case.
 
 ### `GET /builds/:id`
@@ -203,132 +280,115 @@ Files come from `SYSEX_PATH/<seoName>.syx`, `JS_PATH/<seoName>[.min].js` (`.min`
 
 ### `PUT /builds/:id`
 
-Compile the patch. Optional body `{ format: 'sysex'|'js'|'c' }`. WP user (owner or admin) or API user (patch
-created by the API user); otherwise `401 "You are not authorized to compile this patch."`. Anonymous
-`401 "Access denied."`. `400 "Invalid patch ID."`, `404 "Patch not found."`, `500 "Invalid format."`.
+Compile the patch. Optional body `{ format: 'sysex'|'js'|'c' }`. The owner or an admin; otherwise
+`401 "You are not authorized to compile this patch."`. Anonymous `401 "Access denied."`. `400 "Invalid patch ID."`, `404 "Patch not found."`, `500 "Invalid format."`.
 
 Runs the PHP patch builder (or the Heavy script for `compilationType: heavy`) as a child process and answers
 `200 { success: <bool>, message: "Compilation succeeded."|"Compilation failed.", stdout, stderr, status: 200 }`.
 A failed compilation is still HTTP 200 with `success: false`; the SPA shows both logs in a dialog and, on
 success, reloads the patch and its JS build. PH3 replaces the build step; the response shape stays.
 
-### `POST /session`
+## What replaced the WordPress calls
 
-Body `{ nonce: string, apiKeyHash: string }`, where `apiKeyHash` is the hex SHA-256 of `nonce + API_KEY`.
-`200 { success: true, message: "Authenticated.", token: <JWT> }`; `400` for a missing or non-string field;
-`401 "Unauthorized"` for a wrong hash. The SPA does not use it. Removed in PH2.
+The SPA used to call WordPress (`admin-ajax.php`, `wp-content`) for these. DEL3 requires none of them in `spa/`.
 
-## WordPress endpoints the SPA calls today
-
-The SPA also talks to WordPress (`admin-ajax.php`) for the things below. DEL3 requires none of them to remain in
-`spa/`, so the API must provide each (see "Target changes").
-
-| Call | Purpose |
+| Was | Now |
 | --- | --- |
-| `GET /wp-admin/admin-ajax.php?action=owl-get-current-user-info` (cookie) | Current user: `{ status: 200, result: { loggedIn, isAdmin, ID, display_name, user_login } }`. The SPA keeps it as `currentUser`: `ID` is the author id and the star `userId`, `isAdmin` enables editing every patch, `loggedIn` decides what the "My Patches" link does (`login` route when not). |
-| `POST /wp-admin/admin-ajax.php`, form `action=owl-patch-file-upload`, `files[]`, and `patchId` (existing patch) or `fileUploadToken` (new patch) | Source upload. Answers `{ files: [{ name, path, err, msg }] }`, or `{ err: true, msg }` for a refused request. `path` is `<patchId or tmp-<hash>>/<name>`; the SPA prefixes `/wp-content/uploads/patch-files/` to get the URL it stores in `github`. A new patch's files go to a `tmp-` directory. |
-| `GET /wp-admin/admin-ajax.php?action=owl-patch-file-cleanup&patchId=<id>` | Called after each save. Moves files from `tmp-*` to `<patchId>/` (the plugin then calls `PUT /patch/:id` with the user's cookie to rewrite the URLs) and deletes files no longer listed in `github`. |
-| `GET /wp-content/uploads/patch-files/<dir>/<file>` | Source download, fetched by the SPA to show the code. |
-| `GET https://api.github.com/repos/<o>/<r>/contents/<path>?ref=<branch>` | Source files kept on GitHub. Stays (third party). |
+| `GET /wp-admin/admin-ajax.php?action=owl-get-current-user-info` | `GET /api/me` |
+| `POST /wp-admin/admin-ajax.php`, `action=owl-patch-file-upload`, `files[]`, `patchId` or `fileUploadToken` | `POST /api/patch/:id/files` (existing patch) or `POST /api/uploads` (`files`, optional `fileUploadToken`) |
+| `GET /wp-admin/admin-ajax.php?action=owl-patch-file-cleanup&patchId=<id>` after each save | nothing: `POST /patches` takes `fileUploadToken` and moves the files |
+| `GET /wp-content/uploads/patch-files/<dir>/<file>` | `GET /api/patch/<id>/files/<name>` |
+| the `login` route, WordPress's own login | `GET /api/login?provider=...` (a chooser page links to it); `POST /api/logout` |
+| `GET https://api.github.com/repos/<o>/<r>/contents/<path>?ref=<branch>` | unchanged (third party) |
 
-Upload limits (`owl-patch-uploader.php`): at most 256000 bytes per file (`File is too large.`); extension, compared
-case-sensitively, one of `c h cc cpp hpp s pd dsp maxproj maxpat gendsp genexpr soul soulpatch` (`File
-extension not valid.`); PHP files are refused by MIME type (`File type not allowed.`). The SPA renames files
-first (`[^a-z0-9.-]` → `_`). Each file is checked on its own, so some can succeed while others fail.
+The old upload plugin refused uploads by a non-admin to an existing patch (its check needed `author.type`, which
+nothing stored); the API lets the owner upload.
 
 ## Quirks kept for now
 
-Behaviour that is wrong or odd but not changed in this baseline; each is covered by a test.
+Behaviour that is wrong or odd but not changed; each is covered by a test.
 
-- `GET /patch/` without `seoName` answers `500` and has no `success`; a malformed id on `GET /patch/:id` and the
-  star routes answers `500`.
 - `PUT /patch/:id` takes the patch from the body and needs `author` in it.
 - A published patch given `published: '0'` (string) is checked as published (needs description and
   instructions) and then stored as unpublished.
 - `GET /builds/:id?download=` (empty) is an attachment, although the code tries to treat it as inline.
-- Any user can set `downloadCount`, `starList` and `published` on create and update; a WP user can overwrite
-  their patch's stars and download count with `PUT`.
-- The WordPress upload plugin refuses uploads by a non-admin WP user to an existing patch: its
-  authorisation check requires `author.type === 'wordpress'`, which the API never stores.
+- Any user can set `downloadCount`, `starList` and `published` on create and update; a user can overwrite
+  their patch's stars and download count with `PUT` (ESC1 (b)).
+- Files deleted from a patch's `github` list stay in its directory until the patch is deleted (the WordPress cleanup
+  action that removed them is not replaced).
 - The SPA's `loadPatchOnDevice` URL has a literal `&amp;` (`?format=sysex&amp;download=1`), so the server sees
   a parameter `amp;download` and uses the default format; it works because `sysex` is the default.
 
-## Target changes (PH2)
+## Still open (ESC1)
 
-Everything above that mentions WordPress, XML-RPC, JWT, the API key or the API user goes. Request and response
-shapes of the endpoints the SPA uses stay as they are, except where listed. The SPA calls only the API.
+Three behaviours with a security impact wait for the operator's answer (ESC1). Each is **one function in
+`api/lib/policy.js`** and one flag in `config.policy` (`api/lib/config.js`). With the flag off, which is the default, the
+API behaves as before; with it on, it does what the proposal says. When ESC1 is answered, change the flag's default (or
+delete the other branch), and update the sentences above.
 
-### Authentication
+### (a) Who may choose the author of a patch (`POST /patches`, `PUT /patch/:id`)
 
-- **OIDC login.** `GET /api/login?provider=<wordpress|google>&returnTo=<path>` starts the authorisation-code flow
-  with PKCE (redirect to the provider); `GET /api/login/callback` completes it, creates or updates the user and
-  sets the session cookie, then redirects to `returnTo`. The SPA's `login` route is a chooser page linking to
-  `/api/login?provider=…`.
-- **Session cookie**: opaque id, `HttpOnly`, `Secure`, `SameSite=Lax`, server-side session in Mongo, expires on
-  idle. State-changing requests (`POST`, `PUT`, `DELETE`) need either `SameSite=Lax` cookies and a custom header
-  (`X-Requested-With`) or a CSRF token; propose the header, which the SPA's fetch wrapper can add.
-- **`POST /api/logout`**: ends the session, `204`.
-- **`GET /api/me`** replaces `owl-get-current-user-info`: `200 { loggedIn: false }`, or
-  `{ loggedIn: true, id, wpUserId, displayName, isAdmin }`. The SPA's `currentUser` maps `ID` to `wpUserId`
-  (stars and authors keep using the WordPress id), `display_name` to `displayName`.
-- **Users**: a `users` collection `{ _id, wpUserId, displayName, isAdmin, identities: [{ provider, subject }],
-  createdAt }`. An existing WordPress user is matched at first login by the `wpUserId` claim of the WordPress
-  provider; a Google login with no match gets a new user and a new `wpUserId` allocated above the largest existing
-  one, so `author.wordpressId` and `starList.userId` stay unique and valid. `isAdmin` comes from the provider's
-  claims on every login (WordPress role), never from the client.
-- **Display names** are stored in `users` and read from there, so `GET /authors` and `GET /patch/:id` no longer
-  call anything external. `author.wordpressId` keeps meaning `wpUserId`.
-- Removed: `/session`, JWT, `API_KEY`, `JWT_SECRET`, the `credentials` body field, the `wordpress_logged_in_*`
-  cookie, the XML-RPC client, "API user" and its checks (`POST /patch/:id/sources` by the API user, token
-  creation without `published`/`creationTimeUtc`). The `url` in `POST /patches` points at the new site
-  (`/patch/<seoName>`, the router moves to `/`).
+Function `chooseAuthor` (`POLICY_STRICT_AUTHOR`). Today an admin can set any `author.wordpressId` on `PUT` without a
+check, and `POST` was meant to allow it but rejects it, because it overwrites `author` with an empty object. The
+security impact is impersonation: a patch carrying another user's `wordpressId` is shown as theirs and they can edit
+and delete it. Admins already can edit and delete any patch, so the extra exposure is attribution, not access.
 
-### Uploads and source downloads
+**Proposal (flag on):** only an admin may set an author, only to a `wpUserId` that exists in `users`
+(`400 { type: "not_valid", field: "author", message: "Unknown author." }` otherwise), on both `POST` and `PUT`; everyone
+else always gets themselves. **Alternative:** never accept an author from the body (admins reassign through the
+database): replace the body of `chooseAuthor` with "return the user".
 
-- **`POST /api/patch/:id/files`** (multipart, field `files`; owner or admin) and
-  **`POST /api/uploads`** (same, for a patch that does not exist yet; answers a `fileUploadToken` directory the
-  SPA hands to `POST /patches`; the API moves the files on save, which makes `owl-patch-file-cleanup`
-  unnecessary). Answers `{ files: [{ name, path, err, msg }] }` as today, `path` being the file's URL path.
-- Same limits as today, enforced in the API: 256000 bytes, the 14 extensions above (compared in lowercase, which
-  also accepts `.CPP`), no `.php`; each file reported on its own. File names are reduced to `[A-Za-z0-9._-]`
-  and never contain a path; a file is written below the patch directory only.
-- **`GET /api/patch/:id/files/:name`** serves a stored file (`text/plain; charset=utf-8`, `nosniff`,
-  `Content-Disposition: inline`), replacing `/wp-content/uploads/patch-files/…`. Stored URLs in `github` are
-  rewritten at migration (PH4) from `…/wp-content/uploads/patch-files/<id>/<name>` to this path; the validator
-  accepts both forms during the move.
-- Deleting a patch deletes its files.
+### (b) Fields a user may set
 
-### Decisions for the operator
+Function `restrictServerOwnedFields` (`POLICY_SERVER_OWNED_FIELDS`). `downloadCount`, `starList`, `published` and
+`creationTimeUtc` are accepted from any signed-in user today (`creationTimeUtc` only from admins on `POST`). Impact: a
+user can forge stars and download counts on their own patch, or wipe them.
 
-1. **Who may choose the author of a patch (`POST /patches`, `PUT /patch/:id`)?** Today an admin can set any
-   `author.wordpressId` on `PUT` without a check, and `POST` was meant to allow it (comments and the legacy
-   form) but rejects it, because it overwrites `author` with an empty object. The security impact is
-   impersonation: a patch carrying another user's `wordpressId` is shown as theirs and they can edit and delete
-   it. Admins already can edit and delete any patch, so the extra exposure is attribution, not access.
-   **Proposal:** only an admin may set an author, only to a `wpUserId` that exists in `users`
-   (`400 field: author` otherwise), on both `POST` and `PUT`; everyone else always gets themselves. This fixes
-   the `POST` that cannot work today and closes the unchecked `PUT`. **Alternative:** never accept an author
-   from the body (admins reassign through the database), which is simpler and loses a feature the legacy form
-   had. This baseline keeps today's behaviour (documented and tested above) until the operator chooses.
-2. **Fields a user may set.** `downloadCount`, `starList`, `published` and `creationTimeUtc` are accepted from
-   any WP user today. **Proposal:** the server owns `downloadCount` and `starList` (changed only by downloads
-   and the star endpoints) and `creationTimeUtc` (admin-settable for the migration only); `published` stays
-   user-settable. Impact today: a user can forge stars and download counts on their own patch, or wipe them. This
-   changes what `PUT` accepts but not what the SPA sends (the SPA sends back the values it read), so it is safe
-   to apply in PH2 unless the operator wants the old leniency.
+**Proposal (flag on):** the server owns `downloadCount` and `starList` (changed only by downloads and the star
+endpoints: ignored on `POST`, kept from the stored patch on `PUT`) and `creationTimeUtc` (admin-settable, for the
+migration); `published` stays user-settable. This changes what `PUT` accepts but not what the SPA sends (it sends back
+the values it read).
 
-### Other changes
+### (c) Private patches
 
-- **Private patches**: `GET /patches` lists unpublished patches to everyone (a FIXME today). **Proposal:** list
-  only published patches, plus the caller's own and, for admins, all; same for `GET /patch/:id`. The SPA's
-  "My patches" then works from the server's list. (Behaviour change: needs the operator's agreement because a
-  public site currently exposes drafts; classed as a bug fix in `docs/bugfixes.md` once done.)
-- **Stars**: take the user from the session; `userId` is `wpUserId`; unknown patch id answers `404`; malformed id
-  `400`.
-- **Errors**: malformed ids answer `400 "Invalid patch ID."` on every route (today `500` on some), and
-  `GET /patch/` without `seoName` answers `400` in the standard error shape.
-- **Config**: `WORDPRESS_*`, `PATCH_UPLOAD_SECRET`, `JWT_SECRET`, `API_KEY` and `PATCH_SOURCE_URL_FRAGMENT` are
-  replaced by OIDC provider settings (issuer, client id and secret per provider), a session secret, and the
-  upload directory.
-- **Builds** (`/builds`) keep their shape; PH3 moves the compile step to the compiler service, and the
-  `child_process` calls and the PHP builder go.
+Functions `visibleFilter` (lists) and `canView` (one patch) (`POLICY_HIDE_UNPUBLISHED`). `GET /patches` and `GET
+/patch/:id` expose unpublished patches to everyone, today. A public site thus shows drafts.
+
+**Proposal (flag on):** published patches, plus the caller's own, plus all for admins; a draft the caller may not see is
+`404` as if it did not exist. The SPA's "My patches" then works from the server's list. (Source files are served to
+anyone who knows the URL, as before.) Once applied, record it in `docs/bugfixes.md`.
+
+## Left for PH3 and PH4
+
+- **Builds** (`/builds`) keep their shape; PH3 moves the compile step to the compiler service, and the `child_process`
+  calls and the PHP builder go. Until then the Heavy build still reads source files from `UPLOAD_PATH` by the old
+  `/wp-content/...` URL form.
+- **Migration** (PH4): load the real `users` (with `identities: []`), copy the files to `UPLOAD_PATH/<patchId>/<name>`,
+  and rewrite `github` entries from `.../wp-content/uploads/patch-files/<id>/<name>` to `/api/patch/<id>/files/<name>`;
+  deduplicate `starList` entries per `userId`. The WordPress side issues the claims named in "Authentication".
+
+## Configuration
+
+Environment variables (`api/example.env` has the full list and comments).
+
+| Variable | Meaning |
+| --- | --- |
+| `PUBLIC_BASE_URL` | The site's public origin: base of the default redirect URI and of the `url` in `POST /patches`. |
+| `SESSION_SECRET` | Keys the hash of stored session ids and login states. |
+| `SESSION_IDLE_SECONDS` | Idle time before a session ends (default 604800). |
+| `SESSION_COOKIE_SECURE` | `false` only for a plain-http host that is not localhost or 127.0.0.1 (default on). |
+| `OIDC_WORDPRESS_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` | The WordPress provider; off without an issuer. |
+| `OIDC_WORDPRESS_CLAIM_WP_USER_ID`, `_CLAIM_DISPLAY_NAME`, `_CLAIM_ADMIN` | Claim names (`wp_user_id`, `name`, `wp_admin`). |
+| `OIDC_GOOGLE_CLIENT_ID`, `_CLIENT_SECRET` | The Google provider (issuer `https://accounts.google.com`); off without a client id. |
+| `OIDC_<PROVIDER>_REDIRECT_URI`, `_SCOPE` | Override `<PUBLIC_BASE_URL>/api/login/callback` and `openid profile email`. |
+| `UPLOAD_PATH` | Where source files are stored. |
+| `UPLOAD_MAX_FILE_BYTES`, `UPLOAD_MAX_FILES`, `UPLOAD_TMP_MAX_AGE_SECONDS` | 256000, 20, 86400. |
+| `POLICY_STRICT_AUTHOR`, `POLICY_SERVER_OWNED_FIELDS`, `POLICY_HIDE_UNPUBLISHED` | The ESC1 switches (off). |
+| `NODE_ENV`, `API_PORT`, `MONGO_CONNECTION_STRING`, `MONGO_COLLECTION` | As before. |
+| `PATCH_BUILDER_PATH`, `HEAVY_BUILD_SCRIPT_PATH`, `BUILD_*`, `SYSEX_PATH`, `JS_PATH`, `C_PATH`, `JS_BUILD_TYPE` | The builds, until PH3. |
+
+Removed: `WORDPRESS_*`, `PATCH_UPLOAD_SECRET`, `JWT_SECRET`, `API_KEY`, `PATCH_SOURCE_URL_FRAGMENT`,
+`PATCH_FILES_SOURCE_PATH`.
+
+Collections: patches (`MONGO_COLLECTION`), `users`, `sessions` (unique `sidHash`, TTL on `lastSeen`), `loginstates`
+(TTL ten minutes). The API creates their indexes at start (`wpUserId` is unique).

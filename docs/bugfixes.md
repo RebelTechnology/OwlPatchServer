@@ -40,3 +40,22 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - `DELETE /patch/:id` with the API token threw instead of returning the error, so the 401 body lacked
   `success: false` and `status` like every other error. Fixed in "Return the API-user 401 of DELETE /patch/:id like
   the other errors".
+- A malformed patch id answered `500 "Internal error."` (or a bare `500` with the driver's message on
+  `GET /patch/:id`) on `GET /patch/:id`, `PUT /patch/:id` and the star routes, because the id reached the database
+  driver before anything checked it; `DELETE /patch/:id` and the build routes already answered `400`. Every route that
+  takes a patch id now answers `400 "Invalid patch ID."` in the standard error shape. Fixed in "api: sign in with
+  OpenID Connect, sessions in Mongo, uploads and downloads in the API" (b7d400a).
+- `GET /patch/` without a `seoName` (or with one that is not a string, such as `?seoName[$ne]=x`) answered `500
+  { message, status }`, with no `success`, unlike every other error. It now answers `400 { success: false, status:
+  400, message: "Invalid seoName." }`. Same commit.
+- `POST /patch/:id/star` for a patch that does not exist answered `200` and stored nothing, so the SPA showed a star
+  that was gone on reload. It now answers `404 "Patch not found."`. Same commit.
+- `POST /patches` answered a `url` built from the WordPress base URL and the old `/patch-library/patch/<seoName>`
+  path. It is now `<PUBLIC_BASE_URL>/patch/<seoName>`, a page of the new site. Same commit.
+- A patch's source files stayed on the WordPress server for ever: deleting a patch left its uploaded files (nothing
+  called the plugin's delete action). Deleting a patch now deletes its upload directory. Same commit.
+- The source upload plugin refused every upload by a non-admin to an existing patch: its check needed
+  `author.type === 'wordpress'`, which the API never stored. The owner may now upload to their own patch. Same
+  commit.
+- The upload extension check compared case-sensitively, so `Gain.CPP` was refused although `Gain.cpp` is allowed; it
+  now compares in lowercase. Same commit.
