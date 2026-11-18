@@ -70,3 +70,8 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   sources under the WordPress URL form, so a Heavy patch with files stored by the new API (`/api/patch/<id>/files/`)
   could not be built. The API now sends the sources to the compiler service and runs no command at all. Fixed in
   "API: build patches with the compiler service instead of the PHP builder".
+- `GET /patches` listed every patch, including unpublished (private) ones, to everyone (a FIXME in the route): a
+  public site showed drafts, and anyone could read another user's unsaved-for-publication patch from the list. The
+  list now excludes unpublished patches, except that an authenticated caller still sees their own (so My Patches
+  works); admins are not special in lists. Retrieval by direct link (`GET /patch/:id`, `?seoName=`) is unchanged, as
+  the operator decided for ESC1 (3). Fixed in "api: exclude private patches from lists (ESC1 list leak)".

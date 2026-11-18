@@ -102,18 +102,4 @@ const visibleFilter = user => {
   return { $or: filter };
 };
 
-/**
- * The same rule for one stored patch.
- *
- * @param {?Object} user
- * @param {Object} patch
- * @return {boolean}
- */
-const canView = (user, patch) => {
-  if (!config.policy.hideUnpublished || patch.published || (user && user.isAdmin)) {
-    return true;
-  }
-  return !!user && !!patch.author && patch.author.wordpressId === user.wpUserId;
-};
-
-module.exports = { chooseAuthor, needsKnownUsers, restrictServerOwnedFields, visibleFilter, canView };
+module.exports = { chooseAuthor, needsKnownUsers, restrictServerOwnedFields, visibleFilter };
