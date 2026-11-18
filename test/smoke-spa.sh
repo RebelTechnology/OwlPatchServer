@@ -205,6 +205,23 @@ ab click '#two-thirds .tab-nav li:nth-child(2)' >/dev/null 2>&1 || fail "no Reso
 ab click '#two-thirds .tab-nav li:nth-child(1)' >/dev/null 2>&1 || fail "no Patches tab"
 check_errors
 
+# --- the header at phone width -------------------------------------------------------------
+# The theme's off-canvas menu and search overlay need its JavaScript, which is not reproduced:
+# the menu and search buttons are plain links to the main site (cycle 1, spa-vite).
+step="header at phone width"
+ab set viewport 390 844 >/dev/null 2>&1
+visit "patches/latest"
+wait_for "document.querySelectorAll('.patch-tile').length === $PUBLIC_COUNT" "the list at phone width"
+for b in '.offcanvas-menu-button.hide-for-large a|https://www.rebeltech.org/' \
+         '.offcanvas-menu-button.search-button a|https://www.rebeltech.org/?post_type=product'; do
+  sel=${b%%|*}; href=${b#*|}
+  ab is visible "$sel i" 2>/dev/null | grep -q true || fail "$sel is not visible"
+  got=$(ab get attr "$sel" href 2>&1)
+  [ "$got" = "$href" ] || fail "$sel links to '$got', expected '$href'"
+done
+check_errors
+ab set viewport 1280 900 >/dev/null 2>&1
+
 # --- the Vite dev server, against the same mock ------------------------------------------
 step="vite dev"
 node test/fixtures/serve.js "$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')" synthetic \
