@@ -1,0 +1,42 @@
+{
+ "success": true,
+ "result": {
+  "_id": "6015632812b6636882397688",
+  "author": {
+   "wordpressId": 4,
+   "name": "Martin Klang"
+  },
+  "compilationType": "soul",
+  "creationTimeUtc": 1612014376091,
+  "description": "== SOUL example code ==\n == Implementation by Cesare Ferrari ==\n\nSOUL Recreation of the classic TX Lately Bass preset.\n\n    This is a fairly complete implementation of a TX81Z, the limitations are:\n\n    1) No LFO\n    2) Sensitivity - missing PMod, AMS and EBS\n    3) No detune - you can emulate by adding a fixed component to an oscillator\n    4) Envelopes - no shift\n    5) Scaling - no level scaling",
+  "downloadCount": 197,
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/6015632812b6636882397688/LatelyBass.soulpatch",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/6015632812b6636882397688/LatelyBass.soul",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/6015632812b6636882397688/TX81Z.soul"
+  ],
+  "inputs": 2,
+  "instructions": "This is a monophonic version. Play it with MIDI notes.",
+  "name": "LatelyBass",
+  "outputs": 2,
+  "parameters": [],
+  "published": true,
+  "seoName": "LatelyBass",
+  "soundcloud": [],
+  "starList": [
+   {
+    "userId": 21279,
+    "timeStamp": 1629575275509
+   }
+  ],
+  "tags": [
+   "Synthesis",
+   "MIDI"
+  ],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2022-07-17T00:55:49.029Z",
+  "jsLastUpdated": "2022-07-17T00:56:43.757Z"
+ }
+}

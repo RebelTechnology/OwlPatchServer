@@ -1,0 +1,69 @@
+{
+ "success": true,
+ "result": {
+  "_id": "6ade48210bdf45f60267bd79",
+  "name": "Planchette",
+  "inputs": 2,
+  "outputs": 2,
+  "parameters": [
+   {
+    "id": 0,
+    "name": "A",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "B",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "C",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "D",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 4,
+    "name": "Exp",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "Pushbutton",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "compilationType": "pd",
+  "published": true,
+  "starList": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/6ade48210bdf45f60267bd79/Planchette.pd"
+  ],
+  "author": {
+   "wordpressId": 22214,
+   "name": "daneguitarist"
+  },
+  "seoName": "Planchette",
+  "downloadCount": 3,
+  "creationTimeUtc": 1792952353385,
+  "instructions": "usb connection to the witch",
+  "description": "Let me see what you do with this\n\nwww.gerbilhamsterrecords.com",
+  "soundcloud": [],
+  "tags": [],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2026-10-25T18:20:01.915Z",
+  "jsLastUpdated": "2026-10-25T18:20:01.923Z"
+ }
+}

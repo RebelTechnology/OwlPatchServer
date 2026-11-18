@@ -1,0 +1,79 @@
+{
+ "success": true,
+ "result": {
+  "_id": "6adb8e7280f288667a4b8060",
+  "name": "Holdstill",
+  "inputs": 2,
+  "outputs": 2,
+  "parameters": [
+   {
+    "id": 0,
+    "name": "A",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "B",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "C",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "D",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 4,
+    "name": "Exp",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "Pushbutton",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "compilationType": "pd",
+  "published": true,
+  "starList": [
+   {
+    "userId": 22214,
+    "timeStamp": 0
+   }
+  ],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/6adb8e7280f288667a4b8060/HoldStill.pd"
+  ],
+  "author": {
+   "wordpressId": 22214,
+   "name": "daneguitarist"
+  },
+  "seoName": "Holdstill",
+  "downloadCount": 11,
+  "creationTimeUtc": 1792773746450,
+  "instructions": "get that file in a witch",
+  "description": "let me know what you do with this, id love to hear\n\nwww.gerbilhamsterrecords.com",
+  "soundcloud": [],
+  "tags": [
+   "FX",
+   "Reverb",
+   "granular",
+   "Pure Data"
+  ],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2026-10-23T16:43:19.094Z",
+  "jsLastUpdated": "2026-10-23T16:43:19.122Z"
+ }
+}

@@ -2,6 +2,174 @@
  "fetchedFrom": "https://www.rebeltech.org",
  "entries": [
   {
+   "request": "/api/authors/",
+   "file": "api/authors.json",
+   "status": 200,
+   "kind": "authors list",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=_LICH_Sampler_TYPE_II_line",
+   "file": "api/patch-lich-sampler-type-ii-line.json",
+   "status": 200,
+   "kind": "patch detail, pd",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=_Lich_Vocoder",
+   "file": "api/patch-lich-vocoder.json",
+   "status": 200,
+   "kind": "patch detail, cpp",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Bytebeats",
+   "file": "api/patch-bytebeats.json",
+   "status": 200,
+   "kind": "patch detail, undefined",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=ct5_mode_1_pitch_delay",
+   "file": "api/patch-ct5-mode-1-pitch-delay.json",
+   "status": 200,
+   "kind": "patch detail, gen",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Dustbowl",
+   "file": "api/patch-dustbowl.json",
+   "status": 200,
+   "kind": "patch detail, pd",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=FM_Electric_Piano",
+   "file": "api/patch-fm-electric-piano.json",
+   "status": 200,
+   "kind": "patch detail, soul",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Greyhole_Reverb",
+   "file": "api/patch-greyhole-reverb.json",
+   "status": 200,
+   "kind": "patch detail, faust",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=hczbitcrusher",
+   "file": "api/patch-hczbitcrusher.json",
+   "status": 200,
+   "kind": "patch detail, heavy",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=hczfft",
+   "file": "api/patch-hczfft.json",
+   "status": 200,
+   "kind": "patch detail, heavy",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Holdstill",
+   "file": "api/patch-holdstill.json",
+   "status": 200,
+   "kind": "patch detail, pd",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=LatelyBass",
+   "file": "api/patch-latelybass.json",
+   "status": 200,
+   "kind": "patch detail, soul",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Maximilian_AM1",
+   "file": "api/patch-maximilian-am1.json",
+   "status": 200,
+   "kind": "patch detail, maximilian",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Maximilian_Monosynth",
+   "file": "api/patch-maximilian-monosynth.json",
+   "status": 200,
+   "kind": "patch detail, maximilian",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=MIDI_Quantizer_Inverter",
+   "file": "api/patch-midi-quantizer-inverter.json",
+   "status": 200,
+   "kind": "patch detail, gen",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=MIDI_Quantizer_Signal_Mixer",
+   "file": "api/patch-midi-quantizer-signal-mixer.json",
+   "status": 200,
+   "kind": "patch detail, gen",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=no-such-patch-fixture",
+   "file": "api/patch-not-found.json",
+   "status": 404,
+   "kind": "patch detail, not found",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=OilCan_Delay",
+   "file": "api/patch-oilcan-delay.json",
+   "status": 200,
+   "kind": "patch detail, faust",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Owlgazer_Shimmer_Reverb",
+   "file": "api/patch-owlgazer-shimmer-reverb.json",
+   "status": 200,
+   "kind": "patch detail, cpp",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=pixl_XFadeSines",
+   "file": "api/patch-pixl-xfadesines.json",
+   "status": 200,
+   "kind": "patch detail, cpp",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Planchette",
+   "file": "api/patch-planchette.json",
+   "status": 200,
+   "kind": "patch detail, pd",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Rungler",
+   "file": "api/patch-rungler.json",
+   "status": 200,
+   "kind": "patch detail, gen",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patches/",
+   "file": "api/patches.json",
+   "status": 200,
+   "kind": "list (snapshot subset of the live list)",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/tags/",
+   "file": "api/tags.json",
+   "status": 200,
+   "kind": "tags list",
+   "fetchedAt": "2026-11-18"
+  },
+  {
    "request": "/patch-library/device/",
    "file": "live/device.html",
    "status": 200,
@@ -15,5 +183,40 @@
    "kind": "live page markup",
    "fetchedAt": "2026-11-18"
   }
- ]
+ ],
+ "chosen": {
+  "byType": {
+   "pd": [
+    "Planchette",
+    "Holdstill"
+   ],
+   "cpp": [
+    "_Lich_Vocoder",
+    "pixl_XFadeSines"
+   ],
+   "gen": [
+    "MIDI_Quantizer_Signal_Mixer",
+    "MIDI_Quantizer_Inverter"
+   ],
+   "faust": [
+    "Greyhole_Reverb",
+    "OilCan_Delay"
+   ],
+   "soul": [
+    "FM_Electric_Piano",
+    "LatelyBass"
+   ],
+   "maximilian": [
+    "Maximilian_Monosynth",
+    "Maximilian_AM1"
+   ],
+   "heavy": [
+    "hczbitcrusher",
+    "hczfft"
+   ]
+  },
+  "multiFile": "_LICH_Sampler_TYPE_II_line",
+  "oddName": "_Lich_Vocoder",
+  "authors": []
+ }
 }

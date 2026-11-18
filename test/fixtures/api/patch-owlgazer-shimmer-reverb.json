@@ -1,0 +1,124 @@
+{
+ "success": true,
+ "result": {
+  "_id": "59cd86e88a562015e68d137b",
+  "author": {
+   "wordpressId": 563,
+   "name": "Xavier Godart"
+  },
+  "compilationType": "cpp",
+  "creationTimeUtc": 1506641640669,
+  "description": "A stereo ambient reverberation with a shimmer effect.",
+  "downloadCount": 2506,
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/59cd86e88a562015e68d137b/owlgazer_shimmer.dsp"
+  ],
+  "inputs": 2,
+  "instructions": "Mix: from 100% dry to 100% wet Decay: from very small decay to infinite feedback\nTone: lowpass filter frequency from 900hz to 8000hz\nShimmer: from no effect to very present effect",
+  "name": "Owlgazer Shimmer Reverb",
+  "outputs": 2,
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Decay",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "Tone",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "Shimmer",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "Mix",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "pushbutton",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "published": true,
+  "seoName": "Owlgazer_Shimmer_Reverb",
+  "soundcloud": [],
+  "starList": [
+   {
+    "userId": 550,
+    "timeStamp": 1506937487150
+   },
+   {
+    "userId": 4,
+    "timeStamp": 1510643873459
+   },
+   {
+    "userId": 7261,
+    "timeStamp": 1563882643849
+   },
+   {
+    "userId": 10607,
+    "timeStamp": 1582087488195
+   },
+   {
+    "userId": 13912,
+    "timeStamp": 1594000937797
+   },
+   {
+    "userId": 17300,
+    "timeStamp": 1616259713703
+   },
+   {
+    "userId": 20693,
+    "timeStamp": 1625099205070
+   },
+   {
+    "userId": 21656,
+    "timeStamp": 1642873822384
+   },
+   {
+    "userId": 23635,
+    "timeStamp": 1654440896556
+   },
+   {
+    "userId": 28025,
+    "timeStamp": 1655496239584
+   },
+   {
+    "userId": 60574,
+    "timeStamp": 1693695615603
+   },
+   {
+    "userId": 76698,
+    "timeStamp": 1731446879967
+   },
+   {
+    "userId": 779,
+    "timeStamp": 1739136922719
+   },
+   {
+    "userId": 76815,
+    "timeStamp": 1777736653342
+   }
+  ],
+  "tags": [
+   "Faust",
+   "Reverb",
+   "Stereo"
+  ],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2022-07-17T00:55:29.253Z",
+  "jsLastUpdated": "2022-07-17T00:56:48.265Z"
+ }
+}

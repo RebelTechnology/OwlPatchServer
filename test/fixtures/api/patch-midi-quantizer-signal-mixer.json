@@ -1,0 +1,83 @@
+{
+ "success": true,
+ "result": {
+  "_id": "69276f03a6a3dc00b5a639b2",
+  "name": "MIDI Quantizer - Signal Mixer",
+  "inputs": 2,
+  "outputs": 2,
+  "parameters": [
+   {
+    "id": 1,
+    "name": "B",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "C",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "D",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 0,
+    "name": "A",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "ButtonA",
+    "io": "input",
+    "type": "bool"
+   },
+   {
+    "id": 5,
+    "name": "F",
+    "io": "output",
+    "type": "float"
+   },
+   {
+    "id": 6,
+    "name": "G",
+    "io": "output",
+    "type": "float"
+   },
+   {
+    "id": 81,
+    "name": "ButtonB",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "compilationType": "gen",
+  "published": true,
+  "starList": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/69276f03a6a3dc00b5a639b2/MIDIQuantizer_SignalMixer.gendsp",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/69276f03a6a3dc00b5a639b2/MIDIQuantizer_SignalMixer.cpp",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/69276f03a6a3dc00b5a639b2/MIDIQuantizer_SignalMixer.h"
+  ],
+  "author": {
+   "wordpressId": 76742,
+   "name": "rfrangioni"
+  },
+  "seoName": "MIDI_Quantizer_Signal_Mixer",
+  "downloadCount": 5,
+  "creationTimeUtc": 1764192003718,
+  "instructions": "",
+  "description": "4 VOICE MIDI QUANTIZER with Signal Mixer",
+  "soundcloud": [],
+  "tags": [],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2025-11-26T21:20:22.725Z",
+  "jsLastUpdated": "2025-11-26T21:20:22.729Z"
+ }
+}

@@ -1,0 +1,118 @@
+{
+ "success": true,
+ "result": {
+  "_id": "59a8a37a8a562015e68d134f",
+  "author": {
+   "wordpressId": 552,
+   "name": "LuisAly"
+  },
+  "compilationType": "gen",
+  "creationTimeUtc": 1504224122176,
+  "description": "It makes use of a CMOS shift register and is driven by two oscillators. The greatest feature of the rungler are the chaotic patterns it generates. Created by Rob Hordijk the man behind Nord Modular.\nSource: C74 forum.",
+  "downloadCount": 719,
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/59a8a37a8a562015e68d134f/gen_exported.h",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/59a8a37a8a562015e68d134f/gen_exported.cpp"
+  ],
+  "inputs": 0,
+  "instructions": "Random chaotic patterns. Good luck ;-)",
+  "name": "Rungler",
+  "outputs": 2,
+  "parameters": [
+   {
+    "id": 0,
+    "name": "A",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "B",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "C",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "D",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 4,
+    "name": "E",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "pushbutton",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "published": true,
+  "seoName": "Rungler",
+  "soundcloud": [],
+  "starList": [
+   {
+    "userId": 4,
+    "timeStamp": 1509659058480
+   },
+   {
+    "userId": 4,
+    "timeStamp": 1509666257970
+   },
+   {
+    "userId": 4,
+    "timeStamp": 1509666262497
+   },
+   {
+    "userId": 779,
+    "timeStamp": 1520514634410
+   },
+   {
+    "userId": 3,
+    "timeStamp": 1522792256969
+   },
+   {
+    "userId": 10607,
+    "timeStamp": 1582087553794
+   },
+   {
+    "userId": 16314,
+    "timeStamp": 1602794318289
+   },
+   {
+    "userId": 17204,
+    "timeStamp": 1608388759911
+   },
+   {
+    "userId": 21279,
+    "timeStamp": 1629579899015
+   },
+   {
+    "userId": 21981,
+    "timeStamp": 1632431876122
+   },
+   {
+    "userId": 24647,
+    "timeStamp": 1661354876384
+   }
+  ],
+  "tags": [
+   "MaxMSP",
+   "Oscillator"
+  ],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2022-07-17T00:55:42.449Z",
+  "jsLastUpdated": "2022-07-17T00:56:51.205Z"
+ }
+}
