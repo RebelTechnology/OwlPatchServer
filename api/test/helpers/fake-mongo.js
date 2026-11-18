@@ -218,7 +218,7 @@ class FakeCollection {
     this.uniques = []; // field names with a unique index (single-field indexes only)
   }
 
-  createIndex(fields, options = {}) {
+  index(fields, options = {}) {
     const keys = Object.keys(fields);
     if (options.unique && keys.length === 1) {
       this.uniques.push(keys[0]);

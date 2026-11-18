@@ -32,10 +32,10 @@ class SessionStore {
 
   static ensureIndexes(db) {
     return Promise.all([
-      db.get(SESSIONS).createIndex({ sidHash: 1 }, { unique: true }),
-      db.get(SESSIONS).createIndex({ lastSeen: 1 }, { expireAfterSeconds: config.session.idleSeconds }),
-      db.get(LOGIN_STATES).createIndex({ stateHash: 1 }, { unique: true }),
-      db.get(LOGIN_STATES).createIndex({ createdAt: 1 }, { expireAfterSeconds: LOGIN_STATE_SECONDS }),
+      db.get(SESSIONS).index({ sidHash: 1 }, { unique: true }),
+      db.get(SESSIONS).index({ lastSeen: 1 }, { expireAfterSeconds: config.session.idleSeconds }),
+      db.get(LOGIN_STATES).index({ stateHash: 1 }, { unique: true }),
+      db.get(LOGIN_STATES).index({ createdAt: 1 }, { expireAfterSeconds: LOGIN_STATE_SECONDS }),
     ]);
   }
 

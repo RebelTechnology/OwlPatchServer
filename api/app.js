@@ -17,7 +17,8 @@ const patchFiles = require('./lib/patch-files');
 const monk = require('monk');
 const db = monk(config.mongo.connectionString);
 db.then(() => process.stdout.write('Connected correctly to MongoDB.\n'))
-  .then(() => Promise.all([ UserModel.ensureIndexes(db), SessionStore.ensureIndexes(db) ])
+  .then(() => Promise.resolve()
+    .then(() => Promise.all([ UserModel.ensureIndexes(db), SessionStore.ensureIndexes(db) ]))
     .catch(err => process.stderr.write(`Could not create the indexes: ${err}\n`)))
   .catch(err => {
     process.stderr.write(err + '\n');

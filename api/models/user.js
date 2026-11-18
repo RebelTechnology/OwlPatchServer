@@ -30,8 +30,8 @@ class UserModel {
   static ensureIndexes(db) {
     const users = db.get(COLLECTION);
     return Promise.all([
-      users.createIndex({ wpUserId: 1 }, { unique: true }),
-      users.createIndex({ 'identities.provider': 1, 'identities.subject': 1 }),
+      users.index({ wpUserId: 1 }, { unique: true }),
+      users.index({ 'identities.provider': 1, 'identities.subject': 1 }),
     ]);
   }
 
