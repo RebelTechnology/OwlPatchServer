@@ -1,7 +1,7 @@
 # OwlPatchLibrary
 
 The OWL patch library: browse, preview, compile and share patches for the OWL devices, at
-`patches.rebeltech.org`. It replaces the patch library pages of www.rebeltech.org, with no WordPress or PHP.
+`patch.rebeltech.org`. It replaces the patch library pages of www.rebeltech.org, with no WordPress or PHP.
 
 - `spa/`: the React single page app (history from OwlServer `web/owlspa`).
 - `api/`: the Node API (history from OwlServer `web/api`).

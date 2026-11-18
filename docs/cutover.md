@@ -1,7 +1,7 @@
 # Cutover (DEL7)
 
 How to move the OWL patch library from WordPress (`www.rebeltech.org/patch-library/...`) to the
-standalone site at `patches.rebeltech.org`. This is the operator's runbook: the ordered steps, the
+standalone site at `patch.rebeltech.org`. This is the operator's runbook: the ordered steps, the
 WordPress-side commits to deploy, DNS and TLS, the data copy, and rollback.
 
 Nothing here changes the live site on its own. The WordPress-side commits (in the `OwlServer`
@@ -108,7 +108,7 @@ Install and configure it:
 3. In `wp-config.php`, define the patch-library client settings the `owl-oidc-claims.php` plugin
    reads:
    - `OWL_OIDC_CLIENT_SECRET` — a strong random string (keep it out of version control).
-   - `OWL_OIDC_REDIRECT_URI` — `https://patches.rebeltech.org/api/login/callback`.
+   - `OWL_OIDC_REDIRECT_URI` — `https://patch.rebeltech.org/api/login/callback`.
 4. The new API's OIDC settings must match (`deploy/.env` on the new host):
    - `OIDC_WORDPRESS_ISSUER` — the WordPress site's OIDC issuer URL (the OpenID Connect Server
      discovery base, `https://www.rebeltech.org`).
@@ -116,7 +116,7 @@ Install and configure it:
      registers).
    - `OIDC_WORDPRESS_CLIENT_SECRET` — the same secret as `OWL_OIDC_CLIENT_SECRET`.
    - The redirect URI the API uses is `<PUBLIC_BASE_URL>/api/login/callback`; `PUBLIC_BASE_URL`
-     must be `https://patches.rebeltech.org`.
+     must be `https://patch.rebeltech.org`.
 5. Verify discovery works before cutover: fetch the issuer's
    `.well-known/openid-configuration` and confirm the authorize/token/userinfo endpoints resolve,
    and that a test login issues `wp_user_id`, `name` and `wp_admin` (an admin test account should
@@ -136,14 +136,14 @@ is active (commits 1 and 5) and the `OWL_PATCH_LIBRARY_CUTOVER` constant is set 
    `OWL_OIDC_CLIENT_SECRET` and `OWL_OIDC_REDIRECT_URI` (step 3 above).
 2. **Add 301 from /patch-library/* to the standalone site (cutover)** — in
    `shopkeeper-child/functions.php`, a `template_redirect` hook that 301-redirects
-   `/patch-library` and every subpath to `https://patches.rebeltech.org/<rest>` (query preserved),
+   `/patch-library` and every subpath to `https://patch.rebeltech.org/<rest>` (query preserved),
    e.g. `/patch-library/patches/latest` → `…/patches/latest`,
    `/patch-library/patch/<seoName>` → `…/patch/<seoName>`,
    `/patch-library/patches/my-patches` → `…/patches/my-patches`. Gated behind
    `OWL_PATCH_LIBRARY_CUTOVER`; the target host is overridable with `OWL_PATCH_LIBRARY_NEW_SITE`.
 3. **Point the My Patches link at the standalone site (cutover)** — in
    `shopkeeper-child/functions.php`, the WooCommerce My-Account "My Patches" link resolves to
-   `https://patches.rebeltech.org/patches/my-patches` instead of the WordPress path, so it does not
+   `https://patch.rebeltech.org/patches/my-patches` instead of the WordPress path, so it does not
    depend on the 301. Gated behind `OWL_PATCH_LIBRARY_CUTOVER`.
 4. **Retire the WordPress patch-library integration at cutover** — in
    `shopkeeper-child/functions.php`, disables the owlspa rewrite rule and SPA bundle/style
@@ -162,8 +162,8 @@ To enable the cutover behaviour (commits 2–4) in `wp-config.php`:
 
 ```php
 define( 'OWL_PATCH_LIBRARY_CUTOVER', true );
-// optional, defaults to https://patches.rebeltech.org:
-define( 'OWL_PATCH_LIBRARY_NEW_SITE', 'https://patches.rebeltech.org' );
+// optional, defaults to https://patch.rebeltech.org:
+define( 'OWL_PATCH_LIBRARY_NEW_SITE', 'https://patch.rebeltech.org' );
 ```
 
 After setting it, flush WordPress rewrite rules (Settings → Permalinks, or `wp rewrite flush`) so
@@ -172,7 +172,7 @@ the owlspa rewrite rule is dropped.
 ## Ordered steps
 
 1. **Stand up the new site** on its host: bring up the stack (`deploy/up.sh`; see `deploy/README.md`,
-   DEL5) with `PUBLIC_BASE_URL=https://patches.rebeltech.org` and the `OIDC_WORDPRESS_*` settings
+   DEL5) with `PUBLIC_BASE_URL=https://patch.rebeltech.org` and the `OIDC_WORDPRESS_*` settings
    above. Keep it on an internal name or IP for now (no public DNS yet).
 2. **Copy the data** into the new site (see "Data copy" below) and run the parity check. Do not cut
    over until parity passes.
@@ -180,7 +180,7 @@ the owlspa rewrite rule is dropped.
    keys (steps 1–2 of "The WordPress plugin"); deploy OwlServer cutover commits 1 and 5 and activate the
    `OWL OIDC Claims` plugin; define `OWL_OIDC_CLIENT_SECRET` / `OWL_OIDC_REDIRECT_URI`. Verify
    discovery and a test login (step 5). None of this changes the live `/patch-library` yet.
-4. **DNS and TLS for `patches.rebeltech.org`** (see below): point the name at the new host and
+4. **DNS and TLS for `patch.rebeltech.org`** (see below): point the name at the new host and
    obtain a certificate. Confirm the new site answers on its public name and a WordPress login works
    end to end.
 5. **Flip the cutover**: deploy OwlServer cutover commits 2–4, set `OWL_PATCH_LIBRARY_CUTOVER` in
@@ -192,16 +192,16 @@ the owlspa rewrite rule is dropped.
    Patches" link goes to the new site; login, create, upload, edit, star, delete and My Patches all
    work on the new site against the WordPress OIDC provider.
 
-## DNS and TLS for `patches.rebeltech.org`
+## DNS and TLS for `patch.rebeltech.org`
 
-- **DNS**: add an `A`/`AAAA` record (or `CNAME`) for `patches.rebeltech.org` pointing at the new
+- **DNS**: add an `A`/`AAAA` record (or `CNAME`) for `patch.rebeltech.org` pointing at the new
   host. The stack publishes only `127.0.0.1:${WEB_PORT}` (default 8080); TLS is terminated in front
   of `web` (`deploy/README.md`). Put the new host behind the same kind of TLS front end the rest of
   the site uses, forwarding to that loopback port, and passing `X-Forwarded-Proto` (the stack's
   nginx emits relative redirects and trusts that header).
-- **TLS**: obtain a certificate for `patches.rebeltech.org` (e.g. a Let's Encrypt cert on the front
+- **TLS**: obtain a certificate for `patch.rebeltech.org` (e.g. a Let's Encrypt cert on the front
   end). The session cookie is `Secure`, so the site must be served over HTTPS; the OIDC redirect URI
-  is `https://patches.rebeltech.org/api/login/callback`.
+  is `https://patch.rebeltech.org/api/login/callback`.
 - Keep the old name working: WordPress still owns `www.rebeltech.org`, and the 301 (commit 2) keeps
   old `/patch-library/...` links alive by redirecting them to the new name.
 
@@ -232,7 +232,7 @@ The cutover is reversible. To roll back:
    the WordPress path. Flush rewrite rules.
 2. **Reactivate** `owl-api-bridge.php` and `owl-patch-uploader.php` so the old API's cookie auth and
    uploads work again.
-3. Point `patches.rebeltech.org` DNS away (or leave the new site up but unreferenced); WordPress is
+3. Point `patch.rebeltech.org` DNS away (or leave the new site up but unreferenced); WordPress is
    serving the SPA from `/patch-library/...` again.
 4. If you need to revert the commits rather than just toggle the constant: `git revert` each
    OwlServer cutover commit (newest first — "Retire…", "Point the My Patches link…",
