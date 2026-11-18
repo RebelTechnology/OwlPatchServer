@@ -257,6 +257,51 @@ while ! grep -q "Local:" "$OUT/vite-dev.log" 2>/dev/null && [ $i -lt 150 ]; do s
 if [ -z "$MOCK_URL" ] || ! grep -q "Local:" "$OUT/vite-dev.log"; then
   fail "the mock or the dev server did not start (see $OUT/mock.log, $OUT/vite-dev.log)"
 else
+  # Pre-warm the dev server before the timed browser wait. The rolldown dependency pre-scan
+  # aborts on the JSX in spa/src/index.js (the owl-jsx-in-js plugin transforms it only at
+  # request time), so Vite optimizes dependencies on demand: the first load of the entry
+  # module pulls in /node_modules/.vite/deps/*.js, and when that optimize finishes Vite
+  # sends the client a full-page reload. On a busy host this can exceed the 20 s browser
+  # wait and the first page load misses the window. Here we fetch the entry module the way
+  # the browser does, then fetch every optimized-dependency URL it imports; those requests
+  # are held until the optimize settles, so when the browser opens and starts its 20 s tile
+  # wait the dependencies are already built and no reload is pending.
+  if node -e '
+    const base = process.argv[1];
+    const deadlineMs = 120000, start = Date.now();
+    const elapsed = () => ((Date.now() - start) / 1000).toFixed(1);
+    (async () => {
+      let attempt = 0;
+      for (;;) {
+        attempt++;
+        try {
+          await (await fetch(base + "/")).text();
+          const entry = await fetch(base + "/src/index.js");
+          const code = await entry.text();
+          // The served entry rewrites bare imports to /node_modules/.vite/deps/*.js?v=<hash>.
+          const deps = [...new Set([...code.matchAll(/["(](\/node_modules\/\.vite\/deps\/[^"\s)]+)/g)].map(m => m[1]))];
+          const results = await Promise.all(deps.map(d => fetch(base + d).then(r => r.status)));
+          const bad = results.filter(s => s !== 200).length;
+          if (entry.status === 200 && deps.length > 0 && bad === 0) {
+            console.error(`dev server warm after ${elapsed()}s: ${deps.length} optimized deps served (${attempt} attempt(s))`);
+            process.exit(0);
+          }
+          console.error(`attempt ${attempt}: entry ${entry.status}, ${deps.length} deps, ${bad} not ready`);
+        } catch (e) {
+          console.error(`attempt ${attempt}: ${e.code || e.message}`);
+        }
+        if (Date.now() - start > deadlineMs) {
+          console.error(`dev server not warm after ${deadlineMs / 1000}s`);
+          process.exit(1);
+        }
+        await new Promise(r => setTimeout(r, 1000));
+      }
+    })();
+  ' "http://127.0.0.1:$DEV_PORT" >> "$OUT/vite-dev.log" 2>&1; then
+    tail -n 1 "$OUT/vite-dev.log"
+  else
+    fail "the dev server did not warm up within 120 s (see $OUT/vite-dev.log)"
+  fi
   ab open "about:blank" >/dev/null 2>&1; ab errors --clear >/dev/null 2>&1; ab console --clear >/dev/null 2>&1
   ab open "http://127.0.0.1:$DEV_PORT/patches/latest" >/dev/null 2>&1 || fail "could not open the dev server"
   wait_for "document.querySelectorAll('.patch-tile').length === $PUBLIC_COUNT" "$PUBLIC_COUNT patch tiles from the dev server"
