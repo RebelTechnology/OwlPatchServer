@@ -1,7 +1,7 @@
 This project exposes some data related to the [OWL][1] project over a RESTful API.
 
 ## Requirements
-* Node.js >= 6.6.*
+* Node.js >= 20
 
 ## How to run
 1. Copy file `_meta/example.env` to root directory, rename it to `.env` and
