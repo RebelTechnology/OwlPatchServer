@@ -42,6 +42,14 @@ describe('stars', () => {
     expect((await stored(id)).starList).toEqual([body.result]);
   });
 
+  it('keeps one star per user', async () => {
+    await api.request('POST', `/patch/${id}/star`, { cookie: bob });
+    await new Promise(resolve => setTimeout(resolve, 5));
+    await api.request('POST', `/patch/${id}/star`, { cookie: bob });
+    await api.request('POST', `/patch/${id}/star`, { cookie: alice });
+    expect((await stored(id)).starList.map(star => star.userId)).toEqual([8, 7]);
+  });
+
   it('DELETE /patch/:id/star removes only the user\'s star', async () => {
     await api.request('POST', `/patch/${id}/star`, { cookie: bob });
     await api.request('POST', `/patch/${id}/star`, { cookie: alice });

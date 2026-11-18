@@ -192,7 +192,7 @@ class PatchModel {
       return Promise.reject(new Error('`star` must contain a timeStamp.'));
     }
     const { userId, timeStamp } = star;
-    return this._collection.update({ _id, 'starList.user': {$ne : userId } }, { $addToSet: { starList: { userId, timeStamp } } }, { multi: false });
+    return this._collection.update({ _id, 'starList.userId': {$ne : userId } }, { $addToSet: { starList: { userId, timeStamp } } }, { multi: false });
   }
 
   /**

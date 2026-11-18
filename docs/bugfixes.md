@@ -18,3 +18,6 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - `POST /patches` with a `name` that is not a string (a number, array or object), and `PUT /patch/:id` with no
   `name` or a non-string one, crashed in `generateSeoName()` (`this.name.replace is not a function`) and answered
   500. They now answer 400 with `field: 'name'`. Fixed in "Answer 400 for a patch name that is not a string".
+- A user could star a patch any number of times. `addStar` guarded with `'starList.user': {$ne: userId}`, but stars
+  are stored as `{userId, timeStamp}`, so the guard matched every patch, and `$addToSet` treated each star as new
+  because of its different `timeStamp`. Fixed in "Stop a user starring the same patch more than once".
