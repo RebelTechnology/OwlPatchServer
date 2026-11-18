@@ -54,9 +54,12 @@ test('file names are reduced as the API reduces them (api/lib/patch-files.js)', 
   let api;
   try {
     Object.assign(process.env, { NODE_ENV: 'staging', API_PORT: '3000', MONGO_CONNECTION_STRING: 'mongodb://x/y', MONGO_COLLECTION: 'patches',
-      PUBLIC_BASE_URL: 'http://x', SESSION_SECRET: 's', UPLOAD_PATH: '/nonexistent', C_PATH: '/x', SYSEX_PATH: '/x', JS_PATH: '/x' });
+      PUBLIC_BASE_URL: 'http://x', SESSION_SECRET: 's'.repeat(32), UPLOAD_PATH: '/nonexistent', C_PATH: '/x', SYSEX_PATH: '/x', JS_PATH: '/x' });
     api = require('../../api/lib/patch-files');
   } catch (e) {
+    if (e.code !== 'MODULE_NOT_FOUND') {
+      throw e;
+    }
     t.skip(`api/node_modules not installed (${e.message.split('\n')[0]}); compared with fixed cases only`);
     return;
   }
