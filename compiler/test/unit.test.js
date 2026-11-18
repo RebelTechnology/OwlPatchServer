@@ -13,6 +13,7 @@ const config = require('../src/config');
 const names = require('../src/names');
 const { metadataH } = require('../src/metadata');
 const { parse, makeArgs } = require('../src/request');
+const { types } = require('../src/types');
 const { run } = require('../src/run');
 const { createServer } = require('../src/server');
 const syx = require('./syx');
@@ -95,6 +96,56 @@ test('request: each compilation type gives its make variables', () => {
   assert.deepStrictEqual(require('../src/request').makeTargets(only), []);
   assert.throws(() => job('soul', 'Not-An-Id.soul'), /main must be <identifier>/);
   assert.throws(() => job('pd', 'a.hpp'), /extension "hpp"/);
+});
+
+test('types: SOUL main class is the [[ main ]] processor or graph', () => {
+  const mainClass = types.soul.mainClass;
+  const f = (name, content) => ({ name, content: Buffer.from(content) });
+  const soul = (main, src) => mainClass(main, [f(main, src)]);
+
+  // A processor or graph annotated [[ main ]] gives its own name, not the file's base name.
+  assert.strictEqual(soul('Reverb.soul', 'processor Reverb [[ main ]] { }'), 'Reverb');
+  assert.strictEqual(soul('DiodeClipper.soul', 'graph Diode [[ main ]] { }'), 'Diode');
+  // [[ main: true, ... ]], and parameters before the annotation.
+  assert.strictEqual(
+    soul('P.soul', 'graph Engine (int oversample) [[ main: true, description: "x" ]] { }'), 'Engine');
+  // A commented-out or quoted [[ main ]] does not count; the real one does.
+  assert.strictEqual(soul('P.soul',
+    '// processor Commented [[ main ]]\n/* graph Blocked [[ main ]] */\n' +
+    'let note = "processor Quoted [[ main ]]";\nprocessor Real [[ main ]] { }'), 'Real');
+  // [[ mainx ]] is a different annotation, not counted; no [[ main ]] gives null (make's default).
+  assert.strictEqual(soul('P.soul', 'processor Foo [[ mainx ]] { }'), null);
+  assert.strictEqual(soul('P.soul', 'processor Foo { }'), null);
+
+  // A .soulpatch names its source(s) through soulPatchV1.source, where [[ main ]] is read.
+  const manifest = src => f('Synth.soulpatch', JSON.stringify({ soulPatchV1: { source: src } }));
+  assert.strictEqual(
+    mainClass('Synth.soulpatch', [manifest('Synth.soul'), f('Synth.soul', 'graph Voice [[ main ]] { }')]),
+    'Voice');
+  // Invalid soulpatch JSON falls back to the default (null): make keeps SOULCLASS=SOUL.
+  assert.strictEqual(
+    mainClass('Bad.soulpatch', [f('Bad.soulpatch', '{not json'), f('Bad.soul', 'graph V [[ main ]] { }')]),
+    null);
+});
+
+test('request: a SOUL [[ main ]] class reaches make, and an out-of-range name is rejected', () => {
+  const b64s = s => Buffer.from(s).toString('base64');
+  const soulBody = src => ({ name: 'P', compilationType: 'soul', files: [
+    { name: 'P.soulpatch', content: b64s(JSON.stringify({ soulPatchV1: { source: 'P.soul' } })) },
+    { name: 'P.soul', content: b64s(src) },
+  ] });
+  // A graph named other than the file's base name gives SOULCLASS=<[[ main ]] name>.
+  const job = parse(soulBody('graph Engine [[ main ]] { }'), cfg0);
+  assert.strictEqual(job.mainClass, 'Engine');
+  const vars = makeArgs(job, { build: '/b', src: '/s' }, cfg0);
+  assert.ok(vars.includes('SOULCLASS=Engine'), vars.join(' '));
+  // No [[ main ]]: no SOULCLASS, so make keeps its default.
+  const plain = parse(soulBody('graph P { }'), cfg0);
+  assert.strictEqual(plain.mainClass, undefined);
+  assert.ok(!makeArgs(plain, { build: '/b', src: '/s' }, cfg0).some(a => a.startsWith('SOULCLASS=')));
+  // A [[ main ]] name over 100 characters is not a valid identifier for make: 400.
+  assert.throws(() => parse(soulBody('graph ' + 'A'.repeat(101) + ' [[ main ]] { }'), cfg0),
+    e => e.status === 400 && /identifier of at most 100 characters/.test(e.message));
 });
 
 test('names: hvcc gets letters, digits and underscores only', () => {
