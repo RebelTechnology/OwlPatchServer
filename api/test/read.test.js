@@ -47,6 +47,16 @@ describe('GET /patches', () => {
     expect(body.result.map(p => p.name)).toEqual(['Anon', 'Delay Two']);
   });
 
+  it('filters by author.wordpressId', async () => {
+    const { body } = await api.request('GET', '/patches?author.wordpressId=7');
+    expect(body.result.map(p => p.name)).toEqual(['reverb one']);
+  });
+
+  it('matches nothing for an author.wordpressId that is not a number', async () => {
+    const { body } = await api.request('GET', '/patches?author.wordpressId=abc');
+    expect(body.count).toBe(0);
+  });
+
   it('ignores filters it does not know, and filters given more than once', async () => {
     const unknown = await api.request('GET', '/patches?published=false');
     expect(unknown.body.count).toBe(4);
