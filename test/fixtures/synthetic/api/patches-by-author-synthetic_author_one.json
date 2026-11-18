@@ -1,0 +1,96 @@
+{
+ "count": 4,
+ "result": [
+  {
+   "_id": "5a0000000000000000000002",
+   "name": "Synthetic Faust Tremolo",
+   "author": {
+    "name": "Synthetic Author One",
+    "wordpressId": 9001
+   },
+   "tags": [
+    "Synthetic",
+    "Modulation"
+   ],
+   "seoName": "Synthetic_Faust_Tremolo",
+   "creationTimeUtc": 1767960000000,
+   "published": true,
+   "description": "Synthetic fixture: a Faust tremolo.",
+   "downloadCount": 3,
+   "starList": [
+    {
+     "userId": 8000,
+     "timeStamp": 1768910400000
+    }
+   ]
+  },
+  {
+   "_id": "5a0000000000000000000001",
+   "name": "Synthetic Gain",
+   "author": {
+    "name": "Synthetic Author One",
+    "wordpressId": 9001
+   },
+   "tags": [
+    "Synthetic",
+    "Gain"
+   ],
+   "seoName": "Synthetic_Gain",
+   "creationTimeUtc": 1768046400000,
+   "published": true,
+   "description": "Synthetic fixture: a gain stage that adds a test tone.",
+   "downloadCount": 12,
+   "starList": [
+    {
+     "userId": 8000,
+     "timeStamp": 1768910400000
+    },
+    {
+     "userId": 8001,
+     "timeStamp": 1768910400001
+    },
+    {
+     "userId": 8002,
+     "timeStamp": 1768910400002
+    }
+   ]
+  },
+  {
+   "_id": "5a0000000000000000000007",
+   "name": "Synthetic Maximilian Saw",
+   "author": {
+    "name": "Synthetic Author One",
+    "wordpressId": 9001
+   },
+   "tags": [
+    "Synthetic",
+    "Oscillator"
+   ],
+   "seoName": "Synthetic_Maximilian_Saw",
+   "creationTimeUtc": 1767528000000,
+   "published": true,
+   "description": "Synthetic fixture: a Maximilian saw wave.",
+   "downloadCount": 0,
+   "starList": []
+  },
+  {
+   "_id": "5a0000000000000000000009",
+   "name": "Synthetic Private Draft",
+   "author": {
+    "name": "Synthetic Author One",
+    "wordpressId": 9001
+   },
+   "tags": [
+    "Synthetic",
+    "Private"
+   ],
+   "seoName": "Synthetic_Private_Draft",
+   "creationTimeUtc": 1768132800000,
+   "published": false,
+   "description": "Synthetic fixture: a private patch.",
+   "downloadCount": 0,
+   "starList": []
+  }
+ ],
+ "success": true
+}

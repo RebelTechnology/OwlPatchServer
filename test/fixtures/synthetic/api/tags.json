@@ -1,0 +1,13 @@
+{
+ "success": true,
+ "count": 7,
+ "result": [
+  "Delay",
+  "Drone",
+  "Filter",
+  "Gain",
+  "Modulation",
+  "Oscillator",
+  "Synthetic"
+ ]
+}

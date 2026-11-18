@@ -1,0 +1,76 @@
+// SYNTHETIC test build, not compiled by OwlProgram. See test/fixtures/synthetic/README.md.
+//
+// Stands in for an Emscripten web build (/api/builds/<id>?format=js) so the SPA's preview
+// (src/lib/webAudio.js) can be exercised offline. It provides the globals an Emscripten build
+// defines (Module.cwrap, Module._malloc, HEAP32, HEAPF32) and the WEB_* functions OwlProgram's
+// web target exports. The "patch" adds a sine tone, scaled by parameter A, to its input, so the
+// output is never silent while parameter A is above zero.
+//
+// For the checks, window.__syntheticBuild counts processed blocks and records the output peak.
+(function () {
+  var heap = new ArrayBuffer(4 * 1024 * 1024);
+  var HEAP32 = new Int32Array(heap);
+  var HEAPF32 = new Float32Array(heap);
+  window.HEAP32 = HEAP32;
+  window.HEAPF32 = HEAPF32;
+
+  var next = 64;
+  function malloc(bytes) {
+    var p = next;
+    next += (bytes + 15) & ~15;
+    if (next > heap.byteLength) throw new Error('synthetic build: out of memory');
+    return p;
+  }
+
+  var names = ['Gain', 'Tone', 'C', 'D', 'E'];
+  var params = [0.5, 0.5, 0.5, 0.5, 0.5];
+  var sampleRate = 48000;
+  var blockSize = 0;
+  var phase = 0;
+  var buttons = 0;
+  var stats = window.__syntheticBuild = { setup: false, blocks: 0, peak: 0, finite: true };
+
+  var fns = {
+    WEB_setup: function (fs, bs) { sampleRate = fs; blockSize = bs; stats.setup = true; return 0; },
+    WEB_processBlock: function (ins, outs) {
+      var step = 2 * Math.PI * (110 + 880 * params[1]) / sampleRate;
+      var startPhase = phase;
+      for (var ch = 0; ch < 2; ch++) {
+        var inp = HEAP32[(ins >> 2) + ch] >> 2;
+        var out = HEAP32[(outs >> 2) + ch] >> 2;
+        var ph = startPhase;
+        for (var i = 0; i < blockSize; i++) {
+          var v = HEAPF32[inp + i] + 0.25 * params[0] * Math.sin(ph);
+          ph += step;
+          HEAPF32[out + i] = v;
+          var a = Math.abs(v);
+          if (a !== a || a === Infinity) stats.finite = false;
+          else if (a > stats.peak) stats.peak = a;
+        }
+        if (ch === 1) phase = ph % (2 * Math.PI);
+      }
+      stats.blocks++;
+      return 0;
+    },
+    WEB_setParameter: function (pid, value) { params[pid] = value; return 0; },
+    WEB_getParameter: function (pid) { return params[pid] || 0; },
+    WEB_getPatchName: function () { return 'Synthetic Gain'; },
+    WEB_getParameterName: function (pid) { return names[pid] || ''; },
+    WEB_getMessage: function () { return ''; },
+    WEB_getStatus: function () { return 'synthetic build'; },
+    WEB_setButton: function (key, value) {
+      if (value) buttons |= (1 << key); else buttons &= ~(1 << key);
+      return 0;
+    },
+    WEB_getButtons: function () { return buttons; },
+    WEB_processMidi: function () { return 0; }
+  };
+
+  window.Module = {
+    cwrap: function (name) {
+      if (!fns[name]) throw new Error('synthetic build: no function ' + name);
+      return fns[name];
+    },
+    _malloc: malloc
+  };
+})();

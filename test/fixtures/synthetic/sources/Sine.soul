@@ -1,0 +1,17 @@
+// SYNTHETIC test fixture, not a library patch. See test/fixtures/synthetic/README.md.
+processor SyntheticSine
+{
+    output stream float out;
+    input stream float frequencyIn [[ name: "Frequency", min: 20, max: 2000, init: 440 ]];
+
+    void run()
+    {
+        float phase = 0;
+        loop
+        {
+            out << 0.2f * sin (phase);
+            phase = addModulo2Pi (phase, float (twoPi * frequencyIn * processor.period));
+            advance();
+        }
+    }
+}

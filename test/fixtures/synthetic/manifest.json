@@ -1,0 +1,214 @@
+{
+ "synthetic": true,
+ "note": "SYNTHETIC fixtures, not live data. Written by make.js; served by ../serve.js while the real snapshot is absent.",
+ "entries": [
+  {
+   "request": "/api/authors/",
+   "file": "api/authors.json",
+   "status": 200,
+   "kind": "synthetic authors list",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/builds/5a0000000000000000000001?format=js&download=0",
+   "file": "builds/synthetic-gain.js",
+   "status": 200,
+   "kind": "synthetic web build",
+   "fetchedAt": "2026-11-18",
+   "contentType": "application/javascript; charset=utf-8"
+  },
+  {
+   "request": "/api/patch/?seoName=no-such-patch-fixture",
+   "file": "api/patch-not-found.json",
+   "status": 404,
+   "kind": "synthetic patch detail, not found",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Synth_tique_Multi_Chorus",
+   "file": "api/patch-synth_tique_multi_chorus.json",
+   "status": 200,
+   "kind": "synthetic patch detail, cpp",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Synthetic_Faust_Tremolo",
+   "file": "api/patch-synthetic_faust_tremolo.json",
+   "status": 200,
+   "kind": "synthetic patch detail, faust",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Synthetic_Gain",
+   "file": "api/patch-synthetic_gain.json",
+   "status": 200,
+   "kind": "synthetic patch detail, cpp",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Synthetic_Gen_Filter",
+   "file": "api/patch-synthetic_gen_filter.json",
+   "status": 200,
+   "kind": "synthetic patch detail, gen",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Synthetic_Heavy_Drone",
+   "file": "api/patch-synthetic_heavy_drone.json",
+   "status": 200,
+   "kind": "synthetic patch detail, heavy",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Synthetic_Maximilian_Saw",
+   "file": "api/patch-synthetic_maximilian_saw.json",
+   "status": 200,
+   "kind": "synthetic patch detail, maximilian",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Synthetic_Pd_Delay",
+   "file": "api/patch-synthetic_pd_delay.json",
+   "status": 200,
+   "kind": "synthetic patch detail, pd",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Synthetic_Private_Draft",
+   "file": "api/patch-synthetic_private_draft.json",
+   "status": 200,
+   "kind": "synthetic patch detail, cpp",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Synthetic_SOUL_Sine",
+   "file": "api/patch-synthetic_soul_sine.json",
+   "status": 200,
+   "kind": "synthetic patch detail, soul",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patches/",
+   "file": "api/patches.json",
+   "status": 200,
+   "kind": "synthetic patch list",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patches/?author.name=Synth%C3%A9tique%20Trois",
+   "file": "api/patches-by-author-synth_tique_trois.json",
+   "status": 200,
+   "kind": "synthetic patch list by author",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patches/?author.name=Synthetic%20Author%20One",
+   "file": "api/patches-by-author-synthetic_author_one.json",
+   "status": 200,
+   "kind": "synthetic patch list by author",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patches/?author.name=Synthetic%20Author%20Two",
+   "file": "api/patches-by-author-synthetic_author_two.json",
+   "status": 200,
+   "kind": "synthetic patch list by author",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/tags/",
+   "file": "api/tags.json",
+   "status": 200,
+   "kind": "synthetic tags list",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a0000000000000000000001/SyntheticGainPatch.hpp",
+   "file": "sources/SyntheticGainPatch.hpp",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a0000000000000000000002/tremolo.dsp",
+   "file": "sources/tremolo.dsp",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a0000000000000000000003/delay.pd",
+   "file": "sources/delay.pd",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a0000000000000000000004/drone.pd",
+   "file": "sources/drone.pd",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a0000000000000000000005/filter.gendsp",
+   "file": "sources/filter.gendsp",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a0000000000000000000006/Sine.soul",
+   "file": "sources/Sine.soul",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a0000000000000000000006/Sine.soulpatch",
+   "file": "sources/Sine.soulpatch",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a0000000000000000000007/MaxiSawPatch.hpp",
+   "file": "sources/MaxiSawPatch.hpp",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a0000000000000000000008/Chorus.h",
+   "file": "sources/Chorus.h",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a0000000000000000000008/ChorusPatch.hpp",
+   "file": "sources/ChorusPatch.hpp",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a0000000000000000000009/SyntheticGainPatch.hpp",
+   "file": "sources/SyntheticGainPatch.hpp",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  }
+ ]
+}

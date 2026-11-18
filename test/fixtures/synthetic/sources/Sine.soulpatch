@@ -1,0 +1,12 @@
+{
+  "soulPatchV1": {
+    "ID": "org.rebeltech.synthetic.sine",
+    "version": "1.0",
+    "name": "SyntheticSine",
+    "description": "SYNTHETIC test fixture, not a library patch",
+    "category": "generator",
+    "manufacturer": "fixture",
+    "isInstrument": true,
+    "source": "Sine.soul"
+  }
+}

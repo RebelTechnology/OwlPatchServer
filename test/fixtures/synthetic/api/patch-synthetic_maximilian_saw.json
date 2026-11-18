@@ -1,0 +1,33 @@
+{
+ "success": true,
+ "result": {
+  "_id": "5a0000000000000000000007",
+  "name": "Synthetic Maximilian Saw",
+  "seoName": "Synthetic_Maximilian_Saw",
+  "author": {
+   "name": "Synthetic Author One",
+   "wordpressId": 9001
+  },
+  "description": "Synthetic fixture: a Maximilian saw wave.",
+  "instructions": "",
+  "parameters": [],
+  "inputs": 0,
+  "outputs": 2,
+  "soundcloud": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000007/MaxiSawPatch.hpp"
+  ],
+  "tags": [
+   "Synthetic",
+   "Oscillator"
+  ],
+  "compilationType": "maximilian",
+  "published": true,
+  "creationTimeUtc": 1767528000000,
+  "downloadCount": 0,
+  "starList": [],
+  "sysExAvailable": false,
+  "jsAvailable": false,
+  "cAvailable": false
+ }
+}

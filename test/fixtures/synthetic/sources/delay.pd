@@ -1,0 +1,12 @@
+#N canvas 0 0 450 300 10;
+#X obj 30 30 adc~;
+#X obj 30 80 delwrite~ synthetic-delay 1000;
+#X obj 180 30 delread~ synthetic-delay 250;
+#X obj 180 80 *~ 0.5;
+#X obj 30 150 dac~;
+#X text 30 200 SYNTHETIC test fixture \, not a library patch;
+#X connect 0 0 1 0;
+#X connect 0 0 4 0;
+#X connect 2 0 3 0;
+#X connect 3 0 4 0;
+#X connect 3 0 4 1;

@@ -1,0 +1,17 @@
+{
+ "patcher": {
+  "fileversion": 1,
+  "classnamespace": "dsp.gen",
+  "rect": [0, 0, 400, 300],
+  "boxes": [
+   { "box": { "id": "obj-1", "maxclass": "newobj", "text": "in 1", "numinlets": 0, "numoutlets": 1, "patching_rect": [20, 20, 40, 22] } },
+   { "box": { "id": "obj-2", "maxclass": "codebox", "code": "// SYNTHETIC test fixture\nHistory y(0);\ny = mix(in1, y, 0.9);\nout1 = y;", "numinlets": 1, "numoutlets": 1, "patching_rect": [20, 70, 220, 110] } },
+   { "box": { "id": "obj-3", "maxclass": "newobj", "text": "out 1", "numinlets": 1, "numoutlets": 0, "patching_rect": [20, 220, 40, 22] } },
+   { "box": { "id": "obj-4", "maxclass": "comment", "text": "SYNTHETIC test fixture, not a library patch", "patching_rect": [100, 20, 250, 20] } }
+  ],
+  "lines": [
+   { "patchline": { "source": ["obj-1", 0], "destination": ["obj-2", 0] } },
+   { "patchline": { "source": ["obj-2", 0], "destination": ["obj-3", 0] } }
+  ]
+ }
+}
