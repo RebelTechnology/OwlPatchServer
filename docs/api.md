@@ -390,10 +390,9 @@ anyone who knows the URL, as before.) Once applied, record it in `docs/bugfixes.
 
 ## Left for PH3 and PH4
 
-- **Builds** (`/builds`) keep their shape and are compiled by the compiler service (PH3). Left for PH4: running the
-  compiler next to the API in the production compose file, on an internal network (`COMPILER_URL`), with the proxy
-  time-out above `COMPILER_CLIENT_TIMEOUT`; and `api/Dockerfile`, which still bundles PHP, the OwlProgram toolchain and
-  emscripten that the API no longer uses (the dev stack's `deploy/api.dev.Dockerfile` already has none of them).
+- **Builds** (`/builds`) keep their shape and are compiled by the compiler service (PH3). The production compose file
+  (`deploy/docker-compose.yml`, DEL5) runs the compiler next to the API on an internal network (`COMPILER_URL`), nginx
+  waits 300 s, and `api/Dockerfile` is Node only.
 - **Migration** (PH4): load the real `users` (with `identities: []`), copy the files to `UPLOAD_PATH/<patchId>/<name>`,
   and rewrite `github` entries from `.../wp-content/uploads/patch-files/<id>/<name>` to `/api/patch/<id>/files/<name>`;
   deduplicate `starList` entries per `userId`. The WordPress side issues the claims named in "Authentication".

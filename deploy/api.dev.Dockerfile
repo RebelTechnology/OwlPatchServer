@@ -1,6 +1,5 @@
 # Development image for the Node API only (build context: api/).
-# api/Dockerfile also bundles PHP, the OwlProgram toolchain, emscripten and faust, and
-# builds for a long time; the API itself needs none of that to serve patch lists.
+# The dev stack's image (api/Dockerfile is the production one, also Node only).
 FROM node:20-bookworm-slim
 
 WORKDIR /api
