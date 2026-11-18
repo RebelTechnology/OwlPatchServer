@@ -1,4 +1,5 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 
 class CompilationTypeSelector extends Component {
 
@@ -40,7 +41,7 @@ class CompilationTypeSelector extends Component {
     this.props.onCompilationTypeChange(newCompilationType);
   }
 
-  componentWillReceiveProps(nextProps){
+  UNSAFE_componentWillReceiveProps(nextProps){
     if(this.props.compilationType === 'cpp' && !this.props.mainSourceFile && nextProps.mainSourceFile && nextProps.mainSourceFile.name){
       this.checkAndUpdateCompilatonType(nextProps.mainSourceFile.name);
     }

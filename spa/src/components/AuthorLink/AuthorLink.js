@@ -1,7 +1,8 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import CSSModules from 'react-css-modules';
 import styles from './AuthorLink.module.css';
-import { Link } from 'react-router';
+import { Link } from 'react-router-dom';
 
 class AuthorLink extends Component {
   onClick(e){

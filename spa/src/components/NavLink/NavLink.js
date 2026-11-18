@@ -1,6 +1,7 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import ReactDom from 'react-dom';
-import { Link } from 'react-router';
+import { Link } from 'react-router-dom';
 import CSSModules from 'react-css-modules';
 import styles from './NavLink.module.css';
 import { Icon } from 'components';
@@ -12,9 +13,10 @@ class NavLink extends Component {
   }
   render(){
     const { target, children, icon, onClick } = this.props;
+    const to = target.charAt(0) === '/' ? target : '/' + target;
     return (
       <Link
-        to={target}
+        to={to}
         styleName="nav-link"
         onClick={ onClick }
         style={{

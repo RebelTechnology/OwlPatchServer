@@ -1,4 +1,5 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import { PatchParameters, OwlControl, MidiKeyboard } from 'containers';
 import { webAudio } from 'lib';
@@ -168,7 +169,7 @@ class PatchPreview extends Component {
     return !isReady && willBeReady;
   }
 
-  componentWillReceiveProps(nextProps){
+  UNSAFE_componentWillReceiveProps(nextProps){
     if(this.patchJavaScriptWillLoad(nextProps)){
       this.createPatchInstance();
     }

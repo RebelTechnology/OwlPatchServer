@@ -1,4 +1,5 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 
 class GenPatchBoxCode extends Component {
 
@@ -10,7 +11,7 @@ class GenPatchBoxCode extends Component {
     };
   }
 
-  componentWillMount(){
+  UNSAFE_componentWillMount(){
     this.splitCodeIntoLines();
   }
 

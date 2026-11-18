@@ -13,7 +13,6 @@ import patchListFilter from './patchListFilter';
 import patchListSearch from './patchListSearch';
 import patchPlaying from './patchPlaying';
 import tags from './tags';
-import thunk from 'redux-thunk';
 import webAudioPatch from './webAudioPatch';
 import webAudioPatchParameters from './webAudioPatchParameters';
 import MIDIPatchParameters from './MIDIPatchParameters';

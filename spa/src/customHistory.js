@@ -1,6 +1,30 @@
-import { useRouterHistory } from 'react-router';
-import { createHistory } from 'history';
+// Imperative navigation for code that runs outside React components (the thunk actions, which
+// redirect after create/update/delete and on a 404). react-router 6 has no standalone history
+// object; a data router (createBrowserRouter) exposes router.navigate instead. index.js creates
+// the router and registers it here with setRouter; this module keeps the small `.push(path)` /
+// `.replace(path)` surface the actions already use, so they did not have to change.
+//
+// A hash in the path (e.g. '/patch/foo#Source') is split out and passed through as location.hash,
+// the way the old history did, because the patch page reads location.hash to pick the active tab.
+let router = null;
 
-const customHistory = useRouterHistory(createHistory)({ basename: '/' });
+export function setRouter(r) {
+  router = r;
+}
+
+function toLocation(path) {
+  const hashAt = path.indexOf('#');
+  if (hashAt === -1) return path;
+  return { pathname: path.slice(0, hashAt), hash: path.slice(hashAt) };
+}
+
+const customHistory = {
+  push(path) {
+    if (router) router.navigate(toLocation(path));
+  },
+  replace(path) {
+    if (router) router.navigate(toLocation(path), { replace: true });
+  },
+};
 
 export default customHistory;

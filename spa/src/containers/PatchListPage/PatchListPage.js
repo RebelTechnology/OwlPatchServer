@@ -1,14 +1,16 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import customHistory from '../../customHistory';
 import { setPatchListTopFilter, fetchPatchesAuthorsTags, deletePatch, setPatchListSearchTerm } from 'actions';
 import { PatchTile , SubFilter, SearchInput } from 'containers';
 import { PatchCounter, CreatePatchTile } from 'components';
 import { getFilteredSortedPatches } from './selectors';
+import withRouter from '../../lib/withRouter';
 
 class PatchListPage extends Component {
 
-  componentWillReceiveProps(nextProps){
+  UNSAFE_componentWillReceiveProps(nextProps){
     if(nextProps.routeParams.topFilter === 'my-patches' && nextProps.currentUser.loggedIn === false){
       customHistory.push('/login');
     }
@@ -81,9 +83,9 @@ const mapStateToProps = state => {
   }
 };
 
-export default connect(mapStateToProps, {
+export default withRouter(connect(mapStateToProps, {
   setPatchListTopFilter,
   setPatchListSearchTerm,
   fetchPatchesAuthorsTags,
   deletePatch
-})(PatchListPage);
+})(PatchListPage));

@@ -1,5 +1,7 @@
-import React, { PropTypes, Component }  from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import { API_END_POINT } from 'constants';
+import withRouter from '../../lib/withRouter';
 
 // The login chooser (DEL3). It replaces the old WordPress /wp-login.php redirect with links to
 // the API's OIDC login, one per provider. The API starts the authorisation-code flow and, when it
@@ -42,4 +44,4 @@ LoginPage.propTypes = {
   location: PropTypes.object
 };
 
-export default LoginPage
+export default withRouter(LoginPage)

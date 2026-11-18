@@ -1,8 +1,10 @@
-import React, { PropTypes, Component }  from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import customHistory from '../../customHistory';
 import classNames from 'classnames';
 import { CompilationTypeSelector } from 'components';
+import withRouter from '../../lib/withRouter';
 import {
   addGitHubFile,
   clearEditPatchForm,
@@ -362,7 +364,7 @@ const mapStateToProps = ({ currentUser, editPatchForm, patchDetails }) => {
   }
 };
 
-export default connect(mapStateToProps, {
+export default withRouter(connect(mapStateToProps, {
   loadPatchInToEditPatchForm,
   clearEditPatchForm,
   serverUploadPatchFiles,
@@ -376,4 +378,4 @@ export default connect(mapStateToProps, {
   updateCompilationType,
   updatePatchName,
   clearSourceFileErrors
-})(CreateAndEditPatchPage);
+})(CreateAndEditPatchPage));
