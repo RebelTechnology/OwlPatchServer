@@ -60,6 +60,10 @@ class DevicePage extends Component {
 	    activeTab: tab,
     });
 
+    // Nothing to ask for without a device: the lists only show when connected, and the
+    // requests need a MIDI output.
+    if (!this.props.isConnected) return;
+
     if (showingPresets && this.props.presets.length === 0)
       this.getPresets();
 

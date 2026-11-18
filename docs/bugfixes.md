@@ -16,3 +16,7 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   `PatchDetailsPage` passed a bare `_` as an unused argument, which only worked because WordPress
   loads underscore.js as a global. Fixed in "Fix patch pages opened with a #tab: do not rely on
   WordPress's global _".
+- On the device page with no device connected, switching between the Patches and Resources tabs threw
+  `TypeError: Cannot read properties of undefined (reading 'send')`: `DevicePage` asked the device for
+  its lists over a MIDI output that does not exist. The lists only show when a device is connected.
+  Fixed in "Fix the device page tabs without a device: only ask a connected device".
