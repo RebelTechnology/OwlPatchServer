@@ -11,7 +11,7 @@ const { cast } = require('monk/lib/util');
 const { id: toObjectId } = require('monk/lib/helpers');
 
 const clone = value => {
-  if (value && typeof value.toHexString === 'function') {
+  if (value instanceof RegExp || value instanceof Date || (value && typeof value.toHexString === 'function')) {
     return value;
   }
   if (Array.isArray(value)) {
