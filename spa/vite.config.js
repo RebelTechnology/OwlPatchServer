@@ -20,6 +20,16 @@ const jsxInJs = () => ({
   },
 });
 
+// d3 3.5 (used by pd-fileutils) is `!function() { ... this.document ... }()`, which needs `this` to be the
+// window: sloppy-mode webpack gave it that, a strict ES module bundle does not.
+const d3This = () => ({
+  name: 'owl-d3-this',
+  transform(code, id) {
+    if (!/\/node_modules\/d3\/d3\.js$/.test(id)) return null;
+    return { code: code.replace(/\}\(\);\s*$/, '}.call(globalThis);'), map: null };
+  },
+});
+
 const devServerPlugin = () => ({
   name: 'owl-dev-server',
   configureServer(server) {
@@ -50,7 +60,10 @@ const apiProxy = {
 export default defineConfig({
   // PH2 moves the app to '/'.
   base: '/patch-library/',
-  plugins: [jsxInJs(), devServerPlugin()],
+  // webpack provided `global`; some of the dependencies (d3, pd-fileutils) still use it.
+  define: { global: 'globalThis' },
+  plugins: [jsxInJs(), d3This(), devServerPlugin()],
+  optimizeDeps: { rolldownOptions: { plugins: [d3This()] } },
   resolve: {
     alias: [
       ...srcDirs.map((d) => ({
