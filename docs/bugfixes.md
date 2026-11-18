@@ -11,3 +11,8 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   `react-ace` 3 is CommonJS with `exports.default`, and because `spa/package.json` is `"type": "module"`
   the bundler imports CommonJS as Node does, so `import AceEditor from 'react-ace'` gave the `exports`
   object. Fixed in "Fix the Source tab: unwrap react-ace's CommonJS default export".
+- A patch page opened with a tab in its URL (`/patch/<name>#Source`, as the tabs link) threw
+  `ReferenceError: _ is not defined` and rendered nothing; the Edit button had the same call.
+  `PatchDetailsPage` passed a bare `_` as an unused argument, which only worked because WordPress
+  loads underscore.js as a global. Fixed in "Fix patch pages opened with a #tab: do not rely on
+  WordPress's global _".
