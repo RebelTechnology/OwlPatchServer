@@ -88,3 +88,10 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   list now excludes unpublished patches, except that an authenticated caller still sees their own (so My Patches
   works); admins are not special in lists. Retrieval by direct link (`GET /patch/:id`, `?seoName=`) is unchanged, as
   the operator decided for ESC1 (3). Fixed in "api: exclude private patches from lists (ESC1 list leak)".
+- A SOUL patch whose `[[ main ]]` processor or graph is named differently from its main file did not build
+  (`error: 'ctx' was not declared`): the compiler, as `patch-builder.php` did, left `SOULCLASS` to default to the
+  main file's base name, so `SoulPatch.hpp` named a class `soul generate --cpp` had not produced. The SOUL example
+  `DiodeClipper.soul` (graph `Diode`) is one. The compiler now reads the `[[ main ]]` name from the source (for a
+  `.soulpatch`, from the `.soul` files its `source` names), checks it is an identifier and passes `SOULCLASS=`; with
+  none marked, make's default is kept. Fixed in "compiler: take a SOUL patch's class from its [[ main ]] processor
+  or graph".

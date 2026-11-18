@@ -96,7 +96,7 @@ needs `init: true`.
 | `faust` | `dsp lib h hh hpp` | `.dsp` | `FAUST=<base>` |
 | `pd`, `heavy` (the same) | `pd` | `.pd` | `HEAVY=<base>` |
 | `gen` | `h hh hpp cpp gendsp genexpr maxpat maxproj` | one of `.h .cpp .gendsp .genexpr .maxpat .maxproj`, base an identifier | `GEN=<base>` |
-| `soul` | `soul soulpatch h hpp` | `.soul` or `.soulpatch`, base an identifier (the graph's name) | `SOUL=<base>`, `SOULFILE=<main>` |
+| `soul` | `soul soulpatch h hpp` | `.soul` or `.soulpatch`, base an identifier | `SOUL=<base>`, `SOULFILE=<main>`, `SOULCLASS=<the [[ main ]] processor or graph>` (an identifier; left to make's default, `<base>`, when none is marked) |
 | `maximilian` | `h hh hpp cpp` | `.cpp`, base an identifier | `MAXIMILIAN=<base>` |
 
   `targets`: `sysex` (`patch.syx`), `web` (`patch.min.js`) and, for `pd`/`heavy` only, `heavy`: the
@@ -231,19 +231,20 @@ id after that, runs part of it; the outputs are in `build/compile-matrix/out/`.
   not first), Faust (one with a `.lib`), Pd and Heavy (one with three abstractions), Gen (an exported
   `.gendsp` with its `.h` and `.cpp`) and SOUL, with float parameters and buttons, and names with
   spaces, quotes and non-ASCII. Validated as matrix A; the web check presses buttons and sets
-  parameters where a patch is silent without them. Six cannot build for reasons of their own (old
-  SDK headers, C library `malloc` in `.c` files, C++17 in the web build, a SOUL main graph named
-  differently from its file, a Heavy message queue overflow): they are listed as excluded, and must
+  parameters where a patch is silent without them. Five cannot build for reasons of their own (old
+  SDK headers, C library `malloc` in `.c` files, C++17 in the web build, a Heavy message queue
+  overflow): they are listed as excluded, and must
   still fail as recorded. No public Maximilian patch exists; A's fixture is the only one. The live API
   was down, so no uploaded sources are in B.
 
-  Two things B found that are not the patches' fault. The service takes a SOUL patch's class name
+  Two things B found that are not the patches' fault. The service took a SOUL patch's class name
   from the main file's base name, as `patch-builder.php` did, so a file whose `[[ main ]]` graph
-  has another name (`DiodeClipper.soul`, graph `Diode`) does not build; reading the name from the
-  source would fix it. And OwlProgram's web build (`WebSource/web.cpp`, `WEB_setButton`) calls the
+  has another name (`DiodeClipper.soul`, graph `Diode`) did not build; the service now reads the
+  name from the source (`SOULCLASS`, docs/bugfixes.md) and `B-soul-diodeclipper` builds. And
+  OwlProgram's web build (`WebSource/web.cpp`, `WEB_setButton`) calls the
   patch's `buttonChanged()` before it updates the button bits, so Heavy patches, which read the
   bits there, get presses and releases swapped in the preview (`webjs.js` `events`); setting
-  `getProgramVector()->buttons` before the call would fix it. Both are backlog items.
+  `getProgramVector()->buttons` before the call would fix it. That one is a backlog item.
 
 ## The gate check
 

@@ -8,12 +8,46 @@
 // gen and soul, a C identifier, so `identifier: true` types insist on one (names.js limits file
 // names to letters, digits, `_`, `.` and `-`, so nothing else can reach make or a shell).
 
-const { baseName } = require('./names');
+const { baseName, extension } = require('./names');
 
 const CPP_EXTENSIONS = ['h', 'hh', 'hpp', 'c', 'cc', 'cpp'];
 const HEAVY_EXTENSIONS = ['pd'];
 
 const SYSEX_WEB = ['sysex', 'web'];
+
+// SOUL source with comments and string literals blanked, so neither can hold a [[ main ]].
+function soulCode(text) {
+  return text.replace(/\/\*[\s\S]*?(\*\/|$)|\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"?/g, ' ');
+}
+
+// The name of the first processor or graph annotated `main` (`[[ main ]]`, `[[ main: true, ... ]]`)
+// in the SOUL main file or, for a .soulpatch, in the uploaded .soul files its `source` names;
+// null when none is marked. A processor or graph may take parameters before its annotation.
+const SOUL_DECL = /\b(?:processor|graph)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\([^)]*\)\s*)?\[\[([^\]]*)\]\]/g;
+
+function soulMainClass(main, files) {
+  const byName = {};
+  files.forEach(f => { byName[f.name] = f.content.toString('utf8'); });
+  let sources = [main];
+  if (extension(main) === 'soulpatch') {
+    let manifest;
+    try { manifest = JSON.parse(byName[main]); } catch (e) { manifest = null; }
+    const patch = manifest && typeof manifest === 'object' && manifest.soulPatchV1;
+    const src = patch && typeof patch === 'object' ? patch.source : null;
+    sources = (Array.isArray(src) ? src : [src]).filter(n => typeof n === 'string');
+  }
+  for (const name of sources) {
+    if (typeof byName[name] !== 'string' || extension(name) !== 'soul') continue;
+    const code = soulCode(byName[name]);
+    let m;
+    SOUL_DECL.lastIndex = 0;
+    while ((m = SOUL_DECL.exec(code)) !== null) {
+      const isMain = m[2].split(',').some(a => /^\s*main\s*(:\s*true\s*)?$/.test(a));
+      if (isMain) return m[1];
+    }
+  }
+  return null;
+}
 
 // Heavy (Pure Data) is the same for `pd` and `heavy`: OwlProgram's heavy.mk runs hvcc on
 // <base>.pd, and the Heavy C export is built from the same sources.
@@ -74,9 +108,16 @@ const types = {
     mainExtensions: ['soul', 'soulpatch'],
     identifier: true,
     defaultTargets: SYSEX_WEB,
-    // soul.mk generates $(SOULHPP) from $(SOULFILE); SOULCLASS defaults to SOUL, the graph's name.
-    makeVars(main) {
-      return ['SOUL=' + baseName(main), 'SOULFILE=' + main];
+    // soul.mk generates $(SOULHPP) from $(SOULFILE) and writes `#define SOULPATCH $(SOULCLASS)`,
+    // the class `soul generate --cpp` names after the processor or graph marked [[ main ]]. The
+    // Makefile defaults SOULCLASS to SOUL, the main file's base name, as patch-builder.php relied
+    // on; a file whose main graph has another name then does not build. So SOULCLASS is the
+    // [[ main ]] name read from the source (request.js checks it is an identifier), and make's
+    // default when the source marks none.
+    mainClass: soulMainClass,
+    makeVars(main, job) {
+      const vars = ['SOUL=' + baseName(main), 'SOULFILE=' + main];
+      return job && job.mainClass ? vars.concat('SOULCLASS=' + job.mainClass) : vars;
     },
   },
   maximilian: {
