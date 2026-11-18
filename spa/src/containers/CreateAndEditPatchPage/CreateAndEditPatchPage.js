@@ -41,7 +41,15 @@ class CreateAndEditPatchPage extends Component {
   }
 
   handleFileUploadChange(e){
-    this.props.serverUploadPatchFiles(e.target.files);
+    // An existing patch's files go straight to it; a new patch's go to a temporary directory under
+    // the form's upload token, which savePatch sends so the API moves them to the new patch.
+    const {
+      routeParams: { patchSeoName },
+      patchDetails,
+      editPatchForm: { fileUploadToken }
+    } = this.props;
+    const patch = patchSeoName && patchDetails.patches[patchSeoName];
+    this.props.serverUploadPatchFiles(e.target.files, patch && patch._id, fileUploadToken);
   }
 
   handleAddGithubUrlClick(e){
@@ -121,7 +129,7 @@ class CreateAndEditPatchPage extends Component {
   }
 
   savePatch(options){
-    const { patchName, compilationType } = this.props.editPatchForm;
+    const { patchName, compilationType, fileUploadToken } = this.props.editPatchForm;
     this.props.clearSourceFileErrors();
     this.props.serverCreateOrUpdatePatch({
       name: patchName,
@@ -139,7 +147,7 @@ class CreateAndEditPatchPage extends Component {
       published: 0,
       starList: [],
       github: this.getSortedSourceFilesMainFileFirst().map(file => file.path)
-    }, options);
+    }, { ...options, fileUploadToken });
   }
 
   updatePatch(patchSeoName, options){

@@ -66,6 +66,7 @@ const initialState = {
   isSavingPatch: false,
   isCompiling: false,
   sourceFiles: [],
+  fileUploadToken: null,
   gitHubURLField: '',
   patchName: '',
   sourceFileErrors: [],
@@ -117,6 +118,7 @@ const editPatchForm = (state = initialState, action) => {
       return {
         ...state,
         isUploading: false,
+        fileUploadToken: action.fileUploadToken || state.fileUploadToken,
         sourceFiles: [
           ...updateSourceFiles(state.sourceFiles, action.files)
         ]

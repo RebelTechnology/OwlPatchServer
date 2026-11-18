@@ -15,14 +15,19 @@ const getFileErrors = (files) => {
 // which answers a temporary directory (in each file's `path`) that the SPA stores in `github` and
 // the API moves to the patch directory when the patch is saved (docs/api.md). Both answer
 // { files: [{ name, path, err, msg }] }, `path` being the file's URL path, so it is stored as is
-// (no more /wp-content/uploads/patch-files/ prefix).
-const serverUploadPatchFiles = (patchFileList, patchId) => {
+// (no more /wp-content/uploads/patch-files/ prefix). /api/uploads also answers a fileUploadToken: it
+// is sent again with later uploads (same directory) and with POST /api/patches, so the API moves the
+// files to the new patch and rewrites their URLs.
+const serverUploadPatchFiles = (patchFileList, patchId, fileUploadToken) => {
   return (dispatch) => {
     dispatch({
       type: 'UPLOADING_PATCH_FILES'
     });
 
     const formData = new FormData();
+    if(!patchId && fileUploadToken){
+      formData.append('fileUploadToken', fileUploadToken);
+    }
     for (var i = 0; i < patchFileList.length; i++) {
       // File.name is read-only. we need to clone the file and rename it to avoid server compilation problems.
       //
@@ -65,7 +70,8 @@ const serverUploadPatchFiles = (patchFileList, patchId) => {
         } else {
           dispatch({
             type: 'PATCH_FILES_UPLOADED',
-            files: response.files
+            files: response.files,
+            fileUploadToken: patchId ? undefined : response.fileUploadToken
           });
 
           return {
