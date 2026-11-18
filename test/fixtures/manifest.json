@@ -1,0 +1,19 @@
+{
+ "fetchedFrom": "https://www.rebeltech.org",
+ "entries": [
+  {
+   "request": "/patch-library/device/",
+   "file": "live/device.html",
+   "status": 200,
+   "kind": "live page markup",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/patch-library/patches/latest/",
+   "file": "live/patches-latest.html",
+   "status": 200,
+   "kind": "live page markup",
+   "fetchedAt": "2026-11-18"
+  }
+ ]
+}
