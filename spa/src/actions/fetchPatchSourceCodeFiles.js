@@ -11,15 +11,22 @@ const rebelTechDomains = [
 ];
 
 // A source file served by the patch library API: GET /api/patch/:id/files/:name (DEL3), or the
-// legacy /wp-content/uploads/patch-files/<id>/<name> path still accepted during the PH4 migration
+// legacy wp-content/uploads/patch-files path still accepted during the PH4 migration
 // (docs/api.md). Matched on the path, so it covers both a stored full URL and a stored path.
-const apiFilePathRegex = /^\/(api\/patch\/[^/]+\/files|wp-content\/uploads\/patch-files)\//;
+// The checks use plain substrings (no regex) so the legacy path appears in the bundle with real
+// slashes, as the stored-URL form does.
+const LEGACY_SOURCE_PREFIX = 'wp-content/uploads/patch-files/';
 
 const isApiHostedFile = (fileUrl) => {
   if(!fileUrl){
     return false;
   }
-  return apiFilePathRegex.test(parseUrl(fileUrl).path);
+  const filePath = parseUrl(fileUrl).path || '';
+  if(filePath.indexOf(LEGACY_SOURCE_PREFIX) > -1){
+    return true;
+  }
+  // /api/patch/<id>/files/<name>
+  return /^\/api\/patch\/[^/]+\/files\//.test(filePath);
 };
 
 const isHostedSourceFile = (fileUrl) => {
