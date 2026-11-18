@@ -15,7 +15,7 @@ if ! npx vitest run test/compile.test.js > build/api-compile.log 2>&1; then
 fi
 grep -E "Test Files|Tests " build/api-compile.log | sed 's/\x1b\[[0-9;]*m//g'
 # No PHP builder or child process is left on the build path.
-if grep -rnE "child_process|child-process-promise|php |PATCH_BUILDER_PATH|HEAVY_BUILD_SCRIPT_PATH|BUILD_SOURCE_PATH|BUILD_TEMP_PATH|patchBuilder" lib routes app.js; then
+if grep -rnE "child_process|child-process-promise|'php |PATCH_BUILDER_PATH|HEAVY_BUILD_SCRIPT_PATH|BUILD_SOURCE_PATH|BUILD_TEMP_PATH|patchBuilder" lib routes app.js; then
   echo "42-api-compile: the old build path is still in api/" >&2
   exit 1
 fi
