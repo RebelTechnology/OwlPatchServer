@@ -8,7 +8,8 @@
 //   messages 1..n  payload = the binary, 8-to-7-bit encoded (data_to_sysex);
 //   last message   payload = the CRC-32 (zlib polynomial) of the binary (5 bytes).
 //
-// A 32-bit value is 4 big-endian bytes encoded as 5. Returns { size, messages, crc } or throws.
+// A 32-bit value is 4 big-endian bytes encoded as 5. Returns { size, messages, crc, device, data }
+// (data: the decoded binary) or throws.
 //
 // Usage as a script: node syx.js FILE [MIN_BYTES]
 
@@ -92,7 +93,7 @@ function check(buf) {
   const want = int32(last.slice(8, 13));
   const got = crc32(data, 0);
   if (want !== got) throw new Error('checksum 0x' + want.toString(16) + ' in the file, 0x' + got.toString(16) + ' computed');
-  return { size, messages: msgs.length, crc: got, device };
+  return { size, messages: msgs.length, crc: got, device, data };
 }
 
 module.exports = { check, crc32, decode7 };

@@ -83,15 +83,20 @@ function parse(body, cfg) {
   const fileList = files(body.files, type, cfg);
 
   // The main file: `main` if given, else the first file (patch-builder.php used the first).
-  const main = body.main === undefined ? fileList[0].name : body.main;
+  // With no `main`, the first file that may be one (the first file when none can: the check below
+  // then says so).
+  const first = fileList.filter(f => type.mainExtensions.indexOf(names.extension(f.name)) !== -1)[0] || fileList[0];
+  const main = body.main === undefined ? first.name : body.main;
   if (!fileList.some(f => f.name === main)) throw bad('main must name one of the files');
-  if (type.mainExtensions.indexOf(names.extension(main)) === -1 || !names.isIdentifier(names.baseName(main))) {
-    throw bad('main must be <identifier>.' + type.mainExtensions.join('|'));
+  if (typeof main !== 'string' || type.mainExtensions.indexOf(names.extension(main)) === -1 ||
+      (type.identifier && !names.isIdentifier(names.baseName(main)))) {
+    throw bad('main must be ' + (type.identifier ? '<identifier>' : '<name>') + '.' + type.mainExtensions.join('|'));
   }
 
-  const want = body.targets === undefined ? ['sysex', 'web'] : body.targets;
-  if (!Array.isArray(want) || want.length < 1 || want.some(t => !Object.prototype.hasOwnProperty.call(targets, t))) {
-    throw bad('targets must be a list of ' + Object.keys(targets).join(', '));
+  const allowed = Object.keys(targets).filter(t => !targets[t].only || targets[t].only.indexOf(typeName) !== -1);
+  const want = body.targets === undefined ? type.defaultTargets : body.targets;
+  if (!Array.isArray(want) || want.length < 1 || want.some(t => allowed.indexOf(t) === -1)) {
+    throw bad('targets must be a list of ' + allowed.join(', ') + ' for ' + typeName);
   }
   const wanted = Object.keys(targets).filter(t => want.indexOf(t) !== -1);
 
@@ -119,7 +124,12 @@ function makeArgs(job, dirs, cfg) {
     'PATCHOUT=' + job.outputs,
   ].concat(type.makeVars(job.main));
   job.targets.forEach(t => { args = args.concat(targets[t].vars(cfg)); });
-  return args.concat(job.targets.map(t => targets[t].make));
+  return args.concat(makeTargets(job));
 }
 
-module.exports = { parse, makeArgs, RequestError };
+// The make targets for a job's outputs; none when only the Heavy export is wanted.
+function makeTargets(job) {
+  return job.targets.map(t => targets[t].make).filter(m => m);
+}
+
+module.exports = { parse, makeArgs, makeTargets, RequestError };

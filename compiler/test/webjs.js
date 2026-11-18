@@ -38,7 +38,11 @@ function load(src) {
   });
 }
 
-async function check(src, patchName, paramNames) {
+// opts (all optional): { buttons: [id...] pressed before the first block, params: { pid: 0..1 }
+// set before it, midi: [[status, data1, data2]...] sent before it }. A patch that makes its own
+// sound from an idle start (a synth with a gate button or a MIDI note) needs one of them to be heard.
+async function check(src, patchName, paramNames, opts) {
+  opts = opts || {};
   const M = await load(src);
   const call = (name, ret, args, vals) => M.cwrap(name, ret, args).apply(null, vals);
   const status = call('WEB_setup', 'number', ['number', 'number'], [SAMPLE_RATE, BLOCK]);
@@ -48,6 +52,10 @@ async function check(src, patchName, paramNames) {
     const got = call('WEB_getParameterName', 'string', ['number'], [pid]);
     if (got !== want) throw new Error('parameter ' + pid + ' is "' + got + '", expected "' + want + '"');
   });
+
+  (opts.buttons || []).forEach(id => call('WEB_setButton', null, ['number', 'number'], [id, 1]));
+  Object.keys(opts.params || {}).forEach(pid => call('WEB_setParameter', null, ['number', 'number'], [+pid, opts.params[pid]]));
+  (opts.midi || []).forEach(m => call('WEB_processMidi', 'number', ['number', 'number', 'number', 'number'], [0, m[0], m[1], m[2]]));
 
   // float** in and out, as webaudio.js lays them out.
   const F = 4;
@@ -81,7 +89,9 @@ async function check(src, patchName, paramNames) {
     t += BLOCK;
   }
   if (peak < 1e-4) throw new Error('the output is silent (peak ' + peak + ')');
-  return { status, name, peak };
+  const names = [];
+  for (let pid = 0; pid < 40; pid++) names.push(call('WEB_getParameterName', 'string', ['number'], [pid]));
+  return { status, name, peak, parameterNames: names.filter(n => n) };
 }
 
 module.exports = { check };

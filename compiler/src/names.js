@@ -16,6 +16,14 @@ function makeName(name) {
   return s;
 }
 
+// A name for hvcc's `-n`: it becomes part of C identifiers and file names in the export, so only
+// letters, digits and `_`, and not starting with a digit.
+function heavyName(name) {
+  let s = String(name).replace(/[^A-Za-z0-9_]/g, '_').slice(0, 63);
+  if (!/^[A-Za-z_]/.test(s)) s = 'p' + s;
+  return s;
+}
+
 // A C string literal (with the quotes) holding the UTF-8 bytes of `s`. Printable ASCII stays as
 // it is except `"`, `\` and `?` (no trigraphs); every other byte becomes a three-digit octal
 // escape, so no byte of the input can end the literal, start a comment or a new line.
@@ -55,4 +63,4 @@ function isIdentifier(s) {
   return /^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(s);
 }
 
-module.exports = { makeName, cString, isSafeFileName, extension, baseName, isIdentifier };
+module.exports = { makeName, heavyName, cString, isSafeFileName, extension, baseName, isIdentifier };

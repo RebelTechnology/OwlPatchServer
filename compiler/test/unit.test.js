@@ -79,6 +79,29 @@ test('request: the main file may be named, and must be one of the files', () => 
   assert.throws(() => parse(body({ files, main: 'Other.hpp' }), cfg0), /main must name one of the files/);
 });
 
+test('request: each compilation type gives its make variables', () => {
+  const job = (compilationType, name, extra) => parse({ name: 'P', compilationType, files:
+    [name].concat(extra || []).map(n => ({ name: n, content: '' })) }, cfg0);
+  const vars = j => makeArgs(j, { build: '/b', src: '/s' }, cfg0).filter(a => !/^(BUILD|PATCHSOURCE|PATCHNAME|PATCHIN|PATCHOUT|UGLIFYJS)=/.test(a));
+  assert.deepStrictEqual(vars(job('faust', 'My-Test.dsp', ['extra.lib'])), ['FAUST=My-Test', 'sysex', 'minify']);
+  assert.deepStrictEqual(vars(job('pd', 'HeavyTest.pd', ['abs.pd'])), ['HEAVY=HeavyTest', 'sysex', 'minify']);
+  assert.deepStrictEqual(job('heavy', 'a.pd').targets, ['sysex', 'web', 'heavy']);
+  assert.deepStrictEqual(vars(job('gen', 'Gen_1.gendsp', ['Gen_1.h', 'Gen_1.cpp'])), ['GEN=Gen_1', 'sysex', 'minify']);
+  assert.deepStrictEqual(vars(job('soul', 'Synth.soulpatch', ['Synth.soul'])), ['SOUL=Synth', 'SOULFILE=Synth.soulpatch', 'sysex', 'minify']);
+  assert.deepStrictEqual(vars(job('maximilian', 'MaxiSine.cpp', ['util.h'])), ['MAXIMILIAN=MaxiSine', 'sysex', 'minify']);
+  // The main file is the first that may be one, and the Heavy export alone needs no make target.
+  assert.strictEqual(job('faust', 'a.lib', ['b.dsp']).main, 'b.dsp');
+  const only = parse({ name: 'P', compilationType: 'pd', targets: ['heavy'], files: [{ name: 'a.pd', content: '' }] }, cfg0);
+  assert.deepStrictEqual(require('../src/request').makeTargets(only), []);
+  assert.throws(() => job('soul', 'Not-An-Id.soul'), /main must be <identifier>/);
+  assert.throws(() => job('pd', 'a.hpp'), /extension "hpp"/);
+});
+
+test('names: hvcc gets letters, digits and underscores only', () => {
+  assert.strictEqual(names.heavyName('My "Patch" é'), 'My__Patch___');
+  assert.strictEqual(names.heavyName('9 lives'), 'p9_lives');
+});
+
 test('request: refuses unsafe or unexpected input', () => {
   const file = name => body({ files: [{ name, content: '' }] });
   const reject = (b, status, re) => assert.throws(() => parse(b, cfg0), e => e.status === status && re.test(e.message));
@@ -96,7 +119,8 @@ test('request: refuses unsafe or unexpected input', () => {
   reject(body({ parameters: [{ id: 3, name: 'x', io: 'input', type: 'bool' }] }), 400, /id/);
   reject(body({ targets: ['sysex', 'elf'] }), 400, /targets/);
   reject(body({ compilationType: 'cobol' }), 400, /compilationType/);
-  reject(body({ compilationType: 'faust' }), 501, /not supported yet/);
+  reject(body({ compilationType: 'faust' }), 400, /main must be <name>.dsp/); // GainPatch.hpp is not Faust source
+  reject(body({ targets: ['heavy'] }), 400, /targets/); // the Heavy export is for pd and heavy only
   reject([], 400, /JSON object/);
 });
 

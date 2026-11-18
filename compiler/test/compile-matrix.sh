@@ -1,0 +1,61 @@
+#!/bin/sh
+# The compile matrix (PLAN.md PH3, ci/full.d/71-compile-matrix.sh): matrix A (a known-good patch
+# for every compilation type, outputs validated) and matrix C (failures, hostile names, the
+# concurrency limit, a time-out) through the compiler's HTTP service on the pinned OwlProgram
+# image. matrix.js says what each case checks. Matrix B (real library patches) is not in here yet.
+#
+# One container, named after $LOOP_SESSION, no network, no published port, removed on exit, also on
+# failure. About 3 minutes (the time-out case waits the service's 80 s floor, alongside the rest).
+# Usage: compiler/test/compile-matrix.sh [A|C] [CASE-ID ...]   (default: A and C, every case)
+# Needs docker and node 20+. Run from anywhere.
+set -u
+cd "$(dirname "$0")/../.." || exit 2
+command -v docker >/dev/null 2>&1 || { echo "docker not found"; exit 1; }
+command -v node >/dev/null 2>&1 || { echo "node not found"; exit 1; }
+
+out=build/compile-matrix
+name="${LOOP_SESSION:-local}-compiler-matrix"
+mkdir -p "$out" || exit 2
+rm -rf "$out/req" "$out/out"
+mkdir -p "$out/req" "$out/out"
+
+teardown() {
+  docker rm -f "$name" >/dev/null 2>&1
+}
+trap 'teardown' EXIT
+trap 'exit 130' INT TERM
+
+echo "== image"
+image=$(compiler/build.sh 2> "$out/build.log" | tail -n 1)
+[ -n "$image" ] || { tail -n 30 "$out/build.log"; echo "compiler image build failed"; exit 1; }
+echo "$image on $(sed -n 's/^OWLPROGRAM_IMAGE=//p' compiler/image.conf)"
+
+echo "== start $name"
+docker rm -f "$name" >/dev/null 2>&1
+docker run -d --init --name "$name" --network none \
+  --cap-drop ALL --security-opt no-new-privileges --memory 3g --pids-limit 512 \
+  --tmpfs /jobs:rw,uid=10001,gid=10001,mode=0700,size=512m \
+  -v "$PWD/compiler/test:/check:ro" -v "$PWD/$out/req:/req:ro" \
+  "$image" > /dev/null || { echo "could not start the compiler container"; exit 1; }
+if ! docker exec "$name" node /check/post.js health > "$out/health.out" 2>&1; then
+  cat "$out/health.out"; docker logs "$name" 2>&1 | tail -n 20; echo "the compiler did not start"; exit 1
+fi
+cat "$out/health.out"
+[ "$(docker exec "$name" id -u)" != 0 ] || { echo "the compiler runs as root"; exit 1; }
+# Anything the compiler (user owl) writes outside /jobs and emscripten's cache is found by this marker.
+docker exec "$name" touch /tmp/matrix-marker || { echo "could not write the marker"; exit 1; }
+sleep 1
+
+part=AC
+if [ $# -gt 0 ]; then part=$1; shift; fi
+status=0
+node compiler/test/matrix.js "$name" "$out" "$part" "$@" || status=1
+
+echo "== nothing outside the job directories"
+left=$(docker exec "$name" sh -c 'ls -A /jobs | wc -l')
+[ "$left" = 0 ] || { echo "$left job directories left in /jobs"; status=1; }
+stray=$(docker exec "$name" sh -c 'find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /jobs -o -path /opt/emsdk/upstream/emscripten/cache \) -prune -o -type f -newer /tmp/matrix-marker -not -name matrix-marker -print 2>/dev/null | head -n 20')
+if [ -n "$stray" ]; then echo "files written outside /jobs:"; echo "$stray"; status=1; fi
+docker logs "$name" > "$out/service.log" 2>&1
+[ "$status" = 0 ] && echo ok
+exit $status
