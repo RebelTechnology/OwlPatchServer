@@ -6,7 +6,6 @@ const express = require('express');
 const cors = require('cors');
 const logger = require('morgan');
 const cookieParser = require('cookie-parser');
-const bodyParser = require('body-parser');
 
 const config = require('./lib/config');
 
@@ -40,13 +39,22 @@ const uploads = require('./routes/uploads');
 
 const app = express();
 
+// Express 5 defaults to the `simple` query parser; 4 used `extended` (qs), and GET /patches passes req.query on.
+app.set('query parser', 'extended');
+
 // Middleware
 app.use(cors());
 
 app.use(logger('short'));
 app.use(requireRequestedWith); // CSRF guard: POST, PUT and DELETE need X-Requested-With
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: true }));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use((req, res, next) => { // Express 5 leaves req.body undefined when there is no body; routes read req.body.x
+  if (req.body === undefined) {
+    req.body = {};
+  }
+  next();
+});
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 
