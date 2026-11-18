@@ -193,7 +193,7 @@ class PatchPreview extends Component {
     } = this.state;
 
     const playAudioFile = audioSelectValue !== 'none' && audioSelectValue !== 'mic';
-    const audioSampleBasePath = '/wp-content/themes/shopkeeper-child/page-patch-library/audio/';
+    const audioSampleBasePath = import.meta.env.BASE_URL + 'audio/';
 
     return (
       <div className="patch-preview-buttons">
