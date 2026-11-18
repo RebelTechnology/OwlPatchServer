@@ -9,7 +9,7 @@ builds the images, starts everything and waits until every service is healthy). 
 |---|---|
 | `docker-compose.yml` | The stack: `web`, `api`, `compiler`, `mongo`. |
 | `web.Dockerfile`, `nginx/` | `web`: the SPA built with Vite, served by nginx-unprivileged (build context: the repo root, see `.dockerignore`). `nginx/default.conf` is the site; `nginx/security-headers.conf` is included in each location. |
-| `../api/Dockerfile` | `api`: Node 20 only, no PHP or toolchain, runs as the uid that owns the data directory. |
+| `../api/Dockerfile` | `api`: Node 26 only, no PHP or toolchain, runs as the uid that owns the data directory. |
 | `../compiler/Dockerfile` | `compiler`: built on the pinned OwlProgram image (`compiler/image.conf`; `make-env.sh` copies the names into the env file). |
 | `make-env.sh` | Writes the gitignored `deploy/.env`: fresh `SESSION_SECRET`, data directory, uid and gid, port, public URL, OIDC settings. Refuses to overwrite. Its header lists the settings it reads from the environment. |
 | `up.sh` | The one command. |
@@ -51,7 +51,7 @@ Mongo and the existing Node API (`api/`), seeded, on your machine. The productio
 |---|---|
 | `docker-compose.dev.yml` | `mongo` (mongo:4.4, tmpfs data, no published port), `api` (published on `127.0.0.1:$API_HOST_PORT` only), `seed` (one-shot, profile `seed`). No named volumes. |
 | `docker-compose.dev.mongo-port.yml` | Optional override: also publish Mongo on `127.0.0.1:$MONGO_HOST_PORT`. |
-| `api.dev.Dockerfile` | node:20 image of `api/` only. `api/Dockerfile` is now Node only too; this one stays for the dev stack. |
+| `api.dev.Dockerfile` | node:26 image of `api/` only. `api/Dockerfile` is now Node only too; this one stays for the dev stack. |
 | `gen-env.sh` | Writes the env file: project name from `$LOOP_SESSION` (else `opl-dev`), two free loopback ports, random secrets. Refuses to overwrite. `deploy/.env` is gitignored. |
 | `compose.sh` | Runs Compose v2: `docker compose` if installed, else `docker-compose`, else downloads the pinned v2.29.7 binary (sha256 checked) to `$LOOP_ROOT/.tools/bin` (or `build/bin`). This host has no compose plugin. |
 

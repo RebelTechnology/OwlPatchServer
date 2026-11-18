@@ -1,7 +1,7 @@
 # The API image (production): Node only. Patches are compiled by the compiler service (compiler/), so no PHP,
 # OwlProgram, emscripten, faust or hvcc here.
 # Build context: api/ (docker build api/), as deploy/docker-compose.yml does.
-FROM node:20-bookworm-slim
+FROM node:26-bookworm-slim
 
 WORKDIR /api
 

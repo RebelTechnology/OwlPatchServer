@@ -1,6 +1,6 @@
 # Development image for the Node API only (build context: api/).
 # The dev stack's image (api/Dockerfile is the production one, also Node only).
-FROM node:20-bookworm-slim
+FROM node:26-bookworm-slim
 
 WORKDIR /api
 

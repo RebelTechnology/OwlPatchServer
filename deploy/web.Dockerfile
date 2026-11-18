@@ -1,6 +1,6 @@
 # The web container: the SPA built with Vite, served by nginx with the config in deploy/nginx/.
 # Build context: the repository root (see .dockerignore): docker build -f deploy/web.Dockerfile .
-FROM node:20-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /spa
 COPY spa/package.json spa/package-lock.json ./
 RUN npm ci --no-audit --no-fund

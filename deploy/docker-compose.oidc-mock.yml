@@ -9,7 +9,7 @@
 
 services:
   oidc:
-    image: node:20-bookworm-slim
+    image: node:26-bookworm-slim
     container_name: ${COMPOSE_PROJECT_NAME}-oidc
     init: true
     user: "${OPL_UID}:${OPL_GID}"
