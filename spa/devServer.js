@@ -18,14 +18,22 @@ export const apiGuard = () => (req, res, next) => {
   next();
 };
 
-// The SPA still asks WordPress who the current user is (PH2 replaces this). There is no WordPress
-// here, and the proxy never carries credentials, so answer as "not logged in".
-export const wordpressStub = () => (req, res, next) => {
+// The SPA asks the API who the current user is (GET /api/me) and can end a session
+// (POST /api/logout). In dev and in the smoke there is no OIDC provider and the proxy carries no
+// credentials, so /api/me would be anonymous anyway and the fixture mock does not serve it: answer
+// both locally. /api/me is "not logged in"; /api/logout is 204, like the real endpoint.
+export const apiAuthStub = () => (req, res, next) => {
   const url = req.url || '';
-  if (url.startsWith('/wp-admin/admin-ajax.php') && url.includes('action=owl-get-current-user-info')) {
+  const method = (req.method || '').toUpperCase();
+  if (url === '/api/me' || url.startsWith('/api/me?')) {
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ status: 200, result: {} }));
+    res.end(JSON.stringify({ loggedIn: false }));
+    return;
+  }
+  if ((url === '/api/logout' || url.startsWith('/api/logout?')) && method === 'POST') {
+    res.statusCode = 204;
+    res.end();
     return;
   }
   next();

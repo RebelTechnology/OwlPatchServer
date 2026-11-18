@@ -1,6 +1,4 @@
-import {
-  API_END_POINT,
-} from 'constants';
+import { apiRequest } from 'utils';
 
 import newDialog from './newDialog';
 import fetchPatchDetails from './fetchPatchDetails';
@@ -16,7 +14,7 @@ const compilePatch = (patch) => {
       patchSeoName: patch.seoName
     });
 
-    return fetch( API_END_POINT + '/builds/' + patch._id, {method: 'PUT', credentials: 'same-origin'})
+    return apiRequest('/builds/' + patch._id, {method: 'PUT'})
       .then(response => {
         return response.json().then(json =>{ // todo: shouldn't try to parse the response as json before checking the status
           if(response.status >= 400){

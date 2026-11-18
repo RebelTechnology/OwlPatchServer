@@ -74,7 +74,7 @@ wait_for() {
   ab wait --fn "$1" >/dev/null 2>&1 || fail "timed out waiting for $2"
 }
 
-# visit <path under /patch-library/>: a fresh page load.
+# visit <path under />: a fresh page load.
 visit() {
   ab open "about:blank" >/dev/null 2>&1
   ab errors --clear >/dev/null 2>&1
@@ -110,7 +110,7 @@ i=0
 while [ ! -s "$OUT/spa.port" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
 [ -s "$OUT/spa.port" ] || { echo "spa server did not start:"; cat "$OUT/spa-server.log"; exit 1; }
 PORT=$(cat "$OUT/spa.port")
-BASE="http://127.0.0.1:$PORT/patch-library"
+BASE="http://127.0.0.1:$PORT"
 echo "SPA on $BASE ($FIXTURE_SET fixtures, $PUBLIC_COUNT public patches by $AUTHOR_TOTAL authors)"
 
 ab set viewport 1280 900 >/dev/null 2>&1 || { echo "agent-browser did not start"; exit 1; }
@@ -125,7 +125,7 @@ expect_text '#filter-bar' "$TAG"
 
 step="index redirect"
 visit ""
-ab wait --url "**/patch-library/patches/latest" >/dev/null 2>&1 || fail "/patch-library/ did not go to patches/latest"
+ab wait --url "**/patches/latest" >/dev/null 2>&1 || fail "/ did not go to patches/latest"
 check_errors
 
 step="search"
@@ -190,7 +190,7 @@ done
 
 step="patch not found"
 visit "patch/no-such-patch-fixture"
-ab wait --url "**/patch-library/patch-not-found" >/dev/null 2>&1 || fail "an unknown patch did not go to patch-not-found"
+ab wait --url "**/patch-not-found" >/dev/null 2>&1 || fail "an unknown patch did not go to patch-not-found"
 # fetchPatchDetails logs the API's 404 before it redirects.
 check_errors '^\[error\] bad status: 404$'
 
@@ -203,6 +203,25 @@ expect_text '.content-container' "Connect to device"
 expect_text '#two-thirds .tab-nav' "Resources"
 ab click '#two-thirds .tab-nav li:nth-child(2)' >/dev/null 2>&1 || fail "no Resources tab"
 ab click '#two-thirds .tab-nav li:nth-child(1)' >/dev/null 2>&1 || fail "no Patches tab"
+check_errors
+
+# --- the login chooser --------------------------------------------------------------------
+# My Patches sends a logged-out user to /login, which is an OIDC provider chooser (no WordPress
+# wp-login redirect). Its links start the API's login flow, one per provider.
+step="login chooser"
+visit "login"
+wait_for "document.querySelectorAll('.content-container a').length >= 2" "the chooser links"
+hrefs=$(ab eval "[...document.querySelectorAll('.content-container a')].map(a => a.getAttribute('href')).join('\n')" 2>&1)
+printf '%s' "$hrefs" | grep -q '/api/login?provider=wordpress&returnTo=' || fail "no WordPress login link (got: $hrefs)"
+printf '%s' "$hrefs" | grep -q '/api/login?provider=google&returnTo=' || fail "no Google login link (got: $hrefs)"
+printf '%s' "$hrefs" | grep -q 'wp-login' && fail "a WordPress wp-login link remains"
+check_errors
+
+step="my patches sends a logged-out user to login"
+visit "patches/latest"
+wait_for "document.querySelectorAll('.patch-tile').length === $PUBLIC_COUNT" "the list"
+myp=$(ab get attr '#secondary-nav-bar a[href$="login"]' href 2>&1)
+printf '%s' "$myp" | grep -q 'login' || fail "My Patches does not link to login (got: $myp)"
 check_errors
 
 # --- the header at phone width -------------------------------------------------------------
@@ -239,9 +258,9 @@ if [ -z "$MOCK_URL" ] || ! grep -q "Local:" "$OUT/vite-dev.log"; then
   fail "the mock or the dev server did not start (see $OUT/mock.log, $OUT/vite-dev.log)"
 else
   ab open "about:blank" >/dev/null 2>&1; ab errors --clear >/dev/null 2>&1; ab console --clear >/dev/null 2>&1
-  ab open "http://127.0.0.1:$DEV_PORT/patch-library/patches/latest" >/dev/null 2>&1 || fail "could not open the dev server"
+  ab open "http://127.0.0.1:$DEV_PORT/patches/latest" >/dev/null 2>&1 || fail "could not open the dev server"
   wait_for "document.querySelectorAll('.patch-tile').length === $PUBLIC_COUNT" "$PUBLIC_COUNT patch tiles from the dev server"
-  ab open "http://127.0.0.1:$DEV_PORT/patch-library/patch/$(enc "$WEB_SEO")" >/dev/null 2>&1
+  ab open "http://127.0.0.1:$DEV_PORT/patch/$(enc "$WEB_SEO")" >/dev/null 2>&1
   wait_for "document.querySelectorAll('$TAB').length === 4" "the patch page from the dev server"
   check_errors
 fi

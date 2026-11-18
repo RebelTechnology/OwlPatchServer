@@ -61,12 +61,12 @@ routes() {
   echo "device|device|document.querySelectorAll('#two-thirds .tab-nav li').length === 2"
 }
 
-shoot() { # shoot <prefix> <base url> <patch seoName> [width height suffix]
-  w=${4:-1280}; h=${5:-900}; sfx=${6:-}
+shoot() { # shoot <prefix> <base url> <patch seoName> [width height suffix basepath]
+  w=${4:-1280}; h=${5:-900}; sfx=${6:-}; bp=${7:-/patch-library/}
   ab set viewport "$w" "$h" >/dev/null 2>&1
   routes "$3" | while IFS='|' read -r name path ready; do
     ab open "about:blank" >/dev/null 2>&1
-    ab open "$2/patch-library/$path" >/dev/null 2>&1 || { echo "FAIL: could not open $2/patch-library/$path"; continue; }
+    ab open "$2$bp$path" >/dev/null 2>&1 || { echo "FAIL: could not open $2$bp$path"; continue; }
     ab wait --fn "$ready" >/dev/null 2>&1 || echo "WARN: $1 $name: page not ready, screenshot anyway"
     ab wait 1500 >/dev/null 2>&1   # fonts and images
     f="$OUT/$1-$name$sfx.png"
@@ -76,9 +76,11 @@ shoot() { # shoot <prefix> <base url> <patch seoName> [width height suffix]
   done
 }
 
-shoot local "$LOCAL" "$(enc "$WEB_SEO")"
+# The local SPA now serves at / (DEL3); the live site keeps its /patch-library/ basename until
+# the cutover.
+shoot local "$LOCAL" "$(enc "$WEB_SEO")" 1280 900 '' /
 # The header at phone width (the off-canvas menu and search are links to the main site).
-shoot local "$LOCAL" "$(enc "$WEB_SEO")" 390 844 -mobile
+shoot local "$LOCAL" "$(enc "$WEB_SEO")" 390 844 -mobile /
 
 # Live: only when the API answers.
 code=$(curl -s -o "$OUT/live-patches.json" -w '%{http_code}' --max-time 60 \

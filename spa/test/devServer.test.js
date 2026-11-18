@@ -87,11 +87,18 @@ describe('dev proxy to the live API', () => {
     expect(forwarded.headers.authorization).toBeUndefined();
   });
 
-  it('answers the WordPress current-user call locally, as not logged in', async () => {
+  it('answers GET /api/me locally as not logged in, without forwarding', async () => {
     const before = upstreamRequests.length;
-    const res = await call('GET', '/wp-admin/admin-ajax.php?action=owl-get-current-user-info');
+    const res = await call('GET', '/api/me');
     expect(res.status).toBe(200);
-    expect(JSON.parse(res.body)).toEqual({ status: 200, result: {} });
+    expect(JSON.parse(res.body)).toEqual({ loggedIn: false });
+    expect(upstreamRequests.length).toBe(before);
+  });
+
+  it('answers POST /api/logout locally with 204, without forwarding', async () => {
+    const before = upstreamRequests.length;
+    const res = await call('POST', '/api/logout');
+    expect(res.status).toBe(204);
     expect(upstreamRequests.length).toBe(before);
   });
 });
