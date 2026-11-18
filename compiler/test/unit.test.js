@@ -1,0 +1,213 @@
+'use strict';
+// The compiler service's unit tests: `node --test compiler/test/` (host Node 20). Offline, no
+// containers: the HTTP tests run the real server against fake-make.sh.
+
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+
+const config = require('../src/config');
+const names = require('../src/names');
+const { metadataH } = require('../src/metadata');
+const { parse, makeArgs } = require('../src/request');
+const { run } = require('../src/run');
+const { createServer } = require('../src/server');
+const syx = require('./syx');
+
+const cfg0 = config.load({ COMPILER_JOBS_DIR: '/jobs' });
+const b64 = s => Buffer.from(s).toString('base64');
+const body = extra => Object.assign({
+  name: 'Gain',
+  files: [{ name: 'GainPatch.hpp', content: b64('class GainPatch {};') }],
+}, extra);
+
+test('config: the time-out defaults to 180 s and is never under 80 s', () => {
+  assert.strictEqual(config.load({}).timeoutS, 180);
+  assert.strictEqual(config.load({ COMPILE_TIMEOUT: '80' }).timeoutS, 80);
+  assert.throws(() => config.load({ COMPILE_TIMEOUT: '79' }), /at least 80/);
+  assert.throws(() => config.load({ COMPILE_TIMEOUT: '1e3' }), /whole number/);
+});
+
+test('names: make sees only inert characters', () => {
+  const evil = 'a"b$(rm -rf /);c`id`\n*/ d\'e\\f';
+  const m = names.makeName(evil);
+  assert.match(m, /^[A-Za-z0-9_.+-]+$/);
+  assert.strictEqual(names.makeName('My Patch'), 'My_Patch');
+  assert.strictEqual(names.makeName('$$$'), 'Patch');
+  assert.strictEqual(names.makeName('x'.repeat(300)).length, 63);
+});
+
+test('names: C strings escape quotes, backslashes, ? and every non-printable or non-ASCII byte', () => {
+  assert.strictEqual(names.cString('Gain'), '"Gain"');
+  assert.strictEqual(names.cString('a"b\\c??=d'), '"a\\"b\\\\c\\?\\?=d"');
+  assert.strictEqual(names.cString('x\ny'), '"x\\012y"');
+  assert.strictEqual(names.cString('é'), '"\\303\\251"');
+  assert.strictEqual(names.cString('*/'), '"*/"'); // inert inside a string literal
+});
+
+test('metadata.h: names are escaped, buttons renumbered as patch-builder.php did', () => {
+  const h = metadataH({ name: 'A "q" */', inputs: 2, outputs: 1, parameters: [
+    { id: 0, name: 'Gain', io: 'input', type: 'float' },
+    { id: 80, name: 'Push\n', io: 'output', type: 'bool' },
+  ] });
+  assert.match(h, /PatchMetadata::name = "A \\"q\\" \*\/";/);
+  assert.match(h, /parameter_count = 1;/);
+  assert.match(h, /button_count = 1;/);
+  assert.match(h, /\{0, CONTROL_INPUT, "Gain"\},/);
+  assert.match(h, /\{4, CONTROL_OUTPUT, "Push\\012"\},/);
+});
+
+test('request: a C++ job, its make arguments and defaults', () => {
+  const job = parse(body({ name: ' My "Gain" ', parameters: [{ id: 1, name: 'B', io: 'input', type: 'float' }] }), cfg0);
+  assert.strictEqual(job.name, 'My "Gain"');
+  assert.deepStrictEqual(job.targets, ['sysex', 'web']);
+  assert.strictEqual(job.main, 'GainPatch.hpp');
+  const args = makeArgs(job, { build: '/jobs/1/build', src: '/jobs/1/src' }, cfg0);
+  assert.deepStrictEqual(args, [
+    'BUILD=/jobs/1/build', 'PATCHSOURCE=/jobs/1/src', 'PATCHNAME=My__Gain_', 'PATCHIN=2', 'PATCHOUT=2',
+    'PATCHFILE=GainPatch.hpp', 'PATCHCLASS=GainPatch', 'UGLIFYJS=' + cfg0.minifier, 'sysex', 'minify',
+  ]);
+});
+
+test('request: the main file may be named, and must be one of the files', () => {
+  const files = [{ name: 'gain-util.h', content: '' }, { name: 'MainPatch.hpp', content: '' }];
+  assert.strictEqual(parse(body({ files, main: 'MainPatch.hpp' }), cfg0).main, 'MainPatch.hpp');
+  assert.throws(() => parse(body({ files }), cfg0), /main must be <identifier>/); // gain-util.h is first, but names no class
+  assert.throws(() => parse(body({ files, main: 'Other.hpp' }), cfg0), /main must name one of the files/);
+});
+
+test('request: refuses unsafe or unexpected input', () => {
+  const file = name => body({ files: [{ name, content: '' }] });
+  const reject = (b, status, re) => assert.throws(() => parse(b, cfg0), e => e.status === status && re.test(e.message));
+  ['../x.hpp', '.hidden.hpp', '-x.hpp', 'a/b.hpp', 'a b.hpp', '$(id).hpp', 'a;b.hpp', 'a`b`.hpp', 'x"y.hpp', 'a\nb.hpp']
+    .forEach(n => reject(file(n), 400, /not an allowed file name/));
+  reject(file('Gain.php'), 400, /extension "php"/);
+  reject(file('Gain-Patch.hpp'), 400, /main must be/);
+  reject(body({ files: [{ name: 'A.hpp', content: 'not base64!' }] }), 400, /base64/);
+  reject(body({ files: [{ name: 'A.hpp', content: Buffer.alloc(256 * 1024 + 1).toString('base64') }] }), 413, /limit/);
+  reject(body({ files: [{ name: 'A.hpp', content: '' }, { name: 'a.HPP', content: '' }] }), 400, /repeats/);
+  reject(body({ name: '' }), 400, /name/);
+  reject(body({ inputs: 2.5 }), 400, /inputs/);
+  reject(body({ inputs: '2; rm' }), 400, /inputs/);
+  reject(body({ parameters: [{ id: '0', name: 'x', io: 'input', type: 'float' }] }), 400, /id/);
+  reject(body({ parameters: [{ id: 3, name: 'x', io: 'input', type: 'bool' }] }), 400, /id/);
+  reject(body({ targets: ['sysex', 'elf'] }), 400, /targets/);
+  reject(body({ compilationType: 'cobol' }), 400, /compilationType/);
+  reject(body({ compilationType: 'faust' }), 501, /not supported yet/);
+  reject([], 400, /JSON object/);
+});
+
+test('run: a time-out kills the whole process group', async () => {
+  const t0 = Date.now();
+  const r = await run('sh', ['-c', 'sleep 30 & sleep 30; echo never'], { timeoutMs: 300, maxLogBytes: 1000, env: process.env });
+  assert.strictEqual(r.timedOut, true);
+  assert.ok(Date.now() - t0 < 10000);
+  assert.doesNotMatch(r.stdout, /never/);
+});
+
+test('run: output is capped', async () => {
+  const r = await run('sh', ['-c', 'yes | head -c 5000'], { timeoutMs: 5000, maxLogBytes: 100, env: process.env });
+  assert.strictEqual(r.code, 0);
+  assert.match(r.stdout, /\[4900 more bytes not shown\]/);
+});
+
+// A synthetic .syx built the way FirmwareSender builds one.
+function encode7(data) {
+  const out = [];
+  for (let i = 0; i < data.length; i += 7) {
+    const chunk = data.slice(i, i + 7);
+    let msb = 0;
+    chunk.forEach((b, j) => { msb |= (b >> 7) << j; });
+    out.push(msb);
+    chunk.forEach(b => out.push(b & 0x7f));
+  }
+  return out;
+}
+function int5(n) {
+  return encode7(Buffer.from([(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff]));
+}
+function makeSyx(bin, crc) {
+  const msg = (i, payload) => [0xf0, 0x7d, 0x52, 0x10].concat(int5(i), payload, [0xf7]);
+  let bytes = msg(0, int5(bin.length));
+  let i = 1;
+  for (let off = 0; off < bin.length; off += 210) bytes = bytes.concat(msg(i++, encode7(bin.slice(off, off + 210))));
+  bytes = bytes.concat(msg(i, int5(crc === undefined ? syx.crc32(bin, 0) : crc)));
+  return Buffer.from(bytes);
+}
+
+test('syx: accepts FirmwareSender framing and catches damage', () => {
+  const bin = Buffer.from(Array.from({ length: 1000 }, (_, i) => (i * 37) & 0xff));
+  assert.strictEqual(syx.crc32(Buffer.from('123456789'), 0), 0xcbf43926); // the CRC-32 check value
+  const r = syx.check(makeSyx(bin));
+  assert.strictEqual(r.size, 1000);
+  assert.strictEqual(r.messages, 1 + 5 + 1);
+  assert.throws(() => syx.check(makeSyx(bin, 1234)), /checksum/);
+  const cut = makeSyx(bin);
+  assert.throws(() => syx.check(cut.slice(0, cut.length - 1)), /no F7/);
+  const flipped = Buffer.from(makeSyx(bin));
+  flipped[20] |= 0x80;
+  assert.throws(() => syx.check(flipped), /top bit/);
+});
+
+// The HTTP service against fake-make.sh.
+function post(port, data, type) {
+  return new Promise((resolve, reject) => {
+    const buf = Buffer.from(typeof data === 'string' ? data : JSON.stringify(data));
+    const req = http.request({ host: '127.0.0.1', port, method: 'POST', path: '/compile',
+      headers: { 'Content-Type': type || 'application/json', 'Content-Length': buf.length } }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(Buffer.concat(chunks).toString()) }));
+    });
+    req.on('error', reject);
+    req.end(buf);
+  });
+}
+
+test('server: compiles, reports failures with 200, refuses a third concurrent compile with 503', async t => {
+  const jobsDir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'opl-compiler-'));
+  t.after(() => fs.rmSync(jobsDir, { recursive: true, force: true }));
+  const cfg = Object.assign({}, cfg0, {
+    jobsDir, owlDir: jobsDir, make: path.join(__dirname, 'fake-make.sh'), keepJobs: true, maxConcurrent: 2, timeoutS: 1,
+  });
+  const server = createServer(cfg);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const port = server.address().port;
+
+  const ok = await post(port, body({ name: 'Gain' }));
+  assert.strictEqual(ok.status, 200);
+  assert.strictEqual(ok.body.success, true, JSON.stringify(ok.body));
+  assert.strictEqual(Buffer.from(ok.body.outputs.sysex.content, 'base64').toString(), 'syx');
+  assert.strictEqual(ok.body.outputs.web.name, 'patch.min.js');
+  const job = fs.readdirSync(jobsDir)[0];
+  assert.match(fs.readFileSync(path.join(jobsDir, job, 'build', 'Source', 'metadata.h'), 'utf8'), /name = "Gain";/);
+
+  const broken = await post(port, body({ name: 'Broken' }));
+  assert.strictEqual(broken.status, 200);
+  assert.strictEqual(broken.body.success, false);
+  assert.match(broken.body.stderr, /error: expected class-name/);
+
+  const slow = await post(port, body({ name: 'Slow' }));
+  assert.strictEqual(slow.status, 200);
+  assert.strictEqual(slow.body.success, false);
+  assert.match(slow.body.message, /timed out after 1 s/);
+
+  // Two slow compiles hold both slots (the time-out ends them after 1 s); a third gets 503 at once.
+  const a = post(port, body({ name: 'Slow' }));
+  const b = post(port, body({ name: 'Slow' }));
+  await new Promise(r => setTimeout(r, 200));
+  const third = await post(port, body({ name: 'Gain' }));
+  assert.strictEqual(third.status, 503);
+  await Promise.all([a, b]);
+  assert.strictEqual((await post(port, body({ name: 'Gain' }))).status, 200);
+
+  assert.strictEqual((await post(port, '{', 'application/json')).status, 400);
+  assert.strictEqual((await post(port, 'x', 'text/plain')).status, 415);
+  assert.strictEqual((await post(port, body({ files: [{ name: '../x.hpp', content: '' }] }))).status, 400);
+  // Nothing was written outside the job directories.
+  fs.readdirSync(jobsDir).forEach(d => assert.match(d, /^[0-9a-f]{24}$/));
+});
