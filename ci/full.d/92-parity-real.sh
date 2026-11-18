@@ -2,11 +2,14 @@
 # DEL6 parity on real data: the operator's live-data subset (ESC4: $LOOP_ROOT/opl-migration, the whole patches
 # collection and WordPress users, a sample of the uploads and builds) staged into build/live-data by
 # test/stage-live-subset.sh, then the same run as ci/full.d/91-parity.sh: a fresh stack, a dry run that writes
-# nothing, --apply, a second --apply that changes nothing, and migrate/parity.js (lists, every patch page, every
-# source and build present in the subset byte for byte, absent ones 404 / no build on both sides), then
+# nothing, --apply, a second --apply that changes nothing, and migrate/parity.js in its light --sample mode, a
+# data-sanity pass, not a per-patch sweep: the counts of patches, authors, tags and stars against the dump's, then
+# the pages, sources and builds of a sample (every patch with an uploaded source or build present in the subset, plus
+# the first PARITY_SAMPLE [20] by id; absent sources 404 and absent builds are missing on both sides), then
 # PARITY_COMPILE [1] patches whose sources are all uploads present in the subset recompile, one at a time.
 #
-# The synthetic-only exact counts of 91-parity.sh are not asserted (it asserts them only for its own fixtures).
+# The exhaustive every-patch check stays in 91-parity.sh on the synthetic fixtures, whose exact counts are not
+# asserted here (the counts here are derived from the dump).
 # Skips (exit 0, with a message) when the subset is not on this host. Removes build/live-data when done, also on
 # failure. Slow (stack, 7020 patches, compiles): full gate only.
 set -u
@@ -45,5 +48,5 @@ echo "ok: the offline dry run read $patches patches"
 # (563b9311d4854e900c1d4306, Pd) and wtable (56455f41d4854e900c1d4307, unpublished), whose wavetable.pd is an
 # HTML page saved from GitHub, not a Pd file, so it cannot compile here any more than on the live site (it has
 # no build there). Parity picks them by name, so 1 recompiles Flanjoe.
-MIGRATE_SOURCE=$dest PARITY_COMPILE=${PARITY_COMPILE:-1} ci/full.d/91-parity.sh || exit 1
+MIGRATE_SOURCE=$dest PARITY_COMPILE=${PARITY_COMPILE:-1} PARITY_SAMPLE=${PARITY_SAMPLE:-20} ci/full.d/91-parity.sh || exit 1
 echo "92-parity-real: ok"

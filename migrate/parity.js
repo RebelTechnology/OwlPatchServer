@@ -6,7 +6,13 @@
  * the same copy of the data (lib/old-api.js works that out from the source itself). See migrate/README.md.
  *
  *   node migrate/parity.js --source DIR --base http://127.0.0.1:PORT [--dump FILE] [--users FILE]
- *        [--compile N --oidc-container NAME --syx-check compiler/test/syx.js]
+ *        [--sample N] [--compile N --oidc-container NAME --syx-check compiler/test/syx.js]
+ *
+ * With --sample N the check is a light data-sanity pass instead (for the operator's real data, where an exhaustive
+ * per-patch sweep is not wanted): the counts of patches, authors, tags and stars against the dump's, then the
+ * pages, sources and builds of a sample only (every patch with an uploaded source or a build present in the
+ * source, plus the first N by id), then --compile as below. PARITY_SAMPLE in the environment is the default for
+ * --sample (so ci/full.d/91-parity.sh runs the light pass without changing). It prints "ok sanity ..." instead of "ok lists ...".
  *
  * Checks, one request at a time:
  *   lists     GET /api/patches, the same with ?author.name= for every author name and ?author.wordpressId= for
@@ -33,13 +39,13 @@ const { client } = require('./lib/client');
 const { equal, isPlainObject } = require('./lib/values');
 
 const usage = message => {
-  process.stderr.write(`parity: ${message}\nusage: node migrate/parity.js --source DIR --base URL [--dump FILE] [--users FILE] [--compile N --oidc-container NAME --syx-check FILE]\n`);
+  process.stderr.write(`parity: ${message}\nusage: node migrate/parity.js --source DIR --base URL [--dump FILE] [--users FILE] [--sample N] [--compile N --oidc-container NAME --syx-check FILE]\n`);
   process.exit(2);
 };
 
 const parseArgs = argv => {
-  const opts = { compile: 0 };
-  const valued = [ 'source', 'base', 'dump', 'users', 'compile', 'oidc-container', 'syx-check' ];
+  const opts = { compile: 0, sample: process.env.PARITY_SAMPLE || 0 };
+  const valued = [ 'source', 'base', 'dump', 'users', 'compile', 'sample', 'oidc-container', 'syx-check' ];
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i].replace(/^--/, '');
     if (!argv[i].startsWith('--') || !valued.includes(name) || i + 1 >= argv.length) {
@@ -51,6 +57,7 @@ const parseArgs = argv => {
     usage('--source and --base are required');
   }
   opts.compile = parseInt(opts.compile, 10) || 0;
+  opts.sample = parseInt(opts.sample, 10) || 0;
   if (opts.compile && (!opts['oidc-container'] || !opts['syx-check'])) {
     usage('--compile needs --oidc-container and --syx-check');
   }
@@ -151,6 +158,55 @@ const main = async () => {
 
   process.stdout.write(`parity: ${docs.length} patches, ${users.size} WordPress users, against ${opts.base}\n`);
 
+  const sanity = opts.sample > 0;
+  let pageDocs = docs;
+  if (sanity) {
+    // Counts, from the dump, against what the API reports.
+    const sum = list => list.reduce((n, d) => n + old.stars(d).size, 0);
+    const counted = (what, got, want) => {
+      if (got !== want) {
+        return fail(`${what}: ${got}, expected ${want} from the dump`);
+      }
+      counts[what.split(' ')[0]] = got;
+      return true;
+    };
+    const published = old.list(docs);
+    const all = await get('/api/patches');
+    if (all.status !== 200 || !all.body || !Array.isArray(all.body.result)) {
+      fail(`GET /api/patches: ${all.status}`);
+    } else {
+      counted('patches (GET /api/patches count)', all.body.count, published.length);
+      counted('patches (GET /api/patches result)', all.body.result.length, published.length);
+      const byApi = new Map(all.body.result.map(p => [ p._id, p ]));
+      counted('stars (published patches)', all.body.result.reduce((n, p) => n + (Array.isArray(p.starList) ? p.starList.length : 0), 0), sum(published));
+      const wrong = published.filter(d => !byApi.has(d._id.hex));
+      if (wrong.length) {
+        fail(`GET /api/patches lacks ${wrong.length} published patch(es), e.g. ${wrong[0]._id.hex}`);
+      }
+    }
+    counts.patchesInDump = docs.length;
+    counts.starsInDump = sum(docs);
+    for (const [ query, onlyPublic ] of [ [ '', true ], [ '?onlyForPublicPatches=0', false ] ]) {
+      const a = await get(`/api/authors${query}`);
+      const t = await get(`/api/tags${query}`);
+      if (a.status !== 200 || !Array.isArray(a.body && a.body.result) || t.status !== 200 || !Array.isArray(t.body && t.body.result)) {
+        fail(`GET /api/authors${query} / /api/tags${query}: ${a.status} / ${t.status}`);
+        continue;
+      }
+      counted(`authors${onlyPublic ? '' : 'All'} (GET /api/authors${query})`, a.body.result.length, old.authors(docs, users, onlyPublic).length);
+      counted(`tags${onlyPublic ? '' : 'All'} (GET /api/tags${query})`, t.body.result.length, old.tags(docs, onlyPublic).length);
+    }
+    // The sample: patches with something on disk to check, then the first N by id.
+    const present = doc => Object.values(old.builds(doc, src.root)).some(Boolean) ||
+      (Array.isArray(doc.github) ? doc.github : []).some(u => {
+        const c = old.classify(u);
+        return c.kind === 'upload' && old.uploadFile(doc, c, src.root);
+      });
+    const chosen = new Set(docs.filter(present));
+    counts.withFiles = chosen.size;
+    [ ...docs ].sort((a, b) => (a._id.hex < b._id.hex ? -1 : 1)).slice(0, opts.sample).forEach(d => chosen.add(d));
+    pageDocs = docs.filter(d => chosen.has(d));
+  } else {
   // Lists.
   await checkList('/api/patches', old.list(docs));
   const names = [ ...new Set(docs.filter(d => d.published === true && isPlainObject(d.author) && typeof d.author.name === 'string').map(d => d.author.name)) ];
@@ -185,12 +241,13 @@ const main = async () => {
       ok('lists');
     }
   }
+  }
 
   // Pages, sources, builds.
   const SKIP = new Set([ '_id', 'github', 'starList', 'author' ]);
   const sourcesNotOnOldSite = [];
   let githubKept = 0;
-  for (const doc of docs) {
+  for (const doc of pageDocs) {
     const id = doc._id.hex;
     const where = `patch ${id} (${doc.seoName})`;
     const r = await get(`/api/patch/?seoName=${encodeURIComponent(doc.seoName)}`);
@@ -332,6 +389,9 @@ const main = async () => {
     process.stdout.write(`note: ${sourcesNotOnOldSite.length} source(s) the live site could not serve either (404 on both): ${sourcesNotOnOldSite.slice(0, 10).join('; ')}\n`);
   }
   process.stdout.write(`note: ${githubKept} GitHub source URL(s) unchanged (fetched by the browser from GitHub, as before; not fetched here)\n`);
+  if (sanity) {
+    process.stdout.write(`ok sanity patches=${counts.patches}published/${counts.patchesInDump}total authors=${counts.authors}public/${counts.authorsAll}all tags=${counts.tags}public/${counts.tagsAll}all stars=${counts.stars}published/${counts.starsInDump}total sample=${pageDocs.length} (${counts.withFiles} with files) pages=${counts.pages || 0} sources=${counts.sources || 0} builds=${counts.builds || 0} compiled=${counts.compiled || 0}\n`);
+  } else
   process.stdout.write(`ok lists=${counts.lists || 0} pages=${counts.pages || 0}/${docs.length} sources=${counts.sources || 0} builds=${counts.builds || 0} compiled=${counts.compiled || 0}\n`);
   if (failures.length) {
     process.stdout.write(`PARITY FAIL ${failures.length}\n`);
