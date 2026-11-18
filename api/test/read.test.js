@@ -1,0 +1,169 @@
+// Read-only routes: GET /patches, /patch, /authors, /tags.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { patchFixture, startApi, WORDPRESS_BASE_URL } from './helpers/harness.js';
+
+let api;
+let ids;
+
+beforeAll(async () => {
+  api = await startApi();
+  api.wordpress.addUser('alice', { id: 7, displayName: 'Alice Wonder' });
+  api.wordpress.addUser('zed', { id: 9, displayName: 'zed' });
+  const insert = async doc => String((await api.collection.insert(doc))._id);
+  ids = {
+    reverb: await insert(patchFixture({ name: 'reverb one', seoName: 'reverb_one', author: { wordpressId: 7 }, tags: ['Reverb', 'delay'] })),
+    delay: await insert(patchFixture({ name: 'Delay Two', seoName: 'Delay_Two', author: { name: 'Bob' }, tags: ['delay'] })),
+    secret: await insert(patchFixture({ name: 'Zeta draft', seoName: 'Zeta_draft', author: { wordpressId: 9 }, published: false, tags: ['draft'] })),
+    anon: await insert(patchFixture({ name: 'Anon', seoName: 'Anon', author: { name: 'Bob' }, tags: [], published: true })),
+  };
+});
+
+afterAll(() => api.close());
+
+describe('GET /patches', () => {
+  it('returns every patch, sorted by name ignoring case, with only the summary fields', async () => {
+    const { status, body } = await api.request('GET', '/patches');
+    expect(status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.count).toBe(4);
+    expect(body.result.map(p => p.name)).toEqual(['Anon', 'Delay Two', 'reverb one', 'Zeta draft']);
+    expect(Object.keys(body.result[0]).sort()).toEqual([
+      '_id', 'author', 'creationTimeUtc', 'description', 'downloadCount',
+      'name', 'published', 'seoName', 'starList', 'tags',
+    ]);
+    expect(body.result[0]).not.toHaveProperty('instructions');
+    expect(body.result[0]).not.toHaveProperty('github');
+  });
+
+  it('also lists unpublished patches (documented FIXME in the route)', async () => {
+    const { body } = await api.request('GET', '/patches');
+    expect(body.result.find(p => p.name === 'Zeta draft').published).toBe(false);
+  });
+
+  it('filters by author.name', async () => {
+    const { body } = await api.request('GET', '/patches?author.name=Bob');
+    expect(body.result.map(p => p.name)).toEqual(['Anon', 'Delay Two']);
+  });
+
+  it('ignores filters it does not know, and filters given more than once', async () => {
+    const unknown = await api.request('GET', '/patches?published=false');
+    expect(unknown.body.count).toBe(4);
+    const repeated = await api.request('GET', '/patches?author.name=Bob&author.name=x');
+    expect(repeated.body.count).toBe(4);
+  });
+
+  it('matches author names literally, not as a query operator', async () => {
+    const { body } = await api.request('GET', '/patches?author.name[$ne]=Bob');
+    expect(body.count).toBe(4);
+  });
+
+  it('allows cross-origin reads', async () => {
+    const { headers } = await api.request('GET', '/patches');
+    expect(headers.get('access-control-allow-origin')).toBe('*');
+  });
+});
+
+describe('GET /patch/:id and GET /patch/?seoName=', () => {
+  it('returns the whole patch with the WordPress display name and no build flags set', async () => {
+    const { status, body } = await api.request('GET', `/patch/${ids.reverb}`);
+    expect(status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.result._id).toBe(ids.reverb);
+    expect(body.result.instructions).toBe('Some instructions');
+    expect(body.result.author).toEqual({ wordpressId: 7, name: 'Alice Wonder' });
+    expect(body.result).toMatchObject({ sysExAvailable: false, jsAvailable: false, cAvailable: false });
+  });
+
+  it('leaves the stored author name alone for non-WordPress authors', async () => {
+    const { body } = await api.request('GET', `/patch/${ids.delay}`);
+    expect(body.result.author).toEqual({ name: 'Bob' });
+  });
+
+  it('reports the builds present on disk', async () => {
+    fs.writeFileSync(path.join(api.dirs.sysex, 'Delay_Two.syx'), 'sysex');
+    fs.writeFileSync(path.join(api.dirs.js, 'Delay_Two.min.js'), 'js');
+    fs.mkdirSync(path.join(api.dirs.c, ids.delay));
+    fs.writeFileSync(path.join(api.dirs.c, ids.delay, 'Delay_Two.zip'), 'zip');
+    const { body } = await api.request('GET', `/patch/${ids.delay}`);
+    expect(body.result).toMatchObject({ sysExAvailable: true, jsAvailable: true, cAvailable: true });
+    expect(Date.parse(body.result.sysExLastUpdated)).not.toBeNaN();
+    expect(Date.parse(body.result.jsLastUpdated)).not.toBeNaN();
+    expect(Date.parse(body.result.cLastUpdated)).not.toBeNaN();
+  });
+
+  it('returns 404 for an unknown id', async () => {
+    const { status, body } = await api.request('GET', '/patch/ffffffffffffffffffffffff');
+    expect(status).toBe(404);
+    expect(body).toEqual({ success: false, status: 404, message: 'Patch not found.' });
+  });
+
+  it('looks a patch up by seoName', async () => {
+    const { status, body } = await api.request('GET', '/patch/?seoName=Delay_Two');
+    expect(status).toBe(200);
+    expect(body.result._id).toBe(ids.delay);
+  });
+
+  it('returns 404 for an unknown seoName', async () => {
+    const { status, body } = await api.request('GET', '/patch/?seoName=nope');
+    expect(status).toBe(404);
+    expect(body.message).toBe('Patch not found.');
+  });
+
+  it('answers a missing seoName with 500 (as the route always has)', async () => {
+    const { status, body } = await api.request('GET', '/patch/');
+    expect(status).toBe(500);
+    expect(body).toEqual({ message: 'Invalid seoName.', status: 500 });
+  });
+
+  it('does not accept a seoName that is not a string', async () => {
+    const { status } = await api.request('GET', '/patch/?seoName[$ne]=x');
+    expect(status).toBe(500);
+  });
+});
+
+describe('GET /authors', () => {
+  it('lists the authors of published patches, WordPress users by display name, sorted ignoring case', async () => {
+    const { status, body } = await api.request('GET', '/authors');
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ success: true, count: 2 });
+    expect(body.result).toEqual([
+      { name: 'Alice Wonder', wordpressId: 7 },
+      { name: 'Bob' },
+    ]);
+  });
+
+  it('includes authors of unpublished patches with onlyForPublicPatches=0 or =false', async () => {
+    for (const value of ['0', 'false']) {
+      const { body } = await api.request('GET', `/authors?onlyForPublicPatches=${value}`);
+      expect(body.result.map(a => a.name)).toEqual(['Alice Wonder', 'Bob', 'zed']);
+    }
+  });
+});
+
+describe('GET /tags', () => {
+  it('lists the tags of published patches, once each, sorted ignoring case', async () => {
+    const { status, body } = await api.request('GET', '/tags');
+    expect(status).toBe(200);
+    expect(body).toEqual({ success: true, count: 2, result: ['delay', 'Reverb'] });
+  });
+
+  it('includes the tags of unpublished patches with onlyForPublicPatches=false', async () => {
+    const { body } = await api.request('GET', '/tags?onlyForPublicPatches=false');
+    expect(body.result).toEqual(['delay', 'draft', 'Reverb']);
+  });
+});
+
+describe('unknown routes', () => {
+  it('answer 404 as JSON without leaking a stack trace', async () => {
+    const { status, body } = await api.request('GET', '/nothing-here');
+    expect(status).toBe(404);
+    expect(body).toEqual({ message: 'Not Found', error: {} });
+  });
+
+  it('keep the WordPress base URL out of read responses', async () => {
+    const { body } = await api.request('GET', `/patch/${ids.reverb}`);
+    expect(JSON.stringify(body)).not.toContain(WORDPRESS_BASE_URL);
+  });
+});
