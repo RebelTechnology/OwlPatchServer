@@ -52,7 +52,7 @@ const patches = [
   { _id: '5a0000000000000000000005', name: 'Synthetic Gen Filter', author: THREE, compilationType: 'gen',
     files: ['filter.gendsp'], tags: ['Synthetic', 'Filter'], creationTimeUtc: day(6),
     description: 'Synthetic fixture: a one-pole filter in gen~.', instructions: '',
-    parameters: [float(0, 'Cutoff')], inputs: 1, outputs: 1, downloadCount: 0, starList: stars(2) },
+    parameters: [float(0, 'Cutoff')], inputs: 1, outputs: 1, downloadCount: 0, starList: stars(6) },
   { _id: '5a0000000000000000000006', name: 'Synthetic SOUL Sine', author: THREE, compilationType: 'soul',
     files: ['Sine.soulpatch', 'Sine.soul'], tags: ['Synthetic', 'Oscillator'], creationTimeUtc: day(5),
     description: 'Synthetic fixture: a SOUL sine oscillator.', instructions: '',

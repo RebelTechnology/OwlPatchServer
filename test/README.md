@@ -22,3 +22,15 @@ spaces, quotes or non-ASCII characters where one exists. `fetch.js` records the 
 `manifest.json` under `chosen`.
 
 Source files and builds are not fetched yet.
+
+## Browser checks
+
+| Path | What |
+|---|---|
+| `spa-server.js` | Serves the built SPA (`spa/dist`) under `/patch-library/` (other paths there get `index.html`) with the fixture mock for `/api` and the uploaded sources, and answers WordPress's current-user call as "not logged in". `node test/spa-server.js [--port N] [--port-file F] [--fixtures snapshot\|synthetic\|auto]`; binds `127.0.0.1`, GET and HEAD only. |
+| `smoke-spa.sh` | The agent-browser smoke behind `ci/quick.d/30-spa-smoke.sh`, over the synthetic fixtures: latest, popular, an author, a tag and search (tile counts, the counter, the first patch, no private patch), a patch page with every tab, the web audio preview (Play, an audio sample as input, finite non-silent output), the sources (C++, multi-file, Pd and gen drawings), the not-found redirect, the device page, and the Vite dev server against the same mock. Fails on page errors, console errors, missing content and wrong counts; screenshots of failures go to `test/out/smoke/`. |
+| `smoke-spa-expect.js` | What the smoke expects, computed from the fixtures the way the SPA filters and sorts. |
+| `screenshots.sh` | One screenshot per route into `test/out/screenshots/`: `local-<route>.png` from the built SPA on the synthetic fixtures and, only when the live API answers, `live-<route>.png` from rebeltech.org (GET only, slowly); otherwise it prints `SKIP` for the live half. |
+
+The browser runs headless in its own agent-browser session and container, named after
+`$LOOP_SESSION` (`-smoke`, `-shots`), and is closed on exit.
