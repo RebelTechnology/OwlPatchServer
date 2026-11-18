@@ -1,0 +1,563 @@
+
+
+<!DOCTYPE html>
+
+<!--[if IE 9]>
+<html class="ie ie9" lang="en-GB">
+<![endif]-->
+
+<html lang="en-GB">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    
+    <link rel="profile" href="http://gmpg.org/xfn/11">
+    <link rel="pingback" href="https://www.rebeltech.org/xmlrpc.php">    
+  
+   
+    <!-- ******************************************************************** -->
+    <!-- * Custom Header JavaScript Code ************************************ -->
+    <!-- ******************************************************************** -->
+    
+    
+	
+    <!-- ******************************************************************** -->
+    <!-- * WordPress wp_head() ********************************************** -->
+    <!-- ******************************************************************** -->
+    
+    <style id="kirki-css-vars">:root{}</style><title>OWL Patch Library &#8211; Rebel Technology</title>
+<meta name='robots' content='max-image-preview:large' />
+<script>window._wca = window._wca || [];</script>
+<link rel='dns-prefetch' href='//stats.wp.com' />
+<link rel='dns-prefetch' href='//secure.gravatar.com' />
+<link rel='dns-prefetch' href='//s.w.org' />
+<link rel='dns-prefetch' href='//v0.wordpress.com' />
+<link rel="alternate" type="application/rss+xml" title="Rebel Technology &raquo; Feed" href="https://www.rebeltech.org/feed/" />
+<link rel="alternate" type="application/rss+xml" title="Rebel Technology &raquo; Comments Feed" href="https://www.rebeltech.org/comments/feed/" />
+<script type="text/javascript">
+window._wpemojiSettings = {"baseUrl":"https:\/\/s.w.org\/images\/core\/emoji\/14.0.0\/72x72\/","ext":".png","svgUrl":"https:\/\/s.w.org\/images\/core\/emoji\/14.0.0\/svg\/","svgExt":".svg","source":{"concatemoji":"https:\/\/www.rebeltech.org\/wp-includes\/js\/wp-emoji-release.min.js?ver=6.0.18"}};
+/*! This file is auto-generated */
+!function(e,a,t){var n,r,o,i=a.createElement("canvas"),p=i.getContext&&i.getContext("2d");function s(e,t){var a=String.fromCharCode,e=(p.clearRect(0,0,i.width,i.height),p.fillText(a.apply(this,e),0,0),i.toDataURL());return p.clearRect(0,0,i.width,i.height),p.fillText(a.apply(this,t),0,0),e===i.toDataURL()}function c(e){var t=a.createElement("script");t.src=e,t.defer=t.type="text/javascript",a.getElementsByTagName("head")[0].appendChild(t)}for(o=Array("flag","emoji"),t.supports={everything:!0,everythingExceptFlag:!0},r=0;r<o.length;r++)t.supports[o[r]]=function(e){if(!p||!p.fillText)return!1;switch(p.textBaseline="top",p.font="600 32px Arial",e){case"flag":return s([127987,65039,8205,9895,65039],[127987,65039,8203,9895,65039])?!1:!s([55356,56826,55356,56819],[55356,56826,8203,55356,56819])&&!s([55356,57332,56128,56423,56128,56418,56128,56421,56128,56430,56128,56423,56128,56447],[55356,57332,8203,56128,56423,8203,56128,56418,8203,56128,56421,8203,56128,56430,8203,56128,56423,8203,56128,56447]);case"emoji":return!s([129777,127995,8205,129778,127999],[129777,127995,8203,129778,127999])}return!1}(o[r]),t.supports.everything=t.supports.everything&&t.supports[o[r]],"flag"!==o[r]&&(t.supports.everythingExceptFlag=t.supports.everythingExceptFlag&&t.supports[o[r]]);t.supports.everythingExceptFlag=t.supports.everythingExceptFlag&&!t.supports.flag,t.DOMReady=!1,t.readyCallback=function(){t.DOMReady=!0},t.supports.everything||(n=function(){t.readyCallback()},a.addEventListener?(a.addEventListener("DOMContentLoaded",n,!1),e.addEventListener("load",n,!1)):(e.attachEvent("onload",n),a.attachEvent("onreadystatechange",function(){"complete"===a.readyState&&t.readyCallback()})),(e=t.source||{}).concatemoji?c(e.concatemoji):e.wpemoji&&e.twemoji&&(c(e.twemoji),c(e.wpemoji)))}(window,document,window._wpemojiSettings);
+</script>
+<style type="text/css">
+img.wp-smiley,
+img.emoji {
+	display: inline !important;
+	border: none !important;
+	box-shadow: none !important;
+	height: 1em !important;
+	width: 1em !important;
+	margin: 0 0.07em !important;
+	vertical-align: -0.1em !important;
+	background: none !important;
+	padding: 0 !important;
+}
+</style>
+	<link rel='stylesheet' id='wp-block-library-css'  href='https://www.rebeltech.org/wp-includes/css/dist/block-library/style.min.css?ver=6.0.18' type='text/css' media='all' />
+<style id='wp-block-library-inline-css' type='text/css'>
+.has-text-align-justify{text-align:justify;}
+</style>
+<link rel='stylesheet' id='mediaelement-css'  href='https://www.rebeltech.org/wp-includes/js/mediaelement/mediaelementplayer-legacy.min.css?ver=4.2.16' type='text/css' media='all' />
+<link rel='stylesheet' id='wp-mediaelement-css'  href='https://www.rebeltech.org/wp-includes/js/mediaelement/wp-mediaelement.min.css?ver=6.0.18' type='text/css' media='all' />
+<link rel='stylesheet' id='wc-blocks-vendors-style-css'  href='https://www.rebeltech.org/wp-content/plugins/woocommerce/packages/woocommerce-blocks/build/wc-blocks-vendors-style.css?ver=7.8.3' type='text/css' media='all' />
+<link rel='stylesheet' id='wc-blocks-style-css'  href='https://www.rebeltech.org/wp-content/plugins/woocommerce/packages/woocommerce-blocks/build/wc-blocks-style.css?ver=7.8.3' type='text/css' media='all' />
+<style id='global-styles-inline-css' type='text/css'>
+body{--wp--preset--color--black: #000000;--wp--preset--color--cyan-bluish-gray: #abb8c3;--wp--preset--color--white: #ffffff;--wp--preset--color--pale-pink: #f78da7;--wp--preset--color--vivid-red: #cf2e2e;--wp--preset--color--luminous-vivid-orange: #ff6900;--wp--preset--color--luminous-vivid-amber: #fcb900;--wp--preset--color--light-green-cyan: #7bdcb5;--wp--preset--color--vivid-green-cyan: #00d084;--wp--preset--color--pale-cyan-blue: #8ed1fc;--wp--preset--color--vivid-cyan-blue: #0693e3;--wp--preset--color--vivid-purple: #9b51e0;--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple: linear-gradient(135deg,rgba(6,147,227,1) 0%,rgb(155,81,224) 100%);--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan: linear-gradient(135deg,rgb(122,220,180) 0%,rgb(0,208,130) 100%);--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange: linear-gradient(135deg,rgba(252,185,0,1) 0%,rgba(255,105,0,1) 100%);--wp--preset--gradient--luminous-vivid-orange-to-vivid-red: linear-gradient(135deg,rgba(255,105,0,1) 0%,rgb(207,46,46) 100%);--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray: linear-gradient(135deg,rgb(238,238,238) 0%,rgb(169,184,195) 100%);--wp--preset--gradient--cool-to-warm-spectrum: linear-gradient(135deg,rgb(74,234,220) 0%,rgb(151,120,209) 20%,rgb(207,42,186) 40%,rgb(238,44,130) 60%,rgb(251,105,98) 80%,rgb(254,248,76) 100%);--wp--preset--gradient--blush-light-purple: linear-gradient(135deg,rgb(255,206,236) 0%,rgb(152,150,240) 100%);--wp--preset--gradient--blush-bordeaux: linear-gradient(135deg,rgb(254,205,165) 0%,rgb(254,45,45) 50%,rgb(107,0,62) 100%);--wp--preset--gradient--luminous-dusk: linear-gradient(135deg,rgb(255,203,112) 0%,rgb(199,81,192) 50%,rgb(65,88,208) 100%);--wp--preset--gradient--pale-ocean: linear-gradient(135deg,rgb(255,245,203) 0%,rgb(182,227,212) 50%,rgb(51,167,181) 100%);--wp--preset--gradient--electric-grass: linear-gradient(135deg,rgb(202,248,128) 0%,rgb(113,206,126) 100%);--wp--preset--gradient--midnight: linear-gradient(135deg,rgb(2,3,129) 0%,rgb(40,116,252) 100%);--wp--preset--duotone--dark-grayscale: url('#wp-duotone-dark-grayscale');--wp--preset--duotone--grayscale: url('#wp-duotone-grayscale');--wp--preset--duotone--purple-yellow: url('#wp-duotone-purple-yellow');--wp--preset--duotone--blue-red: url('#wp-duotone-blue-red');--wp--preset--duotone--midnight: url('#wp-duotone-midnight');--wp--preset--duotone--magenta-yellow: url('#wp-duotone-magenta-yellow');--wp--preset--duotone--purple-green: url('#wp-duotone-purple-green');--wp--preset--duotone--blue-orange: url('#wp-duotone-blue-orange');--wp--preset--font-size--small: 13px;--wp--preset--font-size--medium: 20px;--wp--preset--font-size--large: 36px;--wp--preset--font-size--x-large: 42px;}.has-black-color{color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-color{color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-color{color: var(--wp--preset--color--white) !important;}.has-pale-pink-color{color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-color{color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-color{color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-color{color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-color{color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-color{color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-color{color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-color{color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-color{color: var(--wp--preset--color--vivid-purple) !important;}.has-black-background-color{background-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-background-color{background-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-background-color{background-color: var(--wp--preset--color--white) !important;}.has-pale-pink-background-color{background-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-background-color{background-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-background-color{background-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-background-color{background-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-background-color{background-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-background-color{background-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-background-color{background-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-background-color{background-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-background-color{background-color: var(--wp--preset--color--vivid-purple) !important;}.has-black-border-color{border-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-border-color{border-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-border-color{border-color: var(--wp--preset--color--white) !important;}.has-pale-pink-border-color{border-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-border-color{border-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-border-color{border-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-border-color{border-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-border-color{border-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-border-color{border-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-border-color{border-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-border-color{border-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-border-color{border-color: var(--wp--preset--color--vivid-purple) !important;}.has-vivid-cyan-blue-to-vivid-purple-gradient-background{background: var(--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple) !important;}.has-light-green-cyan-to-vivid-green-cyan-gradient-background{background: var(--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan) !important;}.has-luminous-vivid-amber-to-luminous-vivid-orange-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange) !important;}.has-luminous-vivid-orange-to-vivid-red-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-orange-to-vivid-red) !important;}.has-very-light-gray-to-cyan-bluish-gray-gradient-background{background: var(--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray) !important;}.has-cool-to-warm-spectrum-gradient-background{background: var(--wp--preset--gradient--cool-to-warm-spectrum) !important;}.has-blush-light-purple-gradient-background{background: var(--wp--preset--gradient--blush-light-purple) !important;}.has-blush-bordeaux-gradient-background{background: var(--wp--preset--gradient--blush-bordeaux) !important;}.has-luminous-dusk-gradient-background{background: var(--wp--preset--gradient--luminous-dusk) !important;}.has-pale-ocean-gradient-background{background: var(--wp--preset--gradient--pale-ocean) !important;}.has-electric-grass-gradient-background{background: var(--wp--preset--gradient--electric-grass) !important;}.has-midnight-gradient-background{background: var(--wp--preset--gradient--midnight) !important;}.has-small-font-size{font-size: var(--wp--preset--font-size--small) !important;}.has-medium-font-size{font-size: var(--wp--preset--font-size--medium) !important;}.has-large-font-size{font-size: var(--wp--preset--font-size--large) !important;}.has-x-large-font-size{font-size: var(--wp--preset--font-size--x-large) !important;}
+</style>
+<link rel='stylesheet' id='woocommerce-layout-css'  href='https://www.rebeltech.org/wp-content/plugins/woocommerce/assets/css/woocommerce-layout.css?ver=6.7.1' type='text/css' media='all' />
+<style id='woocommerce-layout-inline-css' type='text/css'>
+
+	.infinite-scroll .woocommerce-pagination {
+		display: none;
+	}
+</style>
+<link rel='stylesheet' id='woocommerce-smallscreen-css'  href='https://www.rebeltech.org/wp-content/plugins/woocommerce/assets/css/woocommerce-smallscreen.css?ver=6.7.1' type='text/css' media='only screen and (max-width: 768px)' />
+<link rel='stylesheet' id='woocommerce-general-css'  href='https://www.rebeltech.org/wp-content/plugins/woocommerce/assets/css/woocommerce.css?ver=6.7.1' type='text/css' media='all' />
+<style id='woocommerce-inline-inline-css' type='text/css'>
+.woocommerce form .form-row .required { visibility: visible; }
+</style>
+<link rel='stylesheet' id='wc-gateway-ppec-frontend-css'  href='https://www.rebeltech.org/wp-content/plugins/woocommerce-gateway-paypal-express-checkout/assets/css/wc-gateway-ppec-frontend.css?ver=2.1.3' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-styles-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper/css/styles.css?ver=2.5.7' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-icon-font-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper/inc/fonts/shopkeeper-icon-font/style.css?ver=2.5.7' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-font-linea-arrows-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper/inc/fonts/linea-fonts/arrows/styles.css?ver=2.5.7' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-font-linea-basic-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper/inc/fonts/linea-fonts/basic/styles.css?ver=2.5.7' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-font-linea-basic_elaboration-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper/inc/fonts/linea-fonts/basic_elaboration/styles.css?ver=2.5.7' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-font-linea-ecommerce-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper/inc/fonts/linea-fonts/ecommerce/styles.css?ver=2.5.7' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-font-linea-music-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper/inc/fonts/linea-fonts/music/styles.css?ver=2.5.7' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-font-linea-software-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper/inc/fonts/linea-fonts/software/styles.css?ver=2.5.7' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-font-linea-weather-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper/inc/fonts/linea-fonts/weather/styles.css?ver=2.5.7' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-fresco-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper/css/fresco/fresco.css?ver=1.3.0' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-header-default-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper/css/header-default.css?ver=2.5.7' type='text/css' media='all' />
+<link rel='stylesheet' id='shopkeeper-default-style-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper-child/style.css?ver=6.0.18' type='text/css' media='all' />
+<link rel='stylesheet' id='jetpack_css-css'  href='https://www.rebeltech.org/wp-content/plugins/jetpack/css/jetpack.css?ver=11.1.4' type='text/css' media='all' />
+<script type="text/template" id="tmpl-variation-template">
+	<div class="woocommerce-variation-description">{{{ data.variation.variation_description }}}</div>
+	<div class="woocommerce-variation-price">{{{ data.variation.price_html }}}</div>
+	<div class="woocommerce-variation-availability">{{{ data.variation.availability_html }}}</div>
+</script>
+<script type="text/template" id="tmpl-unavailable-variation-template">
+	<p>Sorry, this product is unavailable. Please choose a different combination.</p>
+</script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-includes/js/jquery/jquery.min.js?ver=3.6.0' id='jquery-core-js'></script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-includes/js/jquery/jquery-migrate.min.js?ver=3.3.2' id='jquery-migrate-js'></script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-content/plugins/woocommerce/assets/js/jquery-blockui/jquery.blockUI.min.js?ver=2.7.0-wc.6.7.1' id='jquery-blockui-js'></script>
+<script type='text/javascript' id='wc-add-to-cart-js-extra'>
+/* <![CDATA[ */
+var wc_add_to_cart_params = {"ajax_url":"\/wp-admin\/admin-ajax.php","wc_ajax_url":"\/?wc-ajax=%%endpoint%%","i18n_view_cart":"View basket","cart_url":"https:\/\/www.rebeltech.org\/cart\/","is_cart":"","cart_redirect_after_add":"no"};
+/* ]]> */
+</script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-content/plugins/woocommerce/assets/js/frontend/add-to-cart.min.js?ver=6.7.1' id='wc-add-to-cart-js'></script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-content/plugins/js_composer/assets/js/vendors/woocommerce-add-to-cart.js?ver=5.5.2' id='vc_woocommerce-add-to-cart-js-js'></script>
+<script defer type='text/javascript' src='https://stats.wp.com/s-202647.js' id='woocommerce-analytics-js'></script>
+<link rel="https://api.w.org/" href="https://www.rebeltech.org/wp-json/" /><link rel="alternate" type="application/json" href="https://www.rebeltech.org/wp-json/wp/v2/pages/2336" /><link rel="EditURI" type="application/rsd+xml" title="RSD" href="https://www.rebeltech.org/xmlrpc.php?rsd" />
+<link rel="wlwmanifest" type="application/wlwmanifest+xml" href="https://www.rebeltech.org/wp-includes/wlwmanifest.xml" /> 
+<meta name="generator" content="WordPress 6.0.18" />
+<meta name="generator" content="WooCommerce 6.7.1" />
+<link rel="canonical" href="https://www.rebeltech.org/patch-library/" />
+<link rel='shortlink' href='https://wp.me/Pdy61C-BG' />
+<link rel="alternate" type="application/json+oembed" href="https://www.rebeltech.org/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fwww.rebeltech.org%2Fpatch-library%2F" />
+<link rel="alternate" type="text/xml+oembed" href="https://www.rebeltech.org/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fwww.rebeltech.org%2Fpatch-library%2F&#038;format=xml" />
+<style>img#wpstats{display:none}</style>
+	    <script type="text/javascript">
+        var shopkeeper_ajaxurl = '/wp-admin/admin-ajax.php';
+    </script>
+	<script type="text/javascript">
+		var addedToCartMessage = " has been added to your basket.";
+	</script>
+	<noscript><style>.woocommerce-product-gallery{ opacity: 1 !important; }</style></noscript>
+	<style type="text/css">.recentcomments a{display:inline !important;padding:0 !important;margin:0 !important;}</style><meta name="generator" content="Powered by WPBakery Page Builder - drag and drop page builder for WordPress."/>
+<!--[if lte IE 9]><link rel="stylesheet" type="text/css" href="https://www.rebeltech.org/wp-content/plugins/js_composer/assets/css/vc_lte_ie9.min.css" media="screen"><![endif]-->
+<!-- Jetpack Open Graph Tags -->
+<meta property="og:type" content="article" />
+<meta property="og:title" content="OWL Patch Library" />
+<meta property="og:url" content="https://www.rebeltech.org/patch-library/" />
+<meta property="og:description" content="Visit the post for more." />
+<meta property="article:published_time" content="2017-09-13T16:18:31+00:00" />
+<meta property="article:modified_time" content="2021-07-05T14:25:43+00:00" />
+<meta property="og:site_name" content="Rebel Technology" />
+<meta property="og:image" content="https://www.rebeltech.org/wp-content/uploads/2017/12/cropped-EuclideanSpheres512x512.png" />
+<meta property="og:image:width" content="512" />
+<meta property="og:image:height" content="512" />
+<meta property="og:image:alt" content="" />
+<meta property="og:locale" content="en_GB" />
+<meta name="twitter:text:title" content="OWL Patch Library" />
+<meta name="twitter:image" content="https://www.rebeltech.org/wp-content/uploads/2017/12/cropped-EuclideanSpheres512x512-270x270.png" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:description" content="Visit the post for more." />
+
+<!-- End Jetpack Open Graph Tags -->
+<link rel="icon" href="https://www.rebeltech.org/wp-content/uploads/2017/12/cropped-EuclideanSpheres512x512-32x32.png" sizes="32x32" />
+<link rel="icon" href="https://www.rebeltech.org/wp-content/uploads/2017/12/cropped-EuclideanSpheres512x512-192x192.png" sizes="192x192" />
+<link rel="apple-touch-icon" href="https://www.rebeltech.org/wp-content/uploads/2017/12/cropped-EuclideanSpheres512x512-180x180.png" />
+<meta name="msapplication-TileImage" content="https://www.rebeltech.org/wp-content/uploads/2017/12/cropped-EuclideanSpheres512x512-270x270.png" />
+<!-- ******************************************************************** --><!-- * Theme Options Styles ********************************************* --><!-- ******************************************************************** --><style>/***************************************************************//* Body ********************************************************//***************************************************************/.st-content {background-color:#FFFFFF;}/***************************************************************//* Fonts *******************************************************//***************************************************************/h1, h2, h3, h4, h5, h6,.comments-title,.comment-author,#reply-title,#site-footer .widget-title,.accordion_title,.ui-tabs-anchor,.products .button,.site-title a,.post_meta_archive a,.post_meta a,.post_tags a,#nav-below a,.list_categories a,.list_shop_categories a,.main-navigation > ul > li > a,.main-navigation .mega-menu > ul > li > a,.more-link,.top-page-excerpt,.select2-search input,.product_after_shop_loop_buttons a,.woocommerce .products-grid a.button,.page-numbers,input.qty,.button,button,.button_text,input[type="button"],input[type="reset"],input[type="submit"],.woocommerce a.button,.woocommerce-page a.button,.woocommerce button.button,.woocommerce-page button.button,.woocommerce input.button,.woocommerce-page input.button,.woocommerce #respond input#submit,.woocommerce-page #respond input#submit,.woocommerce #content input.button,.woocommerce-page #content input.button,.woocommerce a.button.alt,.woocommerce button.button.alt,.woocommerce input.button.alt,.woocommerce #respond input#submit.alt,.woocommerce #content input.button.alt,.woocommerce-page a.button.alt,.woocommerce-page button.button.alt,.woocommerce-page input.button.alt,.woocommerce-page #respond input#submit.alt,.woocommerce-page #content input.button.alt,.yith-wcwl-wishlistexistsbrowse.show a,.share-product-text,.tabs > li > a,label,.comment-respond label,.product_meta_title,.woocommerce table.shop_table th,.woocommerce-page table.shop_table th,#map_button,.coupon_code_text,.woocommerce .cart-collaterals .cart_totals tr.order-total td strong,.woocommerce-page .cart-collaterals .cart_totals tr.order-total td strong,.cart-wishlist-empty,.cart-empty,.return-to-shop .wc-backward,.order-number a,.account_view_link,.post-edit-link,.from_the_blog_title,.icon_box_read_more,.vc_pie_chart_value,.shortcode_banner_simple_bullet,.shortcode_banner_simple_height_bullet,.category_name,.woocommerce span.onsale,.woocommerce-page span.onsale,.out_of_stock_badge_single,.out_of_stock_badge_loop,.page-numbers,.page-links,.add_to_wishlist,.yith-wcwl-wishlistaddedbrowse,.yith-wcwl-wishlistexistsbrowse,.filters-group,.product-name,.woocommerce-page .my_account_container table.shop_table.order_details_footer tr:last-child td:last-child .amount,.customer_details dt,.widget h3,.widget ul a,.widget a,.widget .total .amount,.wishlist-in-stock,.wishlist-out-of-stock,.comment-reply-link,.comment-edit-link,.widget_calendar table thead tr th,.page-type,.mobile-navigation a,table thead tr th,.portfolio_single_list_cat,.portfolio-categories,.shipping-calculator-button,.vc_btn,.vc_btn2,.vc_btn3,.account-tab-item .account-tab-link,.account-tab-list .sep,ul.order_details li,ul.order_details.bacs_details li,.widget_calendar caption,.widget_recent_comments li a,.edit-account legend,.widget_shopping_cart li.empty,.cart-collaterals .cart_totals .shop_table .order-total .woocommerce-Price-amount,.woocommerce table.cart .cart_item td a,.woocommerce #content table.cart .cart_item td a,.woocommerce-page table.cart .cart_item td a,.woocommerce-page #content table.cart .cart_item td a,.woocommerce table.cart .cart_item td span,.woocommerce #content table.cart .cart_item td span,.woocommerce-page table.cart .cart_item td span,.woocommerce-page #content table.cart .cart_item td span,.woocommerce-MyAccount-navigation ul li,.cd-quick-view .cd-item-info .product_infos .quickview-badges .onsale,body.gbt_custom_notif .woocommerce-message .woocommerce-message-wrapper .notice_text,body.gbt_custom_notif .woocommerce-message .product_notification_text,body.gbt_custom_notif .woocommerce-info .woocommerce-message-wrapper .notice_text,.woocommerce .cart-collaterals .cart_totals .cart-subtotal th,.woocommerce-page .cart-collaterals .cart_totals .cart-subtotal th,.woocommerce .cart-collaterals .cart_totals tr.shipping th,.woocommerce-page .cart-collaterals .cart_totals tr.shipping th,.woocommerce .cart-collaterals .cart_totals tr.order-total th,.woocommerce-page .cart-collaterals .cart_totals tr.order-total th,.woocommerce .cart-collaterals .cart_totals h2,.woocommerce .cart-collaterals .cross-sells h2,.woocommerce-cart #content table.cart td.actions .coupon #coupon_code,form.checkout_coupon #coupon_code,.woocommerce-checkout .woocommerce-info,.shopkeeper_checkout_coupon,.shopkeeper_checkout_login,.minicart-message,.no-products-info p.woocommerce-error .notice_text,.woocommerce .woocommerce-checkout-review-order table.shop_table tfoot td,.woocommerce .woocommerce-checkout-review-order table.shop_table tfoot th,.woocommerce-page .woocommerce-checkout-review-order table.shop_table tfoot td,.woocommerce-page .woocommerce-checkout-review-order table.shop_table tfoot th,.no-products-info p,.getbowtied_blog_ajax_load_button a,.getbowtied_ajax_load_button a,.index-layout-2 ul.blog-posts .blog-post article .post-categories li a,.index-layout-3 .blog-posts_container ul.blog-posts .blog-post article .post-categories li a,.index-layout-2 ul.blog-posts .blog-post .post_content_wrapper .post_content .read_more,.index-layout-3 .blog-posts_container ul.blog-posts .blog-post article .post_content_wrapper .post_content .read_more,.woocommerce .woocommerce-breadcrumb,.woocommerce-page .woocommerce-breadcrumb,.woocommerce .woocommerce-breadcrumb a,.woocommerce-page .woocommerce-breadcrumb a,.product_meta,.product_meta span,.product_meta a,.product_layout_classic div.product span.price,.product_layout_classic div.product p.price,.product_layout_2 div.product span.price,.product_layout_2 div.product p.price,.product_layout_3 div.product span.price,.product_layout_3 div.product p.price,.product_layout_4 div.product span.price,.product_layout_4 div.product p.price,.related-products-title,.product_socials_wrapper .share-product-text,#button_offcanvas_sidebar_left .filters-text,.woocommerce-ordering select.orderby,.fr-position-text,.woocommerce #payment div.payment_box p,.woocommerce-page #payment div.payment_box p,.woocommerce-checkout-review-order .woocommerce-checkout-review-order-table tr td,.catalog-ordering .select2-container.orderby a,.catalog-ordering .select2-container span,.woocommerce-ordering select.orderby,.woocommerce .cart-collaterals .cart_totals table.shop_table_responsive tr td::before,.woocommerce-page .cart-collaterals .cart_totals table.shop_table_responsive tr td::before,.login-register-container .lost-pass-link,.woocommerce-cart .cart-collaterals .cart_totals table td .amount,.wpb_wrapper .add_to_cart_inline .woocommerce-Price-amount.amount,.woocommerce-page .cart-collaterals .cart_totals tr.shipping td,.woocommerce-page .cart-collaterals .cart_totals tr.shipping td,.woocommerce .cart-collaterals .cart_totals tr.cart-discount th,.woocommerce-page .cart-collaterals .cart_totals tr.cart-discount th,.woocommerce-thankyou-order-received,.woocommerce-order-received .woocommerce table.shop_table tfoot th,.woocommerce-order-received .woocommerce-page table.shop_table tfoot th,.woocommerce-view-order .woocommerce table.shop_table tfoot th,.woocommerce-view-order .woocommerce-page table.shop_table tfoot th,.woocommerce-order-received .woocommerce table.shop_table tfoot td,.woocommerce-order-received .woocommerce-page table.shop_table tfoot td,.woocommerce-view-order .woocommerce table.shop_table tfoot td,.woocommerce-view-order .woocommerce-page table.shop_table tfoot td,.language-and-currency #top_bar_language_list > ul > li,.language-and-currency .wcml_currency_switcher > ul > li.wcml-cs-active-currency,.language-and-currency-offcanvas #top_bar_language_list > ul > li,.language-and-currency-offcanvas .wcml_currency_switcher > ul > li.wcml-cs-active-currency,.woocommerce-order-pay .woocommerce .woocommerce-form-login p.lost_password a,.woocommerce-MyAccount-content .woocommerce-orders-table__cell-order-number a,.woocommerce form.login .lost_password,.comment-reply-title,body.gbt_classic_notif .notice_text .restore-item,body.gbt_custom_notif.woocommerce-account .notice_text .restore-item,.product_content_wrapper .product_infos .out_of_stock_wrapper .out_of_stock_badge_single,.site-search .widget_product_search .search-field,.site-search .widget_search .search-field,.site-search .search-form .search-field,.site-search .search-text,.site-search .search-no-suggestions,.woocommerce-privacy-policy-text p{font-family:NeueEinstellung}body,p,#site-navigation-top-bar,.site-title,.widget_product_search #searchsubmit,.widget_search #searchsubmit,.widget_product_search .search-submit,.widget_search .search-submit,#site-menu,.copyright_text,blockquote cite,table thead th,.recently_viewed_in_single h2,.woocommerce .cart-collaterals .cart_totals table th,.woocommerce-page .cart-collaterals .cart_totals table th,.woocommerce .cart-collaterals .shipping_calculator h2,.woocommerce-page .cart-collaterals .shipping_calculator h2,.woocommerce table.woocommerce-checkout-review-order-table tfoot th,.woocommerce-page table.woocommerce-checkout-review-order-table tfoot th,.qty,.shortcode_banner_simple_inside h4,.shortcode_banner_simple_height h4,.fr-caption,.post_meta_archive,.post_meta,.page-links-title,.yith-wcwl-wishlistaddedbrowse .feedback,.yith-wcwl-wishlistexistsbrowse .feedback,.product-name span,.widget_calendar table tbody a,.fr-touch-caption-wrapper,.woocommerce .login-register-container p.form-row.remember-me-row label,.woocommerce .checkout_login p.form-row label[for="rememberme"],.form-row.remember-me-row a,.wpb_widgetised_column aside ul li span.count,.woocommerce td.product-name dl.variation dt,.woocommerce td.product-name dl.variation dd,.woocommerce td.product-name dl.variation dt p,.woocommerce td.product-name dl.variation dd p,.woocommerce-page td.product-name dl.variation dt,.woocommerce-page td.product-name dl.variation dd p,.woocommerce-page td.product-name dl.variation dt p,.woocommerce-page td.product-name dl.variation dd p,.woocommerce .select2-container,.check_label,.woocommerce-page #payment .terms label,ul.order_details li strong,.widget_recent_comments li,.widget_shopping_cart p.total,.widget_shopping_cart p.total .amount,.mobile-navigation li ul li a,.woocommerce table.cart .cart_item td:before,.woocommerce #content table.cart .cart_item td:before,.woocommerce-page table.cart .cart_item td:before,.woocommerce-page #content table.cart .cart_item td:before,.language-and-currency #top_bar_language_list > ul > li > ul > li > a,.language-and-currency .wcml_currency_switcher > ul > li.wcml-cs-active-currency > ul.wcml-cs-submenu li a,.language-and-currency #top_bar_language_list > ul > li.menu-item-first > ul.sub-menu li.sub-menu-item span.icl_lang_sel_current,.language-and-currency-offcanvas  #top_bar_language_list > ul > li > ul > li > a,.language-and-currency-offcanvas  .wcml_currency_switcher > ul > li.wcml-cs-active-currency > ul.wcml-cs-submenu li a,.language-and-currency-offcanvas  #top_bar_language_list > ul > li.menu-item-first > ul.sub-menu li.sub-menu-item span.icl_lang_sel_current,.woocommerce-order-pay .woocommerce .woocommerce-info,span.wc-gzd-additional-info.shipping-costs-info,.product p.wc-gzd-additional-info,body.gbt_classic_notif .notice_text,body.gbt_custom_notif.woocommerce-account .notice_text,.select2-results__option{font-family:Radnika, sans-serif}/***************************************************************//* Custom Font sizes *******************************************//***************************************************************/h1, .woocommerce h1, .woocommerce-page h1 { font-size: 30.797px; }h2, .woocommerce h2, .woocommerce-page h2 { font-size: 23.101px; }h3, .woocommerce h3, .woocommerce-page h3 { font-size: 17.329px; }h4, .woocommerce h4, .woocommerce-page h4 { font-size: 13px; }h5, .woocommerce h5, .woocommerce-page h5 { font-size: 9.75px; }.page-title.blog-listing,.woocommerce .page-title,.page-title,.single .entry-title,.woocommerce-cart .page-title,.woocommerce-checkout .page-title,.woocommerce-account .page-title{font-size: 41.041px;}.entry-title-archive{font-size: 30.659px;}.woocommerce #content div.product .product_title,.woocommerce div.product .product_title,.woocommerce-page #content div.product .product_title,.woocommerce-page div.product .product_title{font-size: 23.101px;}.woocommerce-checkout .content-area h3,.woocommerce-view-order h2,.woocommerce-edit-address h3,.woocommerce-edit-account legend{font-size: 13px;}@media only screen and (max-width: 768px){.shortcode_getbowtied_slider .swiper-slide h1{font-size: 30.797px !important;}}@media only screen and (min-width: 768px) {h1, .woocommerce h1, .woocommerce-page h1 { font-size: 54.487px; }h2, .woocommerce h2, .woocommerce-page h2 { font-size: 40.871px; }h3, .woocommerce h3, .woocommerce-page h3 { font-size: 30.659px; }h4, .woocommerce h4, .woocommerce-page h4 { font-size: 23px; }h5, .woocommerce h5, .woocommerce-page h5 { font-size: 17.25px; }.page-title.blog-listing,.woocommerce .page-title,.page-title,.single .entry-title,.woocommerce-cart .page-title,.woocommerce-checkout .page-title,.woocommerce-account .page-title{font-size: 72.611px;}.entry-title-archive{font-size: 30.659px;}.woocommerce-checkout .content-area h3,.woocommerce-view-order h2,.woocommerce-edit-address h3,.woocommerce-edit-account legend,.woocommerce-order-received h2,.fr-position-text{font-size: 23px;}}@media only screen and (min-width: 1025px) {.woocommerce #content div.product .product_title,.woocommerce div.product .product_title,.woocommerce-page #content div.product .product_title,.woocommerce-page div.product .product_title{font-size: 40.871px;}}.@media only screen and (max-width: 1024px) {.woocommerce #content div.product .product_title,.woocommerce div.product .product_title,.woocommerce-page #content div.product .product_title,.woocommerce-page div.product .product_title{font-size: 23.101px;}}@media only screen and (min-width: 1025px) {p,.woocommerce table.shop_attributes th,.woocommerce-page table.shop_attributes th,.woocommerce table.shop_attributes td,.woocommerce-page table.shop_attributes td,.woocommerce-review-link,.blog-isotope .entry-content-archive,.blog-isotope .entry-content-archive *,body.gbt_classic_notif .notice_text,body.gbt_custom_notif.woocommerce-account .notice_text,.woocommerce-error, .woocommerce-info,.woocommerce-store-notice, p.demo_store,ul li ul,ul li ol,ul, ol, dl{ font-size: 16px; }}.woocommerce ul.order_details li strong,.fr-caption,.woocommerce-order-pay .woocommerce .woocommerce-info{ font-size: 16px !important; }@media only screen and (min-width: 768px) {.woocommerce .product-title-link {font-size: 12px !important;}}/***************************************************************//* Body Text Colors  *******************************************//***************************************************************/body,table tr th,table tr td,table thead tr th,blockquote p,label,.select2-dropdown-open.select2-drop-above .select2-choice,.select2-dropdown-open.select2-drop-above .select2-choices,.select2-container,.big-select,.select.big-select,.post_meta_archive a,.post_meta a,.nav-next a,.nav-previous a,.blog-single h6,.page-description,.woocommerce #content nav.woocommerce-pagination ul li a:focus,.woocommerce #content nav.woocommerce-pagination ul li a:hover,.woocommerce #content nav.woocommerce-pagination ul li span.current,.woocommerce nav.woocommerce-pagination ul li a:focus,.woocommerce nav.woocommerce-pagination ul li a:hover,.woocommerce nav.woocommerce-pagination ul li span.current,.woocommerce-page #content nav.woocommerce-pagination ul li a:focus,.woocommerce-page #content nav.woocommerce-pagination ul li a:hover,.woocommerce-page #content nav.woocommerce-pagination ul li span.current,.woocommerce-page nav.woocommerce-pagination ul li a:focus,.woocommerce-page nav.woocommerce-pagination ul li a:hover,.woocommerce-page nav.woocommerce-pagination ul li span.current,.posts-navigation .page-numbers a:hover,.woocommerce table.shop_table th,.woocommerce-page table.shop_table th,.woocommerce-checkout .woocommerce-info,.customer_details dt,.wpb_widgetised_column .widget a,.wpb_widgetised_column .widget.widget_product_categories a:hover,.wpb_widgetised_column .widget.widget_layered_nav a:hover,.wpb_widgetised_column .widget.widget_layered_nav li,.portfolio_single_list_cat a,.gallery-caption-trigger,.woocommerce .widget_layered_nav ul li.chosen a,.woocommerce-page .widget_layered_nav ul li.chosen a,.widget_layered_nav ul li.chosen a,.woocommerce .widget_product_categories ul li.current-cat > a,.woocommerce-page .widget_product_categories ul li.current-cat > a,.widget_product_categories ul li.current-cat > a,.wpb_widgetised_column .widget.widget_layered_nav_filters a,.widget_shopping_cart p.total,.widget_shopping_cart p.total .amount,.wpb_widgetised_column .widget_shopping_cart li.empty,.index-layout-2 ul.blog-posts .blog-post article .post-date,.cd-quick-view .cd-close:after,form.checkout_coupon #coupon_code,.woocommerce .product_infos .quantity input.qty, .woocommerce #content .product_infos .quantity input.qty,.woocommerce-page .product_infos .quantity input.qty, .woocommerce-page #content .product_infos .quantity input.qty,.woocommerce-cart.woocommerce-page #content .quantity input.qty,#button_offcanvas_sidebar_left,.fr-position-text,.quantity.custom input.custom-qty,.add_to_wishlist,.product_infos .add_to_wishlist:before,.product_infos .yith-wcwl-wishlistaddedbrowse:before,.product_infos .yith-wcwl-wishlistexistsbrowse:before,#add_payment_method #payment .payment_method_paypal .about_paypal,.woocommerce-cart #payment .payment_method_paypal .about_paypal,.woocommerce-checkout #payment .payment_method_paypal .about_paypal,#stripe-payment-data > p > a,.product-name .product-quantity,.woocommerce #payment div.payment_box,.woocommerce-order-pay #order_review .shop_table tr.order_item td.product-quantity strong,span.wc-gzd-additional-info.shipping-costs-info,.product p.wc-gzd-additional-info{color: #545454;}.woocommerce a.remove,.woocommerce a.remove:after,a.woocommerce-remove-coupon:after,.shopkeeper-continue-shopping .button,.checkout_coupon_inner.focus:after,.checkout_coupon_inner:before,.woocommerce-cart .entry-content .woocommerce .actions>.button,.fr-caption,.woocommerce-order-pay .woocommerce .woocommerce-info,body.gbt_classic_notif .woocommerce-info::before,body.gbt_custom_notif.woocommerce-account .woocommerce-info::before{color: #545454 !important;}.nav-previous-title,.nav-next-title,.post_tags a,.wpb_widgetised_column .tagcloud a,.products .add_to_wishlist:before{color: rgba(84,84,84,0.4);}.required/*,.woocommerce a.remove*/{color: rgba(84,84,84,0.4) !important;}.yith-wcwl-add-button,.yith-wcwl-wishlistaddedbrowse,.yith-wcwl-wishlistexistsbrowse,.share-product-text,.product_meta,.product_meta a,.product_meta_separator,.woocommerce table.shop_attributes td,.woocommerce-page table.shop_attributes td,.tob_bar_shop,.post_meta_archive,.post_meta,del,.wpb_widgetised_column .widget li,.wpb_widgetised_column .widget_calendar table thead tr th,.wpb_widgetised_column .widget_calendar table thead tr td,.wpb_widgetised_column .widget .post-date,.wpb_widgetised_column .recentcomments,.wpb_widgetised_column .amount,.wpb_widgetised_column .quantity,.products li:hover .add_to_wishlist:before,.product_after_shop_loop .price,.product_after_shop_loop .price ins,.wpb_widgetised_column .widget_price_filter .price_slider_amount,.woocommerce td.product-name dl.variation dt,.woocommerce td.product-name dl.variation dd,.woocommerce td.product-name dl.variation dt p,.woocommerce td.product-name dl.variation dd p,.woocommerce-page td.product-name dl.variation dt,.woocommerce-page td.product-name dl.variation dd p,.woocommerce-page td.product-name dl.variation dt p,.woocommerce-page td.product-name dl.variation dd p,.product_layout_classic div.product .product_infos form.cart .quantity.custom .minus-btn,.product_layout_classic div.product .product_infos form.cart .quantity.custom .plus-btn,.product_layout_2 div.product .product_infos form.cart .quantity.custom .minus-btn,.product_layout_2 div.product .product_infos form.cart .quantity.custom .plus-btn,.product_layout_3 div.product .product_infos form.cart .quantity.custom .minus-btn,.product_layout_3 div.product .product_infos form.cart .quantity.custom .plus-btn,.product_layout_4 div.product .product_infos form.cart .quantity.custom .minus-btn,.product_layout_4 div.product .product_infos form.cart .quantity.custom .plus-btn,.cd-quick-view .cd-item-info .product_infos .cart .quantity.custom .minus-btn,.cd-quick-view .cd-item-info .product_infos .cart .quantity.custom .plus-btn,table.shop_table tr.cart_item .quantity.custom .minus-btn,table.shop_table tr.cart_item .quantity.custom .plus-btn,.product .product_after_shop_loop .product_after_shop_loop_price span.price .woocommerce-Price-amount.amount,.woocommerce .woocommerce-breadcrumb,.woocommerce-page .woocommerce-breadcrumb,.woocommerce .woocommerce-breadcrumb a,.woocommerce-page .woocommerce-breadcrumb a,.archive .products-grid li .product_thumbnail_wrapper > .price .woocommerce-Price-amount,.site-search .search-text,.site-search .site-search-close .close-button:hover,.menu-close .close-button:hover,.site-search .woocommerce-product-search:after,.site-search .widget_search .search-form:after{color: rgba(84,84,84,0.55);}.products a.button.add_to_cart_button.loading,.wpb_wrapper .add_to_cart_inline del .woocommerce-Price-amount.amount,.archive .products-grid li .product_german_market_info .woocommerce-de_price_taxrate span,.archive .products-grid li .product_german_market_info .woocommerce_de_versandkosten,.archive .products-grid li .product_german_market_info .price-per-unit,.archive .products-grid li .product_german_market_info .shipping_de.shipping_de_string,.archive .products .delivery-time-info,.archive .products .shipping-costs-info,.wgm-info.woocommerce-de_price_taxrate,.products .wc-gzd-additional-info,.germanized-active,.germanized-active p:not(.price),.germanized-active span,.germanized-active div,.german-market-active,.german-market-active p:not(.price),.german-market-active span,.german-market-active div,.german-market-info,.german-market-info p:not(.price),.german-market-info span,.german-market-info div,.woocommerce-variation-price .woocommerce-de_price_taxrate,.woocommerce-variation-price .price-per-unit,.woocommerce-variation-price .woocommerce_de_versandkosten,.woocommerce-variation-price .shipping_de_string{color: rgba(84,84,84,0.55) !important;}.yith-wcwl-add-to-wishlist:after,.bg-image-wrapper.no-image,.site-search .spin:before,.site-search .spin:after{background-color: rgba(84,84,84,0.55);}.woocommerce-thankyou-order-details{background-color: rgba(84,84,84,0.25);}.product_layout_2 .product_content_wrapper .product-images-wrapper .product-images-style-2 .product_images .product-image .caption:before,.product_layout_3 .product_content_wrapper .product-images-wrapper .product-images-style-3 .product_images .product-image .caption:before,.fr-caption:before,.product_content_wrapper .product-images-wrapper .product_images .product-images-controller .dot.current{background-color: #545454;}.product_content_wrapper .product-images-wrapper .product_images .product-images-controller .dot{background-color: rgba(84,84,84,0.55);}#add_payment_method #payment div.payment_box .wc-credit-card-form,.woocommerce-account.woocommerce-add-payment-method #add_payment_method #payment div.payment_box .wc-payment-form,.woocommerce-cart #payment div.payment_box .wc-credit-card-form,.woocommerce-checkout #payment div.payment_box .wc-credit-card-form,.cd-quick-view .cd-item-info .product_infos .out_of_stock_wrapper .out_of_stock_badge_single,.product_layout_classic .product_infos .out_of_stock_wrapper .out_of_stock_badge_single,.product_layout_2 .product_content_wrapper .product_infos .out_of_stock_wrapper .out_of_stock_badge_single,.product_layout_3 .product_content_wrapper .product_infos .out_of_stock_wrapper .out_of_stock_badge_single,.product_layout_4.product_content_wrapper .product_infos .out_of_stock_wrapper .out_of_stock_badge_single{border-color: rgba(84,84,84,0.55);}.add_to_cart_inline .amount,.wpb_widgetised_column .widget,.wpb_widgetised_column .widget a:hover,.wpb_widgetised_column .widget.widget_product_categories a,.wpb_widgetised_column .widget.widget_layered_nav a,.widget_layered_nav ul li a,.widget_layered_nav,.wpb_widgetised_column aside ul li span.count,.shop_table.cart .product-price .amount{color: rgba(84,84,84,0.8);}input[type="text"],input[type="password"],input[type="date"],input[type="datetime"],input[type="datetime-local"],input[type="month"], input[type="week"],input[type="email"], input[type="number"],input[type="search"], input[type="tel"],input[type="time"], input[type="url"],textarea,select,.chosen-container-single .chosen-single,.country_select.select2-container,#billing_country_field .select2-container,#billing_state_field .select2-container,#calc_shipping_country_field .select2-container,#calc_shipping_state_field .select2-container,.woocommerce-widget-layered-nav-dropdown .select2-container .select2-selection--single,.woocommerce-widget-layered-nav-dropdown .select2-container .select2-selection--multiple,#shipping_country_field .select2-container,#shipping_state_field .select2-container,.woocommerce-address-fields .select2-container--default .select2-selection--single,.woocommerce-shipping-calculator .select2-container--default .select2-selection--single,.select2-container--default .select2-search--dropdown .select2-search__field,.woocommerce form .form-row.woocommerce-validated .select2-container .select2-selection,.woocommerce form .form-row.woocommerce-validated .select2-container,.woocommerce form .form-row.woocommerce-validated input.input-text,.woocommerce form .form-row.woocommerce-validated select,.woocommerce form .form-row.woocommerce-invalid .select2-container,.woocommerce form .form-row.woocommerce-invalid input.input-text,.woocommerce form .form-row.woocommerce-invalid select,.country_select.select2-container,.state_select.select2-container,#coupon_code{border-color: rgba(84,84,84,0.1) !important;}input[type="text"]:focus, input[type="password"]:focus,input[type="date"]:focus, input[type="datetime"]:focus,input[type="datetime-local"]:focus, input[type="month"]:focus,input[type="week"]:focus, input[type="email"]:focus,input[type="number"]:focus, input[type="search"]:focus,input[type="tel"]:focus, input[type="time"]:focus,input[type="url"]:focus, textarea:focus,select:focus,#coupon_code:focus,.chosen-container-single .chosen-single:focus,.select2-dropdown,.woocommerce .product_infos .quantity input.qty,.woocommerce #content .product_infos .quantity input.qty,.woocommerce-page .product_infos .quantity input.qty,.woocommerce-page #content .product_infos .quantity input.qty,.post_tags a,.wpb_widgetised_column .tagcloud a,.coupon_code_wrapper,.woocommerce form.checkout_coupon,.woocommerce-page form.checkout_coupon,.woocommerce ul.digital-downloads:before,.woocommerce-page ul.digital-downloads:before,.woocommerce ul.digital-downloads li:after,.woocommerce-page ul.digital-downloads li:after,.widget_search .search-form,.woocommerce .widget_layered_nav ul li a:before,.woocommerce-page .widget_layered_nav ul li a:before,.widget_layered_nav ul li a:before,.woocommerce .widget_product_categories ul li a:before,.woocommerce-page .widget_product_categories ul li a:before,.widget_product_categories ul li a:before,.woocommerce-cart.woocommerce-page #content .quantity input.qty,.cd-quick-view .cd-item-info .product_infos .cart .quantity input.qty,.cd-quick-view .cd-item-info .product_infos .cart .woocommerce .quantity .qty,.woocommerce .order_review_wrapper table.shop_table tfoot tr:first-child td,.woocommerce-page .order_review_wrapper table.shop_table tfoot tr:first-child td,.woocommerce .order_review_wrapper table.shop_table tfoot tr:first-child th,.woocommerce-page .order_review_wrapper table.shop_table tfoot tr:first-child th,.select2-container .select2-dropdown--below{border-color: rgba(84,84,84,0.15) !important;}.site-search .spin{border-color: rgba(84,84,84,0.55);}.list-centered li a,.my_address_title,.woocommerce .shop_table.order_details tbody tr:last-child td,.woocommerce-page .shop_table.order_details tbody tr:last-child td,.woocommerce #payment ul.payment_methods li,.woocommerce-page #payment ul.payment_methods li,.comment-separator,.comment-list .pingback,.wpb_widgetised_column .widget,.search_result_item,.woocommerce div.product .woocommerce-tabs ul.tabs li:after,.woocommerce #content div.product .woocommerce-tabs ul.tabs li:after,.woocommerce-page div.product .woocommerce-tabs ul.tabs li:after,.woocommerce-page #content div.product .woocommerce-tabs ul.tabs li:after,.woocommerce-checkout .woocommerce-customer-details h2,.off-canvas .menu-close{border-bottom-color: rgba(84,84,84,0.15);}table tr td,.woocommerce table.shop_table td,.woocommerce-page table.shop_table td,.product_socials_wrapper,.woocommerce-tabs,.comments_section,.portfolio_content_nav #nav-below,.product_meta,.woocommerce .shop_table.woocommerce-checkout-review-order-table tr.cart-subtotal th,.woocommerce .shop_table.woocommerce-checkout-review-order-table tr.cart-subtotal td{border-top-color: rgba(84,84,84,0.15);}.product_socials_wrapper,.product_meta{border-bottom-color: rgba(84,84,84,0.15);}.woocommerce .cart-collaterals .cart_totals .order-total td,.woocommerce .cart-collaterals .cart_totals .order-total th,.woocommerce-page .cart-collaterals .cart_totals .order-total td,.woocommerce-page .cart-collaterals .cart_totals .order-total th,.woocommerce .cart-collaterals .cart_totals h2,.woocommerce .cart-collaterals .cross-sells h2,.woocommerce-page .cart-collaterals .cart_totals h2,.woocommerce-cart .woocommerce table.shop_table.cart tr:not(:nth-last-child(-n+2)){border-bottom-color: rgba(84,84,84,0.05);}.woocommerce .cart-collaterals .cart_totals tr.shipping th,.woocommerce-page .cart-collaterals .cart_totals tr.shipping th,.woocommerce .cart-collaterals .cart_totals tr.order-total th,.woocommerce-page .cart-collaterals .cart_totals h2,.woocommerce .cart-collaterals .cart_totals table tr.order-total td:last-child,.woocommerce-page .cart-collaterals .cart_totals table tr.order-total td:last-child{border-top-color: rgba(84,84,84,0.05);}table.shop_attributes tr td,.wishlist_table tr td,.shop_table.cart tr td{border-bottom-color: rgba(84,84,84,0.1);}.woocommerce .cart-collaterals,.woocommerce-page .cart-collaterals,.checkout_right_wrapper,.track_order_form,.order-info{background: rgba(84,84,84,0.05);}.woocommerce-cart .cart-collaterals:before,.woocommerce-cart .cart-collaterals:after,.custom_border:before,.custom_border:after,.woocommerce-order-pay #order_review:before,.woocommerce-order-pay #order_review:after{background-image: radial-gradient(closest-side, transparent 9px, rgba(84,84,84,0.05) 100%);}.wpb_widgetised_column aside ul li span.count,.product-video-icon{background: rgba(84,84,84,0.05);}/*.wpb_widgetised_column aside ul li span.count{border-color: rgba(84,84,84,0.05);}*/.comments_section{background-color: rgba(84,84,84,0.01) !important;}h1, h2, h3, h4, h5, h6,.entry-title-archive a,.woocommerce #content div.product .woocommerce-tabs ul.tabs li.active a,.woocommerce div.product .woocommerce-tabs ul.tabs li.active a,.woocommerce-page #content div.product .woocommerce-tabs ul.tabs li.active a,.woocommerce-page div.product .woocommerce-tabs ul.tabs li.active a,.woocommerce #content div.product .woocommerce-tabs ul.tabs li.active a:hover,.woocommerce div.product .woocommerce-tabs ul.tabs li.active a:hover,.woocommerce-page #content div.product .woocommerce-tabs ul.tabs li.active a:hover,.woocommerce-page div.product .woocommerce-tabs ul.tabs li.active a:hover,.woocommerce table.cart .product-name a,.product-title-link,.wpb_widgetised_column .widget .product_list_widget a,.woocommerce .cart-collaterals .cart_totals .cart-subtotal th,.woocommerce-page .cart-collaterals .cart_totals .cart-subtotal th,.woocommerce .cart-collaterals .cart_totals tr.shipping th,.woocommerce-page .cart-collaterals .cart_totals tr.shipping th,.woocommerce-page .cart-collaterals .cart_totals tr.shipping th,.woocommerce-page .cart-collaterals .cart_totals tr.shipping td,.woocommerce-page .cart-collaterals .cart_totals tr.shipping td,.woocommerce .cart-collaterals .cart_totals tr.cart-discount th,.woocommerce-page .cart-collaterals .cart_totals tr.cart-discount th,.woocommerce .cart-collaterals .cart_totals tr.order-total th,.woocommerce-page .cart-collaterals .cart_totals tr.order-total th,.woocommerce .cart-collaterals .cart_totals h2,.woocommerce .cart-collaterals .cross-sells h2,.woocommerce .order_review_wrapper table.shop_table tfoot th,.woocommerce .order_review_wrapper table.shop_table thead th,.woocommerce-page .order_review_wrapper table.shop_table tfoot th,.woocommerce-page .order_review_wrapper table.shop_table thead th,.index-layout-2 ul.blog-posts .blog-post .post_content_wrapper .post_content .read_more,.index-layout-2 .with-sidebar ul.blog-posts .blog-post .post_content_wrapper .post_content .read_more,.index-layout-2 ul.blog-posts .blog-post .post_content_wrapper .post_content .read_more,.index-layout-3 .blog-posts_container ul.blog-posts .blog-post article .post_content_wrapper .post_content .read_more,.fr-window-skin-fresco.fr-svg .fr-side-next .fr-side-button-icon:before,.fr-window-skin-fresco.fr-svg .fr-side-previous .fr-side-button-icon:before,.fr-window-skin-fresco.fr-svg .fr-close .fr-close-icon:before,#button_offcanvas_sidebar_left .filters-icon,#button_offcanvas_sidebar_left .filters-text,.select2-container .select2-choice,.shop_header .list_shop_categories li.category_item > a,.shortcode_getbowtied_slider .swiper-button-prev,.shortcode_getbowtied_slider .swiper-button-next,.shortcode_getbowtied_slider .shortcode-slider-pagination,.yith-wcwl-wishlistexistsbrowse.show a,.product_socials_wrapper .product_socials_wrapper_inner a,.product_navigation #nav-below .product-nav-previous a,.product_navigation #nav-below .product-nav-next a,.cd-top,.fr-position-outside .fr-position-text,.fr-position-inside .fr-position-text,a.add_to_wishlist,.yith-wcwl-add-to-wishlist a,order_review_wrapper .woocommerce-checkout-review-order-table tr td,.order_review_wrapper .woocommerce-checkout-review-order-table ul li label,.order_review_wrapper .woocommerce-checkout-payment ul li label,.cart-collaterals .cart_totals .shop_table tr.cart-subtotal td,.cart-collaterals .cart_totals .shop_table tr.shipping td label,.cart-collaterals .cart_totals .shop_table tr.order-total td,.catalog-ordering select.orderby,.woocommerce .cart-collaterals .cart_totals table.shop_table_responsive tr td::before,.woocommerce .cart-collaterals .cart_totals table.shop_table_responsive tr td.woocommerce-page .cart-collaterals .cart_totals table.shop_table_responsive tr td::before,.shopkeeper_checkout_coupon, .shopkeeper_checkout_login,.wpb_wrapper .add_to_cart_inline .woocommerce-Price-amount.amount,.list-centered li a,tr.cart-discount td,section.woocommerce-customer-details table.woocommerce-table--customer-details th,.woocommerce-order-pay #order_review .shop_table tr td,.woocommerce-order-pay #order_review .shop_table tr th,.woocommerce-order-pay #order_review #payment ul li label,.archive .woocommerce-de_price_taxrate,.archive .woocommerce_de_versandkosten,.archive .price-per-unit,.archive .wc-gzd-additional-info a,.products .product_after_shop_loop.germanized-active a:not(.button),.woocommerce .shop_table.woocommerce-checkout-review-order-table tfoot tr td,.woocommerce-page .shop_table.woocommerce-checkout-review-order-table tfoot tr td,.woocommerce .shop_table.woocommerce-checkout-review-order-table tr td,.woocommerce-page .shop_table.woocommerce-checkout-review-order-table tr td,.woocommerce .shop_table.woocommerce-checkout-review-order-table tfoot th,.woocommerce-page .shop_table.woocommerce-checkout-review-order-table tfoot th,ul.wc_payment_methods.payment_methods.methods li.wc_payment_method > label,form.checkout .shop_table.woocommerce-checkout-review-order-table tr:last-child th,#reply-title,.product_infos .out_of_stock_wrapper .out_of_stock_badge_single{color: #000000;}.index-layout-2 ul.blog-posts .blog-post .post_content_wrapper .post_content h3.entry-title a,.index-layout-3 .blog-posts_container ul.blog-posts .blog-post article .post_content_wrapper .post_content .entry-title > a,#masonry_grid a.more-link,.account-tab-link:hover,.account-tab-link:active,.account-tab-link:focus,.catalog-ordering span.select2-container span,.catalog-ordering .select2-container .selection .select2-selection__arrow:before{color: #000000!important;}.index-layout-2 ul.blog-posts .blog-post .post_content_wrapper .post_content .read_more:before,.index-layout-3 .blog-posts_container ul.blog-posts .blog-post article .post_content_wrapper .post_content .read_more:before,#masonry_grid a.more-link:before{background-color: #000000;}.woocommerce div.product .woocommerce-tabs ul.tabs li a,.woocommerce #content div.product .woocommerce-tabs ul.tabs li a,.woocommerce-page div.product .woocommerce-tabs ul.tabs li a,.woocommerce-page #content div.product .woocommerce-tabs ul.tabs li a{color: rgba(0,0,0,0.35);}.woocommerce #content div.product .woocommerce-tabs ul.tabs li a:hover,.woocommerce div.product .woocommerce-tabs ul.tabs li a:hover,.woocommerce-page #content div.product .woocommerce-tabs ul.tabs li a:hover,.woocommerce-page div.product .woocommerce-tabs ul.tabs li a:hover{color: rgba(0,0,0,0.45);}.index-layout-2 ul.blog-posts .blog-post:first-child .post_content_wrapper,.index-layout-2 ul.blog-posts .blog-post:nth-child(5n+5) .post_content_wrapper,.cd-quick-view.animate-width,.woocommerce .button.getbowtied_product_quick_view_button,.fr-ui-outside .fr-info-background,.fr-info-background,.fr-overlay-background{background-color:#FFFFFF !important;}.product_content_wrapper .product-images-wrapper .product_images .product-images-controller .dot:not(.current),.product_content_wrapper .product-images-wrapper .product_images .product-images-controller li.video-icon .dot:not(.current){border-color: #FFFFFF !important;}/***************************************************************//* Main Color  *************************************************//***************************************************************/a,a:hover, a:focus,.woocommerce #respond input#submit:hover,.woocommerce a.button:hover,.woocommerce input.button:hover,.comments-area a,.edit-link,.post_meta_archive a:hover,.post_meta a:hover,.entry-title-archive a:hover,blockquote:before,.no-results-text:before,.list-centered a:hover,.comment-edit-link,.filters-group li:hover,#map_button,.widget_shopkeeper_social_media a,.account-tab-link-mobile,.lost-reset-pass-text:before,.list_shop_categories a:hover,.add_to_wishlist:hover,.woocommerce div.product span.price,.woocommerce-page div.product span.price,.woocommerce #content div.product span.price,.woocommerce-page #content div.product span.price,.woocommerce div.product p.price,.woocommerce-page div.product p.price,.woocommerce #content div.product p.price,.woocommerce-page #content div.product p.price,.comment-metadata time,.woocommerce p.stars a.star-1.active:after,.woocommerce p.stars a.star-1:hover:after,.woocommerce-page p.stars a.star-1.active:after,.woocommerce-page p.stars a.star-1:hover:after,.woocommerce p.stars a.star-2.active:after,.woocommerce p.stars a.star-2:hover:after,.woocommerce-page p.stars a.star-2.active:after,.woocommerce-page p.stars a.star-2:hover:after,.woocommerce p.stars a.star-3.active:after,.woocommerce p.stars a.star-3:hover:after,.woocommerce-page p.stars a.star-3.active:after,.woocommerce-page p.stars a.star-3:hover:after,.woocommerce p.stars a.star-4.active:after,.woocommerce p.stars a.star-4:hover:after,.woocommerce-page p.stars a.star-4.active:after,.woocommerce-page p.stars a.star-4:hover:after,.woocommerce p.stars a.star-5.active:after,.woocommerce p.stars a.star-5:hover:after,.woocommerce-page p.stars a.star-5.active:after,.woocommerce-page p.stars a.star-5:hover:after,.yith-wcwl-add-button:before,.yith-wcwl-wishlistaddedbrowse .feedback:before,.yith-wcwl-wishlistexistsbrowse .feedback:before,.woocommerce .star-rating span:before,.woocommerce-page .star-rating span:before,.product_meta a:hover,.woocommerce .shop-has-sidebar .no-products-info .woocommerce-info:before,.woocommerce-page .shop-has-sidebar .no-products-info .woocommerce-info:before,.woocommerce .woocommerce-breadcrumb a:hover,.woocommerce-page .woocommerce-breadcrumb a:hover,.intro-effect-fadeout.modify .post_meta a:hover,.from_the_blog_link:hover .from_the_blog_title,.portfolio_single_list_cat a:hover,.widget .recentcomments:before,.widget.widget_recent_entries ul li:before,#placeholder_product_quick_view .product_title:hover,.wpb_widgetised_column aside ul li.current-cat > span.count,.shopkeeper-mini-cart .widget.woocommerce.widget_shopping_cart .widget_shopping_cart_content p.buttons a.button.checkout.wc-forward,.getbowtied_blog_ajax_load_button:before, .getbowtied_blog_ajax_load_more_loader:before,.getbowtied_ajax_load_button:before, .getbowtied_ajax_load_more_loader:before,.list-centered li.current-cat > a:hover,#button_offcanvas_sidebar_left:hover,.shop_header .list_shop_categories li.category_item > a:hover,#button_offcanvas_sidebar_left .filters-text:hover,.products .yith-wcwl-wishlistaddedbrowse a:before, .products .yith-wcwl-wishlistexistsbrowse a:before,.product_infos .yith-wcwl-wishlistaddedbrowse:before, .product_infos .yith-wcwl-wishlistexistsbrowse:before,.shopkeeper_checkout_coupon a.showcoupon,.woocommerce-checkout .showcoupon, .woocommerce-checkout .showlogin,.shop_sidebar .woocommerce.widget_shopping_cart p.buttons .button.wc-forward:not(.checkout),.woocommerce table.my_account_orders .woocommerce-orders-table__cell-order-actions .button,.woocommerce-MyAccount-content .woocommerce-pagination .woocommerce-button,body.gbt_classic_notif .woocommerce-message,body.gbt_classic_notif .woocommerce-error,body.gbt_classic_notif .wc-forward,body.gbt_classic_notif .woocommerce-error::before,body.gbt_classic_notif .woocommerce-message::before,body.gbt_classic_notif .woocommerce-info::before,body.gbt_custom_notif.woocommerce-account .woocommerce-error::before,body.gbt_custom_notif.woocommerce-account .woocommerce-message::before,body.gbt_custom_notif.woocommerce-account .woocommerce-info::before{color: #EC7A5C;}@media only screen and (min-width: 40.063em) {.nav-next a:hover,.nav-previous a:hover{color: #EC7A5C;}}.widget_shopping_cart .buttons a.view_cart,.widget.widget_price_filter .price_slider_amount .button,.products a.button,.woocommerce .products .added_to_cart.wc-forward,.woocommerce-page .products .added_to_cart.wc-forward,body.gbt_classic_notif .woocommerce-info .button,body.gbt_custom_notif.woocommerce-account .woocommerce-info .button,.url:hover{color: #EC7A5C !important;}.order-info mark,.login_footer,.post_tags a:hover,.with_thumb_icon,.wpb_wrapper .wpb_toggle:before,#content .wpb_wrapper h4.wpb_toggle:before,.wpb_wrapper .wpb_accordion .wpb_accordion_wrapper .ui-state-default .ui-icon,.wpb_wrapper .wpb_accordion .wpb_accordion_wrapper .ui-state-active .ui-icon,.widget .tagcloud a:hover,section.related h2:after,.single_product_summary_upsell h2:after,.page-title.portfolio_item_title:after,.thumbnail_archive_container:before,.from_the_blog_overlay,.select2-results .select2-highlighted,.wpb_widgetised_column aside ul li.chosen span.count,.woocommerce .widget_product_categories ul li.current-cat > a:before,.woocommerce-page .widget_product_categories ul li.current-cat > a:before,.widget_product_categories ul li.current-cat > a:before,#header-loader .bar,.index-layout-2 ul.blog_posts .blog_post .post_content_wrapper .post_content .read_more:before,.index-layout-3 .blog_posts_container ul.blog_posts .blog_post article .post_content_wrapper .post_content .read_more:before,body.gbt_custom_notif:not(.woocommerce-account) .woocommerce-message,body.gbt_custom_notif:not(.woocommerce-account) .woocommerce-error,body.gbt_custom_notif:not(.woocommerce-account) .woocommerce-info{background: #EC7A5C;}.select2-container--default .select2-results__option--highlighted[aria-selected],.select2-container--default .select2-results__option--highlighted[data-selected]{background-color: #EC7A5C !important;}@media only screen and (max-width: 40.063em) {.nav-next a:hover,.nav-previous a:hover{background: #EC7A5C;}}.woocommerce .widget_layered_nav ul li.chosen a:before,.woocommerce-page .widget_layered_nav ul li.chosen a:before,.widget_layered_nav ul li.chosen a:before,.woocommerce .widget_layered_nav ul li.chosen:hover a:before,.woocommerce-page .widget_layered_nav ul li.chosen:hover a:before,.widget_layered_nav ul li.chosen:hover a:before,.woocommerce .widget_layered_nav_filters ul li a:before,.woocommerce-page .widget_layered_nav_filters ul li a:before,.widget_layered_nav_filters ul li a:before,.woocommerce .widget_layered_nav_filters ul li a:hover:before,.woocommerce-page .widget_layered_nav_filters ul li a:hover:before,.widget_layered_nav_filters ul li a:hover:before,.woocommerce .widget_rating_filter ul li.chosen a:before,.shopkeeper-mini-cart,.minicart-message,.woocommerce-message,.woocommerce-store-notice, p.demo_store{background-color: #EC7A5C;}.woocommerce .widget_price_filter .ui-slider .ui-slider-range,.woocommerce-page .widget_price_filter .ui-slider .ui-slider-range,.woocommerce .quantity .plus,.woocommerce .quantity .minus,.woocommerce #content .quantity .plus,.woocommerce #content .quantity .minus,.woocommerce-page .quantity .plus,.woocommerce-page .quantity .minus,.woocommerce-page #content .quantity .plus,.woocommerce-page #content .quantity .minus,.widget_shopping_cart .buttons .button.wc-forward.checkout{background: #EC7A5C !important;}.button,input[type="button"],input[type="reset"],input[type="submit"],.woocommerce-widget-layered-nav-dropdown__submit,.wc-stripe-checkout-button{background-color: #EC7A5C !important;}.product_infos .yith-wcwl-wishlistaddedbrowse a:hover,.product_infos .yith-wcwl-wishlistexistsbrowse a:hover,.shipping-calculator-button:hover,.products a.button:hover,.woocommerce .products .added_to_cart.wc-forward:hover,.woocommerce-page .products .added_to_cart.wc-forward:hover,.products .yith-wcwl-wishlistexistsbrowse:hover a,.products .yith-wcwl-wishlistaddedbrowse:hover a,.order-number a:hover,.account_view_link:hover,.post-edit-link:hover,.getbowtied_ajax_load_button a:not(.disabled):hover,.getbowtied_blog_ajax_load_button a:not(.disabled):hover{color:  rgba(236,122,92,0.8) !important;}.product-title-link:hover{color:  rgba(0,0,0,0.8);}.button:hover,input[type="button"]:hover,input[type="reset"]:hover,input[type="submit"]:hover,.woocommerce .product_infos .quantity .minus:hover,.woocommerce #content .product_infos .quantity .minus:hover,.woocommerce-page .product_infos .quantity .minus:hover,.woocommerce-page #content .product_infos .quantity .minus:hover,.woocommerce .quantity .plus:hover,.woocommerce #content .quantity .plus:hover,.woocommerce-page .quantity .plus:hover,.woocommerce-page #content .quantity .plus:hover,.wpb_wrapper .add_to_cart_inline .add_to_cart_button:hover,.woocommerce-widget-layered-nav-dropdown__submit:hover{background: rgba(236,122,92,0.8) !important;}.post_tags a:hover,.widget .tagcloud a:hover,.widget_shopping_cart .buttons a.view_cart,.account-tab-link-mobile,.woocommerce .widget_price_filter .ui-slider .ui-slider-handle,.woocommerce-page .widget_price_filter .ui-slider .ui-slider-handle,.woocommerce .widget_product_categories ul li.current-cat > a:before,.woocommerce-page .widget_product_categories ul li.current-cat > a:before,.widget_product_categories ul li.current-cat > a:before,.widget_product_categories ul li a:hover:before,.widget_layered_nav ul li a:hover:before,.widget_product_categories ul li a:hover ~ .count,.widget_layered_nav ul li a:hover ~ .count{border-color: #EC7A5C;}.wpb_tour.wpb_content_element .wpb_tabs_nav  li.ui-tabs-active a,.wpb_tabs.wpb_content_element .wpb_tabs_nav li.ui-tabs-active a,.woocommerce div.product .woocommerce-tabs ul.tabs li.active a,.woocommerce #content div.product .woocommerce-tabs ul.tabs li.active a,.woocommerce-page div.product .woocommerce-tabs ul.tabs li.active a,.woocommerce-page #content div.product .woocommerce-tabs ul.tabs li.active a,.main-navigation ul ul li a:hover,.language-and-currency #top_bar_language_list > ul > li.menu-item-first > ul.sub-menu li a:hover,.language-and-currency .wcml_currency_switcher > ul > li.wcml-cs-active-currency ul.wcml-cs-submenu li a:hover{border-bottom-color: #EC7A5C;}.woocommerce div.product .woocommerce-tabs ul.tabs li.active,.woocommerce #content div.product .woocommerce-tabs ul.tabs li.active,.woocommerce-page div.product .woocommerce-tabs ul.tabs li.active,.woocommerce-page #content div.product .woocommerce-tabs ul.tabs li.active{border-top-color: #EC7A5C !important;}/***************************************************************//* Top Bar *****************************************************//***************************************************************/#site-top-bar {height:0px;}#site-top-bar,#site-navigation-top-bar .sf-menu ul{background: #333;}#site-top-bar,#site-top-bar a,.language-and-currency .wcml_currency_switcher > ul > li.wcml-cs-active-currency > a{color:#fff;}/***************************************************************//* 	Header *****************************************************//***************************************************************/.site-header{background: #fff;}@media only screen and (min-width: 63.9375em) {.site-header {background-color:#FFFFFF;background-repeat:;background-position:;background-size:;background-attachment:;}}@media only screen and (min-width: 1024px) {.site-branding img {height:50px;width:auto;}.site-header .main-navigation,.site-header .site-tools{height:50px;line-height:50px;}}@media only screen and (min-width: 63.9375em) {.site-header.sticky .main-navigation,.site-header.sticky .site-tools,.site-header.sticky .site-branding img{height:33px;line-height:33px;width:auto;}}@media only screen and (min-width: 1024px) {.site-header {padding-top:20px;}}@media only screen and (min-width: 1024px) {.site-header {padding-bottom:20px;}}@media only screen and (min-width: 63.9375em) {#page_wrapper.sticky_header .content-area,#page_wrapper.transparent_header .content-area{margin-top:90px;}.transparent_header .single-post-header .title,#page_wrapper.transparent_header .shop_header .page-title{padding-top: 90px;}.transparent_header .single-post-header.with-thumb .title{padding-top: 290px;}.transparent_header.sticky_header .page-title-shown .entry-header.with_featured_img,{margin-top: -175px;}.sticky_header .page-title-shown .entry-header.with_featured_img{margin-top: -90px;}.page-template-default .transparent_header .entry-header.with_featured_img,.page-template-page-full-width .transparent_header .entry-header.with_featured_img{margin-top: -175px;}}.site-header,.default-navigation,.main-navigation .mega-menu > ul > li > a{font-size: 13px;}.site-header,.main-navigation a,.site-tools ul li a,.shopping_bag_items_number,.wishlist_items_number,.site-title a,.widget_product_search .search-but-added,.widget_search .search-but-added{color:#000;}.site-branding{border-color: #000;}@media only screen and (min-width: 63.9375em) {.site-header,.main-navigation a,.site-tools ul li a,.shopping_bag_items_number,.wishlist_items_number,.site-title a,.widget_product_search .search-but-added,.widget_search .search-but-added{color:#000;}.site-branding{border-color: #000;}}@media only screen and (min-width: 1024px) {#page_wrapper.transparent_header.transparency_light .site-header,#page_wrapper.transparent_header.transparency_light .site-header .main-navigation a,#page_wrapper.transparent_header.transparency_light .site-header .site-tools ul li a,#page_wrapper.transparent_header.transparency_light .site-header .shopping_bag_items_number,#page_wrapper.transparent_header.transparency_light .site-header .wishlist_items_number,#page_wrapper.transparent_header.transparency_light .site-header .site-title a,#page_wrapper.transparent_header.transparency_light .site-header .widget_product_search .search-but-added,#page_wrapper.transparent_header.transparency_light .site-header .widget_search .search-but-added{color:#000000;}}@media only screen and (min-width: 1024px) {#page_wrapper.transparent_header.transparency_dark .site-header,#page_wrapper.transparent_header.transparency_dark .site-header .main-navigation a,#page_wrapper.transparent_header.transparency_dark .site-header .site-tools ul li a,#page_wrapper.transparent_header.transparency_dark .site-header .shopping_bag_items_number,#page_wrapper.transparent_header.transparency_dark .site-header .wishlist_items_number,#page_wrapper.transparent_header.transparency_dark .site-header .site-title a,#page_wrapper.transparent_header.transparency_dark .site-header .widget_product_search .search-but-added,#page_wrapper.transparent_header.transparency_dark .site-header .widget_search .search-but-added{color:#fff;}}/* sticky */@media only screen and (min-width: 63.9375em) {.site-header.sticky,#page_wrapper.transparent_header .site-header.sticky{background: #fff;}}@media only screen and (min-width: 63.9375em) {.site-header.sticky,.site-header.sticky .main-navigation a,.site-header.sticky .site-tools ul li a,.site-header.sticky .shopping_bag_items_number,.site-header.sticky .wishlist_items_number,.site-header.sticky .site-title a,.site-header.sticky .widget_product_search .search-but-added,.site-header.sticky .widget_search .search-but-added,#page_wrapper.transparent_header .site-header.sticky,#page_wrapper.transparent_header .site-header.sticky .main-navigation a,#page_wrapper.transparent_header .site-header.sticky .site-tools ul li a,#page_wrapper.transparent_header .site-header.sticky .shopping_bag_items_number,#page_wrapper.transparent_header .site-header.sticky .wishlist_items_number,#page_wrapper.transparent_header .site-header.sticky .site-title a,#page_wrapper.transparent_header .site-header.sticky .widget_product_search .search-but-added,#page_wrapper.transparent_header .site-header.sticky .widget_search .search-but-added{color:#000;}.site-header.sticky .site-branding{border-color: #000;}}/* header-centered-2menus *//* header-centered-menu-under */.transparent_header .with-featured-img{margin-top: -171px;}/***************************************************************//* Footer ******************************************************//***************************************************************/#site-footer{background: #f4f4f4;}#site-footer,#site-footer .copyright_text a{color:#868686;}#site-footer a,#site-footer .widget-title,.cart-empty-text,.footer-navigation-wrapper ul li:after{color:#000;}/***************************************************************//* Breadcrumbs *************************************************//***************************************************************//***************************************************************//* Product Quantity Style/***************************************************************/.quantity.custom {display: inline-block;width: auto !important;float: none;margin-right: 23px;}.quantity.custom input[type="number"] {-moz-appearance: textfield;}.quantity.custom input.custom-qty {width: 45px;border: none;display: inline-block;text-align: center;font-weight: bold;outline: none;}.quantity.custom .plus {border: none;color: #fff;background-color: purple;height: 30px;width: 30px;}.quantity.custom .qty {border: 1px solid purple;color: purple;height: 30px;}.cd-quick-view .quantity.custom.cd-quick-view .quantity.custom {display: inline-block;width: auto !important;float: none!important;margin-right: 23px;}.cd-quick-view .quantity.custom input[type="number"] {-moz-appearance: textfield;}.cd-quick-view .quantity.custom input.custom-qty {width: 40px;border: none;display: inline-block;text-align: center;font-weight: bold;outline: none;}.cd-quick-view .quantity.custom .plus {border: none;color: #fff;background-color: purple;height: 30px;width: 30px;}.cd-quick-view .quantity.custom .qty {border: 1px solid purple;color: purple;height: 30px;}/* quantity mobile */@media only screen and (max-width: 767px) {.product:not(.product-type-grouped) form.cart:not(.variations_form),.woocommerce-variation-add-to-cart{background: #EC7A5C !important;}tr.cart_item .quantity.custom{margin-right: 0;}}.cd-quick-view .cd-item-info .product_infos:after{background: linear-gradient(to bottom, rgba(205,255,255,0) 0%, 			#FFFFFF  			 70%);}/***************************************************************//* Notifications/***************************************************************//***************************************************************//* Product Page Full Screen Description ************************//***************************************************************//********************************************************************//* Checkout Styles no Germanizer ************************************//********************************************************************/.woocommerce-checkout .woocommerce form.woocommerce-checkout:after{content: '';display: block;clear: both;}@media (min-width: 1025px){.col2-set{width: 62.2% !important;float: left;margin-top: 90px;padding: 0 90px 0 10px;}#order_review{width: 37.8%;float: right;margin-top: 90px;}}.woocommerce-checkout-review-order{padding: 0 40px 40px;}#place_order{width: 100% !important;}.woocommerce .shop_table.woocommerce-checkout-review-order-table tr th.product-total,.woocommerce .shop_table.woocommerce-checkout-review-order-table tr td.product-total{text-align: right;}.woocommerce table.shop_table td small{display: inline-block;}.woocommerce-checkout .content-area h3#order_review_heading{display: none;}/********************************************************************//* Predictive Search Disabled Mobile Off-Canvas *********************//********************************************************************//********************************************************************//* Catalog Mode *****************************************************//********************************************************************//********************************************************************//* Custom CSS *******************************************************//********************************************************************//********************************************************************//* Menu Off-Canvas **************************************************//********************************************************************/</style><noscript><style type="text/css"> .wpb_animate_when_almost_visible { opacity: 1; }</style></noscript><!-- WooCommerce Google Analytics Integration -->
+		<script type='text/javascript'>
+			var gaProperty = 'UA-66336848-1';
+			var disableStr = 'ga-disable-' + gaProperty;
+			if ( document.cookie.indexOf( disableStr + '=true' ) > -1 ) {
+				window[disableStr] = true;
+			}
+			function gaOptout() {
+				document.cookie = disableStr + '=true; expires=Thu, 31 Dec 2099 23:59:59 UTC; path=/';
+				window[disableStr] = true;
+			}
+		</script><script type='text/javascript'>(function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+		(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+		m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+		})(window,document,'script', '//www.google-analytics.com/analytics.js','ga');ga( 'create', 'UA-66336848-1', 'auto' );(window.gaDevIds=window.gaDevIds||[]).push('dOGY3NW');ga( 'require', 'linkid' );ga( 'set', 'anonymizeIp', true );
+		ga( 'set', 'dimension1', 'no' );
+ga( 'require', 'ec' );</script>
+		<!-- /WooCommerce Google Analytics Integration --></head>
+
+<body class="page-template-default page page-id-2336 theme-shopkeeper woocommerce-no-js gbt_custom_notif wpb-js-composer js-comp-ver-5.5.2 vc_responsive">
+
+	
+	<div id="st-container" class="st-container">
+
+        <div class="st-content">
+            
+                        
+            <div id="page_wrapper" class="sticky_header  transparency_light">
+            
+                                     
+                
+                                
+                <div class="top-headers-wrapper">
+				
+                                        
+                    						
+													
+
+<header id="masthead" class="site-header" role="banner">
+
+        <div class="row">		
+        <div class="large-12 columns">
+        
+        
+            <div class="site-header-wrapper" style="max-width:1680px">
+                
+                <div class="site-branding">
+                        
+                        
+                        <a href="https://www.rebeltech.org/" rel="home">
+                        	<img class="site-logo" src="https://www.rebeltech.org/wp-content/uploads/2017/10/path3810.png" title="Revolutionary Instruments" alt="Rebel Technology" />
+                                                    </a>
+                    
+                                        
+                </div><!-- .site-branding --> 
+                
+                                    
+                <div class="site-tools offset align_left">
+                    <ul>
+                        
+                                                
+                                                                                                <li class="shopping-bag-button">
+                            <a href="https://www.rebeltech.org/cart/" class="tools_button">
+                                <span class="tools_button_icon">
+                                	                                    <i class="spk-icon spk-icon-cart-shopkeeper"></i>
+									                                </span>
+                                <span class="shopping_bag_items_number">0</span>
+                            </a>
+                        </li>
+                                                                        
+                                                <li class="my_account_icon">
+                            <a class="tools_button" href="https://www.rebeltech.org/my-account/">
+                                <span class="tools_button_icon">
+                                                                        <i class="spk-icon spk-icon-user-account"></i>
+                                                                    </span>
+                            </a>
+                        </li>
+                        
+                        
+                                                <li class="offcanvas-menu-button search-button">
+                            <a class="tools_button" data-toggle="offCanvasTop1">
+                                <span class="tools_button_icon">
+                                	                                    <i class="spk-icon spk-icon-search"></i>
+									                                </span>
+                            </a>
+                        </li>
+                        
+                        <li class="offcanvas-menu-button hide-for-large">
+                            <a class="tools_button" data-toggle="offCanvasRight1">
+                                <span class="tools_button_icon">
+                                	                                    <i class="spk-icon spk-icon-menu"></i>
+									                                </span>
+                            </a>
+                        </li>
+                        
+                    </ul>
+                </div>
+                
+                <nav class="show-for-large main-navigation default-navigation align_left" role="navigation">                    
+                    <ul class="menu-main"><li id="shopkeeper-menu-item-2300" class="menu-item menu-item-type-post_type menu-item-object-page"><a href="https://www.rebeltech.org/blog/">News</a></li>
+<li id="shopkeeper-menu-item-2297" class="menu-item menu-item-type-post_type menu-item-object-page"><a href="https://www.rebeltech.org/products/">Products</a></li>
+<li id="shopkeeper-menu-item-2348" class="menu-item menu-item-type-post_type menu-item-object-page current-menu-item page_item page-item-2336 current_page_item"><a href="https://www.rebeltech.org/patch-library/">Patches</a></li>
+<li id="shopkeeper-menu-item-4857" class="menu-item menu-item-type-post_type menu-item-object-page"><a href="https://www.rebeltech.org/tutorials/">Tutorials</a></li>
+<li id="shopkeeper-menu-item-2299" class="menu-item menu-item-type-custom menu-item-object-custom"><a href="https://community.rebeltech.org">Community</a></li>
+<li id="shopkeeper-menu-item-3775" class="menu-item menu-item-type-post_type menu-item-object-page"><a href="https://www.rebeltech.org/resellers/">Resellers</a></li>
+<li id="shopkeeper-menu-item-2397" class="menu-item menu-item-type-post_type menu-item-object-page"><a href="https://www.rebeltech.org/pages/about/">About</a></li>
+</ul>           
+                </nav><!-- .main-navigation -->
+                
+                <div style="clear:both"></div>
+                             
+            </div><!--.site-header-wrapper-->
+        
+            </div><!-- .columns -->
+    </div><!-- .row -->
+    
+</header><!-- #masthead -->
+
+
+
+<script>
+
+	jQuery(document).ready(function($) {
+
+    "use strict";
+
+    var original_logo = $('.site-logo').attr('src');
+	
+		$(window).scroll(function() {
+			
+			if ($(window).scrollTop() > 0) {
+				
+									$('#site-top-bar').addClass("hidden");
+					$('.site-header').addClass("sticky");
+													
+			} else {
+				
+									$('#site-top-bar').removeClass("hidden");
+					$('.site-header').removeClass("sticky");
+													
+			}	
+			
+		});
+	
+	});
+	
+</script>
+
+
+                                                
+                                    
+                </div>
+				
+				
+	<div id="primary" class="content-area">
+       
+      <div id="content" class="site-content" role="main">
+      
+          <div id="owl-spa"></div>
+
+      </div><!-- #content -->           
+        
+  </div><!-- #primary -->
+
+
+					                    
+                    					
+					                    
+                    <footer id="site-footer" role="contentinfo">
+                        
+                    	                         
+                        <div class="site-footer-copyright-area">
+                            <div class="row">
+								<div class="large-12 columns">
+				
+									                                    
+                                    <ul class="footer_socials_wrapper">
+                                        
+			<li><a href="https://www.facebook.com/rebeltechnology" target="_blank" class="social_media"><span class="spk-icon-facebook-f"></span></a></li>
+
+		
+			<li><a href="https://twitter.com/rebeltechnology" target="_blank" class="social_media"><span class="spk-icon-twitter"></span></a></li>
+
+		
+			<li><a href="https://twitter.com/rebeltechnology" target="_blank" class="social_media"><span class="spk-icon-instagram"></span></a></li>
+
+		
+			<li><a href="http://www.youtube.com/c/RebeltechOrg " target="_blank" class="social_media"><span class="spk-icon-youtube"></span></a></li>
+
+											</ul>
+                                    
+                                                                    
+									<nav class="footer-navigation-wrapper" role="navigation">                    
+										           
+									</nav><!-- #site-navigation -->   
+								
+                                    <div class="copyright_text">
+                                                                                    Copyright © 2022 Rebel Technology                                                                            </div><!-- .copyright_text -->  
+                            
+								</div><!--.large-12-->
+							</div><!-- .row --> 
+                        </div><!-- .site-footer-copyright-area -->
+                               
+                    </footer>
+                    
+                                        
+                </div><!-- #page_wrapper -->
+                        
+             </div><!--</st-content -->     
+        
+                
+		<div class="off-canvas-wrapper">
+			<div class="off-canvas position-right " id="offCanvasRight1" data-off-canvas>
+
+				<div class="menu-close hide-for-medium">
+					<button class="close-button" aria-label="Close menu" type="button" data-close>
+						<span aria-hidden="true">&times;</span>
+					</button>
+				</div>
+
+	           	<div class="nano">
+	                <div class="content">
+	                    <div class="offcanvas_content_right">
+
+	                        <div id="mobiles-menu-offcanvas">
+	                                
+		                            
+		                            				                                <nav class="mobile-navigation primary-navigation hide-for-large" role="navigation">
+			                                <ul id="menu-main-1"><li id="menu-item-2300" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2300"><a href="https://www.rebeltech.org/blog/">News</a></li>
+<li id="menu-item-2297" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2297"><a href="https://www.rebeltech.org/products/">Products</a></li>
+<li id="menu-item-2348" class="menu-item menu-item-type-post_type menu-item-object-page current-menu-item page_item page-item-2336 current_page_item menu-item-2348"><a href="https://www.rebeltech.org/patch-library/" aria-current="page">Patches</a></li>
+<li id="menu-item-4857" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-4857"><a href="https://www.rebeltech.org/tutorials/">Tutorials</a></li>
+<li id="menu-item-2299" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-2299"><a href="https://community.rebeltech.org">Community</a></li>
+<li id="menu-item-3775" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-3775"><a href="https://www.rebeltech.org/resellers/">Resellers</a></li>
+<li id="menu-item-2397" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2397"><a href="https://www.rebeltech.org/pages/about/">About</a></li>
+</ul>			                                </nav>
+			                            		                                
+		                            		                            
+		                            									
+											                            
+		                            
+	                        </div>
+	                        
+						</div> <!-- offcanvas_content_right -->
+					</div> <!-- content -->
+				</div> <!-- nano -->
+			</div> <!-- offcanvas -->
+		</div> <!-- offcanvas wrapper -->
+
+    <!-- ******************************************************************** -->
+    <!-- * Mini Cart ******************************************************** -->
+    <!-- ******************************************************************** -->
+
+    	    <div class="shopkeeper-mini-cart">
+	    	<div class="widget woocommerce widget_shopping_cart"><h2 class="widgettitle">Basket</h2><div class="widget_shopping_cart_content"></div></div>
+	    		    </div>
+	
+	<!-- ******************************************************************** -->
+    <!-- * Site Search ****************************************************** -->
+    <!-- ******************************************************************** -->
+    <div class="off-canvas-wrapper">
+		<div class="site-search off-canvas position-top is-transition-overlap" id="offCanvasTop1" data-off-canvas>
+			<div class="row has-scrollbar">
+				<div class="site-search-close">
+					<button class="close-button" aria-label="Close menu" type="button" data-close>
+						<span aria-hidden="true">&times;</span>
+					</button>
+				</div>
+				<p class="search-text">
+					What are you looking for?				</p>
+				
+	<div class="widget_product_search">
+		<div class="search-wrapp">
+		    <form class="woocommerce-product-search search-form" role="search" method="get" action="https://www.rebeltech.org/">
+		        <div>
+		            <input type="search"
+		                   value=""
+		                   name="s"
+		                   id="search-input"
+		                   class="search-field search-input"
+		                   placeholder="Search products&hellip;"
+		                   data-min-chars="3" 
+		                   autocomplete="off" />
+		            <div class="search-preloader"></div>
+
+		            <input type="submit" value="Search" />
+		            <input type="hidden" name="post_type" value="product" />
+
+		            		        </div>
+		    </form>
+		</div>
+	</div>
+
+				</div>
+		</div>
+	</div><!-- .site-search -->
+
+	<!-- ******************************************************************** -->
+    <!-- * Back To Top Button *********************************************** -->
+    <!-- ******************************************************************** -->
+    	
+
+	<!-- ******************************************************************** -->
+    <!-- * Product Quick View *********************************************** -->
+    <!-- ******************************************************************** -->
+    <!-- <div id="quick_view_container">
+		<div id="placeholder_product_quick_view" class="woocommerce"></div>
+	</div> -->
+
+	<div class="cd-quick-view woocommerce">
+	</div> <!-- cd-quick-view -->
+
+    <!-- ******************************************************************** -->
+    <!-- * Custom Footer JavaScript Code ************************************ -->
+    <!-- ******************************************************************** -->
+    
+    	
+    <!-- ******************************************************************** -->
+    <!-- * WP Footer() ****************************************************** -->
+    <!-- ******************************************************************** -->
+	
+		<script type="text/javascript">
+		(function () {
+			var c = document.body.className;
+			c = c.replace(/woocommerce-no-js/, 'woocommerce-js');
+			document.body.className = c;
+		})();
+	</script>
+	<link rel='stylesheet' id='legacy-app-style-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper-child/page-patch-library/css/app-style.css?ver=2.0.1' type='text/css' media='screen' />
+<link rel='stylesheet' id='spa_css-css'  href='https://www.rebeltech.org/wp-content/themes/shopkeeper-child/page-patch-library/css/owlspa.css?ver=2.0.1' type='text/css' media='screen' />
+<script type='text/javascript' src='https://www.rebeltech.org/wp-content/plugins/woocommerce/assets/js/js-cookie/js.cookie.min.js?ver=2.1.4-wc.6.7.1' id='js-cookie-js'></script>
+<script type='text/javascript' id='woocommerce-js-extra'>
+/* <![CDATA[ */
+var woocommerce_params = {"ajax_url":"\/wp-admin\/admin-ajax.php","wc_ajax_url":"\/?wc-ajax=%%endpoint%%"};
+/* ]]> */
+</script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-content/plugins/woocommerce/assets/js/frontend/woocommerce.min.js?ver=6.7.1' id='woocommerce-js'></script>
+<script type='text/javascript' id='wc-cart-fragments-js-extra'>
+/* <![CDATA[ */
+var wc_cart_fragments_params = {"ajax_url":"\/wp-admin\/admin-ajax.php","wc_ajax_url":"\/?wc-ajax=%%endpoint%%","cart_hash_key":"wc_cart_hash_e30b708b546d0bb6862d903e67def315","fragment_name":"wc_fragments_e30b708b546d0bb6862d903e67def315","request_timeout":"5000"};
+/* ]]> */
+</script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-content/plugins/woocommerce/assets/js/frontend/cart-fragments.min.js?ver=6.7.1' id='wc-cart-fragments-js'></script>
+<script type='text/javascript' id='wc-cart-fragments-js-after'>
+		jQuery( 'body' ).bind( 'wc_fragments_refreshed', function() {
+			var jetpackLazyImagesLoadEvent;
+			try {
+				jetpackLazyImagesLoadEvent = new Event( 'jetpack-lazy-images-load', {
+					bubbles: true,
+					cancelable: true
+				} );
+			} catch ( e ) {
+				jetpackLazyImagesLoadEvent = document.createEvent( 'Event' )
+				jetpackLazyImagesLoadEvent.initEvent( 'jetpack-lazy-images-load', true, true );
+			}
+			jQuery( 'body' ).get( 0 ).dispatchEvent( jetpackLazyImagesLoadEvent );
+		} );
+		
+</script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-includes/js/underscore.min.js?ver=1.13.3' id='underscore-js'></script>
+<script type='text/javascript' id='wp-util-js-extra'>
+/* <![CDATA[ */
+var _wpUtilSettings = {"ajax":{"url":"\/wp-admin\/admin-ajax.php"}};
+/* ]]> */
+</script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-includes/js/wp-util.min.js?ver=6.0.18' id='wp-util-js'></script>
+<script type='text/javascript' id='wc-add-to-cart-variation-js-extra'>
+/* <![CDATA[ */
+var wc_add_to_cart_variation_params = {"wc_ajax_url":"\/?wc-ajax=%%endpoint%%","i18n_no_matching_variations_text":"Sorry, no products matched your selection. Please choose a different combination.","i18n_make_a_selection_text":"Please select some product options before adding this product to your basket.","i18n_unavailable_text":"Sorry, this product is unavailable. Please choose a different combination."};
+/* ]]> */
+</script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-content/plugins/woocommerce/assets/js/frontend/add-to-cart-variation.min.js?ver=6.7.1' id='wc-add-to-cart-variation-js'></script>
+<script type='text/javascript' id='jquery-search-js-extra'>
+/* <![CDATA[ */
+var search = {"ajax_search_endpoint":"\/?wc-ajax=search_ajax_search","action_search":"search_ajax_search","min_chars":"3","show_preloader":"1"};
+/* ]]> */
+</script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-content/themes/shopkeeper/js/components/ajax-search.js?ver=2.5.7' id='jquery-search-js'></script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-content/plugins/js_composer/assets/js/dist/js_composer_front.min.js?ver=5.5.2' id='wpb_composer_front_js-js'></script>
+<script type='text/javascript' id='shopkeeper-scripts-dist-js-extra'>
+/* <![CDATA[ */
+var getbowtied_scripts_vars = {"ajax_load_more_locale":"Load More Items","ajax_loading_locale":"Loading","ajax_no_more_items_locale":"No more items available.","pagination_blog":"infinite_scroll","layout_blog":"layout-3","shop_pagination_type":"infinite_scroll","option_minicart":"1","catalog_mode":"0","product_lightbox":"1","product_gallery_zoom":"1"};
+/* ]]> */
+</script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-content/themes/shopkeeper/js/scripts-dist.js?ver=2.5.7' id='shopkeeper-scripts-dist-js'></script>
+<script type='text/javascript' src='https://www.rebeltech.org/wp-content/themes/shopkeeper-child/page-patch-library/js/bundle.js?ver=1.0' id='spa_bundle-js'></script>
+<!-- WooCommerce JavaScript -->
+<script type="text/javascript">
+jQuery(function($) { 
+
+					$( '.add_to_cart_button:not(.product_type_variable, .product_type_grouped)' ).on( 'click', function() {
+						ga( 'ec:addProduct', {'id': ($(this).data('product_sku')) ? ($(this).data('product_sku')) : ('#' + $(this).data('product_id')),'quantity': $(this).data('quantity')} );
+						ga( 'ec:setAction', 'add' );
+						ga( 'send', 'event', 'UX', 'click', 'add to cart' );
+					});
+				
+
+ga( 'send', 'pageview' ); 
+ });
+</script>
+<script src='https://stats.wp.com/e-202647.js' defer></script>
+<script>
+	_stq = window._stq || [];
+	_stq.push([ 'view', {v:'ext',j:'1:11.1.4',blog:'200218684',post:'2336',tz:'0',srv:'www.rebeltech.org'} ]);
+	_stq.push([ 'clickTrackerInit', '200218684', '2336' ]);
+</script>
+    
+</body>
+
+</html>
