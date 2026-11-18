@@ -1,27 +1,22 @@
-// Stars, source uploads by the API user, and build downloads.
-import crypto from 'node:crypto';
+// Stars and build downloads.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { API_KEY, startApi, WORDPRESS_BASE_URL } from './helpers/harness.js';
+import { startApi } from './helpers/harness.js';
 
 let api;
 let alice; // WordPress user 7
 let bob; // WordPress user 8
 let admin; // WordPress user 1, administrator
-let token; // the API user
 
 const create = (patch, opts = {}) => api.request('POST', '/patches', { body: { patch }, ...opts });
 const stored = id => api.collection.findOne({ _id: id });
 
 beforeAll(async () => {
   api = await startApi();
-  alice = api.wordpress.addUser('alice', { id: 7 });
-  bob = api.wordpress.addUser('bob', { id: 8 });
-  admin = api.wordpress.addUser('root', { id: 1, admin: true });
-  const nonce = 'n';
-  const apiKeyHash = crypto.createHash('sha256').update(nonce + API_KEY).digest('hex');
-  token = (await api.request('POST', '/session', { body: { nonce, apiKeyHash } })).body.token;
+  alice = api.addUser('alice', { id: 7 });
+  bob = api.addUser('bob', { id: 8 });
+  admin = api.addUser('root', { id: 1, admin: true });
 });
 afterAll(() => api.close());
 beforeEach(() => api.collection.remove({}));
@@ -64,14 +59,11 @@ describe('stars', () => {
     expect(status).toBe(200);
   });
 
-  it('both need a logged-in WordPress user', async () => {
+  it('both need a signed-in user', async () => {
     for (const method of ['POST', 'DELETE']) {
       const anonymous = await api.request(method, `/patch/${id}/star`);
       expect(anonymous.status).toBe(401);
       expect(anonymous.body.message).toBe('Access denied (1).');
-      const apiUser = await api.request(method, `/patch/${id}/star`, { token });
-      expect(apiUser.status).toBe(401);
-      expect(apiUser.body.message).toBe('Access denied (2).');
     }
     expect((await stored(id)).starList).toEqual([]);
   });
@@ -84,85 +76,19 @@ describe('stars', () => {
     expect(one.body.result.starList).toHaveLength(1);
   });
 
-  it('answers 200 for a patch that does not exist, and stores nothing', async () => {
+  it('answers 404 for a patch that does not exist, and stores nothing', async () => {
     const { status, body } = await api.request('POST', '/patch/ffffffffffffffffffffffff/star', { cookie: bob });
-    expect(status).toBe(200);
-    expect(body.success).toBe(true);
+    expect(status).toBe(404);
+    expect(body).toEqual({ success: false, status: 404, message: 'Patch not found.' });
     expect(api.collection.docs.map(doc => doc.starList)).toEqual([[]]);
   });
 
-  it('answers 500 for a malformed patch id', async () => {
-    const { status, body } = await api.request('POST', '/patch/abc/star', { cookie: bob });
-    expect(status).toBe(500);
-    expect(body).toEqual({ success: false, status: 500, message: 'Internal error.' });
-  });
-});
-
-describe('POST /patch/:id/sources (API user only)', () => {
-  let id;
-  const files = [{ name: 'Gain.hpp', data: Buffer.from('// gain').toString('base64') }];
-  const upload = (patchId, body, opts = {}) => api.request('POST', `/patch/${patchId}/sources`, { body, ...opts });
-
-  beforeEach(async () => {
-    api.wordpress.uploads.length = 0;
-    id = (await create({ name: 'From the API' }, { token })).body._id;
-  });
-
-  it('sends the files to WordPress and records their URLs on the patch', async () => {
-    const { status, body } = await upload(id, { files }, { token });
-    expect(status).toBe(200);
-    expect(body).toEqual({ success: true, message: 'Success.', successfulUploads: ['Gain.hpp'], failedUploads: [] });
-    expect(api.wordpress.uploads).toEqual([{ patchId: id, files }]);
-    expect((await stored(id)).github).toEqual([`${WORDPRESS_BASE_URL}/wp-content/uploads/patch-files/${id}/Gain.hpp`]);
-  });
-
-  it('does not record the same URL twice', async () => {
-    await upload(id, { files }, { token });
-    await upload(id, { files }, { token });
-    expect((await stored(id)).github).toHaveLength(1);
-  });
-
-  it('reports files WordPress refused: 400, and records the others', async () => {
-    api.wordpress.bridge.uploadSources = async () => ({ files: [{ name: 'Gain.hpp' }, { name: 'bad.exe', err: true }] });
-    const { status, body } = await upload(id, { files }, { token });
-    expect(status).toBe(400);
-    expect(body).toEqual({ success: false, message: 'Some files could not be uploaded.', successfulUploads: ['Gain.hpp'], failedUploads: ['bad.exe'] });
-    expect((await stored(id)).github).toHaveLength(1);
-  });
-
-  it('answers 400 and lists the failures when every file is refused', async () => {
-    api.wordpress.bridge.uploadSources = async () => ({ files: [{ name: 'bad.exe', err: true }] });
-    const { status, body } = await upload(id, { files }, { token });
-    expect(status).toBe(400);
-    expect(body).toEqual({ success: false, message: 'Error uploading source file(s).', successfulUploads: [], failedUploads: ['bad.exe'] });
-  });
-
-  it('needs authentication, and only the API user may upload', async () => {
-    const anonymous = await upload(id, { files });
-    expect(anonymous.status).toBe(401);
-    expect(anonymous.body.message).toBe('Access denied (1).');
-    const wordpress = await upload(id, { files }, { cookie: admin });
-    expect(wordpress.status).toBe(401);
-    expect(wordpress.body.message).toBe('Access denied (2).');
-    expect(api.wordpress.uploads).toHaveLength(0);
-  });
-
-  it('only for patches created by the API user', async () => {
-    const other = (await create({ name: 'Not the API' }, { cookie: alice })).body._id;
-    const { status, body } = await upload(other, { files }, { token });
-    expect(status).toBe(401);
-    expect(body.message).toBe('Access denied (3).');
-  });
-
-  it('validates the id and the files', async () => {
-    expect((await upload('abc', { files }, { token })).body.message).toBe('Invalid patch ID.');
-    expect((await upload(id, {}, { token })).body.message).toBe('No files specified.');
-    expect((await upload(id, { files: [] }, { token })).body.message).toBe('No files specified.');
-    expect((await upload(id, { files: [{ data: 'x' }] }, { token })).body.message).toBe('Invalid file name.');
-    expect((await upload(id, { files: [{ name: 'a.hpp' }] }, { token })).body.message).toBe('Invalid file data.');
-    const unknown = await upload('ffffffffffffffffffffffff', { files }, { token });
-    expect(unknown.status).toBe(400);
-    expect(unknown.body.message).toBe('Patch not found.');
+  it('answers 400 for a malformed patch id', async () => {
+    for (const method of ['POST', 'DELETE']) {
+      const { status, body } = await api.request(method, '/patch/abc/star', { cookie: bob });
+      expect(status).toBe(400);
+      expect(body).toEqual({ success: false, status: 400, message: 'Invalid patch ID.' });
+    }
   });
 });
 
@@ -263,11 +189,9 @@ describe('PUT /builds/:id (checks before anything is compiled)', () => {
     expect(status).toBe(404);
   });
 
-  it('only for the patch\'s owner, an administrator, or (for its own patches) the API user', async () => {
+  it('only for the patch\'s owner or an administrator', async () => {
     const stranger = await api.request('PUT', `/builds/${id}`, { cookie: bob });
     expect(stranger.status).toBe(401);
     expect(stranger.body.message).toBe('You are not authorized to compile this patch.');
-    const apiUser = await api.request('PUT', `/builds/${id}`, { token });
-    expect(apiUser.status).toBe(401);
   });
 });

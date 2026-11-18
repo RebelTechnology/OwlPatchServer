@@ -4,7 +4,8 @@ const router = require('express').Router();
 const exec = require('child-process-promise').exec;
 
 const PatchModel = require('../models/patch');
-const { authTypes, API_USER_NAME } = require('../middleware/auth/constants');
+const { requireValidPatchId } = require('../lib/ids');
+const { requireUser } = require('../middleware/session');
 const { download: downloadBuild } = require('../lib/patch-build');
 const { buildHeavy } = require('../lib/patch-build-heavy');
 const errorResponse = require('../lib/error-response');
@@ -37,17 +38,13 @@ const getBuildFormat = (buildFormat='sysex') => {
  *
  * The `format` parameter defaults to `sysex`.
  */
-router.get('/:id', function (req, res) {
+router.get('/:id', requireValidPatchId, function (req, res) {
 
   const id = req.params.id;
   const query = req.query;
   let format;
   let stream = false;
   const patchModel = new PatchModel(req.db);
-
-  if (!/^[a-f\d]{24}$/i.test(id)) { // FIXME - This code should not be here
-    return errorResponse({ public: true, status: 400, message: 'Invalid patch ID.' }, res);
-  }
 
   // Determine whether the patch will be downloaded or streamed in-line
   if (query.download && (query.download == 0 || query.download == 'false' || query.download == '')) {
@@ -76,29 +73,10 @@ router.get('/:id', function (req, res) {
  *
  * PUT /builds/{patchId}
  */
-router.put('/:id', (req, res) => {
+router.put('/:id', requireValidPatchId, requireUser('Access denied.'), (req, res) => {
 
-  // Is user authenticated?
-  if (!res.locals.authenticated) {
-    return errorResponse({ public: true, message: 'Access denied.', status: 401 }, res);
-  }
-
-  // Get user details
-  let isWpAdmin = false;
-  let wpUserId;
-  const userInfo = res.locals.userInfo;
-  if (userInfo.type === authTypes.AUTH_TYPE_WORDPRESS) {
-    wpUserId = userInfo.wpUserId;
-    process.stdout.write('WP user ID is ' + wpUserId + '\n');
-    isWpAdmin = userInfo.wpAdmin;
-    process.stdout.write('User is' + (isWpAdmin ? '' : ' *NOT*') + ' a WP admin.\n');
-  }
-
-  // Validate patch ID
+  const user = res.locals.userInfo;
   const id = req.params.id;
-  if (!/^[a-f\d]{24}$/i.test(id)) { // FIXME - This code should not be here
-    return errorResponse({ public: true, status: 400, message: 'Invalid patch ID.' }, res);
-  }
 
   // Build format
   let format = 'sysex'; // default
@@ -119,14 +97,8 @@ router.put('/:id', (req, res) => {
       }
 
       // Check if user can compile patch
-      if (userInfo.type === authTypes.AUTH_TYPE_WORDPRESS) {
-        if (!isWpAdmin && (!patch.author.wordpressId || patch.author.wordpressId !== wpUserId)) {
-          throw { status: 401, public: true, message: 'You are not authorized to compile this patch.' };
-        }
-      } else if (userInfo.type === authTypes.AUTH_TYPE_TOKEN) {
-        if (patch.author.name !== API_USER_NAME) {
-          throw { status: 401, public: true, message: 'You are not authorized to compile this patch.' };
-        }
+      if (!user.isAdmin && (!patch.author.wordpressId || patch.author.wordpressId !== user.wpUserId)) {
+        throw { status: 401, public: true, message: 'You are not authorized to compile this patch.' };
       }
 
       // Compile patch for heavy

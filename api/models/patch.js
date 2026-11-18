@@ -41,10 +41,14 @@ class PatchModel {
    * @param {Object} filters - A key/value map for filtering patches. At present
    *                           these fields are supported: 'author.name' and
    *                           'author.wordpressId'
+   * @param {?Object} visible - extra MongoDB filter from lib/policy.js (which patches the caller may see), or null
    * @return {Promise<Array<Patch>>}
    */
-  find(filters = {}) {
+  find(filters = {}, visible = null) {
     const queryFilter = { $match: {}};
+    if (visible) {
+      Object.assign(queryFilter.$match, visible);
+    }
     if (filters['author.name'] && typeof filters['author.name'] === 'string') {
       queryFilter.$match['author.name'] = filters['author.name'];
     }
@@ -149,26 +153,6 @@ class PatchModel {
    */
   update(_id, patch) {
     return this._collection.update({ _id }, patch, { multi: false });
-  }
-
-  /**
-   * Adds a new source file to the specified patch.
-   *
-   * This method will not add duplicates.
-   *
-   * @param {string} _id
-   * @param {Array<string>} sources
-   * @return {Promise}
-   */
-  addSources(_id, sources) {
-    if (!Array.isArray(sources)) {
-      return Promise.reject(new Error('`sources` must be an array.'));
-    }
-    if (!sources.some(source => typeof source === 'string')) {
-      return Promise.reject(new Error('All elements of `sources` must be strings.'));
-    }
-    const update = { $addToSet: { github: { $each: sources }}};
-    return this._collection.update({ _id }, update, { multi: false });
   }
 
   /**

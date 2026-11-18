@@ -1,11 +1,16 @@
 'use strict';
 
 const router = require('express').Router();
+const monk = require('monk');
+
 const Patch = require('../lib/patch');
 const PatchModel = require('../models/patch');
-const { authTypes } = require('../middleware/auth/constants');
+const UserModel = require('../models/user');
 const errorResponse = require('../lib/error-response');
 const config = require('../lib/config');
+const patchFiles = require('../lib/patch-files');
+const policy = require('../lib/policy');
+const { requireUser } = require('../middleware/session');
 
 /**
  * Retrieves all patches.
@@ -16,11 +21,12 @@ const config = require('../lib/config');
  * * author.name
  * * author.wordpressId
  *
- * FIXME - Only WP admins/patch authors should be able to retrieve all/their private patches.
+ * Unpublished patches are listed to everybody unless the ESC1 (c) switch is on: see lib/policy.js.
  */
 router.get('/', (req, res) => {
   const patchModel = new PatchModel(req.db);
-  return patchModel.find(req.query)
+  const user = res.locals.authenticated ? res.locals.userInfo : null;
+  return patchModel.find(req.query, policy.visibleFilter(user))
     .then(result => {
       var response = { count: result.length, result, success: true };
       return res.status(200).json(response);
@@ -32,49 +38,39 @@ router.get('/', (req, res) => {
  * Creates a new patch.
  *
  * POST /patches
+ *
+ * Body: { patch: {...}, fileUploadToken?: string }. `fileUploadToken` is the token of POST /uploads: the files
+ * uploaded under it move to the new patch, and their URLs in `github` are rewritten to the patch's.
  */
-router.post('/', (req, res) => {
-
-  // Is user authenticated?
-  if (!res.locals.authenticated) {
-    return errorResponse({ message: 'Access denied.', status: 401, public: true }, res);
-  }
+router.post('/', requireUser('Access denied.'), (req, res) => {
 
   const patchModel = new PatchModel(req.db);
   const newPatch = new Patch();
   Object.assign(newPatch, req.body.patch);
 
-  // Get user details
-  let isWpAdmin = false;
-  let wpUserId;
-  const patchAuthor = {};
-  const userInfo = res.locals.userInfo;
-  if (userInfo.type === authTypes.AUTH_TYPE_WORDPRESS) {
-    wpUserId = userInfo.wpUserId;
-    process.stdout.write('WP user ID is ' + wpUserId + '\n');
-    isWpAdmin = userInfo.wpAdmin;
-    process.stdout.write('User is' + (isWpAdmin ? '' : ' *NOT*') + ' a WP admin.\n');
+  const user = res.locals.userInfo;
+  const isAdmin = user.isAdmin;
+  const requestedAuthor = newPatch.author;
 
-    // If not a WP admin, we set the current WP user as patch author,
-    // disregarding any authorship info s/he sent.
-    if(!isWpAdmin || (isWpAdmin && (!newPatch.author || !newPatch.author.wordpressId))) {
-      patchAuthor.wordpressId = wpUserId;
-    }
-  } else if (userInfo.type === authTypes.AUTH_TYPE_TOKEN) { // token authentication
-    patchAuthor.name = userInfo.name;
-
-    // Fields that external users are not allowed to set
-    delete newPatch.creationTimeUtc;
-    delete newPatch.published;
-    delete newPatch.downloadCount;
+  const token = req.body.fileUploadToken;
+  if (token !== undefined && !patchFiles.isValidToken(token)) {
+    return errorResponse({ public: true, status: 400, message: 'Invalid file upload token.' }, res);
   }
 
-  newPatch.author = patchAuthor;
-  if (!newPatch.name) {
-    newPatch.generateRandomName();
-  }
+  const known = policy.needsKnownUsers(user, requestedAuthor)
+    ? new UserModel(req.db).getByWpUserIds([ requestedAuthor.wordpressId ]).then(users => new Set(users.keys()))
+    : Promise.resolve(null);
 
-  Promise.resolve()
+  let adopted;
+  known
+    .then(knownIds => {
+      // The author: see lib/policy.js, ESC1 (a).
+      newPatch.author = policy.chooseAuthor(user, requestedAuthor, true, knownIds);
+      policy.restrictServerOwnedFields(newPatch, null, user); // ESC1 (b)
+      if (!newPatch.name) {
+        newPatch.generateRandomName();
+      }
+    })
     .then(() => newPatch.generateSeoName()) // throws a validation error if the name is not a valid string
     .then(() => newPatch.validate()) // will throw an error if patch is not valid
     .then(() => patchModel.patchNameTaken(newPatch.name, newPatch.seoName))
@@ -85,25 +81,36 @@ router.post('/', (req, res) => {
 
       newPatch.sanitize();
 
-      delete newPatch._id;
+      // The patch gets its id now, so that the URLs of files uploaded before the patch existed can be
+      // rewritten before it is stored.
+      newPatch._id = monk.id();
+      if (token !== undefined) {
+        adopted = patchFiles.adoptTmp(patchFiles.tmpDirFor(user, token), String(newPatch._id), newPatch.github);
+        newPatch.github = adopted.github;
+      }
 
       // Set patch creation date
       const now = new Date().getTime();
-      if (!isWpAdmin || !newPatch.creationTimeUtc) {
+      if (!isAdmin || !newPatch.creationTimeUtc) {
         newPatch.creationTimeUtc = now;
       }
 
-      process.stdout.write('Patch to be inserted: \n' + JSON.stringify(newPatch, null, 4) + '\n');
       return patchModel.insert(newPatch);
     })
     .then(patch => {
-      process.stdout.write('New patch saved, id = ' + patch._id + '\n');
+      if (adopted) {
+        try {
+          adopted.move();
+        } catch (e) {
+          process.stderr.write(`could not move the uploaded files to patch ${patch._id}: ${e.message}\n`);
+        }
+      }
       return res.status(200).json({
         message: 'New patch saved.',
         patch: patch,
         _id: patch._id,
         seoName: patch.seoName,
-        url: `${config.wordpress.baseUrl}/patch-library/patch/${patch.seoName}`,
+        url: `${config.publicBaseUrl}/patch/${patch.seoName}`,
         success: true,
       });
     })

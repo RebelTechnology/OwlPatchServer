@@ -1,7 +1,7 @@
 'use strict';
 
 const config = require('../lib/config');
-const { getUserInfoBatch } = require('../lib/wordpress-bridge.js');
+const UserModel = require('./user');
 
 /**
  * Author model.
@@ -15,6 +15,7 @@ class Author {
    */
   constructor(db) {
     this._collection = db.get(config.mongo.collection);
+    this._users = new UserModel(db);
   }
 
   /**
@@ -31,8 +32,8 @@ class Author {
      *   WordPress user ID.
      * * Other users, in which case they are uniquely identified by their name.
      *
-     * All that is stored in the database about WordPress users is their
-     * WordPress user ID.
+     * The patches only hold the WordPress user ID; the display name is
+     * in the `users` collection.
      */
 
     let authorWpIds = []; // an array whose values are WordPress user IDs
@@ -69,18 +70,18 @@ class Author {
           return p;
         }, []);
 
-        // Get user "display names" from WordPress
-        return getUserInfoBatch(authorWpIds);
+        // Get user display names
+        return this._users.getByWpUserIds(authorWpIds);
       })
       .then(users => {
 
         // Add user "display names" to the final result
-        for (let userId in users) {
+        users.forEach((user, wpUserId) => {
           result.push({
-            name: users[userId].display_name,
-            wordpressId: parseInt(userId),
+            name: user.displayName,
+            wordpressId: wpUserId,
           });
-        }
+        });
 
         // Sort final result in case-insensitive fashion
         result.sort((a, b) => {
