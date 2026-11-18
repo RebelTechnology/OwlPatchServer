@@ -31,10 +31,53 @@ the WordPress provider (API settings `OIDC_WORDPRESS_CLAIM_*`):
 
 | Claim | Meaning | Required | API setting (default) |
 |---|---|---|---|
-| `sub` | subject (the WordPress user id) | yes | — |
-| `wp_user_id` | WordPress user id, positive integer; becomes `users.wpUserId` (what `author.wordpressId` and `starList.userId` hold) | yes | `OIDC_WORDPRESS_CLAIM_WP_USER_ID` (`wp_user_id`) |
+| `sub` | subject: the WordPress `user_login` (the plugin's choice; not the numeric id, which is `wp_user_id`) | yes | — |
+| `wp_user_id` | WordPress user id, positive integer (JSON number); becomes `users.wpUserId` (what `author.wordpressId` and `starList.userId` hold) | yes | `OIDC_WORDPRESS_CLAIM_WP_USER_ID` (`wp_user_id`) |
 | `name` | display name | yes | `OIDC_WORDPRESS_CLAIM_DISPLAY_NAME` (`name`) |
-| `wp_admin` | whether the user is a WordPress administrator; the API also treats a `roles` claim containing `administrator` as admin | no | `OIDC_WORDPRESS_CLAIM_ADMIN` (`wp_admin`) |
+| `wp_admin` | whether the user is a WordPress administrator (JSON boolean, from the `manage_options` capability); the API also treats a `roles` claim containing `administrator` as admin | no | `OIDC_WORDPRESS_CLAIM_ADMIN` (`wp_admin`) |
+
+### Claims WordPress actually issues
+
+Recorded by `ci/full.d/61-wordpress-oidc.sh` (`test/wordpress/`) against a local WordPress 6 (PHP 8.2) with
+OpenID Connect Server 2.0.3 and `owl-oidc-claims.php`. The plugin returns the profile claims from the
+**userinfo** endpoint; the **ID token** carries only the standard claims. The API handles this: when the ID token
+has no `wp_user_id` it calls userinfo and merges the result (`api/routes/auth.js`). Example values for an
+administrator (`wpadmin`, user id 1, display name `Åsa Admin`) and an ordinary user (`zoe`, id 2, `Zoë Müller`):
+
+| Claim | In | Example (administrator / ordinary user) |
+|---|---|---|
+| `iss` | ID token | `http://127.0.0.1:<port>/` (the site's `home_url('/')`, with the trailing slash) |
+| `aud` | ID token | `owl-patch-library` |
+| `sub` | ID token, userinfo | `wpadmin` / `zoe` (the `user_login`) |
+| `iat`, `exp`, `auth_time`, `nonce` | ID token | times; the `nonce` the API sent |
+| `name` | userinfo | `Åsa Admin` / `Zoë Müller` (the display name, UTF-8 intact) |
+| `wp_user_id` | userinfo | `1` / `2` (number) |
+| `wp_admin` | userinfo | `true` / `false` (boolean) |
+| `username` | userinfo | `wpadmin` / `zoe` |
+| `nickname` | userinfo | `wpadmin` / `zoe` (`user_nicename`) |
+| `picture` | userinfo | the user's Gravatar URL |
+| `scope` | userinfo | `openid profile email` |
+
+Discovery (`/.well-known/openid-configuration`) lists `issuer` `<site>/`, `authorization_endpoint`
+`<site>/wp-json/openid-connect/authorize`, `token_endpoint` `<site>/wp-json/openid-connect/token`,
+`userinfo_endpoint` `<site>/wp-json/openid-connect/userinfo`, `jwks_uri` `<site>/.well-known/jwks.json`, RS256.
+Pretty permalinks must be on for the discovery URL and `/wp-json/...` to resolve (they are on rebeltech.org).
+
+What the run found, and what to expect at cutover:
+
+- **Who may sign in.** OpenID Connect Server only lets users with the `edit_posts` capability through
+  (filter `oidc_minimal_capability`); a subscriber or shop customer was refused with "You don't have permission to
+  use OpenID Connect". `owl-oidc-claims.php` now sets the capability to `read` (OwlServer commit 5 below), so every
+  account can sign in. That filter applies to every OIDC client of the site.
+- **Consent screen.** The plugin asks each user, once per client, "Do you want to log in to ... with your ...
+  account?" with an Authorize button before the first sign-in. Registering the client with
+  `'requires_consent' => false` in `owl_oidc_registered_clients()` skips it; left as the plugin's default.
+- **HTTPS.** The plugin does not require HTTPS for the issuer, so the local run is plain `http` on `127.0.0.1`
+  (the API accepts that; its session cookie is `Secure`, which browsers allow on `127.0.0.1`). On
+  rebeltech.org the issuer is `https://www.rebeltech.org`; the API's `OIDC_WORDPRESS_ISSUER` without the trailing
+  slash discovers it correctly (checked).
+- **Not run here.** The real rebeltech.org install (its other plugins, WooCommerce roles, caching of
+  `/wp-json/openid-connect/userinfo`) and a browser: the check drives the same redirects and forms by HTTP.
 
 `isAdmin` is decided by the API from these claims on every login, never from the client. The
 WordPress plugin added here derives `wp_admin` from the WordPress capability server-side, so it
@@ -77,14 +120,14 @@ Install and configure it:
 5. Verify discovery works before cutover: fetch the issuer's
    `.well-known/openid-configuration` and confirm the authorize/token/userinfo endpoints resolve,
    and that a test login issues `wp_user_id`, `name` and `wp_admin` (an admin test account should
-   see `wp_admin` true; a normal account false). This is the WordPress OIDC run deferred from the
-   loop (it needs a live WordPress); do it here.
+   see `wp_admin` true; a normal account false). The loop ran this against a local WordPress
+   (`ci/full.d/61-wordpress-oidc.sh`, claims recorded above); repeat it on the real install here.
 
 ## The OwlServer cutover commits (branch `patch-library`)
 
 Deploy these on `www.rebeltech.org` **at** cutover. They are each a single, reasoned commit, ready
 to be turned into pull requests. None changes live behaviour until the OpenID Connect Server plugin
-is active (commit 1) and the `OWL_PATCH_LIBRARY_CUTOVER` constant is set (commits 2–4).
+is active (commits 1 and 5) and the `OWL_PATCH_LIBRARY_CUTOVER` constant is set (commits 2–4).
 
 1. **Add OIDC claims plugin for patch-library cutover** — adds
    `wp-content/plugins/owl-oidc-claims.php`. Registers the `owl-patch-library` OIDC client and adds
@@ -109,6 +152,12 @@ is active (commit 1) and the `OWL_PATCH_LIBRARY_CUTOVER` constant is set (commit
    marking them for **deactivation** at cutover (the new API owns login and uploads). The plugin
    code and the SPA page template and assets are left in place so the cutover is reversible.
 
+5. **Let every WordPress role sign in through OIDC (owl-oidc-claims)** — in `owl-oidc-claims.php`, sets
+   OpenID Connect Server's `oidc_minimal_capability` to `read`, so subscribers and shop customers can sign in (the
+   plugin's default, `edit_posts`, refuses them), and corrects the header comment about `sub` and where the
+   claims are returned. Deploy it together with commit 1 (it is part of the same plugin file); inert until
+   OpenID Connect Server is active.
+
 To enable the cutover behaviour (commits 2–4) in `wp-config.php`:
 
 ```php
@@ -128,7 +177,7 @@ the owlspa rewrite rule is dropped.
 2. **Copy the data** into the new site (see "Data copy" below) and run the parity check. Do not cut
    over until parity passes.
 3. **Prepare WordPress as the OIDC provider**: install and configure OpenID Connect Server and its
-   keys (steps 1–2 of "The WordPress plugin"); deploy OwlServer cutover commit 1 and activate the
+   keys (steps 1–2 of "The WordPress plugin"); deploy OwlServer cutover commits 1 and 5 and activate the
    `OWL OIDC Claims` plugin; define `OWL_OIDC_CLIENT_SECRET` / `OWL_OIDC_REDIRECT_URI`. Verify
    discovery and a test login (step 5). None of this changes the live `/patch-library` yet.
 4. **DNS and TLS for `patches.rebeltech.org`** (see below): point the name at the new host and

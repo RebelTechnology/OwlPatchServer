@@ -1,0 +1,64 @@
+# A throwaway WordPress with Automattic's "OpenID Connect Server" plugin and the cutover claims plugin
+# (OwlServer web/wordpress/wp-content/plugins/owl-oidc-claims.php), for ci/full.d/61-wordpress-oidc.sh.
+# Started by test/wordpress/setup.sh, which writes the env file this reads (project name, port, secrets,
+# staged files). Nothing is published beyond 127.0.0.1, there are no named volumes (WordPress's files are the
+# image's anonymous volume, shared with wp-cli through volumes_from; the database is a tmpfs), and
+# `down -v` removes all of it. See test/wordpress/README.md.
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD}
+      MARIADB_DATABASE: wordpress
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  wordpress:
+    image: wordpress:6-php8.2-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WP_PORT}:80"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: root
+      WORDPRESS_DB_PASSWORD: ${DB_PASSWORD}
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DEBUG: "1"
+      # The same constants cutover.md has the operator put in wp-config.php: the plugin's key pair (here read
+      # from files outside the web root) and the patch-library client settings owl-oidc-claims.php reads.
+      WORDPRESS_CONFIG_EXTRA: |
+        define( 'WP_HOME', 'http://127.0.0.1:${WP_PORT}' );
+        define( 'WP_SITEURL', 'http://127.0.0.1:${WP_PORT}' );
+        define( 'WP_DEBUG_DISPLAY', false );
+        define( 'OIDC_PRIVATE_KEY', file_get_contents( '/opl-keys/oidc.key' ) );
+        define( 'OIDC_PUBLIC_KEY', file_get_contents( '/opl-keys/public.key' ) );
+        define( 'OWL_OIDC_CLIENT_SECRET', '${OWL_OIDC_CLIENT_SECRET}' );
+        define( 'OWL_OIDC_REDIRECT_URI', '${OWL_OIDC_REDIRECT_URI}' );
+    volumes:
+      - ${STAGE}/openid-connect-server:/var/www/html/wp-content/plugins/openid-connect-server:ro
+      - ${STAGE}/owl-oidc-claims.php:/var/www/html/wp-content/plugins/owl-oidc-claims.php:ro
+      - ${STAGE}/keys:/opl-keys:ro
+
+  # wp-cli, run on demand (`run --rm wpcli wp ...`). uid 33 is www-data in the apache image (the cli image's own
+  # www-data is 82), so what it writes into the shared WordPress files stays writable for Apache.
+  wpcli:
+    image: wordpress:cli-php8.2
+    profiles: ["tools"]
+    user: "33:33"
+    depends_on:
+      - wordpress
+    volumes_from:
+      - wordpress
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: root
+      WORDPRESS_DB_PASSWORD: ${DB_PASSWORD}
+      WORDPRESS_DB_NAME: wordpress
+      HOME: /tmp
