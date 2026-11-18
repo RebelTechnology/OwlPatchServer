@@ -57,6 +57,8 @@ export default defineConfig({
         find: new RegExp(`^${d}(?=/|$)`),
         replacement: path.join(here, 'src', d),
       })),
+      // react-css-modules, patched for native classes (see the file).
+      { find: /^react-css-modules$/, replacement: path.join(here, 'src/lib/reactCssModules.js') },
       { find: /^constants$/, replacement: path.join(here, 'src/constants.js') },
     ],
   },
