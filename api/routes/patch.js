@@ -402,6 +402,9 @@ router.post('/:id/sources', (req, res) => {
         // https://staging.hoxtonowl.com/wp-content/uploads/patch-files/563b9a3031062254525b5831/TestTonePatch.hpp
         return `${config.wordpress.baseUrl}/${config.wordpress.patchSourceUrlFragment}/${id}/${uploadedFile}`;
       });
+      if (!sourceUrls.length) { // nothing to record (addSources rejects an empty list)
+        return;
+      }
       return patchModel.addSources(id, sourceUrls);
     })
     .then(() => {

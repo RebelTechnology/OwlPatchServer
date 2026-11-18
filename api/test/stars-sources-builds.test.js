@@ -123,6 +123,13 @@ describe('POST /patch/:id/sources (API user only)', () => {
     expect((await stored(id)).github).toHaveLength(1);
   });
 
+  it('answers 400 and lists the failures when every file is refused', async () => {
+    api.wordpress.bridge.uploadSources = async () => ({ files: [{ name: 'bad.exe', err: true }] });
+    const { status, body } = await upload(id, { files }, { token });
+    expect(status).toBe(400);
+    expect(body).toEqual({ success: false, message: 'Error uploading source file(s).', successfulUploads: [], failedUploads: ['bad.exe'] });
+  });
+
   it('needs authentication, and only the API user may upload', async () => {
     const anonymous = await upload(id, { files });
     expect(anonymous.status).toBe(401);

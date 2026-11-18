@@ -21,3 +21,6 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - A user could star a patch any number of times. `addStar` guarded with `'starList.user': {$ne: userId}`, but stars
   are stored as `{userId, timeStamp}`, so the guard matched every patch, and `$addToSet` treated each star as new
   because of its different `timeStamp`. Fixed in "Stop a user starring the same patch more than once".
+- `POST /patch/:id/sources` answered 500 instead of 400 with the list of failed files when WordPress refused every
+  file: it then called `addSources` with an empty list, which rejects it. Fixed in "Answer 400, not 500, when
+  every source file upload fails".
