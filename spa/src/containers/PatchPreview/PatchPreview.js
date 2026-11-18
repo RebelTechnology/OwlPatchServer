@@ -235,7 +235,6 @@ class PatchPreview extends Component {
               preload="auto"
               ref={(node) => this.initAudioDomNode(node)}>
               { playAudioFile && <source src={audioSampleBasePath + audioSelectValue + '.mp3'} type="audio/mpeg" /> }
-              { playAudioFile && <source src={audioSampleBasePath + audioSelectValue + '.ogg'} type="audio/ogg" /> }
             </audio>
           </div>
         )}

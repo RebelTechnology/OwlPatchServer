@@ -10,7 +10,7 @@ npm run build
 [ -s dist/index.html ] || { echo "dist/index.html missing"; exit 1; }
 ls dist/assets/*.js > /dev/null || { echo "no JS bundle in dist/assets"; exit 1; }
 for f in site/shopkeeper/css/styles.css site/shopkeeper-child/style.css site/patch-library/css/app-style.css \
-         site/logo.png audio/synth.mp3 audio/synth.ogg; do
+         site/logo.png audio/synth.mp3; do
   [ -s "dist/$f" ] || { echo "dist/$f missing"; exit 1; }
 done
 
