@@ -121,9 +121,10 @@ router.put('/:id', (req, res) => {
   const updatedPatch = new Patch();
   Object.assign(updatedPatch, req.body.patch);
 
-  updatedPatch.generateSeoName();
 
-  Promise.resolve(updatedPatch.validate()) // will throw an error if patch is not valid
+  Promise.resolve()
+    .then(() => updatedPatch.generateSeoName()) // throws a validation error if the name is not a valid string
+    .then(() => updatedPatch.validate()) // will throw an error if patch is not valid
     .then(() => patchModel.patchNameTaken(updatedPatch.name, updatedPatch.seoName, updatedPatch._id))
     .then(nameAlreadyTaken => {
       if (nameAlreadyTaken) {
@@ -195,7 +196,7 @@ router.delete('/:id', (req, res) => {
 
   const userInfo = res.locals.userInfo;
   if (authTypes.AUTH_TYPE_WORDPRESS !== userInfo.type) { // API users cannot delete patches!
-    throw { message: 'Access denied (2).', status: 401, public: true };
+    return errorResponse({ message: 'Access denied (2).', status: 401, public: true }, res);
   }
 
   let isWpAdmin = userInfo.wpAdmin;
@@ -401,6 +402,9 @@ router.post('/:id/sources', (req, res) => {
         // https://staging.hoxtonowl.com/wp-content/uploads/patch-files/563b9a3031062254525b5831/TestTonePatch.hpp
         return `${config.wordpress.baseUrl}/${config.wordpress.patchSourceUrlFragment}/${id}/${uploadedFile}`;
       });
+      if (!sourceUrls.length) { // nothing to record (addSources rejects an empty list)
+        return;
+      }
       return patchModel.addSources(id, sourceUrls);
     })
     .then(() => {

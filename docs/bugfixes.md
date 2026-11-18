@@ -20,3 +20,23 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   `TypeError: Cannot read properties of undefined (reading 'send')`: `DevicePage` asked the device for
   its lists over a MIDI output that does not exist. The lists only show when a device is connected.
   Fixed in "Fix the device page tabs without a device: only ask a connected device".
+- `GET /patches?author.wordpressId=7` never matched anything: the filter value is a query-string (so a string), but
+  the author's `wordpressId` is stored as a number. It is the filter a "My patches" link needs. Fixed in "Make the
+  author.wordpressId filter of GET /patches match numbers".
+- `POST /patches` and `PUT /patch/:id` answered every invalid patch with `500` and a bare message. `validate()` was
+  called outside the promise chain (`Promise.resolve(patch.validate())`), so its error was thrown synchronously
+  into Express instead of reaching `errorResponse`. The SPA reads `type: 'not_valid'` and `field` from the 400 body
+  to mark the field in the form, so no field error was ever shown. Fixed in "Answer invalid patches with 400 and the
+  field, not 500".
+- `POST /patches` with a `name` that is not a string (a number, array or object), and `PUT /patch/:id` with no
+  `name` or a non-string one, crashed in `generateSeoName()` (`this.name.replace is not a function`) and answered
+  500. They now answer 400 with `field: 'name'`. Fixed in "Answer 400 for a patch name that is not a string".
+- A user could star a patch any number of times. `addStar` guarded with `'starList.user': {$ne: userId}`, but stars
+  are stored as `{userId, timeStamp}`, so the guard matched every patch, and `$addToSet` treated each star as new
+  because of its different `timeStamp`. Fixed in "Stop a user starring the same patch more than once".
+- `POST /patch/:id/sources` answered 500 instead of 400 with the list of failed files when WordPress refused every
+  file: it then called `addSources` with an empty list, which rejects it. Fixed in "Answer 400, not 500, when
+  every source file upload fails".
+- `DELETE /patch/:id` with the API token threw instead of returning the error, so the 401 body lacked
+  `success: false` and `status` like every other error. Fixed in "Return the API-user 401 of DELETE /patch/:id like
+  the other errors".

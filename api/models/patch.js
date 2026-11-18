@@ -49,7 +49,10 @@ class PatchModel {
       queryFilter.$match['author.name'] = filters['author.name'];
     }
     if (filters['author.wordpressId'] && typeof filters['author.wordpressId'] === 'string') {
-      queryFilter.$match['author.wordpressId'] = filters['author.wordpressId'];
+      // Stored as a number (see Patch validation), so a string never matches.
+      // A value that is not a number matches nothing, as before.
+      const wordpressId = /^\d+$/.test(filters['author.wordpressId']) ? parseInt(filters['author.wordpressId'], 10) : filters['author.wordpressId'];
+      queryFilter.$match['author.wordpressId'] = wordpressId;
     }
     const projection = Object.assign({}, summaryFields, { lowercase: { $toLower: '$name' }});
     return this._collection.aggregate([
@@ -189,7 +192,7 @@ class PatchModel {
       return Promise.reject(new Error('`star` must contain a timeStamp.'));
     }
     const { userId, timeStamp } = star;
-    return this._collection.update({ _id, 'starList.user': {$ne : userId } }, { $addToSet: { starList: { userId, timeStamp } } }, { multi: false });
+    return this._collection.update({ _id, 'starList.userId': {$ne : userId } }, { $addToSet: { starList: { userId, timeStamp } } }, { multi: false });
   }
 
   /**

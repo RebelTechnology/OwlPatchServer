@@ -154,6 +154,7 @@ class Patch {
    * SEO name generator.
    */
   generateSeoName() {
+    patchFieldValidators.name.validate(this.name); // a name that is not a string cannot be turned into a seoName
     this.seoName = this.name.replace(/[^a-z0-9]+/gi, '_');
   }
 }

@@ -73,9 +73,10 @@ router.post('/', (req, res) => {
   if (!newPatch.name) {
     newPatch.generateRandomName();
   }
-  newPatch.generateSeoName();
 
-  Promise.resolve(newPatch.validate()) // will throw an error if patch is not valid
+  Promise.resolve()
+    .then(() => newPatch.generateSeoName()) // throws a validation error if the name is not a valid string
+    .then(() => newPatch.validate()) // will throw an error if patch is not valid
     .then(() => patchModel.patchNameTaken(newPatch.name, newPatch.seoName))
     .then(nameAlreadyTaken => {
       if (nameAlreadyTaken) {

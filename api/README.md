@@ -1,7 +1,7 @@
 This project exposes some data related to the [OWL][1] project over a RESTful API.
 
 ## Requirements
-* Node.js >= 6.6.*
+* Node.js >= 20
 
 ## How to run
 1. Copy file `_meta/example.env` to root directory, rename it to `.env` and
@@ -19,6 +19,10 @@ you want to run it in production, consider using a SysV init script. Here's [an
 example](\_meta/init-scripts/owl-api).
 
 ## API documentation
+
+The current contract is in [`docs/api.md`](../docs/api.md). The summary below predates it.
+
+Tests: `npm test` (Vitest; in-memory database, no Mongo or WordPress needed).
 
 Methods marked with a `*` require authentication.
 
