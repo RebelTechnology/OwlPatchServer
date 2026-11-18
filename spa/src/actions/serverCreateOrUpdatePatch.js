@@ -1,8 +1,6 @@
 import customHistory from '../customHistory';
 import { compilePatch, cleanUpTmpPatchFiles } from 'actions';
-import {
-  API_END_POINT,
-} from 'constants';
+import { apiRequest } from 'utils';
 import newDialog from './newDialog';
 
 const redirectToPatchDetails = patchSeoName => {
@@ -43,13 +41,12 @@ const serverCreateOrUpdatePatch = (patch, options = {}) => {
       method = 'PUT';
     }
 
-    return fetch( API_END_POINT + path, {
+    return apiRequest(path, {
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json'
       },
       method: method,
-      credentials: 'same-origin',
       body: JSON.stringify({ patch })
     })
       .then(response => {

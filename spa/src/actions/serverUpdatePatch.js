@@ -1,6 +1,4 @@
-import {
-  API_END_POINT,
-} from 'constants';
+import { apiRequest } from 'utils';
 
 import newDialog from './newDialog';
 
@@ -10,13 +8,12 @@ const serverUpdatePatch = (patch) => {
       type: 'PATCH_SAVING'
     });
 
-    return fetch( API_END_POINT + '/patch/' + patch._id, {
+    return apiRequest('/patch/' + patch._id, {
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json'
       },
       method: 'PUT',
-      credentials: 'same-origin',
       body: JSON.stringify({ patch })
     })
       .then(response => {

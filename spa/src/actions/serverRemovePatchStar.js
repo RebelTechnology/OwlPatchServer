@@ -1,16 +1,13 @@
-import {
-  API_END_POINT
-} from 'constants';
+import { apiRequest } from 'utils';
 
 const serverRemovePatchStar = (patchId) => {
   return (dispatch) => {
-    return fetch( API_END_POINT + '/patch/' + patchId + '/star', {
+    return apiRequest('/patch/' + patchId + '/star', {
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json'
       },
       method: 'DELETE',
-      credentials: 'same-origin',
     })
     .then(response => {
       return response.json();

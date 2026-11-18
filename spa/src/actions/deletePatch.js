@@ -1,6 +1,4 @@
-import {
-  API_END_POINT,
-} from 'constants';
+import { apiRequest } from 'utils';
 
 import customHistory from '../customHistory';
 
@@ -19,7 +17,7 @@ const deletePatch = (patch, options = {}) => {
       patchSeoName: patch.seoName
     });
 
-    return fetch( API_END_POINT + '/patch/' + patch._id, {method: 'DELETE', credentials: 'same-origin'})
+    return apiRequest('/patch/' + patch._id, {method: 'DELETE'})
       .then(response => {
         return response.json().then(json =>{
           if(response.status >= 400){
