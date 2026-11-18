@@ -1,18 +1,20 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import { Tag, AuthorLink } from 'components';
 import { connectToOwl, loadAndRunPatchOnDevice, storePatchInDeviceSlot } from 'actions';
 import { askSlotsStore } from 'utils';
+import withRouter from '../../lib/withRouter';
 
 class PatchTile extends Component {
 
   handlePatchClick(e, seoName){
-    this.context.router.push('/patch/'+ seoName);
+    this.props.router.push('/patch/'+ seoName);
   }
 
   handleAuthorNameClick(e, authorName){
     e.stopPropagation();
-    this.context.router.push('/patches/authors/'+ authorName);
+    this.props.router.push('/patches/authors/'+ authorName);
   }
 
   loadAndRunPatchOnDeviceClick(patch){
@@ -102,14 +104,10 @@ PatchTile.propTypes = {
   loggedIn: PropTypes.bool
 }
 
-PatchTile.contextTypes = {
-  router: PropTypes.object.isRequired
-}
-
 const mapStateToProps = ({ owlState }) => {
   return {
     owlState
   }
 }
 
-export default connect(mapStateToProps, { connectToOwl, loadAndRunPatchOnDevice, storePatchInDeviceSlot })(PatchTile);
+export default withRouter(connect(mapStateToProps, { connectToOwl, loadAndRunPatchOnDevice, storePatchInDeviceSlot })(PatchTile));

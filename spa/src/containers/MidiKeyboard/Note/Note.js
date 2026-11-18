@@ -1,4 +1,5 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 
 class Note extends Component {
 
@@ -57,7 +58,7 @@ class Note extends Component {
     this.handleNoteOff();
   }
 
-  componentWillReceiveProps(nextProps){
+  UNSAFE_componentWillReceiveProps(nextProps){
     if(!this.props.noteIsDown && nextProps.noteIsDown){
       this.handleNoteOn();
     }

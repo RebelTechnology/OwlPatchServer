@@ -1,8 +1,15 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import { setActiveDialogTab, closeDialog } from 'actions';
 import Modal from 'react-modal';
 import classNames from 'classnames';
+
+// react-modal 3 wants the app root for aria-hidden management; set it once, when present, so the
+// library does not warn. The SPA mounts into #owl-spa (src/index.js).
+if (typeof document !== 'undefined' && document.getElementById('owl-spa')) {
+  Modal.setAppElement('#owl-spa');
+}
 
 class Dialog extends Component {
 

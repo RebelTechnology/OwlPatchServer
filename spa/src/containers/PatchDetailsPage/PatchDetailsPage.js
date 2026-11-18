@@ -1,4 +1,5 @@
-import React, { PropTypes, Component }  from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import {
   fetchPatchDetails,
@@ -12,6 +13,7 @@ import classNames from 'classnames';
 import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchDetailsTile } from 'components';
 import { PatchPreview, PatchCode } from 'containers';
 import customHistory from '../../customHistory';
+import withRouter from '../../lib/withRouter';
 
 const TABS = ['About', 'Device', 'Emulate', 'Source'];
 
@@ -258,7 +260,7 @@ class PatchDetailsPage extends Component {
     });
   }
 
-  componentWillReceiveProps(nextProps){
+  UNSAFE_componentWillReceiveProps(nextProps){
     const {
       patchDetails,
       patchDetails: {
@@ -276,7 +278,7 @@ class PatchDetailsPage extends Component {
     const nextPatch = nextPatchDetails.patches[nextPatchSeoName];
 
     if(nextProps.patchDetails.patchSeoNameChanged && !patchSeoNameChanged){
-      this.context.router.push('/patch/' + nextProps.patchDetails.patchSeoNameChanged);
+      this.props.router.push('/patch/' + nextProps.patchDetails.patchSeoNameChanged);
     }
 
     if(nextPatch && thisPatch){
@@ -469,21 +471,17 @@ class PatchDetailsPage extends Component {
   }
 };
 
-PatchDetailsPage.contextTypes = {
-  router: PropTypes.object.isRequired
-};
-
 const mapStateToProps = ({ patchDetails, currentUser, tags }) => ({
     patchDetails,
     currentUser,
     availableTags: tags
 });
 
-export default connect(mapStateToProps, {
+export default withRouter(connect(mapStateToProps, {
   fetchPatchDetails,
   fetchTags,
   deletePatch,
   compilePatch,
   setPatchStarAndSendToSever,
   serverUpdatePatch
-})(PatchDetailsPage);
+})(PatchDetailsPage));

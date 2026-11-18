@@ -1,19 +1,26 @@
 import React from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import sinon from 'sinon';
-import { mount, shallow } from 'enzyme';
+import { render, fireEvent, cleanup } from '@testing-library/react';
 import { CompilationTypeSelector } from 'components';
 
+// Migrated from enzyme 2 (no React 18 support) to @testing-library/react; the assertions are the
+// same. enzyme's mount(...).find(sel) becomes render(...).container.querySelector(All)(sel), a
+// component's props become the rendered DOM (the <select>'s value, the <option> values), and
+// wrapper.setProps(...) becomes rerender(<Component ...newProps/>). simulate('change', e) becomes
+// fireEvent.change(el, e). Each test renders its own tree (testing-library unmounts after each),
+// rather than sharing one mounted wrapper as enzyme did.
+afterEach(cleanup);
+
+const mockMainFile = {name: "fakefile.hpp", path: "fakefile.hpp", type: "gitHub", mainFile: true, timeStamp: 1475156840382};
+const renderDefault = (onChange) => render(
+  <CompilationTypeSelector
+    mainSourceFile={mockMainFile}
+    compilationType="pd"
+    onCompilationTypeChange={ onChange || sinon.spy() }/>
+);
+
 describe('CompilationTypeSelector', () => {
-  const compilationType = 'pd';
-  const onCompilationTypeChange = sinon.spy();
-  const mockMainFile = {name: "fakefile.hpp", path: "fakefile.hpp", type: "gitHub", mainFile: true, timeStamp: 1475156840382};
-  let wrapper = mount(
-    <CompilationTypeSelector
-      mainSourceFile={mockMainFile}
-      compilationType={ compilationType }
-      onCompilationTypeChange={ onCompilationTypeChange }/>
-  );
 
   it('can be imported from components', () => {
     expect(CompilationTypeSelector).to.exist;
@@ -24,37 +31,37 @@ describe('CompilationTypeSelector', () => {
   });
 
   it('renders a fieldset', () => {
-    const fieldset = wrapper.find('fieldset');
-    expect(fieldset).to.have.length(1);
+    const { container } = renderDefault();
+    expect(container.querySelectorAll('fieldset')).to.have.length(1);
   });
 
   it('renders a select dropdown', () => {
-    const fieldset = wrapper.find('select');
-    expect(fieldset).to.have.length(1);
+    const { container } = renderDefault();
+    expect(container.querySelectorAll('select')).to.have.length(1);
   });
 
   it('renders an option for each compilation type', () => {
-    const options = wrapper.find('option');
-    expect(options.map(o => o.props().value)).to.deep.equal(['cpp', 'pd', 'heavy', 'faust', 'gen', 'maximilian', 'soul']);
+    const { container } = renderDefault();
+    const options = [...container.querySelectorAll('option')];
+    expect(options.map(o => o.value)).to.deep.equal(['cpp', 'pd', 'heavy', 'faust', 'gen', 'maximilian', 'soul']);
   });
 
   it('selects the correct option onload', () => {
-    const select = wrapper.find('select');
-    expect(select.props().value).to.equal('pd');
+    const { container } = renderDefault();
+    expect(container.querySelector('select').value).to.equal('pd');
   });
 
   it('onChangeHandler is called with correct value on select val change', () => {
     let onCompilationTypeChange = sinon.spy();
-    let wrapper = mount(
+    const { container } = render(
       <CompilationTypeSelector
-        compilationType={ compilationType }
+        compilationType="pd"
         onCompilationTypeChange={ onCompilationTypeChange }/>
     );
-    const mockEvent = {target: { value: 'gen'}};
-    const select = wrapper.find('select');
-    select.simulate('change', mockEvent);
+    const select = container.querySelector('select');
+    fireEvent.change(select, {target: { value: 'gen'}});
     expect(onCompilationTypeChange.calledOnce).to.be.true;
-    expect(onCompilationTypeChange.calledWith(mockEvent.target.value)).to.be.true;
+    expect(onCompilationTypeChange.calledWith('gen')).to.be.true;
   });
 
 
@@ -71,7 +78,7 @@ describe('CompilationTypeSelector', () => {
     cases.forEach(([fileName, expected]) => {
       it(`on mount without a type: ${fileName} gives '${expected}'`, () => {
         const onCompilationTypeChange = sinon.spy();
-        mount(
+        render(
           <CompilationTypeSelector
             onCompilationTypeChange={ onCompilationTypeChange }
             mainSourceFile={ mainFile(fileName) } />
@@ -83,22 +90,28 @@ describe('CompilationTypeSelector', () => {
 
     it('when a main file is chosen while the type is the default cpp', () => {
       const onCompilationTypeChange = sinon.spy();
-      const wrapper = mount(
+      const { rerender } = render(
         <CompilationTypeSelector compilationType="cpp" onCompilationTypeChange={ onCompilationTypeChange } />
       );
       expect(onCompilationTypeChange.called).to.be.false;
-      wrapper.setProps({ mainSourceFile: mainFile('fakefile.dsp') });
+      rerender(
+        <CompilationTypeSelector compilationType="cpp" onCompilationTypeChange={ onCompilationTypeChange }
+          mainSourceFile={ mainFile('fakefile.dsp') } />
+      );
       expect(onCompilationTypeChange.calledOnce).to.be.true;
       expect(onCompilationTypeChange.calledWith('faust')).to.be.true;
     });
 
     it('never overrides a type that is already set', () => {
       const onCompilationTypeChange = sinon.spy();
-      const wrapper = mount(
+      const { rerender } = render(
         <CompilationTypeSelector compilationType="pd" onCompilationTypeChange={ onCompilationTypeChange }
           mainSourceFile={ mainFile('fakefile.dsp') } />
       );
-      wrapper.setProps({ mainSourceFile: mainFile('other.gendsp') });
+      rerender(
+        <CompilationTypeSelector compilationType="pd" onCompilationTypeChange={ onCompilationTypeChange }
+          mainSourceFile={ mainFile('other.gendsp') } />
+      );
       expect(onCompilationTypeChange.called).to.be.false;
     });
   });

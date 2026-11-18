@@ -1,4 +1,5 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import {
   fetchPatchSourceCodeFiles,
@@ -10,15 +11,10 @@ import { isGitHubUrl, isHostedUrl } from 'utils';
 import { GenPatchFileSVG, Icon } from 'components';
 import customHistory from '../../customHistory';
 import pdfu from 'pd-fileutils';
-import brace from 'brace';
-import reactAce from 'react-ace';
-import 'brace/mode/c_cpp';
-import 'brace/theme/github';
-import 'brace/theme/monokai';
-
-// react-ace 3 is CommonJS with `exports.default`. The SPA's package is "type": "module", so the
-// bundler imports CommonJS the way Node does: the default import is the whole `exports` object.
-const AceEditor = reactAce.default || reactAce;
+import AceEditor from 'react-ace';
+import 'ace-builds/src-noconflict/mode-c_cpp';
+import 'ace-builds/src-noconflict/theme-github';
+import 'ace-builds/src-noconflict/theme-monokai';
 
 class PatchCode extends Component {
   constructor(props){
@@ -138,7 +134,7 @@ class PatchCode extends Component {
 
   }
 
-  componentWillUpdate(nextProps, nextState){
+  UNSAFE_componentWillUpdate(nextProps, nextState){
     this.setFlagIfPatchSourceCodeFilesHaveLoaded(nextProps);
     this.ifPatchSourceCodeFilesContainsGenDspSetAsActiveTab(nextProps);
     if(nextProps.fileUrls && nextProps.patch && (nextProps.fileUrls !== this.props.fileUrls)){

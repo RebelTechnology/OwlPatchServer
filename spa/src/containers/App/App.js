@@ -1,17 +1,20 @@
-import React, { PropTypes, Component }  from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
+import { Outlet } from 'react-router-dom';
 import { NavBar, Dialog } from 'containers';
 import { fetchCurrentUser } from 'actions';
 import { connect } from 'react-redux';
+import withRouter from '../../lib/withRouter';
 
 class App extends Component {
 
   render(){
-    const { location, routeParams, children } = this.props;
+    const { location, routeParams } = this.props;
     return (
       <div>
         <Dialog />
         <NavBar location={location} routeParams={routeParams} />
-        { children }
+        <Outlet />
       </div>
     );
   }
@@ -23,7 +26,8 @@ class App extends Component {
 }
 
 App.propTypes = {
-  children: PropTypes.node
+  location: PropTypes.object,
+  routeParams: PropTypes.object
 };
 
-export default connect(null, { fetchCurrentUser })(App);
+export default withRouter(connect(null, { fetchCurrentUser })(App));

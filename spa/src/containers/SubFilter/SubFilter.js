@@ -1,4 +1,5 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import { SubFilterButton } from 'components';
 import {
@@ -29,7 +30,7 @@ class SubFilter extends Component {
     });
   }
 
-  componentWillReceiveProps(nextProps){
+  UNSAFE_componentWillReceiveProps(nextProps){
     const { routeParams } = this.props;
     if(this.props.patchListFilter.topFilter !== nextProps.patchListFilter.topFilter){
       this.props.resetPatchListSubFilter();

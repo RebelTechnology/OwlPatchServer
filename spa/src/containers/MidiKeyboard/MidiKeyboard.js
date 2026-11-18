@@ -1,4 +1,5 @@
-import React, { Component, PropTypes } from 'react';
+import React, { Component } from 'react';
+import PropTypes from 'prop-types';
 import Note from './Note/Note';
 import * as owl from 'lib/owlCmd';
 import { connect } from 'react-redux';
@@ -247,7 +248,7 @@ class MidiKeyboard extends Component {
     document.removeEventListener('keyup', this.handleKeyUp);
   }
 
-  componentWillMount(){
+  UNSAFE_componentWillMount(){
     this.startListengingToKeyboardEvents();
   }
 

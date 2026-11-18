@@ -1,16 +1,26 @@
 import React from 'react';
-import { Route , IndexRedirect } from 'react-router';
-import { App, PatchListPage, PatchDetailsPage, CreateAndEditPatchPage, PatchNotFoundPage, DevicePage, LoginPage }from 'containers';
+import { Navigate } from 'react-router-dom';
+import { App, PatchListPage, PatchDetailsPage, CreateAndEditPatchPage, PatchNotFoundPage, DevicePage, LoginPage } from 'containers';
 
-export default (
-  <Route path="/" component={App}>
-    <IndexRedirect to="patches/latest" />
-    <Route path="patches(/:topFilter)(/:subFilter)" component={PatchListPage} />
-    <Route path="patch(/:patchSeoName)" component={PatchDetailsPage} />
-    <Route path="patch-not-found" component={PatchNotFoundPage} />
-    <Route path="create-patch" component={CreateAndEditPatchPage} />
-    <Route path="edit-patch(/:patchSeoName)" component={CreateAndEditPatchPage} />
-    <Route path="device" component={DevicePage} />
-    <Route path="login" component={LoginPage} />
-  </Route>
-);
+// react-router 6 route objects, equivalent to the old JSX <Route> tree. The optional
+// params that react-router 2 wrote as `patches(/:topFilter)(/:subFilter)` and
+// `patch(/:patchSeoName)` are the `:param?` optional segments here, so every URL the app
+// linked to still matches: /patches, /patches/latest, /patches/authors/<name>, /patch,
+// /patch/<seoName>, etc. App is the layout (it renders <Outlet/>); the index route
+// redirects / to patches/latest, as IndexRedirect did.
+export default [
+  {
+    path: '/',
+    element: <App />,
+    children: [
+      { index: true, element: <Navigate to="patches/latest" replace /> },
+      { path: 'patches/:topFilter?/:subFilter?', element: <PatchListPage /> },
+      { path: 'patch/:patchSeoName?', element: <PatchDetailsPage /> },
+      { path: 'patch-not-found', element: <PatchNotFoundPage /> },
+      { path: 'create-patch', element: <CreateAndEditPatchPage /> },
+      { path: 'edit-patch/:patchSeoName?', element: <CreateAndEditPatchPage /> },
+      { path: 'device', element: <DevicePage /> },
+      { path: 'login', element: <LoginPage /> },
+    ],
+  },
+];
