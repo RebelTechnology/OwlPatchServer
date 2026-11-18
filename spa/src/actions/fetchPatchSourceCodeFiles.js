@@ -10,9 +10,24 @@ const rebelTechDomains = [
   'rebeltech.org'
 ];
 
+// A source file served by the patch library API: GET /api/patch/:id/files/:name (DEL3), or the
+// legacy /wp-content/uploads/patch-files/<id>/<name> path still accepted during the PH4 migration
+// (docs/api.md). Matched on the path, so it covers both a stored full URL and a stored path.
+const apiFilePathRegex = /^\/(api\/patch\/[^/]+\/files|wp-content\/uploads\/patch-files)\//;
+
+const isApiHostedFile = (fileUrl) => {
+  if(!fileUrl){
+    return false;
+  }
+  return apiFilePathRegex.test(parseUrl(fileUrl).path);
+};
+
 const isHostedSourceFile = (fileUrl) => {
   if(!fileUrl){
     return false;
+  }
+  if(isApiHostedFile(fileUrl)){
+    return true;
   }
   return rebelTechDomains.indexOf(parseUrl(fileUrl).authority) > -1;
 };
@@ -29,7 +44,9 @@ const fetchHostedFile = (fileUrl) => {
     throw new error('no file url specified');
   }
 
-  return fetch(parseUrl(fileUrl).path, {method: 'GET'})
+  // Fetch same-origin by path so a private patch's cookie is sent; the API serves the file at
+  // GET /api/patch/:id/files/:name.
+  return fetch(parseUrl(fileUrl).path, {method: 'GET', credentials: 'include'})
     .then(response => {
       if(response.status >= 400){
         throw new Error(response.statusText + ' ' + fileUrl);
