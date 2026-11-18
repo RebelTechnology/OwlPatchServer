@@ -418,8 +418,9 @@ describe('DELETE /patch/:id', () => {
   });
 
   it('is not allowed for the API token', async () => {
-    const { status } = await api.request('DELETE', `/patch/${id}`, { token });
+    const { status, body } = await api.request('DELETE', `/patch/${id}`, { token });
     expect(status).toBe(401);
+    expect(body).toEqual({ success: false, status: 401, message: 'Access denied (2).' });
     expect(await stored(id)).not.toBeNull();
   });
 

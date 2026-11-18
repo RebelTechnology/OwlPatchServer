@@ -24,3 +24,6 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - `POST /patch/:id/sources` answered 500 instead of 400 with the list of failed files when WordPress refused every
   file: it then called `addSources` with an empty list, which rejects it. Fixed in "Answer 400, not 500, when
   every source file upload fails".
+- `DELETE /patch/:id` with the API token threw instead of returning the error, so the 401 body lacked
+  `success: false` and `status` like every other error. Fixed in "Return the API-user 401 of DELETE /patch/:id like
+  the other errors".

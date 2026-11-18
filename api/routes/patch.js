@@ -196,7 +196,7 @@ router.delete('/:id', (req, res) => {
 
   const userInfo = res.locals.userInfo;
   if (authTypes.AUTH_TYPE_WORDPRESS !== userInfo.type) { // API users cannot delete patches!
-    throw { message: 'Access denied (2).', status: 401, public: true };
+    return errorResponse({ message: 'Access denied (2).', status: 401, public: true }, res);
   }
 
   let isWpAdmin = userInfo.wpAdmin;
