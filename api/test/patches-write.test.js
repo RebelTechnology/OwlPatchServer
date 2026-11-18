@@ -170,6 +170,14 @@ describe('POST /patches', () => {
       expect(status).toBe(200);
     });
 
+    it('must be a string', async () => {
+      for (const name of [5, ['a'], { a: 1 }]) {
+        const { status, body } = await create({ name }, { cookie: alice });
+        expect(status).toBe(400);
+        expect(body).toMatchObject({ field: 'name', type: 'not_valid' });
+      }
+    });
+
     it('can be at most 255 characters', async () => {
       const { status, body } = await create({ name: 'x'.repeat(256) }, { cookie: alice });
       expect(status).toBe(400);
@@ -363,6 +371,15 @@ describe('PUT /patch/:id', () => {
     const { status, body } = await update('ffffffffffffffffffffffff', { _id: 'ffffffffffffffffffffffff', name: 'x' }, { cookie: alice });
     expect(status).toBe(400);
     expect(body.message).toBe('Patch not found!');
+  });
+
+  it('answers 400 when the patch has no name, or one that is not a string', async () => {
+    for (const patch of [{ _id: id }, { _id: id, name: 5 }]) {
+      const { status, body } = await update(id, patch, { cookie: alice });
+      expect(status).toBe(400);
+      expect(body).toMatchObject({ field: 'name', type: 'not_valid' });
+    }
+    expect((await stored(id)).name).toBe('Mine');
   });
 
   it('answers 400 when the patch has no _id, or a malformed one', async () => {

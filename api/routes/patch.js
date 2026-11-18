@@ -121,9 +121,10 @@ router.put('/:id', (req, res) => {
   const updatedPatch = new Patch();
   Object.assign(updatedPatch, req.body.patch);
 
-  updatedPatch.generateSeoName();
 
-  Promise.resolve().then(() => updatedPatch.validate()) // will throw an error if patch is not valid
+  Promise.resolve()
+    .then(() => updatedPatch.generateSeoName()) // throws a validation error if the name is not a valid string
+    .then(() => updatedPatch.validate()) // will throw an error if patch is not valid
     .then(() => patchModel.patchNameTaken(updatedPatch.name, updatedPatch.seoName, updatedPatch._id))
     .then(nameAlreadyTaken => {
       if (nameAlreadyTaken) {

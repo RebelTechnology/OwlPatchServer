@@ -15,3 +15,6 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   into Express instead of reaching `errorResponse`. The SPA reads `type: 'not_valid'` and `field` from the 400 body
   to mark the field in the form, so no field error was ever shown. Fixed in "Answer invalid patches with 400 and the
   field, not 500".
+- `POST /patches` with a `name` that is not a string (a number, array or object), and `PUT /patch/:id` with no
+  `name` or a non-string one, crashed in `generateSeoName()` (`this.name.replace is not a function`) and answered
+  500. They now answer 400 with `field: 'name'`. Fixed in "Answer 400 for a patch name that is not a string".
