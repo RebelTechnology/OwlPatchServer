@@ -1,0 +1,79 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, transformWithOxc } from 'vite';
+import { apiGuard, wordpressStub } from './devServer.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+// The live API. The dev and preview servers proxy /api here, read only: see devServer.js.
+const API_TARGET = process.env.OWL_API_TARGET || 'https://www.rebeltech.org';
+
+// The sources use JSX in .js files and import from src/ by bare names ('actions', 'components', ...).
+const srcDirs = ['actions', 'components', 'containers', 'lib', 'reducers', 'utils'];
+
+const jsxInJs = () => ({
+  name: 'owl-jsx-in-js',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!/\/src\/.*\.js$/.test(id)) return null;
+    return transformWithOxc(code, id, { lang: 'jsx', jsx: { runtime: 'classic' } });
+  },
+});
+
+const devServerPlugin = () => ({
+  name: 'owl-dev-server',
+  configureServer(server) {
+    server.middlewares.use(apiGuard());
+    server.middlewares.use(wordpressStub());
+  },
+  configurePreviewServer(server) {
+    server.middlewares.use(apiGuard());
+    server.middlewares.use(wordpressStub());
+  },
+});
+
+const apiProxy = {
+  '/api': {
+    target: API_TARGET,
+    changeOrigin: true,
+    secure: true,
+    configure: (proxy) => {
+      // Never forward credentials to the live site.
+      proxy.on('proxyReq', (proxyReq) => {
+        proxyReq.removeHeader('cookie');
+        proxyReq.removeHeader('authorization');
+      });
+    },
+  },
+};
+
+export default defineConfig({
+  // PH2 moves the app to '/'.
+  base: '/patch-library/',
+  plugins: [jsxInJs(), devServerPlugin()],
+  resolve: {
+    alias: [
+      ...srcDirs.map((d) => ({
+        find: new RegExp(`^${d}(?=/|$)`),
+        replacement: path.join(here, 'src', d),
+      })),
+      { find: /^constants$/, replacement: path.join(here, 'src/constants.js') },
+    ],
+  },
+  css: {
+    modules: {
+      generateScopedName: '[name]__[local]___[hash:base64:5]',
+    },
+  },
+  server: { host: '127.0.0.1', port: 5173, proxy: apiProxy },
+  preview: { host: '127.0.0.1', port: 4173, proxy: apiProxy },
+  build: {
+    outDir: 'dist',
+    sourcemap: true,
+    chunkSizeWarningLimit: 2000,
+  },
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.spec.js', 'test/**/*.test.js'],
+  },
+});

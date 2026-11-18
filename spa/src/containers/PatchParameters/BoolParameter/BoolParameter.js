@@ -1,6 +1,6 @@
 import React, { Component, PropTypes } from 'react';
 import CSSModules from 'react-css-modules';
-import styles from './BoolParameter.css';
+import styles from './BoolParameter.module.css';
 import { IconButton } from 'components';
 
 class BoolParameter extends Component {

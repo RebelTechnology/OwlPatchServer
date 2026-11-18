@@ -1,7 +1,7 @@
 import React, { PropTypes } from 'react';
 import { Icon } from 'components';
 import CSSModules from 'react-css-modules';
-import styles from './AddParameterButton.css';
+import styles from './AddParameterButton.module.css';
 
 const AddParameterButton = props => {
   return (

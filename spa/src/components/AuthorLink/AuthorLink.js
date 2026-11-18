@@ -1,6 +1,6 @@
 import React, { Component, PropTypes } from 'react';
 import CSSModules from 'react-css-modules';
-import styles from './AuthorLink.css';
+import styles from './AuthorLink.module.css';
 import { Link } from 'react-router';
 
 class AuthorLink extends Component {

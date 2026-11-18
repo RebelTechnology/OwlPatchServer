@@ -1,6 +1,6 @@
 import React, { Component, PropTypes } from 'react';
 import CSSModules from 'react-css-modules';
-import styles from './StarCounter.css';
+import styles from './StarCounter.module.css';
 import { IconButton } from 'components';
 
 class StarCounter extends Component {

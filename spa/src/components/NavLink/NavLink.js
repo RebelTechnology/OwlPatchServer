@@ -2,7 +2,7 @@ import React, { Component, PropTypes } from 'react';
 import ReactDom from 'react-dom';
 import { Link } from 'react-router';
 import CSSModules from 'react-css-modules';
-import styles from './NavLink.css';
+import styles from './NavLink.module.css';
 import { Icon } from 'components';
 
 class NavLink extends Component {
