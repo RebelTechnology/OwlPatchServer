@@ -1,0 +1,23 @@
+# Synthetic fixtures (not live data)
+
+Made-up patches in the shapes the live API returns, so the SPA checks run offline while there
+is no snapshot of the live API (`../api/`, written by `../fetch.js`), and so they can exercise
+what the snapshot does not hold: patch sources and a web build.
+
+Nothing here comes from rebeltech.org. Every patch and author name says "Synthetic" (or
+"Synthétique"), and every source file says so in a comment.
+
+| Path | What |
+|---|---|
+| `make.js` | Writes `api/*.json` and `manifest.json` from the patch table in the script. Run it after changing the table: `node test/fixtures/synthetic/make.js`. |
+| `manifest.json` | As `../manifest.json`, marked `"synthetic": true`; entries may carry a `contentType`. |
+| `api/` | `/api/patches/` (9 patches, one private), the list per author, `/api/authors/`, `/api/tags/`, one `/api/patch/?seoName=` per patch, and a not-found answer. |
+| `sources/` | The patch sources, served at `/wp-content/uploads/patch-files/<patchId>/<file>` as uploaded sources are on the live site. Hand-written. |
+| `builds/synthetic-gain.js` | A stand-in for an Emscripten web build (`/api/builds/<id>?format=js`): the globals and `WEB_*` functions `spa/src/lib/webAudio.js` calls, producing a test tone. Hand-written. It records `window.__syntheticBuild` (blocks processed, output peak) for the checks. |
+
+The set covers every compilation type (cpp, faust, pd, heavy, gen, soul, maximilian), a
+multi-file patch whose name has quotes and a non-ASCII character, a private patch, an author
+without a WordPress ID, stars, downloads, and SysEx, JS and C build flags.
+
+`../serve.js` serves this set when `../api/patches.json` is absent, or always with
+`node test/fixtures/serve.js <port> synthetic` (or `OWL_FIXTURES=synthetic`).

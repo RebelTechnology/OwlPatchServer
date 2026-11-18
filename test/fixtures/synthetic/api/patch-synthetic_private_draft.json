@@ -1,0 +1,40 @@
+{
+ "success": true,
+ "result": {
+  "_id": "5a0000000000000000000009",
+  "name": "Synthetic Private Draft",
+  "seoName": "Synthetic_Private_Draft",
+  "author": {
+   "name": "Synthetic Author One",
+   "wordpressId": 9001
+  },
+  "description": "Synthetic fixture: a private patch.",
+  "instructions": "",
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Gain",
+    "io": "input",
+    "type": "float"
+   }
+  ],
+  "inputs": 1,
+  "outputs": 1,
+  "soundcloud": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000009/SyntheticGainPatch.hpp"
+  ],
+  "tags": [
+   "Synthetic",
+   "Private"
+  ],
+  "compilationType": "cpp",
+  "published": false,
+  "creationTimeUtc": 1768132800000,
+  "downloadCount": 0,
+  "starList": [],
+  "sysExAvailable": false,
+  "jsAvailable": false,
+  "cAvailable": false
+ }
+}

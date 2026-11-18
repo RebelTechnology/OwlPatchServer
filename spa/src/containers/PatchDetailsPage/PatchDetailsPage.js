@@ -126,7 +126,7 @@ class PatchDetailsPage extends Component {
   }
 
   handleOnEditPatchClick(){
-    this.handleChangeTab(_, 0, "About");
+    this.handleChangeTab(null, 0, "About");
 
     this.setState({
       editMode: true
@@ -456,7 +456,7 @@ class PatchDetailsPage extends Component {
     const ti = TABS.indexOf(location.hash.replace('#', ''));
 
     if (ti > -1)
-      this.handleChangeTab(_, ti, TABS[ti]);
+      this.handleChangeTab(null, ti, TABS[ti]);
 
     const { fetchPatchDetails, routeParams: {patchSeoName}, availableTags } = this.props;
     if(patchSeoName && !this.patchIsCached(patchSeoName)){

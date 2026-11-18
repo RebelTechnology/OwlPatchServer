@@ -1,0 +1,65 @@
+{
+ "success": true,
+ "result": {
+  "_id": "5a0000000000000000000005",
+  "name": "Synthetic Gen Filter",
+  "seoName": "Synthetic_Gen_Filter",
+  "author": {
+   "name": "Synthétique Trois",
+   "wordpressId": 9003
+  },
+  "description": "Synthetic fixture: a one-pole filter in gen~.",
+  "instructions": "",
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Cutoff",
+    "io": "input",
+    "type": "float"
+   }
+  ],
+  "inputs": 1,
+  "outputs": 1,
+  "soundcloud": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000005/filter.gendsp"
+  ],
+  "tags": [
+   "Synthetic",
+   "Filter"
+  ],
+  "compilationType": "gen",
+  "published": true,
+  "creationTimeUtc": 1767700800000,
+  "downloadCount": 0,
+  "starList": [
+   {
+    "userId": 8000,
+    "timeStamp": 1768910400000
+   },
+   {
+    "userId": 8001,
+    "timeStamp": 1768910400001
+   },
+   {
+    "userId": 8002,
+    "timeStamp": 1768910400002
+   },
+   {
+    "userId": 8003,
+    "timeStamp": 1768910400003
+   },
+   {
+    "userId": 8004,
+    "timeStamp": 1768910400004
+   },
+   {
+    "userId": 8005,
+    "timeStamp": 1768910400005
+   }
+  ],
+  "sysExAvailable": false,
+  "jsAvailable": false,
+  "cAvailable": false
+ }
+}

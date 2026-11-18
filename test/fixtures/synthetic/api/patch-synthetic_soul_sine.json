@@ -1,0 +1,41 @@
+{
+ "success": true,
+ "result": {
+  "_id": "5a0000000000000000000006",
+  "name": "Synthetic SOUL Sine",
+  "seoName": "Synthetic_SOUL_Sine",
+  "author": {
+   "name": "Synthétique Trois",
+   "wordpressId": 9003
+  },
+  "description": "Synthetic fixture: a SOUL sine oscillator.",
+  "instructions": "",
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Frequency",
+    "io": "input",
+    "type": "float"
+   }
+  ],
+  "inputs": 0,
+  "outputs": 1,
+  "soundcloud": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000006/Sine.soulpatch",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000006/Sine.soul"
+  ],
+  "tags": [
+   "Synthetic",
+   "Oscillator"
+  ],
+  "compilationType": "soul",
+  "published": true,
+  "creationTimeUtc": 1767614400000,
+  "downloadCount": 0,
+  "starList": [],
+  "sysExAvailable": false,
+  "jsAvailable": false,
+  "cAvailable": false
+ }
+}

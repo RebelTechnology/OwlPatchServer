@@ -11,10 +11,14 @@ import { GenPatchFileSVG, Icon } from 'components';
 import customHistory from '../../customHistory';
 import pdfu from 'pd-fileutils';
 import brace from 'brace';
-import AceEditor from 'react-ace';
+import reactAce from 'react-ace';
 import 'brace/mode/c_cpp';
 import 'brace/theme/github';
 import 'brace/theme/monokai';
+
+// react-ace 3 is CommonJS with `exports.default`. The SPA's package is "type": "module", so the
+// bundler imports CommonJS the way Node does: the default import is the whole `exports` object.
+const AceEditor = reactAce.default || reactAce;
 
 class PatchCode extends Component {
   constructor(props){

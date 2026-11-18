@@ -1,0 +1,52 @@
+{
+ "success": true,
+ "result": {
+  "_id": "5a0000000000000000000002",
+  "name": "Synthetic Faust Tremolo",
+  "seoName": "Synthetic_Faust_Tremolo",
+  "author": {
+   "name": "Synthetic Author One",
+   "wordpressId": 9001
+  },
+  "description": "Synthetic fixture: a Faust tremolo.",
+  "instructions": "A sets the rate, B the depth.",
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Rate",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "Depth",
+    "io": "input",
+    "type": "float"
+   }
+  ],
+  "inputs": 1,
+  "outputs": 1,
+  "soundcloud": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000002/tremolo.dsp"
+  ],
+  "tags": [
+   "Synthetic",
+   "Modulation"
+  ],
+  "compilationType": "faust",
+  "published": true,
+  "creationTimeUtc": 1767960000000,
+  "downloadCount": 3,
+  "starList": [
+   {
+    "userId": 8000,
+    "timeStamp": 1768910400000
+   }
+  ],
+  "sysExAvailable": true,
+  "jsAvailable": false,
+  "cAvailable": false,
+  "sysExLastUpdated": "2026-01-09T13:00:00.000Z"
+ }
+}

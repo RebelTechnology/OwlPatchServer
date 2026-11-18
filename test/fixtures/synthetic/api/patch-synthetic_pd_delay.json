@@ -1,0 +1,39 @@
+{
+ "success": true,
+ "result": {
+  "_id": "5a0000000000000000000003",
+  "name": "Synthetic Pd Delay",
+  "seoName": "Synthetic_Pd_Delay",
+  "author": {
+   "name": "Synthetic Author Two"
+  },
+  "description": "Synthetic fixture: a Pure Data delay.",
+  "instructions": "",
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Time",
+    "io": "input",
+    "type": "float"
+   }
+  ],
+  "inputs": 1,
+  "outputs": 2,
+  "soundcloud": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000003/delay.pd"
+  ],
+  "tags": [
+   "Synthetic",
+   "Delay"
+  ],
+  "compilationType": "pd",
+  "published": true,
+  "creationTimeUtc": 1767873600000,
+  "downloadCount": 0,
+  "starList": [],
+  "sysExAvailable": false,
+  "jsAvailable": false,
+  "cAvailable": false
+ }
+}

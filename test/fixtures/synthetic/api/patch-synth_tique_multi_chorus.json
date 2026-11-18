@@ -1,0 +1,47 @@
+{
+ "success": true,
+ "result": {
+  "_id": "5a0000000000000000000008",
+  "name": "Synthétique \"Multi\" Chorus",
+  "seoName": "Synth_tique_Multi_Chorus",
+  "author": {
+   "name": "Synthétique Trois",
+   "wordpressId": 9003
+  },
+  "description": "Synthetic fixture: a chorus in two files.",
+  "instructions": "A sets the rate, B the depth.",
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Rate",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "Depth",
+    "io": "input",
+    "type": "float"
+   }
+  ],
+  "inputs": 1,
+  "outputs": 2,
+  "soundcloud": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000008/ChorusPatch.hpp",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000008/Chorus.h"
+  ],
+  "tags": [
+   "Synthetic",
+   "Modulation"
+  ],
+  "compilationType": "cpp",
+  "published": true,
+  "creationTimeUtc": 1767441600000,
+  "downloadCount": 2,
+  "starList": [],
+  "sysExAvailable": false,
+  "jsAvailable": false,
+  "cAvailable": false
+ }
+}

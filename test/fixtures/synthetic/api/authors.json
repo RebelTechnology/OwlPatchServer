@@ -1,0 +1,17 @@
+{
+ "success": true,
+ "count": 3,
+ "result": [
+  {
+   "name": "Synthetic Author One",
+   "wordpressId": 9001
+  },
+  {
+   "name": "Synthetic Author Two"
+  },
+  {
+   "name": "Synthétique Trois",
+   "wordpressId": 9003
+  }
+ ]
+}

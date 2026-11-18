@@ -1,0 +1,69 @@
+{
+ "success": true,
+ "result": {
+  "_id": "5a0000000000000000000001",
+  "name": "Synthetic Gain",
+  "seoName": "Synthetic_Gain",
+  "author": {
+   "name": "Synthetic Author One",
+   "wordpressId": 9001
+  },
+  "description": "Synthetic fixture: a gain stage that adds a test tone.",
+  "instructions": "Turn Gain up.",
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Gain",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "Tone",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "Pushbutton",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "inputs": 2,
+  "outputs": 2,
+  "soundcloud": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000001/SyntheticGainPatch.hpp"
+  ],
+  "tags": [
+   "Synthetic",
+   "Gain"
+  ],
+  "compilationType": "cpp",
+  "published": true,
+  "creationTimeUtc": 1768046400000,
+  "downloadCount": 12,
+  "starList": [
+   {
+    "userId": 8000,
+    "timeStamp": 1768910400000
+   },
+   {
+    "userId": 8001,
+    "timeStamp": 1768910400001
+   },
+   {
+    "userId": 8002,
+    "timeStamp": 1768910400002
+   }
+  ],
+  "cycles": 1000000,
+  "bytes": 20480,
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2026-01-10T13:00:00.000Z",
+  "jsLastUpdated": "2026-01-10T13:00:00.000Z"
+ }
+}

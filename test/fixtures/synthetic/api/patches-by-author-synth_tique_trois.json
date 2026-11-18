@@ -1,0 +1,85 @@
+{
+ "count": 3,
+ "result": [
+  {
+   "_id": "5a0000000000000000000005",
+   "name": "Synthetic Gen Filter",
+   "author": {
+    "name": "Synthétique Trois",
+    "wordpressId": 9003
+   },
+   "tags": [
+    "Synthetic",
+    "Filter"
+   ],
+   "seoName": "Synthetic_Gen_Filter",
+   "creationTimeUtc": 1767700800000,
+   "published": true,
+   "description": "Synthetic fixture: a one-pole filter in gen~.",
+   "downloadCount": 0,
+   "starList": [
+    {
+     "userId": 8000,
+     "timeStamp": 1768910400000
+    },
+    {
+     "userId": 8001,
+     "timeStamp": 1768910400001
+    },
+    {
+     "userId": 8002,
+     "timeStamp": 1768910400002
+    },
+    {
+     "userId": 8003,
+     "timeStamp": 1768910400003
+    },
+    {
+     "userId": 8004,
+     "timeStamp": 1768910400004
+    },
+    {
+     "userId": 8005,
+     "timeStamp": 1768910400005
+    }
+   ]
+  },
+  {
+   "_id": "5a0000000000000000000006",
+   "name": "Synthetic SOUL Sine",
+   "author": {
+    "name": "Synthétique Trois",
+    "wordpressId": 9003
+   },
+   "tags": [
+    "Synthetic",
+    "Oscillator"
+   ],
+   "seoName": "Synthetic_SOUL_Sine",
+   "creationTimeUtc": 1767614400000,
+   "published": true,
+   "description": "Synthetic fixture: a SOUL sine oscillator.",
+   "downloadCount": 0,
+   "starList": []
+  },
+  {
+   "_id": "5a0000000000000000000008",
+   "name": "Synthétique \"Multi\" Chorus",
+   "author": {
+    "name": "Synthétique Trois",
+    "wordpressId": 9003
+   },
+   "tags": [
+    "Synthetic",
+    "Modulation"
+   ],
+   "seoName": "Synth_tique_Multi_Chorus",
+   "creationTimeUtc": 1767441600000,
+   "published": true,
+   "description": "Synthetic fixture: a chorus in two files.",
+   "downloadCount": 2,
+   "starList": []
+  }
+ ],
+ "success": true
+}

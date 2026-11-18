@@ -1,0 +1,41 @@
+{
+ "success": true,
+ "result": {
+  "_id": "5a0000000000000000000004",
+  "name": "Synthetic Heavy Drone",
+  "seoName": "Synthetic_Heavy_Drone",
+  "author": {
+   "name": "Synthetic Author Two"
+  },
+  "description": "Synthetic fixture: a Pure Data drone compiled with Heavy.",
+  "instructions": "A sets the pitch.",
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Channel-A",
+    "io": "input",
+    "type": "float"
+   }
+  ],
+  "inputs": 0,
+  "outputs": 2,
+  "soundcloud": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000004/drone.pd"
+  ],
+  "tags": [
+   "Synthetic",
+   "Drone"
+  ],
+  "compilationType": "heavy",
+  "published": true,
+  "creationTimeUtc": 1767787200000,
+  "downloadCount": 1,
+  "starList": [],
+  "sysExAvailable": true,
+  "jsAvailable": false,
+  "cAvailable": true,
+  "sysExLastUpdated": "2026-01-07T13:00:00.000Z",
+  "cLastUpdated": "2026-01-07T13:00:00.000Z"
+ }
+}
