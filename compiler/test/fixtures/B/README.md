@@ -76,7 +76,6 @@ change that makes one build shows up as a failure to update the table.
 | `B-cpp-supersawpad` | The device build compiles; the web build (clang) finds no `max` for the patch's mixed `float`/`double` arguments (gcc's headers accept it). |
 | `B-cpp-autotalent` | Link error, `undefined reference to _sbrk`: its `.c` files call the C library's `malloc`/`calloc`, which an OWL2 patch does not have (the SDK maps them to `pvPortMalloc` only through `basicmaths.h`, which the `.c` files do not include). Written for the OWL1 SDK. |
 | `B-cpp-shortconvolution` | Needs `ShortPatch.h`, which the current SDK no longer has. It is the largest patch found (161 kB, `impulse-response.h`); the largest that builds is `B-cpp-drumsynth` (38.6 kB, `DrumSynthVoice.h`). Matrix C checks the 256 kB limit itself. |
-| `B-soul-diodeclipper` | The file's main graph is `Diode`, not `DiodeClipper`. The service, as `patch-builder.php` did, takes the SOUL class name (`SOULCLASS`) from the main file's base name, so `SoulPatch.hpp` names a class that does not exist (`'ctx' was not declared`). The same patch built when the file was called `Diode.soul`. Backlog item for the compiler (read the `[[ main ]]` processor or graph's name). |
 | `B-pd-kaosseq` | Compiles, with a valid `.syx`, but the web build aborts on its first block: `hv.vline`'s `[pipe 0]` queues more delayed messages than Heavy's limit of 8 (`HvControlDelay.c` assertion). |
 
 No real Maximilian patch was found in any public repository (Maximilian's own examples use

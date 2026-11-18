@@ -92,6 +92,12 @@ function parse(body, cfg) {
       (type.identifier && !names.isIdentifier(names.baseName(main)))) {
     throw bad('main must be ' + (type.identifier ? '<identifier>' : '<name>') + '.' + type.mainExtensions.join('|'));
   }
+  // A class name the type reads from the source (SOUL's [[ main ]] processor or graph) goes to
+  // make, so it must be an identifier too.
+  const mainClass = type.mainClass ? type.mainClass(main, fileList) : null;
+  if (mainClass !== null && !names.isIdentifier(mainClass)) {
+    throw bad('the [[ main ]] processor or graph name must be an identifier of at most 100 characters');
+  }
 
   const allowed = Object.keys(targets).filter(t => !targets[t].only || targets[t].only.indexOf(typeName) !== -1);
   const want = body.targets === undefined ? type.defaultTargets : body.targets;
@@ -100,7 +106,7 @@ function parse(body, cfg) {
   }
   const wanted = Object.keys(targets).filter(t => want.indexOf(t) !== -1);
 
-  return {
+  return Object.assign({
     name: body.name.trim(),
     compilationType: typeName,
     inputs,
@@ -109,7 +115,7 @@ function parse(body, cfg) {
     files: fileList,
     main,
     targets: wanted,
-  };
+  }, mainClass === null ? {} : { mainClass });
 }
 
 // The make arguments for a parsed job. No shell: these go straight to execve. Paths are the
@@ -122,7 +128,7 @@ function makeArgs(job, dirs, cfg) {
     'PATCHNAME=' + names.makeName(job.name),
     'PATCHIN=' + job.inputs,
     'PATCHOUT=' + job.outputs,
-  ].concat(type.makeVars(job.main));
+  ].concat(type.makeVars(job.main, job));
   job.targets.forEach(t => { args = args.concat(targets[t].vars(cfg)); });
   return args.concat(makeTargets(job));
 }

@@ -29,7 +29,7 @@
   {"id": "B-pd-template", "dir": "Template", "type": "pd", "name": "Pd template", "files": ["template.pd"], "targets": ["sysex", "web", "heavy"], "source": "MyPatches", "paths": ["template.pd"]},
   {"id": "B-gen-combfilter", "dir": "CombFilter", "type": "gen", "name": "Comb Filter", "files": ["CombFilter.gendsp", "CombFilter.h", "CombFilter.cpp"], "main": "CombFilter.gendsp", "source": "OwlGenPatches", "paths": ["CombFilter/code/CombFilter.gendsp", "CombFilter/other/CombFilter.h", "CombFilter/other/CombFilter.cpp"]},
   {"id": "B-soul-delay", "dir": "SoulDelay", "type": "soul", "name": "SOUL Delay", "files": ["Delay.soul"], "source": "SOUL", "paths": ["examples/patches/Delay/Delay.soul"], "webParams": ["Length", "Feedback"]},
-  {"id": "B-soul-diodeclipper", "dir": "SoulDiodeClipper", "type": "soul", "name": "Diode Clipper", "files": ["DiodeClipper.soul"], "source": "SOUL", "paths": ["examples/patches/DiodeClipper/DiodeClipper.soul"], "exclude": {"error": "error: 'ctx' was not declared", "reason": "the file's main graph is `Diode`, not `DiodeClipper`: SOULCLASS is the main file's base name (as in patch-builder.php), so the class is not found"}},
+  {"id": "B-soul-diodeclipper", "dir": "SoulDiodeClipper", "type": "soul", "name": "Diode Clipper", "files": ["DiodeClipper.soul"], "source": "SOUL", "paths": ["examples/patches/DiodeClipper/DiodeClipper.soul"], "webParams": ["Cutoff", "Gain"]},
   {"id": "B-soul-reverb", "dir": "SoulReverb", "type": "soul", "name": "SOUL Reverb", "files": ["Reverb.soul"], "source": "SOUL", "paths": ["examples/patches/Reverb/Reverb.soul"], "webParams": ["Room Size", "Damping Factor", "Wet Level", "Dry Level", "Width"]}
  ]
 }
