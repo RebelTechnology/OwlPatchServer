@@ -94,7 +94,7 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied.'), (req, res
       }
 
       // Check if user can compile patch
-      if (!user.isAdmin && (!patch.author.wordpressId || patch.author.wordpressId !== user.wpUserId)) {
+      if (!user.isAdmin && (!patch.author || !patch.author.wordpressId || patch.author.wordpressId !== user.wpUserId)) {
         throw { status: 401, public: true, message: 'You are not authorized to compile this patch.' };
       }
 

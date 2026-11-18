@@ -213,9 +213,11 @@ fills in the `users` collection and display names. It is `migrate/` (DEL6): `mig
 gives the read-only commands that produce the copy ("Commands for the operator"), where to put it
 ("Layout"), and how to run the dry run, the apply and the parity check ("Running it").
 
-- The live data comes only from the operator. DEL6 is blocked on it: escalation **ESC4**
-  (`5527e90f`, operator) asks for the Mongo dump, the `patch-files` uploads, the existing builds, and
-  the dump's shape. Provide those before cutover so the migration and its parity check can run.
+- The live data comes only from the operator. ESC4 (`5527e90f`, operator) asked for the Mongo dump, the
+  `patch-files` uploads, the existing builds, and the dump's shape. The operator supplied a subset (the whole
+  patches collection and WordPress users, 10 upload directories, 10 SysEx builds); DEL6 is validated on it
+  (`ci/full.d/92-parity-real.sh`, `migrate/README.md` "Running it"). The full copy, with all uploads and builds,
+  is still to come: provide it before cutover so the parity check can cover every source and build.
 - Run the migration with its dry run first, then for real, into the new host's data directory
   (`DATA_DIR`; `deploy/README.md`). Cut over only after the parity check passes (same patches per
   list and filter, every patch page renders, every source fetches, every live build exists, a sample

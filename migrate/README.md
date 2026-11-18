@@ -10,8 +10,9 @@ the live one did.
 - `parity.js`: the parity check, through the site's HTTP front door.
 - `fixtures/synthetic/`: a small synthetic copy in the old schema that exercises every path (below);
   `fixtures/patches.bson` is the same dump as mongodump writes it.
-- Checks: `ci/quick.d/53-migrate.sh` (unit tests and a dry run, offline) and `ci/full.d/91-parity.sh` (apply on
-  a fresh local stack, idempotence, parity, a sample recompiled).
+- Checks: `ci/quick.d/53-migrate.sh` (unit tests and a dry run, offline), `ci/full.d/91-parity.sh` (apply on
+  a fresh local stack, idempotence, parity, a sample recompiled) and `ci/full.d/92-parity-real.sh` (the same on
+  the operator's live-data subset).
 
 Nothing here touches the live site. The operator produces the copy with the read-only commands below.
 
@@ -171,6 +172,28 @@ into the API container, so put it inside the worktree first:
 cp -R "$LOOP_ROOT/live-data" build/live-data
 MIGRATE_SOURCE=build/live-data PARITY_COMPILE=5 ci/full.d/91-parity.sh
 ```
+
+**The operator's subset** (ESC4: `$LOOP_ROOT/opl-migration/`, as supplied: `mongo/dump.json`, the whole patches
+collection by mongoexport; `users.tsv`, `wp_users` ID and display name without a header; `uploads/<patchId>/`, 10
+of the `patch-files` directories; `builds/*.syx`, 10 SysEx builds). `test/stage-live-subset.sh` copies it into
+`build/live-data/` in the layout above; `ci/full.d/92-parity-real.sh` (full gate) stages it and runs the dry run
+offline, then 91-parity.sh on it (it skips when the subset is not on the host):
+
+```sh
+test/stage-live-subset.sh                                                    # -> build/live-data
+node migrate/migrate.js --source build/live-data --no-mongo --quiet
+ci/full.d/92-parity-real.sh
+```
+
+What it gave (cycle 8): 7020 patches, 1201 users (of the 70959 WordPress users, the authors and starrers),
+`SUMMARY mode=dry-run changes=8229 patch=7020 user=1201 file=4 build=4 warnings=11196`; a second apply changes
+nothing; parity `ok lists=1161 pages=7020/7020 sources=4 builds=4 compiled=1`. The warnings are what a subset
+gives: 11194 uploaded sources whose files are not in the 10 directories (rewritten anyway; 404 on both sides),
+one author id (54555) WordPress does not know, and one patch without an author. 6 of the 10 builds belong to no
+patch. Of the two patches whose sources are all present, Flanjoe recompiles; wtable's `wavetable.pd` is an HTML
+page saved from GitHub, not a Pd file, and is not compiled. The run found one bug, a 500 for a patch without an
+author (`docs/bugfixes.md`). This validates DEL6 on a subset; full-site parity (every source and build) still
+needs the full dump with all of `patch-files`, `build/`, `build-js/` and `build-c/`.
 
 **On the new site's server** (cutover, `docs/cutover.md`), with the stack up (`deploy/up.sh`) and the copy in
 `/srv/live-data`. The migration runs in the API container, so it uses the API's own database and data
