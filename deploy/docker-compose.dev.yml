@@ -1,0 +1,71 @@
+# Local development stack: Mongo and the Node API. Not the production compose file.
+#
+#   deploy/compose.sh --env-file <env> -f deploy/docker-compose.dev.yml up -d --build
+#
+# Needs the variables in deploy/gen-env.sh's output (COMPOSE_PROJECT_NAME, API_HOST_PORT, ...).
+# Nothing is published except the API on 127.0.0.1:${API_HOST_PORT}. Mongo is reachable only
+# from the stack's network; add docker-compose.dev.mongo-port.yml to publish it on 127.0.0.1.
+# No named volumes: Mongo's data lives in tmpfs and is gone with the container.
+
+services:
+  mongo:
+    image: mongo:4.4  # the API's mongodb 2.x driver needs a server that still speaks OP_QUERY
+    container_name: ${COMPOSE_PROJECT_NAME}-mongo
+    command: ["mongod", "--bind_ip_all", "--nojournal"]
+    tmpfs:
+      - /data/db
+      - /data/configdb
+    healthcheck:
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.runCommand({ping: 1}).ok"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build:
+      context: ../api
+      dockerfile: ../deploy/api.dev.Dockerfile
+    image: ${COMPOSE_PROJECT_NAME}-api:dev
+    container_name: ${COMPOSE_PROJECT_NAME}-api
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment: &api-env
+      NODE_ENV: staging
+      API_PORT: "3000"
+      MONGO_CONNECTION_STRING: mongodb://mongo:27017/owl_dev
+      MONGO_COLLECTION: patches
+      JWT_SECRET: ${JWT_SECRET}
+      API_KEY: ${API_KEY}
+      PATCH_UPLOAD_SECRET: ${PATCH_UPLOAD_SECRET}
+      # The API refuses to start without these. They are dummies: nothing here talks to
+      # WordPress or builds patches. See deploy/README.md for what makes them go away.
+      WORDPRESS_BASE_URL: http://wordpress.invalid
+      WORDPRESS_XML_RPC_USERNAME: dummy
+      WORDPRESS_XML_RPC_PASSWORD: dummy
+      PATCH_SOURCE_URL_FRAGMENT: wp-content/uploads/patch-files
+      PATCH_FILES_SOURCE_PATH: /tmp/patch-files
+      PATCH_BUILDER_PATH: /nonexistent/patch-builder.php
+      HEAVY_BUILD_SCRIPT_PATH: /nonexistent/compile-heavy.sh
+      BUILD_SOURCE_PATH: /tmp/build-src
+      BUILD_TEMP_PATH: /tmp/build-tmp
+      SYSEX_PATH: /tmp/build
+      JS_PATH: /tmp/build-js
+      C_PATH: /tmp/build-c
+      JS_BUILD_TYPE: min
+    ports:
+      - "127.0.0.1:${API_HOST_PORT}:3000"
+
+  # One-shot: loads the seed into Mongo. `run --rm seed` (profile, so `up` does not start it).
+  seed:
+    profiles: ["seed"]
+    image: ${COMPOSE_PROJECT_NAME}-api:dev
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment: *api-env
+    working_dir: /seed
+    volumes:
+      - ../test/seed:/seed:ro
+      - ../test/fixtures:/fixtures:ro
+    command: ["node", "seed.js"]
