@@ -6,8 +6,8 @@ FROM node:20-bookworm-slim
 WORKDIR /api
 
 # Dependencies first, so source edits do not reinstall them.
-COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile --non-interactive && yarn cache clean
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 COPY . .
 
