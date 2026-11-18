@@ -135,7 +135,9 @@ test('apply writes everything once; a second run changes nothing; a dry run writ
     assert.strictEqual(target.store.users.size, 3);
     const gain = path.join(dir, 'patch-files', id(1), 'GainPatch.hpp');
     assert.ok(fs.readFileSync(gain).equals(fs.readFileSync(path.join(ROOT, 'patch-files', id(1), 'GainPatch.hpp'))));
-    assert.strictEqual(Math.floor(fs.statSync(path.join(dir, 'build', 'Gain.syx')).mtimeMs), Math.floor(fs.statSync(path.join(ROOT, 'sysex', 'Gain.syx')).mtimeMs));
+    // utimes takes the time as fractional seconds, so the copy's mtime can be a millisecond off the source's.
+    const mtimeDiff = fs.statSync(path.join(dir, 'build', 'Gain.syx')).mtimeMs - fs.statSync(path.join(ROOT, 'sysex', 'Gain.syx')).mtimeMs;
+    assert.ok(Math.abs(mtimeDiff) < 2, `build mtime kept (off by ${mtimeDiff} ms)`);
     assert.ok(fs.existsSync(path.join(dir, 'build-c', id(4), 'Heavy_Bells.zip')));
     assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'patch-files', id(6))).sort(), [ 'My_Reverb__v2_.soul', 'Reverb_Tail.soul', 'Reverb_Tail_2.soul' ]);
     const user = target.store.users.get(7);
