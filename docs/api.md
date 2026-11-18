@@ -275,18 +275,48 @@ Anonymous. Downloads a build of a patch. Query:
 - A SysEx download that is an attachment increments `downloadCount`.
 - `400 "Invalid patch ID."`, `404 "Patch not found."`, `404 "Build file not available for this patch (in <format> format)."`.
 
-Files come from `SYSEX_PATH/<seoName>.syx`, `JS_PATH/<seoName>[.min].js` (`.min` when `JS_BUILD_TYPE=min`) and
-`C_PATH/<patchId>/<seoName>.zip`.
+Files come from `SYSEX_PATH/<seoName>.syx`, `JS_PATH/<seoName>[.min].js` (`.min` unless `JS_BUILD_TYPE=js`) and
+`C_PATH/<patchId>/<seoName>.zip`, where `PUT /builds/:id` stores them (the PHP builder's layout, so older builds keep
+working).
 
 ### `PUT /builds/:id`
 
 Compile the patch. Optional body `{ format: 'sysex'|'js'|'c' }`. The owner or an admin; otherwise
 `401 "You are not authorized to compile this patch."`. Anonymous `401 "Access denied."`. `400 "Invalid patch ID."`, `404 "Patch not found."`, `500 "Invalid format."`.
 
-Runs the PHP patch builder (or the Heavy script for `compilationType: heavy`) as a child process and answers
-`200 { success: <bool>, message: "Compilation succeeded."|"Compilation failed.", stdout, stderr, status: 200 }`.
-A failed compilation is still HTTP 200 with `success: false`; the SPA shows both logs in a dialog and, on
-success, reloads the patch and its JS build. PH3 replaces the build step; the response shape stays.
+The API sends the patch to the compiler service (`compiler/README.md`, `POST <COMPILER_URL>/compile`;
+`api/lib/compiler-client.js`, `api/lib/patch-build.js`) and stores what comes back. No toolchain, PHP or child process
+runs in the API.
+
+- **Sources:** one file per `github` entry, in order (the first is the main file, as in `patch-builder.php`), sent
+  base64-encoded: `/api/patch/<id or tmp-…>/files/<name>` (also on a RebelTech host) and the WordPress form
+  `…/wp-content/uploads/patch-files/<dir>/<name>` are read from `UPLOAD_PATH/<dir>/<name>` (never from anywhere
+  else); a GitHub blob URL is read through `https://api.github.com/repos/<o>/<r>/contents/<path>?ref=<branch>`. A file
+  that cannot be read is a failed compile, `stderr` `"Download of <url> failed.\n"`, and the compiler is not called;
+  no `github` at all gives `"No source code available for this patch.\n"`.
+- **The request** also carries `name`, `inputs`, `outputs`, `parameters` (`{ id, name, io, type }`, `id` as a number)
+  and `compilationType`: a stored `gen`, `maximilian`, `heavy` (the Heavy C export), `faust`, `pd` or `soul` is sent as
+  is; otherwise the main file's extension decides, as in `patch-builder.php` (`.dsp` `faust`, `.pd` `pd`,
+  `.soul`/`.soulpatch` `soul`, anything else `cpp`). `targets`: `["web"]` for `format: js`, else `["sysex", "web"]`
+  (`patch-builder.php` built both by default, only the web build with `--web`); for `heavy` the compiler's default.
+- **Outputs** of a successful compile are written (to a temporary name, then renamed) to `SYSEX_PATH/<seoName>.syx`
+  (`sysex`), `JS_PATH/<seoName>.min.js` (`web`) and, for any output named `*.zip`, `C_PATH/<patchId>/<seoName>.zip`.
+  A wanted output that is missing turns the answer into a failure (`"The compiler returned no <target> build.\n"`
+  appended to `stderr`). A failed compile leaves the previous builds alone.
+- **The answer** is what the SPA reads:
+  `200 { success: <bool>, message: "Compilation succeeded."|"Compilation failed.", stdout, stderr, status: 200 }`,
+  without the outputs. A compile error or a compile time-out is still HTTP 200 with `success: false` and the
+  compiler's output; so is a request the compiler refuses because of the patch (its `400`, `413` or `501`: a file name
+  or extension it does not take, a file over 256 kB, a compilation type not wired yet), with the compiler's reason in
+  `stderr`. The SPA shows both logs in a dialog and, on success, reloads the patch and its JS build.
+- **Try again later:** the compiler busy (its `503`) is
+  `503 { success: false, status: 503, message: "The compiler is busy. Please try again in a minute.", retryAfter }`
+  with the compiler's `Retry-After` header; the compiler unreachable or answering anything else is
+  `502 "The compiler is not available. Please try again later."`; no answer within `COMPILER_CLIENT_TIMEOUT` is
+  `504 "The compiler did not answer in time. Please try again later."`. The SPA shows `message` in its error dialog.
+- **Time-outs:** the compiler gives up after `COMPILE_TIMEOUT` (default 180 s) and answers `success: false`; the API
+  waits `COMPILER_CLIENT_TIMEOUT` (default `COMPILE_TIMEOUT` + 30 s) and refuses to start unless that is longer. A
+  proxy in front of the API must wait longer still.
 
 ## What replaced the WordPress calls
 
@@ -360,9 +390,10 @@ anyone who knows the URL, as before.) Once applied, record it in `docs/bugfixes.
 
 ## Left for PH3 and PH4
 
-- **Builds** (`/builds`) keep their shape; PH3 moves the compile step to the compiler service, and the `child_process`
-  calls and the PHP builder go. Until then the Heavy build still reads source files from `UPLOAD_PATH` by the old
-  `/wp-content/...` URL form.
+- **Builds** (`/builds`) keep their shape and are compiled by the compiler service (PH3). Left for PH4: running the
+  compiler next to the API in the production compose file, on an internal network (`COMPILER_URL`), with the proxy
+  time-out above `COMPILER_CLIENT_TIMEOUT`; and `api/Dockerfile`, which still bundles PHP, the OwlProgram toolchain and
+  emscripten that the API no longer uses (the dev stack's `deploy/api.dev.Dockerfile` already has none of them).
 - **Migration** (PH4): load the real `users` (with `identities: []`), copy the files to `UPLOAD_PATH/<patchId>/<name>`,
   and rewrite `github` entries from `.../wp-content/uploads/patch-files/<id>/<name>` to `/api/patch/<id>/files/<name>`;
   deduplicate `starList` entries per `userId`. The WordPress side issues the claims named in "Authentication".
@@ -385,10 +416,13 @@ Environment variables (`api/example.env` has the full list and comments).
 | `UPLOAD_MAX_FILE_BYTES`, `UPLOAD_MAX_FILES`, `UPLOAD_TMP_MAX_AGE_SECONDS` | 256000, 20, 86400. |
 | `POLICY_STRICT_AUTHOR`, `POLICY_SERVER_OWNED_FIELDS`, `POLICY_HIDE_UNPUBLISHED` | The ESC1 switches (off). |
 | `NODE_ENV`, `API_PORT`, `MONGO_CONNECTION_STRING`, `MONGO_COLLECTION` | As before. |
-| `PATCH_BUILDER_PATH`, `HEAVY_BUILD_SCRIPT_PATH`, `BUILD_*`, `SYSEX_PATH`, `JS_PATH`, `C_PATH`, `JS_BUILD_TYPE` | The builds, until PH3. |
+| `COMPILER_URL` | The compiler service (default `http://compiler:8080`). |
+| `COMPILE_TIMEOUT`, `COMPILER_CLIENT_TIMEOUT` | The compiler's time-out (180 s, set it to the service's) and the API's (default + 30 s; must be longer). |
+| `SYSEX_PATH`, `JS_PATH`, `C_PATH`, `JS_BUILD_TYPE` | Where builds are stored (`JS_BUILD_TYPE` `min`, the default, or `js`). |
+| `GITHUB_API_URL` | GitHub's API, for GitHub-hosted sources (default `https://api.github.com`; tests point it at a stub). |
 
 Removed: `WORDPRESS_*`, `PATCH_UPLOAD_SECRET`, `JWT_SECRET`, `API_KEY`, `PATCH_SOURCE_URL_FRAGMENT`,
-`PATCH_FILES_SOURCE_PATH`.
+`PATCH_FILES_SOURCE_PATH`, `PATCH_BUILDER_PATH`, `HEAVY_BUILD_SCRIPT_PATH`, `BUILD_SOURCE_PATH`, `BUILD_TEMP_PATH`.
 
 Collections: patches (`MONGO_COLLECTION`), `users`, `sessions` (unique `sidHash`, TTL on `lastSeen`), `loginstates`
 (TTL ten minutes). The API creates their indexes at start (`wpUserId` is unique).

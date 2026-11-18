@@ -64,3 +64,9 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   build failed with "unknown type name 'maxiOsc'". The compiler service writes that one file to the job's build
   directory, which is on the include path and never globbed, so the published image builds it without an OwlProgram
   change (`compiler/src/types.js`, "compiler: the remaining compilation types and the compile matrix").
+- The Heavy build (`api/lib/patch-build-heavy.js`) ran a shell command with the patch name and every parameter name
+  pasted in double quotes (`PATCHNAME="${patch.name}" ... sh compile-heavy.sh`), so a patch owner could run commands
+  on the API host by naming a patch or parameter with `"`, `$(...)` or a backtick. It also only found uploaded
+  sources under the WordPress URL form, so a Heavy patch with files stored by the new API (`/api/patch/<id>/files/`)
+  could not be built. The API now sends the sources to the compiler service and runs no command at all. Fixed in
+  "API: build patches with the compiler service instead of the PHP builder".
