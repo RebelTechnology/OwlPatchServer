@@ -83,6 +83,12 @@ describe('POST /patches', () => {
     expect(body.patch.published).toBe(false);
   });
 
+  it('checks published "0" as published, then stores it as unpublished (quirk)', async () => {
+    const { status, body } = await create({ name: 'p', published: '0' }, { cookie: alice });
+    expect(status).toBe(400);
+    expect(body).toMatchObject({ type: 'field_required', field: 'description' });
+  });
+
   it('rounds nothing: cycles and bytes must already be integers', async () => {
     const { status, body } = await create({ name: 'p', cycles: 12.4 }, { cookie: alice });
     expect(status).toBe(400);

@@ -84,6 +84,13 @@ describe('stars', () => {
     expect(one.body.result.starList).toHaveLength(1);
   });
 
+  it('answers 200 for a patch that does not exist, and stores nothing', async () => {
+    const { status, body } = await api.request('POST', '/patch/ffffffffffffffffffffffff/star', { cookie: bob });
+    expect(status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(api.collection.docs.map(doc => doc.starList)).toEqual([[]]);
+  });
+
   it('answers 500 for a malformed patch id', async () => {
     const { status, body } = await api.request('POST', '/patch/abc/star', { cookie: bob });
     expect(status).toBe(500);

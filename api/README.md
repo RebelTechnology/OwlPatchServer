@@ -20,6 +20,10 @@ example](\_meta/init-scripts/owl-api).
 
 ## API documentation
 
+The current contract is in [`docs/api.md`](../docs/api.md). The summary below predates it.
+
+Tests: `npm test` (Vitest; in-memory database, no Mongo or WordPress needed).
+
 Methods marked with a `*` require authentication.
 
 ### Patches

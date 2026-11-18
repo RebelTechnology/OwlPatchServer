@@ -127,6 +127,12 @@ describe('GET /patch/:id and GET /patch/?seoName=', () => {
     expect(body).toEqual({ message: 'Invalid seoName.', status: 500 });
   });
 
+  it('answers 500 for a malformed id (the database driver rejects it before the lookup)', async () => {
+    const { status, body } = await api.request('GET', '/patch/abc');
+    expect(status).toBe(500);
+    expect(body.message).toMatch(/24 hex/);
+  });
+
   it('does not accept a seoName that is not a string', async () => {
     const { status } = await api.request('GET', '/patch/?seoName[$ne]=x');
     expect(status).toBe(500);
