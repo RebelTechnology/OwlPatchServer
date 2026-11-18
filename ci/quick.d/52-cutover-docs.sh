@@ -22,6 +22,7 @@ Add OIDC claims plugin for patch-library cutover
 Add 301 from /patch-library/* to the standalone site (cutover)
 Point the My Patches link at the standalone site (cutover)
 Retire the WordPress patch-library integration at cutover
+Let every WordPress role sign in through OIDC (owl-oidc-claims)
 "
 # Read the list line by line without a subshell (so status survives).
 oldIFS=$IFS

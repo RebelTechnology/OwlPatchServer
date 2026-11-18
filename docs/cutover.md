@@ -209,8 +209,9 @@ the owlspa rewrite rule is dropped.
 
 The migration (DEL6) loads a copy of the live data — a Mongo dump, the `patch-files` uploads and the
 existing builds — into the new stack's data directory, rewrites source URLs to the new storage, and
-fills in the `users` collection and display names. It is designed and run as part of DEL6; **it is
-not designed here.**
+fills in the `users` collection and display names. It is `migrate/` (DEL6): `migrate/README.md`
+gives the read-only commands that produce the copy ("Commands for the operator"), where to put it
+("Layout"), and how to run the dry run, the apply and the parity check ("Running it").
 
 - The live data comes only from the operator. DEL6 is blocked on it: escalation **ESC4**
   (`5527e90f`, operator) asks for the Mongo dump, the `patch-files` uploads, the existing builds, and
