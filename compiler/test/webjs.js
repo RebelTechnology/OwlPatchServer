@@ -1,0 +1,98 @@
+'use strict';
+// Checks a web build (.min.js from web.mk, asm.js with -s WASM=0) without a browser: loads it in a
+// fresh VM context the way a page would (a global `Module`), sets the patch up, feeds it a sine on
+// every input and checks that the output is finite and not silent, and that the patch name and the
+// expected parameter names come back. The full in-browser preview check is PH3's compile matrix.
+//
+// Usage: node webjs.js FILE PATCHNAME [PARAMETER_NAME ...]
+
+const fs = require('fs');
+const vm = require('vm');
+
+const SAMPLE_RATE = 48000;
+const BLOCK = 256;
+const CHANNELS = 2;
+
+function load(src) {
+  return new Promise((resolve, reject) => {
+    const Module = {
+      print: () => {},
+      printErr: () => {},
+      onRuntimeInitialized: () => resolve(Module),
+      onAbort: what => reject(new Error('aborted: ' + what)),
+    };
+    // A page-like context: `window` makes emscripten pick its web environment.
+    const ctx = { Module, console, setTimeout, clearTimeout, Math, Date };
+    ctx.window = ctx;
+    ctx.self = ctx;
+    ctx.location = { href: 'http://localhost/patch.min.js' };
+    ctx.document = { currentScript: { src: 'http://localhost/patch.min.js' } };
+    vm.createContext(ctx);
+    try {
+      vm.runInContext(src, ctx, { filename: 'patch.min.js', timeout: 30000 });
+    } catch (e) {
+      reject(e);
+      return;
+    }
+    setTimeout(() => reject(new Error('the runtime did not initialise within 30 s')), 30000).unref();
+  });
+}
+
+async function check(src, patchName, paramNames) {
+  const M = await load(src);
+  const call = (name, ret, args, vals) => M.cwrap(name, ret, args).apply(null, vals);
+  const status = call('WEB_setup', 'number', ['number', 'number'], [SAMPLE_RATE, BLOCK]);
+  const name = call('WEB_getPatchName', 'string', [], []);
+  if (name !== patchName) throw new Error('patch name "' + name + '", expected "' + patchName + '"');
+  paramNames.forEach((want, pid) => {
+    const got = call('WEB_getParameterName', 'string', ['number'], [pid]);
+    if (got !== want) throw new Error('parameter ' + pid + ' is "' + got + '", expected "' + want + '"');
+  });
+
+  // float** in and out, as webaudio.js lays them out.
+  const F = 4;
+  const ins = M._malloc(CHANNELS * 4);
+  const outs = M._malloc(CHANNELS * 4);
+  const inBufs = [];
+  const outBufs = [];
+  for (let ch = 0; ch < CHANNELS; ch++) {
+    inBufs.push(M._malloc(BLOCK * F));
+    outBufs.push(M._malloc(BLOCK * F));
+    M.HEAPU32[(ins >> 2) + ch] = inBufs[ch];
+    M.HEAPU32[(outs >> 2) + ch] = outBufs[ch];
+  }
+  const processBlock = M.cwrap('WEB_processBlock', null, ['number', 'number']);
+  let peak = 0;
+  let t = 0;
+  for (let block = 0; block < 50; block++) {
+    for (let ch = 0; ch < CHANNELS; ch++) {
+      for (let i = 0; i < BLOCK; i++) {
+        M.HEAPF32[(inBufs[ch] >> 2) + i] = 0.5 * Math.sin(2 * Math.PI * 440 * (t + i) / SAMPLE_RATE);
+      }
+    }
+    processBlock(ins, outs);
+    for (let ch = 0; ch < CHANNELS; ch++) {
+      for (let i = 0; i < BLOCK; i++) {
+        const v = M.HEAPF32[(outBufs[ch] >> 2) + i];
+        if (!Number.isFinite(v)) throw new Error('non-finite output sample in block ' + block);
+        peak = Math.max(peak, Math.abs(v));
+      }
+    }
+    t += BLOCK;
+  }
+  if (peak < 1e-4) throw new Error('the output is silent (peak ' + peak + ')');
+  return { status, name, peak };
+}
+
+module.exports = { check };
+
+if (require.main === module) {
+  const [file, patchName, ...params] = process.argv.slice(2);
+  check(fs.readFileSync(file, 'utf8'), patchName, params).then(r => {
+    console.log(file + ': web build runs, patch "' + r.name + '", output peak ' + r.peak.toFixed(3));
+    process.exit(0); // the emscripten runtime may keep timers alive
+  }, e => {
+    console.error(file + ': ' + e.message);
+    process.exit(1);
+  });
+}
