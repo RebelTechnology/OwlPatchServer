@@ -2,7 +2,7 @@ import React, { Component, PropTypes } from 'react';
 import { connect } from 'react-redux';
 import CSSModules from 'react-css-modules';
 import { deleteDeviceResourceFromSlot, storeResourceOnDevice } from 'actions';
-import styles from './ResourceList.css';
+import styles from './ResourceList.module.css';
 import { IconButton } from 'components';
 
 class ResourceList extends Component {

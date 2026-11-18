@@ -1,6 +1,6 @@
 import React, { Component, PropTypes } from 'react';
 import CSSModules from 'react-css-modules';
-import styles from './PatchDetailsTile.css';
+import styles from './PatchDetailsTile.module.css';
 import { IconButton } from 'components';
 
 class PatchDetailsTile extends Component {

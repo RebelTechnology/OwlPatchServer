@@ -1,6 +1,6 @@
 import React, { Component, PropTypes } from 'react';
 import CSSModules from 'react-css-modules';
-import styles from './Icon.css';
+import styles from './Icon.module.css';
 import iconList from './iconList';
 
 class Icon extends Component {

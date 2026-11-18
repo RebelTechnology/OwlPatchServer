@@ -1,6 +1,6 @@
-export formatBytes from './formatBytes';
-export getScript from './getScript';
-export parseUrl from './parseUrl';
-export debounce from './debounce';
-export nextAvailableSlot from './nextAvailableSlot';
-export askSlotsStore from './askSlotsStore';
+export { default as formatBytes } from './formatBytes';
+export { default as getScript } from './getScript';
+export { default as parseUrl } from './parseUrl';
+export { default as debounce } from './debounce';
+export { default as nextAvailableSlot } from './nextAvailableSlot';
+export { default as askSlotsStore } from './askSlotsStore';

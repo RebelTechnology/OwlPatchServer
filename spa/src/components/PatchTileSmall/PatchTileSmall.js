@@ -1,6 +1,6 @@
 import React, { Component, PropTypes } from 'react';
 import CSSModules from 'react-css-modules';
-import styles from './PatchTileSmall.css';
+import styles from './PatchTileSmall.module.css';
 import { IconButton, StarCounter, AuthorLink, Tag, PatchDetailsTile } from 'components';
 
 class PatchTileSmall extends Component {

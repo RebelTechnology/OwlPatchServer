@@ -1,7 +1,5 @@
 import * as openWareMidi from './openWareMidi';
 
-import {availableParameterIds} from 'lib/availableParameterIds';
-
 import * as midiClient from './midiClient';
 
 import { API_END_POINT } from 'constants';

@@ -2,7 +2,7 @@ import React, { Component, PropTypes } from 'react';
 import { connect } from 'react-redux';
 import CSSModules from 'react-css-modules';
 import { deleteDevicePresetFromSlot } from 'actions';
-import styles from './PresetList.css';
+import styles from './PresetList.module.css';
 import { IconButton } from 'components';
 import * as owl from '../../../lib/owlCmd';
 

@@ -1,11 +1,14 @@
 import React from 'react';
-import { expect } from 'chai';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import sinon from 'sinon';
 import { mount, shallow } from 'enzyme';
 import configureStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import thunk from 'redux-thunk';
 import SearchInput from './SearchInput';
+
+// Some actions import `dispatch` from src/index.js, which renders the whole app; not wanted here.
+vi.mock('../../index', () => ({ dispatch: () => {} }));
 
 const middleware = [thunk];
 const mockStore = configureStore(middleware);
@@ -56,7 +59,7 @@ describe('SearchInput', () => {
     );
     const mockEvent = {target: { value: 'hummus'}};
     const action = {
-      type: SET_PATCHLIST_SEARCH_TERM,
+      type: 'SET_PATCHLIST_SEARCH_TERM',
       searchTerm: mockEvent.target.value
     };
     const input = wrapper.find('input');

@@ -1,6 +1,6 @@
 import React, { Component, PropTypes } from 'react';
 import CSSModules from 'react-css-modules';
-import styles from './PatchStats.css';
+import styles from './PatchStats.module.css';
 
 class PatchStats extends Component {
 

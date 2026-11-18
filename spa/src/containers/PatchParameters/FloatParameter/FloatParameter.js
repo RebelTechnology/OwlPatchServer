@@ -1,6 +1,6 @@
 import React, { Component, PropTypes } from 'react';
 import CSSModules from 'react-css-modules';
-import styles from './FloatParameter.css';
+import styles from './FloatParameter.module.css';
 import { debounce } from 'utils';
 import { IconButton } from 'components';
 

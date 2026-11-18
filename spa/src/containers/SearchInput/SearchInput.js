@@ -2,7 +2,7 @@ import React, { Component, PropTypes } from 'react';
 import { connect } from 'react-redux';
 import { setPatchListSearchTerm } from 'actions';
 import CSSModules from 'react-css-modules';
-import styles from './SearchInput.css';
+import styles from './SearchInput.module.css';
 
 export class SearchInput extends Component {
 

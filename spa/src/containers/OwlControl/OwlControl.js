@@ -7,7 +7,7 @@ import { connectToOwl, loadAndRunPatchOnDevice, storePatchInDeviceSlot } from 'a
 
 import { askSlotsStore } from 'utils';
 
-import styles from './OwlControl.css';
+import styles from './OwlControl.module.css';
 
 class OwlControl extends Component {
 

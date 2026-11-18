@@ -1,0 +1,94 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig, transformWithOxc } from 'vite';
+import { apiGuard, wordpressStub } from './devServer.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+// The live API. The dev and preview servers proxy /api here, read only: see devServer.js.
+const API_TARGET = process.env.OWL_API_TARGET || 'https://www.rebeltech.org';
+
+// The sources use JSX in .js files and import from src/ by bare names ('actions', 'components', ...).
+const srcDirs = ['actions', 'components', 'containers', 'lib', 'reducers', 'utils'];
+
+const jsxInJs = () => ({
+  name: 'owl-jsx-in-js',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!/\/src\/.*\.js$/.test(id)) return null;
+    return transformWithOxc(code, id, { lang: 'jsx', jsx: { runtime: 'classic' } });
+  },
+});
+
+// d3 3.5 (used by pd-fileutils) is `!function() { ... this.document ... }()`, which needs `this` to be the
+// window: sloppy-mode webpack gave it that, a strict ES module bundle does not.
+const d3This = () => ({
+  name: 'owl-d3-this',
+  transform(code, id) {
+    if (!/\/node_modules\/d3\/d3\.js$/.test(id)) return null;
+    return { code: code.replace(/\}\(\);\s*$/, '}.call(globalThis);'), map: null };
+  },
+});
+
+const devServerPlugin = () => ({
+  name: 'owl-dev-server',
+  configureServer(server) {
+    server.middlewares.use(apiGuard());
+    server.middlewares.use(wordpressStub());
+  },
+  configurePreviewServer(server) {
+    server.middlewares.use(apiGuard());
+    server.middlewares.use(wordpressStub());
+  },
+});
+
+const apiProxy = {
+  '/api': {
+    target: API_TARGET,
+    changeOrigin: true,
+    secure: true,
+    configure: (proxy) => {
+      // Never forward credentials to the live site.
+      proxy.on('proxyReq', (proxyReq) => {
+        proxyReq.removeHeader('cookie');
+        proxyReq.removeHeader('authorization');
+      });
+    },
+  },
+};
+
+export default defineConfig({
+  // PH2 moves the app to '/'.
+  base: '/patch-library/',
+  // webpack provided `global`; some of the dependencies (d3, pd-fileutils) still use it.
+  define: { global: 'globalThis' },
+  plugins: [jsxInJs(), d3This(), devServerPlugin()],
+  optimizeDeps: { rolldownOptions: { plugins: [d3This()] } },
+  resolve: {
+    alias: [
+      ...srcDirs.map((d) => ({
+        find: new RegExp(`^${d}(?=/|$)`),
+        replacement: path.join(here, 'src', d),
+      })),
+      // react-css-modules, patched for native classes (see the file).
+      { find: /^react-css-modules$/, replacement: path.join(here, 'src/lib/reactCssModules.js') },
+      { find: /^constants$/, replacement: path.join(here, 'src/constants.js') },
+    ],
+  },
+  css: {
+    modules: {
+      generateScopedName: '[name]__[local]___[hash:base64:5]',
+    },
+  },
+  server: { host: '127.0.0.1', port: 5173, proxy: apiProxy },
+  preview: { host: '127.0.0.1', port: 4173, proxy: apiProxy },
+  build: {
+    outDir: 'dist',
+    sourcemap: true,
+    chunkSizeWarningLimit: 2000,
+  },
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.spec.js', 'test/**/*.test.js'],
+  },
+});
