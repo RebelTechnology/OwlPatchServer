@@ -1,0 +1,135 @@
+{
+ "success": true,
+ "result": {
+  "_id": "59039d8efafc2224f1f30315",
+  "author": {
+   "wordpressId": 267,
+   "name": "jayrope"
+  },
+  "compilationType": "gen",
+  "creationTimeUtc": 1493409166653,
+  "description": "Double Tape Head Pitching Delay. Ambient harmonic awesomeness, for slow stuff, pitch spacing guitars, experimental vocals, weirding up beats etc..",
+  "downloadCount": 1889,
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/59039d8efafc2224f1f30315/ct5emu1ch2sr.h",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/59039d8efafc2224f1f30315/ct5emu1ch2sr.cpp"
+  ],
+  "inputs": 2,
+  "instructions": "Controls from left to right: Mix / Transpose (-12 -  +12 in semitones) / Delay time (turn to 10h) / Feedback turn left first.\n\nAh, why CT5? Because Montreal Assembly builds this super awesome pedal called Count To Five. This patch emulates Mode 1 from that pedal, though (yet) without the reverse mode. *Enjoy.",
+  "name": "ct5 mode 1 pitch delay",
+  "outputs": 2,
+  "parameters": [
+   {
+    "id": 0,
+    "name": "MIX",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "TRANSPOSE",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "DELAY",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "FEEDBACK",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 4,
+    "name": "[unused]",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "pushbutton",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "published": true,
+  "seoName": "ct5_mode_1_pitch_delay",
+  "soundcloud": [],
+  "starList": [
+   {
+    "userId": 4,
+    "timeStamp": 1494591668270
+   },
+   {
+    "userId": 377,
+    "timeStamp": 1494934845392
+   },
+   {
+    "userId": 265,
+    "timeStamp": 1496827649405
+   },
+   {
+    "userId": 4,
+    "timeStamp": 1522506464976
+   },
+   {
+    "userId": 2580,
+    "timeStamp": 1538215737276
+   },
+   {
+    "userId": 515,
+    "timeStamp": 1551189757334
+   },
+   {
+    "userId": 9763,
+    "timeStamp": 1577142038539
+   },
+   {
+    "userId": 10607,
+    "timeStamp": 1582087779199
+   },
+   {
+    "userId": 19089,
+    "timeStamp": 1616350935685
+   },
+   {
+    "userId": 346,
+    "timeStamp": 1617924377846
+   },
+   {
+    "userId": 19450,
+    "timeStamp": 1618330791136
+   },
+   {
+    "userId": 22971,
+    "timeStamp": 1635088289402
+   },
+   {
+    "userId": 24523,
+    "timeStamp": 1642559121872
+   },
+   {
+    "userId": 35051,
+    "timeStamp": 1665909277874
+   },
+   {
+    "userId": 76781,
+    "timeStamp": 1764878632317
+   }
+  ],
+  "tags": [
+   "Delay",
+   "MaxMSP",
+   "Pitch"
+  ],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2022-07-17T00:55:36.545Z",
+  "jsLastUpdated": "2022-07-17T00:56:25.729Z"
+ }
+}

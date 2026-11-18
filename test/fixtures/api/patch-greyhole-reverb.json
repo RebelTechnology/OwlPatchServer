@@ -1,0 +1,74 @@
+{
+ "success": true,
+ "result": {
+  "_id": "659837d1c4edef068766a5f3",
+  "name": "Greyhole Reverb",
+  "inputs": 2,
+  "outputs": 2,
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Decay",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "Damp",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "Diffusion",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "Dry/Wet",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 81,
+    "name": "Freeze",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "compilationType": "faust",
+  "published": true,
+  "starList": [
+   {
+    "userId": 73549,
+    "timeStamp": 1709194915760
+   }
+  ],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/659837d1c4edef068766a5f3/greyhole.dsp"
+  ],
+  "author": {
+   "wordpressId": 73549,
+   "name": "niektb95"
+  },
+  "seoName": "Greyhole_Reverb",
+  "downloadCount": 318,
+  "creationTimeUtc": 1704474577997,
+  "instructions": "",
+  "description": "Simplified port of the Greyhole reverb from the Faust library, with added freeze switch and dry/wet knob.",
+  "soundcloud": [],
+  "tags": [
+   "Reverb",
+   "Freeze",
+   "Stereo",
+   "Faust",
+   "FX"
+  ],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2024-03-02T10:31:49.801Z",
+  "jsLastUpdated": "2024-03-02T10:31:49.805Z"
+ }
+}

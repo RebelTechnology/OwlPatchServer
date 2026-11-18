@@ -1,0 +1,73 @@
+{
+ "success": true,
+ "result": {
+  "_id": "69761428206ef573ccf9b53c",
+  "name": "[LICH]Sampler TYPE II line",
+  "inputs": 2,
+  "outputs": 2,
+  "parameters": [
+   {
+    "id": 0,
+    "name": "A",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "B",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "C",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "D",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 4,
+    "name": "Exp",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "Pushbutton",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "compilationType": "pd",
+  "published": true,
+  "starList": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/69761428206ef573ccf9b53c/SamplePlayer_2_260115_12j.pd",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/69761428206ef573ccf9b53c/SamplePlayer_2_260115_12f.pd",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/69761428206ef573ccf9b53c/SamplePlayer_2_260115_12e.pd",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/69761428206ef573ccf9b53c/SamplePlayer_2_260115_12d.pd",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/69761428206ef573ccf9b53c/SamplePlayer_2_260115_12a.pd"
+  ],
+  "author": {
+   "wordpressId": 22653,
+   "name": "phono"
+  },
+  "seoName": "_LICH_Sampler_TYPE_II_line",
+  "downloadCount": 70,
+  "creationTimeUtc": 1769346088714,
+  "instructions": "",
+  "description": "The program allows recording and playback of audio material. Recording is started by pressing and holding GATE1/Knob1. Audio sources can be connected via the mini mono jack connectors at IN L/R (Eurorack patch cables). For precise sample creation, the recording can be controlled with a time- or clock-synchronized GATE signal, for example from a sequencer such as the BEFACO Muxlicer. Full playback is triggered or retriggered by a tr-signal at GATE2/Knob2 (trigger sequencer). The volume of the left/right audio channels (OUT L /R) can be adjusted independently using knobs C/D. Knob B allows shifting the sample start point in both audio channels, enabling easy scrolling through the sample. Knob A controls the volume envelope and specifically the decay time. Please support me on my ko-fi page. There is also a quantized version allowing for slicing the sample and rearrangement of the slices via controller (Knob B). More information is given there.\n\nhttps://ko-fi.com/s/c0ca72bd5a",
+  "soundcloud": [],
+  "tags": [],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2026-01-28T11:14:56.496Z",
+  "jsLastUpdated": "2026-01-28T11:14:56.496Z"
+ }
+}

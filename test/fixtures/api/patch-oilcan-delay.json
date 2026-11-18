@@ -1,0 +1,66 @@
+{
+ "success": true,
+ "result": {
+  "_id": "65638984c4edef068766a582",
+  "name": "OilCan_Delay",
+  "inputs": 2,
+  "outputs": 2,
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Delay Time",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "Feedback",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "Width",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "Dly Lvl",
+    "io": "input",
+    "type": "float"
+   }
+  ],
+  "compilationType": "faust",
+  "published": true,
+  "starList": [
+   {
+    "userId": 22464,
+    "timeStamp": 1742667732424
+   },
+   {
+    "userId": 76809,
+    "timeStamp": 1774934971852
+   }
+  ],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/65638984c4edef068766a582/oilCanDelayMono.dsp"
+  ],
+  "author": {
+   "wordpressId": 71037,
+   "name": "Digital Larry"
+  },
+  "seoName": "OilCan_Delay",
+  "downloadCount": 72,
+  "creationTimeUtc": 1701022084622,
+  "instructions": "",
+  "description": "Oil-can type delay written in Faust.  Tested on OWL Modular.  Stereo summed to mono in, mono out.",
+  "soundcloud": [],
+  "tags": [],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2023-11-27T15:42:52.020Z",
+  "jsLastUpdated": "2023-11-27T15:42:52.020Z"
+ }
+}

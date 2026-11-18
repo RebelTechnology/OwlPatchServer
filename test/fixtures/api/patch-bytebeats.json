@@ -1,0 +1,111 @@
+{
+ "success": true,
+ "result": {
+  "_id": "56da08ae5968f3635caa0cca",
+  "author": {
+   "wordpressId": 4,
+   "name": "Martin Klang"
+  },
+  "bytes": 24,
+  "creationTimeUtc": 1457129646322,
+  "cycles": 280,
+  "description": "One line c code sound generators, or byte beats, from Viznut et al\nhttp://countercomplex.blogspot.co.uk/2011/10/algorithmic-symphonies-from-one-line-of.html",
+  "downloadCount": 487,
+  "github": [
+   "https://github.com/marsus/MyPatches/blob/master/OneLinerPatch.hpp",
+   "https://github.com/marsus/MyPatches/blob/master/OneLineFormulas.h"
+  ],
+  "inputs": 0,
+  "instructions": "Select a program: there are 65 to choose from, each one represent a different one-line generator.\nRate sets the sampling rate. Goes from 48kHz down to 3kHz.\nStart sets the starting position, pushbutton resets to this time position when pressed.",
+  "name": "Bytebeats",
+  "outputs": 1,
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Program",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "Rate",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "Start",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "Gain",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "pushbutton",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "published": true,
+  "seoName": "Bytebeats",
+  "starList": [
+   {
+    "userId": 4,
+    "timeStamp": 1490567524622
+   },
+   {
+    "userId": 515,
+    "timeStamp": 1498211692928
+   },
+   {
+    "userId": 1101,
+    "timeStamp": 1523801685959
+   },
+   {
+    "userId": 2311,
+    "timeStamp": 1536098580783
+   },
+   {
+    "userId": 2580,
+    "timeStamp": 1538344334208
+   },
+   {
+    "userId": 2694,
+    "timeStamp": 1543882408667
+   },
+   {
+    "userId": 3208,
+    "timeStamp": 1549469355965
+   },
+   {
+    "userId": 7261,
+    "timeStamp": 1563899055365
+   },
+   {
+    "userId": 1819,
+    "timeStamp": 1594224163352
+   },
+   {
+    "userId": 19199,
+    "timeStamp": 1619331876973
+   },
+   {
+    "userId": 21279,
+    "timeStamp": 1658777536760
+   }
+  ],
+  "tags": [
+   "Synthesis"
+  ],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2022-07-17T00:55:52.093Z",
+  "jsLastUpdated": "2022-07-17T00:56:30.957Z"
+ }
+}

@@ -1,0 +1,69 @@
+{
+ "success": true,
+ "result": {
+  "_id": "5f855be8391a1754643c9e7c",
+  "name": "hczfft",
+  "inputs": 2,
+  "outputs": 2,
+  "parameters": [
+   {
+    "id": 0,
+    "name": "A",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "B",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "C",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "D",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 4,
+    "name": "Exp",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "Pushbutton",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "compilationType": "heavy",
+  "published": true,
+  "starList": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5f855be8391a1754643c9e7c/main.pd",
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5f855be8391a1754643c9e7c/bpunit.pd"
+  ],
+  "author": {
+   "wordpressId": 4293,
+   "name": "houchenzhong"
+  },
+  "seoName": "hczfft",
+  "downloadCount": 0,
+  "creationTimeUtc": 1602575336483,
+  "instructions": "",
+  "description": "",
+  "soundcloud": [],
+  "tags": [],
+  "sysExAvailable": false,
+  "jsAvailable": false,
+  "cAvailable": true,
+  "cLastUpdated": "2022-07-17T00:57:02.669Z"
+ }
+}

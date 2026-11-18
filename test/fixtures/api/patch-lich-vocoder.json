@@ -1,0 +1,74 @@
+{
+ "success": true,
+ "result": {
+  "_id": "6a53f0326dc750adcb6ba8e0",
+  "name": "[Lich] Vocoder",
+  "inputs": 2,
+  "outputs": 2,
+  "parameters": [
+   {
+    "id": 0,
+    "name": "filter resonance",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 1,
+    "name": "envelope speed",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 2,
+    "name": "stereo offset",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 3,
+    "name": "dry/wet",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "freeze",
+    "io": "input",
+    "type": "bool"
+   },
+   {
+    "id": 81,
+    "name": "swap inputs",
+    "io": "input",
+    "type": "bool"
+   }
+  ],
+  "compilationType": "cpp",
+  "published": true,
+  "starList": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/6a53f0326dc750adcb6ba8e0/LichVocoderPatch.hpp"
+  ],
+  "author": {
+   "wordpressId": 76851,
+   "name": "martins"
+  },
+  "seoName": "_Lich_Vocoder",
+  "downloadCount": 70,
+  "creationTimeUtc": 1783885874481,
+  "instructions": "",
+  "description": "Vibe-coded 42 band vocoder patch with slight detuning applicable to the filter bank of the Right output.\nL in  = Modulator (voice / rhythmic source); \nR in  = Carrier  (synth / noise / drone source); \n\nCV out 1 = live modulator envelope (average across bands); \nCV out 2 = modulator's detected fundamental pitch, as 1V/octave CV (not accurate)",
+  "soundcloud": [],
+  "tags": [
+   "Lich",
+   "FX",
+   "Filter",
+   "Stereo"
+  ],
+  "sysExAvailable": true,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "sysExLastUpdated": "2026-07-12T19:54:27.384Z",
+  "jsLastUpdated": "2026-07-12T19:54:27.384Z"
+ }
+}
