@@ -2,8 +2,8 @@
 
 The patch compiler (GOALS.md DEL4, PLAN.md PH3): the published OwlProgram toolchain image with a
 small HTTP service on top. Sources and metadata in; logs and build outputs out. It replaces
-`patch-builder.php`. Every compilation type is wired and the compile matrix (A and C) passes; matrix B,
-the API side and the hardware sample are still to come (see "Not done yet").
+`patch-builder.php`. Every compilation type is wired and the compile matrix (A, B and C) passes; the
+API side and the hardware sample are still to come (see "Not done yet").
 
 ## Files
 
@@ -19,7 +19,8 @@ the API side and the hardware sample are still to come (see "Not done yet").
     with a time-out; `config.js`.
 - `test/`: `unit.test.js` (`node --test compiler/test/unit.test.js`, offline, with
   `fake-make.sh`), `compile-check.sh` (the quick gate check, `ci/quick.d/70-compile-cpp.sh`),
-  `compile-matrix.sh` and `matrix.js` (the compile matrix, `ci/full.d/71-compile-matrix.sh`),
+  `compile-matrix.sh` and `matrix.js` (the compile matrix, `ci/full.d/71-compile-matrix.sh` for
+  A and C, `ci/full.d/74-compile-matrix-b.sh` for B), `matrix-b.js` (matrix B's table as requests),
   `syx.js` (OWL sysex checker), `webjs.js` (runs a web build without a browser), `post.js` (a
   client run inside the container), `slow-make.sh` (the time-out case), `fixtures/` (see "The
   compile matrix").
@@ -168,6 +169,17 @@ spaces, quotes or non-ASCII characters:
   `escapeshellarg`, so make got `PATCHNAME=My Patch` and the unquoted `printf` wrote two `.string`
   lines; the device saw `My`. A name with a quote or `$` broke the build or the shell.
 
+Matrix B (real patches, cycle 5) shows the same: `Juhana's GVerb` is `Juhana_s_GVerb`,
+`Basic "String"` `Basic__String_`, and `Zita Rev1 «Réverbération» 日本` is
+`Zita_Rev1__R_verb_ration____` in the web build and, cut to 23 characters,
+`Zita_Rev1__R_verb_ratio` on the device. Every one compiles, with a valid `.syx` and web build.
+
+Does the device's program name matter? Only as a label. The device shows it (its display and
+the preset list it reports over MIDI), and the SPA's device page shows it as "Loaded Patch" from
+that list (`spa/src/containers/OwlControl/OwlControl.js`); nothing in the SPA or the API looks a
+patch up by it (the SPA sends and stores patches by slot). The library page shows the real name from the
+database. So a mangled program name costs readability on the device, nothing else.
+
 So no OwlProgram change is needed for the matrix (names compile safely, and are more readable on a
 device than on the live site), and none was made. Real names on the device would need an OwlProgram
 change on its own: a make variable holding a C-escaped name (the service already makes one for
@@ -212,8 +224,26 @@ id after that, runs part of it; the outputs are in `build/compile-matrix/out/`.
   rest of the matrix), then wants `200`, `success: false`, "timed out" and no process left. A real
   patch that takes over 80 s to compile does not exist; faking the time-out with a patch would be a
   tight check.
-- **Matrix B**, about 20 real library patches, is not done: it needs sources fetched once from the
-  live site and GitHub.
+- **Matrix B** (`compile-matrix.sh B`, `ci/full.d/74-compile-matrix-b.sh`; about 2 minutes,
+  outputs in `build/compile-matrix-B/out/`), 24 real library patches from the public GitHub
+  repositories library patches link to (`fixtures/B/`, whose README gives the repositories,
+  commits and licences, and every case): C++ (one to six files, `.c` files among them, the main file
+  not first), Faust (one with a `.lib`), Pd and Heavy (one with three abstractions), Gen (an exported
+  `.gendsp` with its `.h` and `.cpp`) and SOUL, with float parameters and buttons, and names with
+  spaces, quotes and non-ASCII. Validated as matrix A; the web check presses buttons and sets
+  parameters where a patch is silent without them. Six cannot build for reasons of their own (old
+  SDK headers, C library `malloc` in `.c` files, C++17 in the web build, a SOUL main graph named
+  differently from its file, a Heavy message queue overflow): they are listed as excluded, and must
+  still fail as recorded. No public Maximilian patch exists; A's fixture is the only one. The live API
+  was down, so no uploaded sources are in B.
+
+  Two things B found that are not the patches' fault. The service takes a SOUL patch's class name
+  from the main file's base name, as `patch-builder.php` did, so a file whose `[[ main ]]` graph
+  has another name (`DiodeClipper.soul`, graph `Diode`) does not build; reading the name from the
+  source would fix it. And OwlProgram's web build (`WebSource/web.cpp`, `WEB_setButton`) calls the
+  patch's `buttonChanged()` before it updates the button bits, so Heavy patches, which read the
+  bits there, get presses and releases swapped in the preview (`webjs.js` `events`); setting
+  `getProgramVector()->buttons` before the call would fix it. Both are backlog items.
 
 ## The gate check
 
@@ -226,8 +256,8 @@ with the images present; the first run pulls the OwlProgram image (about 5 GB).
 
 ## Not done yet (PH3)
 
-- Matrix B (about 20 real library patches), the browser preview check (matrix A checks the web
-  build in a VM, without a browser) and the hardware sample for the operator.
+- The browser preview check (matrices A and B check the web build in a VM, without a browser) and
+  the hardware sample for the operator.
 - Time-out and concurrency tuning against real patches.
 - The API side: send the files, store the outputs, keep the response the SPA shows; remove
   `patch-builder.php` and the API's patch-builder settings.

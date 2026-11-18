@@ -2,7 +2,7 @@
 // The compile matrix (PLAN.md PH3), driven by compile-matrix.sh against the running compiler
 // container. Host Node 20.
 //
-//   node matrix.js CONTAINER OUTDIR [A|C] [ID ...]
+//   node matrix.js CONTAINER OUTDIR [A|B|C|AC|...] [ID ...]
 //
 // CONTAINER has compiler/test mounted at /check and OUTDIR/req at /req. Requests go in through
 // `docker exec ... node /check/post.js`, so the container needs no network and no published port.
@@ -11,6 +11,9 @@
 // maximilian) and a multi-file C++ patch. Every compile must succeed and the outputs must be
 // valid: the .syx well-formed (syx.js), the .min.js loading, starting, showing its parameters and
 // making finite, non-silent audio (webjs.js), the Heavy export holding c/HvHeavy.cpp.
+//
+// Matrix B: real library patches from GitHub (fixtures/B/), validated as A; the ones that cannot
+// build for a reason of their own are listed as excluded and must still fail that way.
 //
 // Matrix C: failures. A syntax error, a missing source, a bad extension, a file over 256 kB, a
 // third concurrent compile, a time-out, and names with shell and C metacharacters.
@@ -25,12 +28,13 @@ const { execFile } = require('child_process');
 const syx = require('./syx');
 const webjs = require('./webjs');
 const { makeName } = require('../src/names');
+const { loadB } = require('./matrix-b');
 
 const FX = path.join(__dirname, 'fixtures');
 const [container, outDir, partArg, ...only] = process.argv.slice(2);
 const part = partArg || 'AC';
 if (!container || !outDir) {
-  console.error('usage: node matrix.js CONTAINER OUTDIR [A|C] [ID ...]');
+  console.error('usage: node matrix.js CONTAINER OUTDIR [A|B|C|AC|...] [ID ...]');
   process.exit(2);
 }
 fs.mkdirSync(path.join(outDir, 'req'), { recursive: true });
@@ -121,6 +125,8 @@ async function validate(c, res) {
   if (res.status !== 200) throw new Error('HTTP ' + res.status + ': ' + JSON.stringify(res.body).slice(0, 300));
   const r = res.body;
   if (!r || r.success !== true) {
+    // The whole answer, for reading the compiler's output in full.
+    fs.writeFileSync(path.join(outDir, 'out', c.id + '-answer.json'), JSON.stringify(r, null, 1));
     throw new Error('success is not true: ' + (r && r.message) + '\n' + ((r && (r.stdout + r.stderr)) || '').slice(-1500));
   }
   const targets = c.targets || ['sysex', 'web'];
@@ -170,6 +176,44 @@ const A = [
   { id: 'A-maximilian', type: 'maximilian', name: 'MaxiSine', files: [fixture('Maximilian', 'MaxiSine.cpp')],
     parameters: [fparam(0, 'Frequency')], paramNames: ['Frequency'] },
 ];
+
+// ---- matrix B
+
+// Real library patches, fetched once from the GitHub repositories the library links to
+// (fixtures/B/README.md says where each comes from; matrix-b.js reads the table). A patch with
+// `exclude` cannot build for a reason of its own: it is still compiled and must still fail the way
+// the table says (so a fix elsewhere shows up), and is reported as excluded.
+async function runB() {
+  for (const c of loadB().cases) {
+    if (!want(c.id)) continue;
+    await guard(c.id, async () => {
+      const res = await post(c.id, c.req);
+      const size = ' (' + c.req.files.length + ' files, ' + (c.bytes / 1024).toFixed(1) + ' kB)';
+      if (c.exclude && c.exclude.stage === 'web') {
+        // It compiles; the web build must still fail the way the table says.
+        try {
+          await validate(c, res);
+        } catch (e) {
+          if (!new RegExp(c.exclude.error).test(e.message)) throw e;
+          return 'excluded, the web build fails as recorded: ' + c.exclude.reason + size;
+        }
+        throw new Error('excluded as failing in the web build, but it passed: drop the exclusion');
+      }
+      if (c.exclude) {
+        expectFail(res, new RegExp(c.exclude.error), JSON.stringify(c.exclude.error));
+        return 'excluded, fails as recorded: ' + c.exclude.reason + size;
+      }
+      let text = await validate(c, res);
+      // Where a name is not plain ASCII word characters: which name reaches the device?
+      if (makeName(c.name) !== c.name && res.body.outputs.sysex) {
+        const data = syx.check(fs.readFileSync(path.join(outDir, 'out', c.id + '-' + res.body.outputs.sysex.name))).data;
+        text += '; device name ' + (inBinary(data, makeName(c.name).slice(0, 23)) ? JSON.stringify(makeName(c.name).slice(0, 23)) : 'not found') +
+          (inBinary(data, c.name) ? ', real name in the binary too' : '');
+      }
+      return text + size;
+    });
+  }
+}
 
 // ---- matrix C
 
@@ -382,6 +426,10 @@ async function main() {
   if (part.indexOf('A') !== -1) {
     console.log('== matrix A');
     await runA();
+  }
+  if (part.indexOf('B') !== -1) {
+    console.log('== matrix B');
+    await runB();
   }
   if (part.indexOf('C') !== -1) {
     console.log('== matrix C');
