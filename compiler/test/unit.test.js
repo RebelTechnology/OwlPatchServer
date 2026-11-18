@@ -102,6 +102,34 @@ test('names: hvcc gets letters, digits and underscores only', () => {
   assert.strictEqual(names.heavyName('9 lives'), 'p9_lives');
 });
 
+test('matrix B: the table matches its files and every request is valid', () => {
+  const { BDIR, loadB } = require('./matrix-b');
+  const { sources, cases } = loadB();
+  const readme = fs.readFileSync(path.join(BDIR, 'README.md'), 'utf8');
+  const ids = new Set();
+  cases.forEach(c => {
+    assert.ok(!ids.has(c.id), c.id + ' repeats');
+    ids.add(c.id);
+    // Every file in the patch's directory is sent, and every file sent is in it.
+    assert.deepStrictEqual(fs.readdirSync(path.join(BDIR, c.dir)).sort(), c.req.files.map(f => f.name).sort(), c.id);
+    assert.ok(c.largest <= 256 * 1024, c.id + ' has a file over the 256 kB upload limit');
+    assert.ok(sources[c.source], c.id + ': unknown source ' + c.source);
+    assert.strictEqual(c.paths.length, c.req.files.length, c.id + ': one source path per file');
+    assert.ok(readme.includes('`' + c.id + '`'), c.id + ' is not in fixtures/B/README.md');
+    if (c.exclude) assert.ok(c.exclude.reason && c.exclude.error, c.id + ': an exclusion needs a reason and the error');
+    const job = parse(c.req, cfg0);
+    if (c.req.main) assert.strictEqual(job.main, c.req.main);
+  });
+  // What the plan asks of matrix B: every type with public patches, several files with the main
+  // file not first, buttons, names with spaces, quotes and non-ASCII.
+  ['cpp', 'faust', 'pd', 'heavy', 'gen', 'soul'].forEach(t =>
+    assert.ok(cases.some(c => c.type === t && !c.exclude), 'no building ' + t + ' patch'));
+  assert.ok(cases.filter(c => !c.exclude && c.req.files.length > 1 && c.req.files[0].name !== c.req.main).length >= 3);
+  assert.ok(cases.some(c => !c.exclude && c.req.parameters.some(p => p.type === 'bool')));
+  [/ /, /'/, /"/, /[^\x00-\x7f]/].forEach(re => assert.ok(cases.some(c => !c.exclude && re.test(c.name)), 'no name with ' + re));
+  assert.ok(cases.length >= 20);
+});
+
 test('request: refuses unsafe or unexpected input', () => {
   const file = name => body({ files: [{ name, content: '' }] });
   const reject = (b, status, re) => assert.throws(() => parse(b, cfg0), e => e.status === status && re.test(e.message));

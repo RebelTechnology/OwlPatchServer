@@ -2,18 +2,26 @@
 # The compile matrix (PLAN.md PH3, ci/full.d/71-compile-matrix.sh): matrix A (a known-good patch
 # for every compilation type, outputs validated) and matrix C (failures, hostile names, the
 # concurrency limit, a time-out) through the compiler's HTTP service on the pinned OwlProgram
-# image. matrix.js says what each case checks. Matrix B (real library patches) is not in here yet.
+# image; matrix B (real library patches, fixtures/B/, ci/full.d/74-compile-matrix-b.sh) when asked
+# for. matrix.js says what each case checks.
 #
 # One container, named after $LOOP_SESSION, no network, no published port, removed on exit, also on
-# failure. About 3 minutes (the time-out case waits the service's 80 s floor, alongside the rest).
-# Usage: compiler/test/compile-matrix.sh [A|C] [CASE-ID ...]   (default: A and C, every case)
+# failure. About 3 minutes for A and C (the time-out case waits the service's 80 s floor, alongside
+# the rest), about 2 minutes for B. Outputs go to build/compile-matrix/ (B: build/compile-matrix-B/).
+# Usage: compiler/test/compile-matrix.sh [A|B|C|AC|...] [CASE-ID ...]   (default: A and C, every case)
 # Needs docker and node 20+. Run from anywhere.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 command -v docker >/dev/null 2>&1 || { echo "docker not found"; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "node not found"; exit 1; }
 
+part=AC
+if [ $# -gt 0 ]; then part=$1; shift; fi
+case "$part" in
+  *[!ABC]*|'') echo "unknown matrix part: $part (A, B, C or a combination)"; exit 2 ;;
+esac
 out=build/compile-matrix
+[ "$part" = B ] && out=build/compile-matrix-B
 name="${LOOP_SESSION:-local}-compiler-matrix"
 mkdir -p "$out" || exit 2
 rm -rf "$out/req" "$out/out"
@@ -46,8 +54,6 @@ cat "$out/health.out"
 docker exec "$name" touch /tmp/matrix-marker || { echo "could not write the marker"; exit 1; }
 sleep 1
 
-part=AC
-if [ $# -gt 0 ]; then part=$1; shift; fi
 status=0
 node compiler/test/matrix.js "$name" "$out" "$part" "$@" || status=1
 

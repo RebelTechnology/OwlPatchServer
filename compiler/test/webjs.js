@@ -39,8 +39,14 @@ function load(src) {
 }
 
 // opts (all optional): { buttons: [id...] pressed before the first block, params: { pid: 0..1 }
-// set before it, midi: [[status, data1, data2]...] sent before it }. A patch that makes its own
-// sound from an idle start (a synth with a gate button or a MIDI note) needs one of them to be heard.
+// set before it, midi: [[status, data1, data2]...] sent before it, events: [{ block, button, value }]
+// button changes made just before block `block` }. A patch that makes its own sound from an idle
+// start (a synth with a gate button or a MIDI note) needs one of them to be heard.
+//
+// The web build's WEB_setButton calls the patch's buttonChanged() before the program vector's
+// button bits are updated (they are copied in at the next block), so a patch that reads
+// isButtonPressed() inside buttonChanged() (every Heavy patch) sees a press only when the button is
+// set again after a block: `buttons: [1], events: [{ block: 1, button: 1, value: 1 }]`.
 async function check(src, patchName, paramNames, opts) {
   opts = opts || {};
   const M = await load(src);
@@ -73,6 +79,8 @@ async function check(src, patchName, paramNames, opts) {
   let peak = 0;
   let t = 0;
   for (let block = 0; block < 50; block++) {
+    (opts.events || []).filter(e => e.block === block)
+      .forEach(e => call('WEB_setButton', null, ['number', 'number'], [e.button, e.value]));
     for (let ch = 0; ch < CHANNELS; ch++) {
       for (let i = 0; i < BLOCK; i++) {
         M.HEAPF32[(inBufs[ch] >> 2) + i] = 0.5 * Math.sin(2 * Math.PI * 440 * (t + i) / SAMPLE_RATE);
