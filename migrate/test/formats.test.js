@@ -113,6 +113,34 @@ test('the WordPress users file: wp-cli JSON, or mysql --batch with or without it
   }
 });
 
+test('the live mongoexport (ESC4) and wp_users shapes: relaxed numbers, a patch without an author, no TSV header', () => {
+  // Shortened lines in the shape of the operator's mongo/dump.json: times as plain numbers, a star time in
+  // exponent notation, parameter ids as 0.0, a newline in a string, a patch without author or github.
+  const text = [
+    '{"_id":{"$oid":"55074dcda82f90176ffe3bda"},"name":"FreeVerb","description":"a \\nb","author":{"name":"Marek Bereza"},' +
+      '"parameters":[{"id":0.0,"name":"Room Size","io":"input","type":"float"},{"id":80.0,"name":"pushbutton","io":"input","type":"bool"}],' +
+      '"github":["https://github.com/pingdynasty/OwlPatches/blob/master/FreeVerbPatch.hpp"],"published":true,' +
+      '"creationTimeUtc":1426542155534,"seoName":"FreeVerb","downloadCount":268,"starList":[{"userId":43879,"timeStamp":1.673217440965E+12}]}',
+    '{"_id":{"$oid":"56bb64169bb151272d3b7a32"},"name":"Simple Sampler","published":false,"seoName":"Simple_Sampler","creationTimeUtc":1455121430487,"parameters":[]}',
+    '',
+  ].join('\n');
+  const [ freeverb, sampler ] = parseAll(text);
+  assert.strictEqual(freeverb._id.hex, '55074dcda82f90176ffe3bda');
+  assert.strictEqual(freeverb.description, 'a \nb');
+  assert.strictEqual(freeverb.parameters[0].id, 0);
+  assert.strictEqual(freeverb.parameters[1].id, 80);
+  assert.strictEqual(freeverb.creationTimeUtc, 1426542155534);
+  assert.strictEqual(freeverb.starList[0].timeStamp, 1673217440965);
+  assert.strictEqual(sampler.author, undefined);
+  const dir = tmp();
+  try {
+    fs.writeFileSync(path.join(dir, 'users.tsv'), '2\tgiom\n3\ttom\n4\tMartin Klang\n');
+    assert.deepStrictEqual([ ...readUsers(path.join(dir, 'users.tsv')) ], [ [ 2, 'giom' ], [ 3, 'tom' ], [ 4, 'Martin Klang' ] ]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('the dump is found below dump/, at any depth, and must be one file', () => {
   const dir = tmp();
   try {
