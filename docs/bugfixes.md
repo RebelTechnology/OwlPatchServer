@@ -7,3 +7,7 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   Fixed in "Replace webpack 1, Babel 6 and karma with Vite".
 - `SearchInput.spec.js` used an undefined `SET_PATCHLIST_SEARCH_TERM`; fixed in "Port the unit tests to Vitest,
   add tests for the dev proxy".
+- The Source tab of every patch page crashed (React error #130, "element type is invalid: got object"):
+  `react-ace` 3 is CommonJS with `exports.default`, and because `spa/package.json` is `"type": "module"`
+  the bundler imports CommonJS as Node does, so `import AceEditor from 'react-ace'` gave the `exports`
+  object. Fixed in "Fix the Source tab: unwrap react-ace's CommonJS default export".
