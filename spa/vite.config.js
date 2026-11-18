@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, transformWithOxc } from 'vite';
-import { apiGuard, wordpressStub } from './devServer.js';
+import { apiGuard, apiAuthStub } from './devServer.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -33,12 +33,14 @@ const d3This = () => ({
 const devServerPlugin = () => ({
   name: 'owl-dev-server',
   configureServer(server) {
+    // apiAuthStub answers /api/me and /api/logout locally; it runs before the read-only apiGuard
+    // so the logout POST is handled here and never treated as a forbidden write to the live proxy.
+    server.middlewares.use(apiAuthStub());
     server.middlewares.use(apiGuard());
-    server.middlewares.use(wordpressStub());
   },
   configurePreviewServer(server) {
+    server.middlewares.use(apiAuthStub());
     server.middlewares.use(apiGuard());
-    server.middlewares.use(wordpressStub());
   },
 });
 
