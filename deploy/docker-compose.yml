@@ -1,0 +1,137 @@
+# The production stack: web (nginx + the SPA), api (Node), compiler (the OwlProgram toolchain behind a small HTTP
+# service) and mongo. Bring it up with deploy/up.sh (it writes deploy/.env first when there is none).
+#
+#   frontend: web <-> api. A normal network, so the API can reach the OIDC providers and GitHub.
+#   backend:  api <-> mongo, api <-> compiler. `internal`: no route out, nothing outside can reach it.
+#
+# Only `web` publishes a port: ${WEB_BIND}:${WEB_PORT} (127.0.0.1:8080 by default). Mongo and the compiler have
+# no published port and sit on the internal network alone. Data lives in bind mounts under ${DATA_DIR}, owned by
+# ${OPL_UID}:${OPL_GID} (deploy/make-env.sh sets both); there are no named volumes.
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    image: ${COMPOSE_PROJECT_NAME}-web:latest
+    container_name: ${COMPOSE_PROJECT_NAME}-web
+    init: true
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+    networks: [frontend]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ../api
+    image: ${COMPOSE_PROJECT_NAME}-api:latest
+    container_name: ${COMPOSE_PROJECT_NAME}-api
+    init: true
+    restart: unless-stopped
+    user: "${OPL_UID}:${OPL_GID}"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      compiler:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      API_PORT: "3000"
+      MONGO_CONNECTION_STRING: mongodb://mongo:27017/owl
+      MONGO_COLLECTION: patches
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL, the site's public origin}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+      # Sign-in providers (api/example.env, docs/api.md). A provider with no issuer is off.
+      OIDC_WORDPRESS_ISSUER: ${OIDC_WORDPRESS_ISSUER:-}
+      OIDC_WORDPRESS_CLIENT_ID: ${OIDC_WORDPRESS_CLIENT_ID:-}
+      OIDC_WORDPRESS_CLIENT_SECRET: ${OIDC_WORDPRESS_CLIENT_SECRET:-}
+      OIDC_GOOGLE_CLIENT_ID: ${OIDC_GOOGLE_CLIENT_ID:-}
+      OIDC_GOOGLE_CLIENT_SECRET: ${OIDC_GOOGLE_CLIENT_SECRET:-}
+      # Sources and builds.
+      UPLOAD_PATH: /data/patch-files
+      SYSEX_PATH: /data/build
+      JS_PATH: /data/build-js
+      C_PATH: /data/build-c
+      # Must equal the compiler's; the API waits COMPILE_TIMEOUT + 30 s and nginx waits 300 s.
+      COMPILER_URL: http://compiler:8080
+      COMPILE_TIMEOUT: ${COMPILE_TIMEOUT:-180}
+    volumes:
+      - ${DATA_DIR:?set DATA_DIR}/patch-files:/data/patch-files
+      - ${DATA_DIR}/build:/data/build
+      - ${DATA_DIR}/build-js:/data/build-js
+      - ${DATA_DIR}/build-c:/data/build-c
+    networks: [frontend, backend]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      # /me answers 200 (signed out) once the app is up.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/me').then(r => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  compiler:
+    build:
+      context: ../compiler
+      args:
+        OWLPROGRAM_IMAGE: ${OWLPROGRAM_IMAGE:?set OWLPROGRAM_IMAGE (compiler/image.conf)}
+    image: ${COMPILER_IMAGE:?set COMPILER_IMAGE (compiler/image.conf)}
+    container_name: ${COMPOSE_PROJECT_NAME}-compiler
+    init: true  # a time-out kills make's process group; the orphans need a process that reaps them
+    restart: unless-stopped
+    user: "10001:10001"  # the image's own user `owl`
+    environment:
+      COMPILE_TIMEOUT: ${COMPILE_TIMEOUT:-180}
+    networks: [backend]
+    tmpfs:
+      - /jobs:uid=10001,gid=10001,mode=0700,size=512m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8080/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mongo:
+    image: mongo:4.4  # the API's mongodb 2.x driver needs a server that still speaks OP_QUERY
+    container_name: ${COMPOSE_PROJECT_NAME}-mongo
+    init: true
+    restart: unless-stopped
+    user: "${OPL_UID}:${OPL_GID}"
+    command: ["mongod", "--bind_ip_all", "--dbpath", "/data/db"]
+    volumes:
+      - ${DATA_DIR}/mongo:/data/db
+    tmpfs:
+      - /data/configdb
+    networks: [backend]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.runCommand({ping: 1}).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+networks:
+  frontend: {}
+  backend:
+    internal: true

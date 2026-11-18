@@ -1,15 +1,57 @@
 # deploy/
 
+## Production stack (DEL5)
+
+One command from nothing to a running site: `deploy/up.sh` (writes `deploy/.env` with `make-env.sh` if there is none,
+builds the images, starts everything and waits until every service is healthy). `deploy/up.sh down` stops it.
+
+| File | What |
+|---|---|
+| `docker-compose.yml` | The stack: `web`, `api`, `compiler`, `mongo`. |
+| `web.Dockerfile`, `nginx/` | `web`: the SPA built with Vite, served by nginx-unprivileged (build context: the repo root, see `.dockerignore`). `nginx/default.conf` is the site; `nginx/security-headers.conf` is included in each location. |
+| `../api/Dockerfile` | `api`: Node 20 only, no PHP or toolchain, runs as the uid that owns the data directory. |
+| `../compiler/Dockerfile` | `compiler`: built on the pinned OwlProgram image (`compiler/image.conf`; `make-env.sh` copies the names into the env file). |
+| `make-env.sh` | Writes the gitignored `deploy/.env`: fresh `SESSION_SECRET`, data directory, uid and gid, port, public URL, OIDC settings. Refuses to overwrite. Its header lists the settings it reads from the environment. |
+| `up.sh` | The one command. |
+| `docker-compose.oidc-mock.yml` | Test override: adds the mock OIDC provider, inside the API's network namespace. Used by `ci/full.d/90-deploy-stack.sh`, never in production. |
+
+What it does:
+
+- Only `web` publishes a port: `${WEB_BIND}:${WEB_PORT}`, `127.0.0.1:8080` by default. TLS is terminated in front of it.
+  Redirects are relative and `X-Forwarded-Proto` is passed on, so the front end may use any host and scheme.
+- `frontend` network: web and api (the API reaches the OIDC providers and GitHub through it). `backend` network: api,
+  mongo and compiler, `internal` (no route in or out). Mongo and the compiler are on `backend` alone.
+- The compiler runs with `init: true`, as uid 10001, with no capabilities, 2 GB, 512 processes and a tmpfs for `/jobs`.
+  Every container drops all capabilities and sets `no-new-privileges`; web and api have a read-only root file system.
+- nginx: files under `/assets/` are cached for good (hashed names), `index.html` never, any other path that is not a
+  file is a route of the SPA and gets `index.html`, missing files under `/assets/`, `/site/` and `/audio/` are 404.
+  `/api/` goes to the API with the prefix stripped, and every time-out in front of it is 300 s (the compile time-out is
+  180 s, the API's client time-out 210 s). `/patch-library/<rest>` redirects, 301, to `/<rest>` with its query.
+  Security headers: `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS and a CSP limited to
+  `frame-ancestors`, `base-uri`, `object-src` and `form-action` (a script policy needs a browser check first).
+- Data is in bind mounts under `DATA_DIR` (default `deploy/data`): `mongo/`, `patch-files/` (uploaded sources),
+  `build/`, `build-js/`, `build-c/`. No named volumes. Back that directory up. Mongo has no authentication and is
+  reachable only from the API.
+- Secrets live only in `deploy/.env` (mode 600, gitignored). To sign in with WordPress or Google, set the
+  `OIDC_*` variables when running `make-env.sh`, or edit the file, then `deploy/up.sh`.
+
+Checks: `ci/quick.d/51-deploy-lint.sh` (offline: the compose file validates and keeps its promises, nginx and the API
+image have what they must), `ci/full.d/90-deploy-stack.sh` (builds and starts the stack under `<session>-dep` on a free
+loopback port with the mock OIDC provider, checks the SPA, deep links, `/api`, the 301s, the headers, the audio and
+theme files, ports, networks and isolation, signs in and compiles a C++ patch through nginx, then removes everything).
+
+Not done: the live Mongo data, uploads and builds come with the migration (DEL6); TLS and DNS are in `docs/cutover.md`
+(DEL7); `/api/builds` writes to bind mounts, so the data directory must be writable by `OPL_UID`.
+
 ## Local development stack (PH2 preparation)
 
-Mongo and the existing Node API (`api/`), seeded, on your machine. Production compose and
-nginx files will live here too (DEL5); this is only for local runs and the quick gate.
+Mongo and the existing Node API (`api/`), seeded, on your machine. The production stack is above; this one is only for local runs and the quick gate.
 
 | File | What |
 |---|---|
 | `docker-compose.dev.yml` | `mongo` (mongo:4.4, tmpfs data, no published port), `api` (published on `127.0.0.1:$API_HOST_PORT` only), `seed` (one-shot, profile `seed`). No named volumes. |
 | `docker-compose.dev.mongo-port.yml` | Optional override: also publish Mongo on `127.0.0.1:$MONGO_HOST_PORT`. |
-| `api.dev.Dockerfile` | node:20 image of `api/` only. `api/Dockerfile` (PHP, OwlProgram toolchain, emscripten, faust) is left alone. |
+| `api.dev.Dockerfile` | node:20 image of `api/` only. `api/Dockerfile` is now Node only too; this one stays for the dev stack. |
 | `gen-env.sh` | Writes the env file: project name from `$LOOP_SESSION` (else `opl-dev`), two free loopback ports, random secrets. Refuses to overwrite. `deploy/.env` is gitignored. |
 | `compose.sh` | Runs Compose v2: `docker compose` if installed, else `docker-compose`, else downloads the pinned v2.29.7 binary (sha256 checked) to `$LOOP_ROOT/.tools/bin` (or `build/bin`). This host has no compose plugin. |
 

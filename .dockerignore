@@ -1,0 +1,7 @@
+# Build context of deploy/web.Dockerfile (the repo root): only the SPA and the nginx config.
+*
+!spa
+!deploy/nginx
+**/node_modules
+spa/dist
+spa/test/out

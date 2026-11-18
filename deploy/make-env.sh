@@ -1,0 +1,72 @@
+#!/bin/sh
+# Writes the env file of the production stack (deploy/docker-compose.yml): fresh secrets, the data directories,
+# the images named in compiler/image.conf. Refuses to overwrite an existing file. The file is gitignored
+# (deploy/.env); never commit it.
+#
+#   deploy/make-env.sh [path]        default path: deploy/.env
+#
+# Settings, from the environment when the script runs (defaults in brackets):
+#   COMPOSE_PROJECT_NAME [opl]       names the containers and images
+#   WEB_BIND [127.0.0.1]             the address web publishes on; 0.0.0.0 only behind a firewall you control
+#   WEB_PORT [8080]
+#   PUBLIC_BASE_URL [http://<WEB_BIND>:<WEB_PORT>]   the site's public origin, e.g. https://www.rebeltech.org
+#   DATA_DIR [deploy/data]           Mongo's data, uploaded sources, builds (created here)
+#   OIDC_WORDPRESS_ISSUER, OIDC_WORDPRESS_CLIENT_ID, OIDC_WORDPRESS_CLIENT_SECRET,
+#   OIDC_GOOGLE_CLIENT_ID, OIDC_GOOGLE_CLIENT_SECRET [empty: the provider is off]
+#   COMPILE_TIMEOUT [180]
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+out="${1:-$here/.env}"
+if [ -e "$out" ]; then
+  echo "make-env.sh: $out exists; remove it to regenerate" >&2
+  exit 1
+fi
+command -v python3 >/dev/null 2>&1 || { echo "make-env.sh: python3 not found" >&2; exit 2; }
+[ -f "$here/../compiler/image.conf" ] || { echo "make-env.sh: compiler/image.conf not found" >&2; exit 2; }
+
+# The pinned OwlProgram image and the compiler image's name.
+. "$here/../compiler/image.conf"
+
+name=$(printf '%s' "${COMPOSE_PROJECT_NAME:-opl}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')
+bind=${WEB_BIND:-127.0.0.1}
+port=${WEB_PORT:-8080}
+data=${DATA_DIR:-$here/data}
+case "$data" in /*) ;; *) data="$(pwd)/$data" ;; esac
+timeout_s=${COMPILE_TIMEOUT:-180}
+
+# The containers write the data directories as this user (never root).
+uid=$(id -u)
+gid=$(id -g)
+if [ "$uid" = 0 ]; then
+  uid=10001
+  gid=10001
+fi
+
+mkdir -p "$data/mongo" "$data/patch-files" "$data/build" "$data/build-js" "$data/build-c" || exit 2
+if [ "$(id -u)" = 0 ]; then
+  chown -R "$uid:$gid" "$data" || exit 2
+fi
+
+secret=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))') || exit 2
+
+mkdir -p "$(dirname "$out")" || exit 2
+umask 077
+{
+  echo "COMPOSE_PROJECT_NAME=$name"
+  echo "WEB_BIND=$bind"
+  echo "WEB_PORT=$port"
+  echo "PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://$bind:$port}"
+  echo "SESSION_SECRET=$secret"
+  echo "DATA_DIR=$data"
+  echo "OPL_UID=$uid"
+  echo "OPL_GID=$gid"
+  echo "OWLPROGRAM_IMAGE=$OWLPROGRAM_IMAGE"
+  echo "COMPILER_IMAGE=$COMPILER_IMAGE"
+  echo "COMPILE_TIMEOUT=$timeout_s"
+  echo "OIDC_WORDPRESS_ISSUER=${OIDC_WORDPRESS_ISSUER:-}"
+  echo "OIDC_WORDPRESS_CLIENT_ID=${OIDC_WORDPRESS_CLIENT_ID:-}"
+  echo "OIDC_WORDPRESS_CLIENT_SECRET=${OIDC_WORDPRESS_CLIENT_SECRET:-}"
+  echo "OIDC_GOOGLE_CLIENT_ID=${OIDC_GOOGLE_CLIENT_ID:-}"
+  echo "OIDC_GOOGLE_CLIENT_SECRET=${OIDC_GOOGLE_CLIENT_SECRET:-}"
+} > "$out"
+echo "wrote $out"
