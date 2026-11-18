@@ -95,3 +95,9 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   `.soulpatch`, from the `.soul` files its `source` names), checks it is an identifier and passes `SOULCLASS=`; with
   none marked, make's default is kept. Fixed in "compiler: take a SOUL patch's class from its [[ main ]] processor
   or graph".
+- A patch with no `author` field answered `GET /patch/:id` and `?seoName=` with a 500 (`patch.author.wordpressId`
+  of `undefined`), on the live API as here; deleting or compiling it as a non-admin did the same instead of a 401.
+  The live data has one (Simple_Sampler, `56bb64169bb151272d3b7a32`, an unpublished draft of 2016); the parity
+  run on the operator's subset found it. The routes now treat a missing author as no author: the page is
+  returned without one, and only an admin may change the patch. Fixed in "api: answer a patch without an author
+  instead of a 500".

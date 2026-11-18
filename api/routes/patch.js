@@ -32,8 +32,9 @@ const processPatch = (db, user) => result => {
 
   const patch = result;
 
+  // A patch may have no author at all (one live patch has none: docs/bugfixes.md).
   let p = Promise.resolve();
-  if (patch.author.wordpressId) {
+  if (patch.author && patch.author.wordpressId) {
     p = new UserModel(db).getByWpUserId(patch.author.wordpressId);
   }
   return p
@@ -50,7 +51,7 @@ const processPatch = (db, user) => result => {
 /**
  * Whether the user may change the patch: the owner (`author.wordpressId` is their wpUserId) or an admin.
  */
-const canEdit = (user, patch) => user.isAdmin || (!!patch.author.wordpressId && patch.author.wordpressId === user.wpUserId);
+const canEdit = (user, patch) => user.isAdmin || (!!patch.author && !!patch.author.wordpressId && patch.author.wordpressId === user.wpUserId);
 
 /**
  * Retrieves a patch by its SEO name.

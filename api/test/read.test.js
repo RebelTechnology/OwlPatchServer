@@ -148,6 +148,36 @@ describe('GET /patch/:id and GET /patch/?seoName=', () => {
   });
 });
 
+// One live patch (Simple_Sampler, an unpublished draft of 2016) has no `author` field at all; the live API and
+// this one answered it with a 500 (docs/bugfixes.md).
+describe('a patch without an author', () => {
+  let id;
+  beforeAll(async () => {
+    const doc = patchFixture({ name: 'No Author', seoName: 'No_Author', published: false });
+    delete doc.author;
+    delete doc.tags;
+    id = String((await api.collection.insert(doc))._id);
+  });
+
+  it('is returned by id and by seoName, without an author', async () => {
+    for (const url of [`/patch/${id}`, '/patch/?seoName=No_Author']) {
+      const { status, body } = await api.request('GET', url);
+      expect(status).toBe(200);
+      expect(body.result._id).toBe(id);
+      expect(body.result).not.toHaveProperty('author');
+    }
+  });
+
+  it('may not be deleted or compiled by a user who is not an admin', async () => {
+    const del = await api.request('DELETE', `/patch/${id}`, { cookie: zed });
+    expect(del.status).toBe(401);
+    expect(del.body.message).toBe('You are not authorized to delete this patch.');
+    const compile = await api.request('PUT', `/builds/${id}`, { cookie: zed, body: { format: 'sysex' } });
+    expect(compile.status).toBe(401);
+    expect(compile.body.message).toBe('You are not authorized to compile this patch.');
+  });
+});
+
 describe('GET /authors', () => {
   it('lists the authors of published patches, WordPress users by display name, sorted ignoring case', async () => {
     const { status, body } = await api.request('GET', '/authors');
