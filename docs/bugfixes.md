@@ -10,3 +10,8 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - `GET /patches?author.wordpressId=7` never matched anything: the filter value is a query-string (so a string), but
   the author's `wordpressId` is stored as a number. It is the filter a "My patches" link needs. Fixed in "Make the
   author.wordpressId filter of GET /patches match numbers".
+- `POST /patches` and `PUT /patch/:id` answered every invalid patch with `500` and a bare message. `validate()` was
+  called outside the promise chain (`Promise.resolve(patch.validate())`), so its error was thrown synchronously
+  into Express instead of reaching `errorResponse`. The SPA reads `type: 'not_valid'` and `field` from the 400 body
+  to mark the field in the form, so no field error was ever shown. Fixed in "Answer invalid patches with 400 and the
+  field, not 500".

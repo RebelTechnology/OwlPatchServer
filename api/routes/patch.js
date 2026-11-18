@@ -123,7 +123,7 @@ router.put('/:id', (req, res) => {
 
   updatedPatch.generateSeoName();
 
-  Promise.resolve(updatedPatch.validate()) // will throw an error if patch is not valid
+  Promise.resolve().then(() => updatedPatch.validate()) // will throw an error if patch is not valid
     .then(() => patchModel.patchNameTaken(updatedPatch.name, updatedPatch.seoName, updatedPatch._id))
     .then(nameAlreadyTaken => {
       if (nameAlreadyTaken) {
