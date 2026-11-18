@@ -70,3 +70,16 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   sources under the WordPress URL form, so a Heavy patch with files stored by the new API (`/api/patch/<id>/files/`)
   could not be built. The API now sends the sources to the compiler service and runs no command at all. Fixed in
   "API: build patches with the compiler service instead of the PHP builder".
+- The Source tab of a patch whose files were uploaded through the new API crashed (`TypeError: Cannot read
+  properties of undefined (reading 'indexOf')`) and rendered blank: the API stores an uploaded file as a relative
+  URL (`/api/patch/<id>/files/<name>`), and `PatchCode`'s `isGitHubfile`/`isHostedFile` (and the source fetch's
+  `isGithubFile`) read `parseUrl(url).authority`, which a relative URL does not have. A URL with no host now counts
+  as hosted, not GitHub (`spa/src/utils/sourceUrl.js`). Fixed in "spa: do not crash the Source tab on a relative
+  (API-hosted) source URL".
+- A new patch's uploaded files were never moved to the patch: the SPA did not send the `fileUploadToken` of
+  `POST /api/uploads` with `POST /api/patches`, so the files stayed in the temporary directory (deleted after 24
+  hours). The SPA then rewrote the tmp URLs itself with `/\/tmp-.+\//`, which also dropped the `/files/` segment,
+  so the Source tab showed "file url error" and the next save of the patch was refused ("URL does not seem to
+  belong to a source file hosted on our servers."). The SPA now sends the token and keeps the URLs the API
+  answers; on the edit page uploads go straight to the patch. Fixed in "spa: send the upload token when creating
+  a patch, keep the URLs the API answers".

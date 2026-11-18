@@ -233,24 +233,22 @@ wait_for "[...document.querySelectorAll('#patch-add-edit-form a[id^=frm-patch-gi
 expect_text '#patch-add-edit-form' "Flow.hpp"
 check_errors
 
-# Save (no compile: there is no compiler here). Saving redirects to the patch page's Source tab,
-# where the SPA currently throws rendering a relative (API-hosted) source URL: a DEL3 bug reported
-# in the task (patch pages with uploaded sources crash on the Source tab). That one console error is
-# tolerated here; the patch itself is saved correctly, as the fresh About-tab load just below shows.
+# Save (no compile: there is no compiler here). Saving redirects to the patch page's Source tab. The
+# uploaded file is stored as a relative API URL (/api/patch/<id>/files/Flow.hpp); the Source tab must
+# render it (it once crashed on a relative URL: docs/bugfixes.md), with no page or console errors.
 step="save new patch"
 ab find role button click --name "Save" >/dev/null 2>&1 || ab click '#patch-add-edit-form button.btn-large' >/dev/null 2>&1 || fail "could not press Save"
 ab wait --url "**/patch/Flow_Browser_Patch*" >/dev/null 2>&1 || fail "save did not open the new patch page"
-# The forced #Source redirect throws (the DEL3 relative-source-URL bug); drop that error here and
-# prove the clean state with the fresh About-tab load below.
-ab errors --clear >/dev/null 2>&1
-ab console --clear >/dev/null 2>&1
 
-# Reload the patch page fresh (About tab, no #Source) for a clean render to act on.
-step="open the saved patch"
-ab open "about:blank" >/dev/null 2>&1; ab errors --clear >/dev/null 2>&1; ab console --clear >/dev/null 2>&1
-ab open "$SITE/patch/Flow_Browser_Patch" >/dev/null 2>&1 || fail "could not open the saved patch page"
+step="source tab of the saved patch"
 wait_for "document.querySelectorAll('.patch-library > ul.tab-nav > li').length === 4" "the patch page"
+wait_for "document.body.innerText.includes('Flow test source')" "the uploaded file's content on the Source tab"
 expect_text '.patch-library' "$PATCH_NAME"
+expect_text '.patch-library' "Flow.hpp"
+ab screenshot --full "$OUT/source-tab.png" >/dev/null 2>&1 || ab screenshot "$OUT/source-tab.png" >/dev/null 2>&1
+# The API moved the uploaded file to the patch's own directory (the SPA sent the upload token).
+stored=$(ab eval "fetch('/api/patch/?seoName=Flow_Browser_Patch',{credentials:'include'}).then(r=>r.json()).then(j=>j.result.github.join(' '))" 2>&1)
+printf '%s' "$stored" | grep -Eq '/api/patch/[a-f0-9]{24}/files/Flow\.hpp' || fail "the saved patch does not store the file under its own id (github: $stored)"
 check_errors
 
 # --- edit the patch (rename via the inline editor) ---------------------------------------
