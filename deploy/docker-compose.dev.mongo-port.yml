@@ -1,0 +1,8 @@
+# Dev override: publish Mongo on 127.0.0.1:${MONGO_HOST_PORT} (loopback only), for a
+# local mongo shell or a seed run from the host.
+#   deploy/compose.sh --env-file <env> -f deploy/docker-compose.dev.yml \
+#     -f deploy/docker-compose.dev.mongo-port.yml up -d
+services:
+  mongo:
+    ports:
+      - "127.0.0.1:${MONGO_HOST_PORT}:27017"
