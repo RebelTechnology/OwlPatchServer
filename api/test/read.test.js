@@ -6,11 +6,12 @@ import { patchFixture, startApi } from './helpers/harness.js';
 
 let api;
 let ids;
+let zed; // session cookie of user 9, the author of the unpublished Zeta draft
 
 beforeAll(async () => {
   api = await startApi();
   api.addUser('alice', { id: 7, displayName: 'Alice Wonder' });
-  api.addUser('zed', { id: 9, displayName: 'zed' });
+  zed = api.addUser('zed', { id: 9, displayName: 'zed' });
   const insert = async doc => String((await api.collection.insert(doc))._id);
   ids = {
     reverb: await insert(patchFixture({ name: 'reverb one', seoName: 'reverb_one', author: { wordpressId: 7 }, tags: ['Reverb', 'delay'] })),
@@ -23,12 +24,12 @@ beforeAll(async () => {
 afterAll(() => api.close());
 
 describe('GET /patches', () => {
-  it('returns every patch, sorted by name ignoring case, with only the summary fields', async () => {
+  it('returns the published patches, sorted by name ignoring case, with only the summary fields', async () => {
     const { status, body } = await api.request('GET', '/patches');
     expect(status).toBe(200);
     expect(body.success).toBe(true);
-    expect(body.count).toBe(4);
-    expect(body.result.map(p => p.name)).toEqual(['Anon', 'Delay Two', 'reverb one', 'Zeta draft']);
+    expect(body.count).toBe(3);
+    expect(body.result.map(p => p.name)).toEqual(['Anon', 'Delay Two', 'reverb one']);
     expect(Object.keys(body.result[0]).sort()).toEqual([
       '_id', 'author', 'creationTimeUtc', 'description', 'downloadCount',
       'name', 'published', 'seoName', 'starList', 'tags',
@@ -37,9 +38,16 @@ describe('GET /patches', () => {
     expect(body.result[0]).not.toHaveProperty('github');
   });
 
-  it('also lists unpublished patches (documented FIXME in the route)', async () => {
+  it('excludes unpublished patches from the anonymous list (ESC1 3)', async () => {
     const { body } = await api.request('GET', '/patches');
-    expect(body.result.find(p => p.name === 'Zeta draft').published).toBe(false);
+    expect(body.result.find(p => p.name === 'Zeta draft')).toBeUndefined();
+  });
+
+  it('includes the caller\'s own unpublished patches, for My Patches (ESC1 3)', async () => {
+    const { body } = await api.request('GET', '/patches', { cookie: zed });
+    const names = body.result.map(p => p.name);
+    expect(names).toContain('Zeta draft'); // zed's own draft
+    expect(names).toEqual(['Anon', 'Delay Two', 'reverb one', 'Zeta draft']);
   });
 
   it('filters by author.name', async () => {
@@ -59,14 +67,14 @@ describe('GET /patches', () => {
 
   it('ignores filters it does not know, and filters given more than once', async () => {
     const unknown = await api.request('GET', '/patches?published=false');
-    expect(unknown.body.count).toBe(4);
+    expect(unknown.body.count).toBe(3);
     const repeated = await api.request('GET', '/patches?author.name=Bob&author.name=x');
-    expect(repeated.body.count).toBe(4);
+    expect(repeated.body.count).toBe(3);
   });
 
   it('matches author names literally, not as a query operator', async () => {
     const { body } = await api.request('GET', '/patches?author.name[$ne]=Bob');
-    expect(body.count).toBe(4);
+    expect(body.count).toBe(3);
   });
 
   it('allows cross-origin reads', async () => {

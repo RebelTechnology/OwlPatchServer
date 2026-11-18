@@ -1,71 +1,53 @@
 'use strict';
 
 /**
- * The three security-relevant behaviours of ESC1 (open, decided by the operator).
+ * The three security-relevant behaviours of ESC1, decided by the operator (docs/api.md, "Decided").
  *
- * Each is ONE function below, and each keeps TODAY's behaviour unless its flag in `config.policy`
- * (environment variable in brackets) is switched on, which applies the proposal in docs/api.md
- * ("Decisions for the operator"). Nothing else in the API makes these decisions: routes call these functions.
- * When ESC1 is answered, change the default of the flag in lib/config.js (or delete the old branch).
+ * Each is ONE function below. These are the active behaviours now; the old opt-in switches and their
+ * "today" branches are gone. Nothing else in the API makes these decisions: routes call these functions.
  *
  * `user` is `res.locals.userInfo`: { id, wpUserId, displayName, isAdmin }.
  */
 
-const config = require('./config');
-
 /**
- * (a) Who may set `author.wordpressId`.  [POLICY_STRICT_AUTHOR]
+ * (a) Who may set `author.wordpressId`.  [ESC1 1a]
  *
- * Today (flag off):
- * - POST /patches: an admin who sends `author.wordpressId` gets `{}` as author, which validation then refuses
- *   (`Illegal author schema (1).`): the feature cannot work. Everybody else, and an admin without it, is the author.
- * - PUT /patch/:id: a non-admin is the author; an admin's `author` is trusted as sent, with no check.
- * Flag on: only an admin may set an author, only to a wpUserId that exists in `users` (`400` on `author`
- * otherwise), on both POST and PUT; everybody else is always the author.
+ * Only an admin may set an author, and only to a wpUserId that exists in `users` (`400` on `author`
+ * otherwise), on both POST /patches and PUT /patch/:id; everybody else is always the author.
  *
  * @param {Object} user
  * @param {*} requested - `author` from the request body
- * @param {boolean} isCreate - POST /patches (true) or PUT /patch/:id (false)
+ * @param {boolean} isCreate - POST /patches (true) or PUT /patch/:id (false); kept for the call sites
  * @param {Set<number>} knownIds - wpUserIds in `users` that matter here (see `needsKnownUsers`)
- * @return {Object} the author to store, `{ wordpressId }` or what the admin sent
+ * @return {Object} the author to store, `{ wordpressId }`
  */
 const chooseAuthor = (user, requested, isCreate, knownIds) => {
   const self = { wordpressId: user.wpUserId };
   const wanted = requested && typeof requested === 'object' ? requested.wordpressId : undefined;
-  if (config.policy.strictAuthor) {
-    if (!user.isAdmin || !wanted) {
-      return self;
-    }
-    if (!knownIds || !knownIds.has(wanted)) {
-      throw { public: true, status: 400, type: 'not_valid', field: 'author', message: 'Unknown author.' };
-    }
-    return { wordpressId: wanted };
+  if (!user.isAdmin || !wanted) {
+    return self;
   }
-  if (isCreate) {
-    return user.isAdmin && wanted ? {} : self; // `{}` is refused by validation, as today
+  if (!knownIds || !knownIds.has(wanted)) {
+    throw { public: true, status: 400, type: 'not_valid', field: 'author', message: 'Unknown author.' };
   }
-  return user.isAdmin ? requested : self;
+  return { wordpressId: wanted };
 };
 
-/** Whether `chooseAuthor` needs to know which wpUserIds exist (flag on, admin naming an author). */
+/** Whether `chooseAuthor` needs to know which wpUserIds exist (an admin naming an author). */
 const needsKnownUsers = (user, requested) =>
-  config.policy.strictAuthor && user.isAdmin && !!requested && typeof requested === 'object' && !!requested.wordpressId;
+  user.isAdmin && !!requested && typeof requested === 'object' && !!requested.wordpressId;
 
 /**
- * (b) Fields a user may set: `downloadCount`, `starList`, `published`, `creationTimeUtc`.  [POLICY_SERVER_OWNED_FIELDS]
+ * (b) Fields a user may set: `downloadCount`, `starList`, `creationTimeUtc`.  [ESC1 2a]
  *
- * Today (flag off): all accepted from the body of any signed-in user (and only `creationTimeUtc` is restricted to
- * admins). Flag on: `downloadCount` and `starList` belong to the server (kept from the stored patch on PUT, empty on
- * POST), `creationTimeUtc` is settable by admins only; `published` stays user-settable.
+ * `downloadCount` and `starList` belong to the server (kept from the stored patch on PUT, empty on POST);
+ * `creationTimeUtc` is settable by admins only (for the migration); `published` stays user-settable.
  *
  * @param {Object} patch - the incoming patch, changed in place
  * @param {?Object} existing - the stored patch (PUT) or null (POST)
  * @param {Object} user
  */
 const restrictServerOwnedFields = (patch, existing, user) => {
-  if (!config.policy.serverOwnedFields) {
-    return;
-  }
   if (existing) {
     patch.downloadCount = existing.downloadCount;
     patch.starList = existing.starList;
@@ -83,18 +65,18 @@ const restrictServerOwnedFields = (patch, existing, user) => {
 };
 
 /**
- * (c) Who sees unpublished patches (GET /patches, GET /patch/:id, GET /patch/?seoName=).  [POLICY_HIDE_UNPUBLISHED]
+ * (c) Who sees unpublished patches in lists and search.  [ESC1 3]
  *
- * Today (flag off): everybody sees all of them (a FIXME in the old route). Flag on: published patches, plus the
- * caller's own, plus all for admins.
+ * A private (unpublished) patch never appears in a list or search result, except that an authenticated
+ * user still sees their own private patches (so My Patches can find them). Admins are not special here:
+ * a list shows them published patches plus their own, so an admin's My Patches works without exposing
+ * everyone else's drafts. Retrieval by direct link stays open to anyone (GET /patch/:id and ?seoName=
+ * are never filtered); listing is where private patches are hidden.
  *
  * @param {?Object} user - null when anonymous
- * @return {?Object} a MongoDB filter to add to a list query, or null for no restriction
+ * @return {Object} a MongoDB filter to add to a list query
  */
 const visibleFilter = user => {
-  if (!config.policy.hideUnpublished || (user && user.isAdmin)) {
-    return null;
-  }
   const filter = [ { published: true } ];
   if (user) {
     filter.push({ 'author.wordpressId': user.wpUserId });
@@ -102,18 +84,4 @@ const visibleFilter = user => {
   return { $or: filter };
 };
 
-/**
- * The same rule for one stored patch.
- *
- * @param {?Object} user
- * @param {Object} patch
- * @return {boolean}
- */
-const canView = (user, patch) => {
-  if (!config.policy.hideUnpublished || patch.published || (user && user.isAdmin)) {
-    return true;
-  }
-  return !!user && !!patch.author && patch.author.wordpressId === user.wpUserId;
-};
-
-module.exports = { chooseAuthor, needsKnownUsers, restrictServerOwnedFields, visibleFilter, canView };
+module.exports = { chooseAuthor, needsKnownUsers, restrictServerOwnedFields, visibleFilter };

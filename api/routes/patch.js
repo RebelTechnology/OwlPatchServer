@@ -18,13 +18,15 @@ const currentUser = res => (res.locals.authenticated ? res.locals.userInfo : nul
  * Convenience function to process patch data as retrieved from the database and
  * add some extra fields to it: the author's display name (from `users`) and the available builds.
  *
+ * A private patch stays retrievable by direct link for anyone (ESC1 3); only listing hides it.
+ *
  * @param  {Object} db
- * @param  {?Object} user - the caller, for lib/policy.js
+ * @param  {?Object} user - the caller (unused here; kept for the call sites)
  * @return {function(Object): Promise<Patch>}
  */
 const processPatch = (db, user) => result => {
 
-  if (!result || !policy.canView(user, result)) {
+  if (!result) {
     throw { message: 'Patch not found.', status: 404, public: true };
   }
 

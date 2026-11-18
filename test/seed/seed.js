@@ -62,8 +62,13 @@ function main() {
   const ids = new Set(docs.map(d => d._id));
   if (ids.size !== docs.length) throw new Error('duplicate _id in seed');
 
+  // How many patches the anonymous GET /patches list returns: published only (ESC1 3; a private
+  // patch appears in the list only for its own author, who is not signed in here).
+  const publishedCount = docs.filter(d => d.published).length;
+
   if (dryRun) {
     console.log(`SEEDED ${docs.length} ${source} (dry run)`);
+    console.log(`PUBLISHED ${publishedCount} ${source} (dry run)`);
     return Promise.resolve();
   }
 

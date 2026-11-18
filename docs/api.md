@@ -2,9 +2,9 @@
 
 What the patch library API does, as the SPA (`spa/src/actions`, `spa/src/containers`) uses it. Sign-in is OpenID
 Connect with a session cookie (DEL2, PH2); WordPress takes no part in the API any more. Everything under "Endpoints" is
-pinned by the Vitest tests in `api/test/`; a test name usually matches a sentence here. "Still open" lists what waits
-for the operator's answer to ESC1 (the escalation about who may set an author, which fields a user may set and who sees
-unpublished patches), and the switches that make each a small change.
+pinned by the Vitest tests in `api/test/`; a test name usually matches a sentence here. "Decided (ESC1)" records
+the operator's answers to ESC1 (who may set an author, which fields a user may set, who sees unpublished patches)
+and how the API behaves now.
 
 The API is `api/` (Express, MongoDB through monk). It is served under `/api` on the site (the reverse proxy strips
 the prefix, `ProxyPass http://localhost:3000/` in `OwlServer/web/apache`: the SPA calls `/api/patches/`, the app routes `/patches`). `API_END_POINT` in `spa/src/constants.js`
@@ -144,15 +144,15 @@ Sign-in and session endpoints are above. Anonymous means no valid session. Every
 Anonymous. Lists patches, sorted by name ignoring case.
 Query filters (strings, exact match): `author.name`, `author.wordpressId` (digits). Others are ignored.
 
-`200 { success: true, count, result: [<summary>] }`. **All** patches are listed, including unpublished ones: see "Still
-open (ESC1) (c)". The SPA shows "My patches" by filtering this list in the browser (`author.wordpressId` equals the
-user's `wpUserId`).
+`200 { success: true, count, result: [<summary>] }`. **Unpublished (private) patches are excluded**, except that an
+authenticated caller also sees their own: see "Decided (ESC1) (c)". The SPA shows "My patches" by filtering this list
+in the browser (`author.wordpressId` equals the user's `wpUserId`), so a signed-in user finds their own drafts there.
 
 ### `GET /patch/:id` and `GET /patch/?seoName=<seoName>`
 
 Anonymous. `200 { success: true, result: <patch> }`.
-- `404 "Patch not found."` for an unknown id or seoName (and for an unpublished patch the caller may not see, if the
-  ESC1 (c) switch is on).
+- `404 "Patch not found."` for an unknown id or seoName. A private (unpublished) patch stays retrievable by direct
+  link for anyone who knows its id or seoName (ESC1 (c)); only listing hides it.
 - `GET /patch/` without a string `seoName` is `400 { success: false, status: 400, message: "Invalid seoName." }`.
 - The SPA only calls the `seoName` form and treats a `404` as "patch not found".
 
@@ -161,13 +161,14 @@ Anonymous. `200 { success: true, result: <patch> }`.
 Create a patch. Body `{ patch: {…}, fileUploadToken?: <string> }`.
 
 - Anonymous: `401 "Access denied."`.
-- Author: the user (`{ wordpressId: <wpUserId> }`), whatever the body says. **An admin cannot choose the author:** the
-  route replaces `author` with an empty object when the admin sends an `author.wordpressId`, and validation then
-  answers `400 "Illegal author schema (1)."` (an admin sending no author is the author). See "Still open (ESC1) (a)".
+- Author: the user (`{ wordpressId: <wpUserId> }`), whatever the body says. **Only an admin may set an author**, and
+  only to a `wpUserId` that exists in `users`; otherwise `400 { type: "not_valid", field: "author", message: "Unknown
+  author." }`. An admin who sends no author is the author. See "Decided (ESC1) (a)".
 - `creationTimeUtc` is the time of the request, except that an admin may set it.
 - Missing `name` → `untitled-<hex>`. Missing `patch` entirely creates such an unnamed draft.
-- Default values and field cleaning as in the table above; unknown fields are dropped. Not restricted today:
-  `downloadCount`, `starList` and `published` are taken from the body (see "Still open (ESC1) (b)").
+- Default values and field cleaning as in the table above; unknown fields are dropped. **The server owns
+  `downloadCount` and `starList`:** both are ignored on create (empty on the stored patch, not validated), whatever the
+  body sends. `published` is still taken from the body. See "Decided (ESC1) (b)".
 - `fileUploadToken`: the token answered by `POST /uploads`. The files uploaded under it (by this user) move to the new
   patch's directory, and the entries of `github` that name them (`/api/patch/tmp-…/files/<name>`, alone or on a
   RebelTech host) are rewritten to `/api/patch/<new id>/files/<name>`. A token with no files is harmless; a malformed
@@ -184,9 +185,10 @@ the body are removed (defaults are re-applied). `author` must be in the body (re
 
 - Anonymous: `401 "Access denied (1)."`.
 - Not the owner and not an admin: `401 "You are not authorized to edit this patch."`.
-- A non-admin's `author` is set to themselves and `creationTimeUtc` is kept. An admin's `author` is trusted
-  as sent (no check that the user exists), and `creationTimeUtc` is kept when the admin sends none (see
-  "Still open (ESC1) (a)").
+- A non-admin's `author` is set to themselves and `creationTimeUtc` is kept. An admin may reassign `author`, but
+  only to a `wpUserId` that exists in `users` (`400 "Unknown author."` otherwise), and sets `creationTimeUtc` when
+  they send one (it is kept otherwise). `downloadCount` and `starList` are kept from the stored patch, whatever the
+  body sends (the server owns them). See "Decided (ESC1) (a), (b)".
 - `400 "Patch not found!"` when `_id` matches nothing; `400` validation errors (also a missing or non-string
   `name`); `400 "Patch name already taken."` (the patch's own name does not count).
 - `200 { success: true, message: "Patch updated.", patch: <patch, as GET returns it>, _id, seoName }`. The SPA
@@ -342,51 +344,44 @@ Behaviour that is wrong or odd but not changed; each is covered by a test.
 - A published patch given `published: '0'` (string) is checked as published (needs description and
   instructions) and then stored as unpublished.
 - `GET /builds/:id?download=` (empty) is an attachment, although the code tries to treat it as inline.
-- Any user can set `downloadCount`, `starList` and `published` on create and update; a user can overwrite
-  their patch's stars and download count with `PUT` (ESC1 (b)).
+- A user can still set `published` on their own patch on create and update (ESC1 (b) left `published` user-settable);
+  `downloadCount` and `starList` are server-owned and ignored from the body.
 - Files deleted from a patch's `github` list stay in its directory until the patch is deleted (the WordPress cleanup
   action that removed them is not replaced).
 - The SPA's `loadPatchOnDevice` URL has a literal `&amp;` (`?format=sysex&amp;download=1`), so the server sees
   a parameter `amp;download` and uses the default format; it works because `sysex` is the default.
 
-## Still open (ESC1)
+## Decided (ESC1)
 
-Three behaviours with a security impact wait for the operator's answer (ESC1). Each is **one function in
-`api/lib/policy.js`** and one flag in `config.policy` (`api/lib/config.js`). With the flag off, which is the default, the
-API behaves as before; with it on, it does what the proposal says. When ESC1 is answered, change the flag's default (or
-delete the other branch), and update the sentences above.
+Three behaviours with a security impact were escalated as ESC1; the operator decided them and the API now behaves
+as below. Each is **one function in `api/lib/policy.js`**. The old opt-in switches (`POLICY_STRICT_AUTHOR`,
+`POLICY_SERVER_OWNED_FIELDS`, `POLICY_HIDE_UNPUBLISHED`) and their "today" branches are gone.
 
 ### (a) Who may choose the author of a patch (`POST /patches`, `PUT /patch/:id`)
 
-Function `chooseAuthor` (`POLICY_STRICT_AUTHOR`). Today an admin can set any `author.wordpressId` on `PUT` without a
-check, and `POST` was meant to allow it but rejects it, because it overwrites `author` with an empty object. The
-security impact is impersonation: a patch carrying another user's `wordpressId` is shown as theirs and they can edit
-and delete it. Admins already can edit and delete any patch, so the extra exposure is attribution, not access.
-
-**Proposal (flag on):** only an admin may set an author, only to a `wpUserId` that exists in `users`
-(`400 { type: "not_valid", field: "author", message: "Unknown author." }` otherwise), on both `POST` and `PUT`; everyone
-else always gets themselves. **Alternative:** never accept an author from the body (admins reassign through the
-database): replace the body of `chooseAuthor` with "return the user".
+Function `chooseAuthor`. **Decided (1a):** only an admin may set an author, and only to a `wpUserId` that exists in
+`users` (`400 { type: "not_valid", field: "author", message: "Unknown author." }` otherwise), on both `POST` and
+`PUT`; everyone else always gets themselves. This closes the impersonation gap where a patch could carry another
+user's `wordpressId` (shown as theirs, editable and deletable by them) and makes the admin "create for a user" path
+work (it used to reject itself with `Illegal author schema (1).`).
 
 ### (b) Fields a user may set
 
-Function `restrictServerOwnedFields` (`POLICY_SERVER_OWNED_FIELDS`). `downloadCount`, `starList`, `published` and
-`creationTimeUtc` are accepted from any signed-in user today (`creationTimeUtc` only from admins on `POST`). Impact: a
-user can forge stars and download counts on their own patch, or wipe them.
-
-**Proposal (flag on):** the server owns `downloadCount` and `starList` (changed only by downloads and the star
-endpoints: ignored on `POST`, kept from the stored patch on `PUT`) and `creationTimeUtc` (admin-settable, for the
-migration); `published` stays user-settable. This changes what `PUT` accepts but not what the SPA sends (it sends back
-the values it read).
+Function `restrictServerOwnedFields`. **Decided (2a):** the server owns `downloadCount` and `starList` (changed only
+by downloads and the star endpoints: ignored on `POST`, kept from the stored patch on `PUT`), and `creationTimeUtc`
+is admin-settable only (for the migration); `published` stays user-settable. A user can no longer forge or wipe the
+stars and download count on their own patch. The SPA sends back the values it read, so this does not change what it
+needs to send.
 
 ### (c) Private patches
 
-Functions `visibleFilter` (lists) and `canView` (one patch) (`POLICY_HIDE_UNPUBLISHED`). `GET /patches` and `GET
-/patch/:id` expose unpublished patches to everyone, today. A public site thus shows drafts.
-
-**Proposal (flag on):** published patches, plus the caller's own, plus all for admins; a draft the caller may not see is
-`404` as if it did not exist. The SPA's "My patches" then works from the server's list. (Source files are served to
-anyone who knows the URL, as before.) Once applied, record it in `docs/bugfixes.md`.
+Functions `visibleFilter` (lists) and `canView` was removed. **Decided (3):** a private (unpublished) patch never
+appears in a list or search result (`GET /patches`, and the author and tag listings, which already default to
+published-only), **except** that an authenticated caller still sees their own private patches so My Patches can find
+them; admins are not special here (their own drafts plus the public ones, not everyone's). Retrieval by direct link is
+unchanged: `GET /patch/:id` and `GET /patch/?seoName=` return a private patch to anyone who knows its id or seoName, as
+before. Net: a private patch is reachable only if you already know its id; it never appears in a list or search result
+for anyone but its owner. The list-leak fix is recorded in `docs/bugfixes.md`.
 
 ## Left for PH3 and PH4
 
@@ -414,7 +409,6 @@ Environment variables (`api/example.env` has the full list and comments).
 | `OIDC_<PROVIDER>_REDIRECT_URI`, `_SCOPE` | Override `<PUBLIC_BASE_URL>/api/login/callback` and `openid profile email`. |
 | `UPLOAD_PATH` | Where source files are stored. |
 | `UPLOAD_MAX_FILE_BYTES`, `UPLOAD_MAX_FILES`, `UPLOAD_TMP_MAX_AGE_SECONDS` | 256000, 20, 86400. |
-| `POLICY_STRICT_AUTHOR`, `POLICY_SERVER_OWNED_FIELDS`, `POLICY_HIDE_UNPUBLISHED` | The ESC1 switches (off). |
 | `NODE_ENV`, `API_PORT`, `MONGO_CONNECTION_STRING`, `MONGO_COLLECTION` | As before. |
 | `COMPILER_URL` | The compiler service (default `http://compiler:8080`). |
 | `COMPILE_TIMEOUT`, `COMPILER_CLIENT_TIMEOUT` | The compiler's time-out (180 s, set it to the service's) and the API's (default + 30 s; must be longer). |

@@ -24,7 +24,8 @@ beforeEach(() => api.collection.remove({}));
 describe('stars', () => {
   let id;
   beforeEach(async () => {
-    id = (await create({ name: 'Starry' }, { cookie: alice })).body._id;
+    // Published so it shows in the anonymous /patches list (ESC1 3 hides unpublished patches from lists).
+    id = (await create({ name: 'Starry', description: 'd', instructions: 'i', published: true }, { cookie: alice })).body._id;
   });
 
   it('POST /patch/:id/star adds the user\'s star and returns it', async () => {

@@ -98,7 +98,7 @@ describe('POST /patches', () => {
     expect(noInstructions.body).toMatchObject({ type: 'field_required', field: 'instructions' });
   });
 
-  describe('author', () => {
+  describe('author (ESC1 1a)', () => {
     it('is the logged-in user for an ordinary user, whatever the body says', async () => {
       const { body } = await create({ name: 'p', author: { wordpressId: 8, name: 'Bob' } }, { cookie: alice });
       expect(body.patch.author).toEqual({ wordpressId: 7 });
@@ -109,20 +109,22 @@ describe('POST /patches', () => {
       expect(body.patch.author).toEqual({ wordpressId: 1 });
     });
 
-    // The route means to trust an administrator's author.wordpressId (see its
-    // comments and the backlog), but it then replaces `author` with an empty
-    // object, so validation fails. Whether to make it work is a PH2 decision for
-    // the operator (docs/api.md, "Target changes"); this pins what happens today.
-    it('cannot be chosen by an administrator: author.wordpressId in the body is rejected', async () => {
+    it('can be set by an administrator to an existing user', async () => {
       const { status, body } = await create({ name: 'p', author: { wordpressId: 8 } }, { cookie: admin });
+      expect(status).toBe(200);
+      expect(body.patch.author).toEqual({ wordpressId: 8 });
+    });
+
+    it('is refused when an administrator names a user that does not exist', async () => {
+      const { status, body } = await create({ name: 'p', author: { wordpressId: 999 } }, { cookie: admin });
       expect(status).toBe(400);
-      expect(body).toMatchObject({ field: 'author', type: 'not_valid', message: 'Illegal author schema (1).' });
+      expect(body).toMatchObject({ field: 'author', type: 'not_valid', message: 'Unknown author.' });
       expect(api.collection.docs).toHaveLength(0);
     });
 
   });
 
-  describe('administrator-only fields', () => {
+  describe('server-owned and administrator-only fields (ESC1 2a)', () => {
     it('creationTimeUtc is set to now for an ordinary user', async () => {
       const { body } = await create({ name: 'p', creationTimeUtc: 1000 }, { cookie: alice });
       expect(body.patch.creationTimeUtc).toBeGreaterThan(1000);
@@ -133,10 +135,10 @@ describe('POST /patches', () => {
       expect(body.patch.creationTimeUtc).toBe(1000);
     });
 
-    it('downloadCount and starList are accepted from an ordinary user (not restricted today)', async () => {
+    it('ignores downloadCount and starList from the body on create (the server owns them)', async () => {
       const { body } = await create({ name: 'p', downloadCount: 500, starList: [{ userId: 3, timeStamp: 1 }] }, { cookie: alice });
-      expect(body.patch.downloadCount).toBe(500);
-      expect(body.patch.starList).toEqual([{ userId: 3, timeStamp: 1 }]);
+      expect(body.patch.downloadCount).toBe(0);
+      expect(body.patch.starList).toEqual([]);
     });
   });
 
@@ -255,11 +257,13 @@ describe('POST /patches', () => {
       });
     });
 
-    describe('starList', () => {
-      it('needs a numeric userId on every star', () => invalid({ starList: [{ userId: 'x' }] }, 'starList', 'userId'));
-      it('drops a non-numeric timeStamp from a star but keeps the star', async () => {
-        const { body } = await create({ name: 'p', starList: [{ userId: 3, timeStamp: 'x' }, { userId: 4, timeStamp: 9 }] }, { cookie: alice });
-        expect(body.patch.starList).toEqual([{ userId: 4, timeStamp: 9 }]);
+    describe('starList (ESC1 2a: the server owns it on create)', () => {
+      it('is ignored on create whatever the body holds, valid or not', async () => {
+        const bad = await create({ name: 'p-bad-stars', starList: [{ userId: 'x' }] }, { cookie: alice });
+        expect(bad.status).toBe(200);
+        expect(bad.body.patch.starList).toEqual([]);
+        const good = await create({ name: 'p-stars', starList: [{ userId: 3, timeStamp: 'x' }, { userId: 4, timeStamp: 9 }] }, { cookie: alice });
+        expect(good.body.patch.starList).toEqual([]);
       });
     });
   });

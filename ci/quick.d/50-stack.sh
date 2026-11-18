@@ -30,6 +30,10 @@ deploy/gen-env.sh "$env_file" || exit 1
 
 expected=$(node test/seed/seed.js --dry-run | sed -n 's/^SEEDED \([0-9]*\) .*/\1/p')
 [ -n "$expected" ] || { echo "could not read the expected seed count"; exit 1; }
+# The anonymous GET /patches list returns only published patches (ESC1 3); a private patch shows in the
+# list only for its own author, who is not signed in here.
+published_expected=$(node test/seed/seed.js --dry-run | sed -n 's/^PUBLISHED \([0-9]*\) .*/\1/p')
+[ -n "$published_expected" ] || { echo "could not read the expected published count"; exit 1; }
 port=$(sed -n 's/^API_HOST_PORT=//p' "$env_file")
 
 echo "== up (project $(sed -n 's/^COMPOSE_PROJECT_NAME=//p' "$env_file"), API on 127.0.0.1:$port)"
@@ -64,7 +68,7 @@ if (j.count !== want) bad.push("count " + j.count + ", expected " + want);
 if (!Array.isArray(j.result) || j.result.length !== want) bad.push("result length is not " + want);
 if (bad.length) { console.error("GET /patches: " + bad.join("; ")); process.exit(1); }
 console.log("GET /patches: " + j.count + " patches");
-' "$dir/patches.json" "$expected" || exit 1
+' "$dir/patches.json" "$published_expected" || exit 1
 
 echo "== published ports"
 published=$(docker ps --filter "name=$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' "$env_file")-" --format '{{.Names}} {{.Ports}}')

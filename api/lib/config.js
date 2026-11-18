@@ -106,12 +106,6 @@ const config = {
     maxFiles: int('UPLOAD_MAX_FILES', 20),
     tmpMaxAgeSeconds: int('UPLOAD_TMP_MAX_AGE_SECONDS', 24 * 3600),
   },
-  // The three switches of ESC1 (see lib/policy.js). Defaults keep today's behaviour.
-  policy: {
-    strictAuthor: flag('POLICY_STRICT_AUTHOR', false),
-    serverOwnedFields: flag('POLICY_SERVER_OWNED_FIELDS', false),
-    hideUnpublished: flag('POLICY_HIDE_UNPUBLISHED', false),
-  },
   // Where builds are stored and served from (lib/patch-build.js): the same layout as the PHP builder's.
   builds: {
     sysexPath: process.env.SYSEX_PATH,
@@ -175,11 +169,6 @@ const configSchema = joi.object().keys({
     maxFileBytes: joi.number().integer().min(1).required(),
     maxFiles: joi.number().integer().min(1).required(),
     tmpMaxAgeSeconds: joi.number().integer().min(60).required(),
-  }).required(),
-  policy: joi.object().keys({
-    strictAuthor: joi.boolean().required(),
-    serverOwnedFields: joi.boolean().required(),
-    hideUnpublished: joi.boolean().required(),
   }).required(),
   builds: joi.object().keys({
     sysexPath: joi.string().required(),

@@ -83,3 +83,8 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   belong to a source file hosted on our servers."). The SPA now sends the token and keeps the URLs the API
   answers; on the edit page uploads go straight to the patch. Fixed in "spa: send the upload token when creating
   a patch, keep the URLs the API answers".
+- `GET /patches` listed every patch, including unpublished (private) ones, to everyone (a FIXME in the route): a
+  public site showed drafts, and anyone could read another user's unsaved-for-publication patch from the list. The
+  list now excludes unpublished patches, except that an authenticated caller still sees their own (so My Patches
+  works); admins are not special in lists. Retrieval by direct link (`GET /patch/:id`, `?seoName=`) is unchanged, as
+  the operator decided for ESC1 (3). Fixed in "api: exclude private patches from lists (ESC1 list leak)".

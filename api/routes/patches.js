@@ -21,7 +21,7 @@ const { requireUser } = require('../middleware/session');
  * * author.name
  * * author.wordpressId
  *
- * Unpublished patches are listed to everybody unless the ESC1 (c) switch is on: see lib/policy.js.
+ * Private (unpublished) patches are excluded from the list, except the caller's own: see lib/policy.js.
  */
 router.get('/', (req, res) => {
   const patchModel = new PatchModel(req.db);

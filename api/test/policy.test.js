@@ -1,5 +1,6 @@
-// The three ESC1 switches (lib/policy.js), switched ON. With them off (the defaults) the behaviour is the
-// one the other test files pin: patches-write (a, b) and read (c).
+// The three ESC1 behaviours (lib/policy.js), now the decided default (the opt-in switches are gone).
+// This file focuses on the policy functions through the routes; patches-write (1a, 2a) and read (3) pin
+// the same behaviour from the endpoint side.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { patchFixture, startApi } from './helpers/harness.js';
 
@@ -9,7 +10,7 @@ let bob; // user 8
 let admin; // user 1
 
 beforeAll(async () => {
-  api = await startApi({ env: { POLICY_STRICT_AUTHOR: '1', POLICY_SERVER_OWNED_FIELDS: '1', POLICY_HIDE_UNPUBLISHED: '1' } });
+  api = await startApi();
   alice = api.addUser('alice', { id: 7 });
   bob = api.addUser('bob', { id: 8 });
   admin = api.addUser('root', { id: 1, admin: true });
@@ -19,7 +20,7 @@ afterAll(() => api.close());
 const create = (patch, cookie, extra = {}) => api.request('POST', '/patches', { cookie, body: { patch, ...extra } });
 const update = (id, patch, cookie) => api.request('PUT', `/patch/${id}`, { cookie, body: { patch: { _id: id, author: { wordpressId: 7 }, ...patch } } });
 
-describe('ESC1 (a): who may set the author (POLICY_STRICT_AUTHOR)', () => {
+describe('ESC1 1a: who may set the author', () => {
   it('lets an administrator create a patch for an existing user', async () => {
     const { status, body } = await create({ name: 'for bob', author: { wordpressId: 8 } }, admin);
     expect(status).toBe(200);
@@ -50,7 +51,7 @@ describe('ESC1 (a): who may set the author (POLICY_STRICT_AUTHOR)', () => {
   });
 });
 
-describe('ESC1 (b): fields the server owns (POLICY_SERVER_OWNED_FIELDS)', () => {
+describe('ESC1 2a: fields the server owns', () => {
   it('ignores downloadCount, starList and (for users) creationTimeUtc on create', async () => {
     const { body } = await create({ name: 'forged', downloadCount: 500, starList: [ { userId: 3, timeStamp: 1 } ], creationTimeUtc: 1000 }, alice);
     expect(body.patch).toMatchObject({ downloadCount: 0, starList: [] });
@@ -73,7 +74,7 @@ describe('ESC1 (b): fields the server owns (POLICY_SERVER_OWNED_FIELDS)', () => 
   });
 });
 
-describe('ESC1 (c): unpublished patches (POLICY_HIDE_UNPUBLISHED)', () => {
+describe('ESC1 3: private patches', () => {
   let ids;
   beforeAll(async () => {
     await api.collection.remove({});
@@ -85,17 +86,18 @@ describe('ESC1 (c): unpublished patches (POLICY_HIDE_UNPUBLISHED)', () => {
 
   const listed = async cookie => (await api.request('GET', '/patches', { cookie })).body.result.map(p => p.name);
 
-  it('lists published patches to everybody, the caller\'s own drafts to them, and all to an administrator', async () => {
+  it('lists published patches to everyone, the caller\'s own drafts to them, and nobody else\'s, admins included', async () => {
     expect(await listed()).toEqual([ 'Public' ]);
     expect(await listed(alice)).toEqual([ 'Alice draft', 'Public' ]);
     expect(await listed(bob)).toEqual([ 'Bob draft', 'Public' ]);
-    expect(await listed(admin)).toEqual([ 'Alice draft', 'Bob draft', 'Public' ]);
+    // An administrator is not special in lists: their own draft plus the public ones, not everyone's drafts.
+    expect(await listed(admin)).toEqual([ 'Public' ]);
   });
 
-  it('answers 404 for a draft that the caller may not see, by id and by seoName', async () => {
-    expect((await api.request('GET', `/patch/${ids.alice}`)).status).toBe(404);
-    expect((await api.request('GET', `/patch/${ids.alice}`, { cookie: bob })).status).toBe(404);
-    expect((await api.request('GET', '/patch/?seoName=Alice_draft')).status).toBe(404);
+  it('keeps a draft retrievable by direct link for anyone, by id and by seoName', async () => {
+    expect((await api.request('GET', `/patch/${ids.alice}`)).status).toBe(200);
+    expect((await api.request('GET', `/patch/${ids.alice}`, { cookie: bob })).status).toBe(200);
+    expect((await api.request('GET', '/patch/?seoName=Alice_draft')).status).toBe(200);
     expect((await api.request('GET', `/patch/${ids.alice}`, { cookie: alice })).status).toBe(200);
     expect((await api.request('GET', '/patch/?seoName=Alice_draft', { cookie: admin })).status).toBe(200);
   });
