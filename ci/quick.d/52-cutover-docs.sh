@@ -46,7 +46,7 @@ for claim in wp_user_id wp_admin name sub; do
 done
 
 # The new site host and the cutover gate constant must be documented.
-for token in 'patches.rebeltech.org' 'OWL_PATCH_LIBRARY_CUTOVER' 'OpenID Connect Server'; do
+for token in 'patch.rebeltech.org' 'OWL_PATCH_LIBRARY_CUTOVER' 'OpenID Connect Server'; do
   if ! grep -qF -- "$token" "$doc"; then
     echo "$doc does not mention: $token"
     status=1
