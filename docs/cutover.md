@@ -76,6 +76,11 @@ What the run found, and what to expect at cutover:
   (the API accepts that; its session cookie is `Secure`, which browsers allow on `127.0.0.1`). On
   rebeltech.org the issuer is `https://www.rebeltech.org`; the API's `OIDC_WORDPRESS_ISSUER` without the trailing
   slash discovers it correctly (checked).
+- **Token request.** The API sends its client secret in the token request body (`client_secret_post`), not in an
+  `Authorization: Basic` header. On rebeltech.org WordPress core handles a Basic header on REST requests itself
+  (application passwords) and answered the token exchange with `401 invalid_username` before the plugin saw it
+  (found at the cutover, fixed in OwlPatchLibrary c3db949). The local run reproduces that core behaviour
+  (`test/wordpress/opl-production-like.php`) and checks that Basic is refused and the API's request succeeds.
 - **Not run here.** The real rebeltech.org install (its other plugins, WooCommerce roles, caching of
   `/wp-json/openid-connect/userinfo`) and a browser: the check drives the same redirects and forms by HTTP.
 
