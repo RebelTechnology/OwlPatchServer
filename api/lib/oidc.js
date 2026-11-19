@@ -24,6 +24,11 @@ const getClient = name => {
       client_secret: settings.clientSecret,
       redirect_uris: [ settings.redirectUri ],
       response_types: [ 'code' ],
+      // Send the client secret in the token request body, not the Authorization header.
+      // WordPress core intercepts `Authorization: Basic` (application-password / basic-auth)
+      // before the OpenID Connect Server plugin sees it, so client_secret_basic is rejected
+      // with core's own `invalid_username` 401. client_secret_post reaches the plugin.
+      token_endpoint_auth_method: 'client_secret_post',
     }));
     promise.catch(() => clients.delete(name));
     clients.set(name, promise);
