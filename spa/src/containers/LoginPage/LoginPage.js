@@ -28,9 +28,13 @@ class LoginPage extends Component {
             <p>
               <a className="button" href={this.loginUrl('wordpress')}>Sign in with Rebel Technology</a>
             </p>
-            <p>
+            {/* Google is not configured on the server yet (no OIDC_GOOGLE_CLIENT_ID), so the button is
+                hidden: clicking it would hit /login?provider=google and get a 400 "Unknown provider".
+                Re-enable this when the Google provider is turned on. The durable fix is to render one
+                button per enabled provider from an API providers endpoint, not to toggle this by hand. */}
+            {/* <p>
               <a className="button" href={this.loginUrl('google')}>Sign in with Google</a>
-            </p>
+            </p> */}
           </div>
 
         </div>
