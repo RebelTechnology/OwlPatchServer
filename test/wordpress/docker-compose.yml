@@ -44,6 +44,8 @@ services:
     volumes:
       - ${STAGE}/openid-connect-server:/var/www/html/wp-content/plugins/openid-connect-server:ro
       - ${STAGE}/owl-oidc-claims.php:/var/www/html/wp-content/plugins/owl-oidc-claims.php:ro
+      # Makes this HTTP site answer `Authorization: Basic` on REST requests as the live HTTPS site does (see the file).
+      - ${STAGE}/opl-production-like.php:/var/www/html/wp-content/mu-plugins/opl-production-like.php:ro
       - ${STAGE}/keys:/opl-keys:ro
 
   # wp-cli, run on demand (`run --rm wpcli wp ...`). uid 33 is www-data in the apache image (the cli image's own

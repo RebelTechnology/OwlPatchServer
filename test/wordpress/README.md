@@ -11,11 +11,16 @@ The WordPress side of the cutover (`docs/cutover.md`) run for real, locally: DEL
   from the OwlServer worktree (`$OWLSERVER_DIR`, default `../OwlServer`) and a fresh RSA key pair; starts the
   compose project (named after `$LOOP_SESSION`); installs WordPress with wp-cli, activates both plugins and creates
   `wpadmin` (administrator, "Åsa Admin") and `zoe` (subscriber, "Zoë Müller"). Passwords and ids go to
-  `<outdir>/wp.env`.
+  `<outdir>/wp.env`. It also mounts `opl-production-like.php` as a must-use plugin and creates an application
+  password for `wpadmin`, so that this HTTP site handles `Authorization: Basic` on REST requests as the live HTTPS
+  site does: core answers a client_secret_basic token request with its own 401 `invalid_username`, and only
+  client_secret_post (what the API sends, c3db949) reaches the plugin. Without that, 61 passed with the API on
+  client_secret_basic, which failed on the live site.
 - `flow.js`: the browser-equivalent flow by scripted HTTP (cookie jars, redirects followed by hand, the login and
   consent forms read from the HTML): WordPress login, the API's `/api/login`, WordPress's authorize endpoint and
   consent form, `/api/login/callback`, `/api/me`, create and star a patch, logout. It also does its own code
-  exchange to record the claims WordPress issues (`claims.json`).
+  exchange to record the claims WordPress issues (`claims.json`), first checking that client_secret_basic is
+  refused with core's 401.
 
 The issuer is plain `http://127.0.0.1:<port>`: OpenID Connect Server does not require HTTPS, so no TLS proxy is
 used. Run it by hand: `ci/full.d/61-wordpress-oidc.sh` (about 30 s once the images are present).
