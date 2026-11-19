@@ -109,3 +109,11 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   run on the operator's subset found it. The routes now treat a missing author as no author: the page is
   returned without one, and only an admin may change the patch. Fixed in "api: answer a patch without an author
   instead of a 500".
+- Signing in through the live WordPress failed at the callback with `OPError 401` at `Client.grant`: the API sent
+  the client secret in an `Authorization: Basic` header (openid-client's default `client_secret_basic`), and
+  WordPress core handles that header itself (application-password auth on REST requests) before the OpenID Connect
+  Server plugin sees it, answering the token exchange with its own `invalid_username` 401. The API now sets
+  `token_endpoint_auth_method: 'client_secret_post'`, so the secret travels in the request body and reaches the
+  plugin. Found at the cutover bring-up; fixed in c3db949 "Use client_secret_post for the OIDC token request".
+  The gate missed it because its local WordPress ran over plain HTTP on 127.0.0.1, where application-password
+  auth is off; see the following test commits for the checks that now catch it.
