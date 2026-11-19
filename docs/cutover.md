@@ -169,6 +169,110 @@ define( 'OWL_PATCH_LIBRARY_NEW_SITE', 'https://patch.rebeltech.org' );
 After setting it, flush WordPress rewrite rules (Settings → Permalinks, or `wp rewrite flush`) so
 the owlspa rewrite rule is dropped.
 
+## Host bring-up (the new patch.rebeltech.org box)
+
+The stack is fully containerized, so the host needs only Docker, a TLS front end, swap and the data
+disk — no PHP, Node or Mongo installed on the host. These are the steps that worked on a fresh
+**Debian 13 (trixie), x86_64** EC2 instance (t3a.medium / t3.medium — **not** Graviton, the compiler
+image is amd64-only; 20 GB gp3 root, ext4). Run as the login user (not root); `deploy/up.sh` writes
+`DATA_DIR` as your uid.
+
+1. **Base packages.**
+
+   ```sh
+   sudo apt-get update
+   sudo apt-get install -y ca-certificates curl git
+   ```
+
+2. **Docker from Docker's apt repo.** On Debian 13, apt verifies with `sqv` (Sequoia), which wants an
+   **ASCII-armored** key saved as `.asc` — do NOT `gpg --dearmor`, and hard-code the suite (`trixie`),
+   because the `$VERSION_CODENAME` substitution can resolve empty on a fresh box and break the repo line.
+
+   ```sh
+   sudo install -m 0755 -d /etc/apt/keyrings
+   sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+   sudo chmod a+r /etc/apt/keyrings/docker.asc
+   head -1 /etc/apt/keyrings/docker.asc   # must print: -----BEGIN PGP PUBLIC KEY BLOCK-----
+   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian trixie stable" \
+     | sudo tee /etc/apt/sources.list.d/docker.list
+   sudo apt-get update
+   sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+   ```
+
+   On **Ubuntu** instead of Debian: use `.../linux/ubuntu` in the key URL and the repo line, and the
+   Ubuntu codename (e.g. `noble`) in place of `trixie`.
+
+3. **Docker group** (so docker runs without sudo). Group membership only takes effect in a new login,
+   so **log out and back in** after this (a current shell still can't reach the socket; `newgrp docker`
+   opens a subshell that can):
+
+   ```sh
+   sudo usermod -aG docker "$USER"
+   # log out and back in, then:
+   groups | tr ' ' '\n' | grep -x docker   # confirms: docker
+   sudo systemctl enable --now docker       # ensure the daemon is running
+   ```
+
+4. **Swap** (4 GB; absorbs a rare two-at-once compile peak with `MAX_CONCURRENT=2` on 4 GB RAM):
+
+   ```sh
+   sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile
+   sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf && sudo sysctl --system
+   free -h   # swap shows 4Gi
+   ```
+
+5. **The code and the compiler image.**
+
+   ```sh
+   git clone <OwlPatchLibrary repo URL> ~/OwlPatchLibrary   # or copy it over
+   cd ~/OwlPatchLibrary
+   docker pull "$(sed -n 's/^OWLPROGRAM_IMAGE=//p' compiler/image.conf | tr -d '\"')"
+   ```
+
+6. **TLS front end (Caddy — automatic Let's Encrypt).** The stack publishes only `127.0.0.1:8080`;
+   Caddy terminates HTTPS and reverse-proxies to it (it sets `X-Forwarded-Proto`, which the stack's
+   nginx trusts). DNS for `patch.rebeltech.org` must point at this host before Caddy can obtain a cert.
+
+   ```sh
+   sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https
+   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+   sudo apt-get update && sudo apt-get install -y caddy
+   # /etc/caddy/Caddyfile:
+   #   patch.rebeltech.org {
+   #       reverse_proxy 127.0.0.1:8080
+   #   }
+   sudo tee /etc/caddy/Caddyfile >/dev/null <<'EOF'
+   patch.rebeltech.org {
+       reverse_proxy 127.0.0.1:8080
+   }
+   EOF
+   sudo systemctl reload caddy
+   ```
+
+7. **Env and bring the stack up** (see "Ordered steps" below for the OIDC values). `make-env.sh` reads
+   these from the environment:
+
+   ```sh
+   sudo mkdir -p /opt/opl/data && sudo chown "$USER:$USER" /opt/opl/data
+   export DATA_DIR=/opt/opl/data PUBLIC_BASE_URL=https://patch.rebeltech.org
+   export WEB_BIND=127.0.0.1 WEB_PORT=8080
+   export OIDC_WORDPRESS_ISSUER=https://www.rebeltech.org OIDC_WORDPRESS_CLIENT_ID=owl-patch-library
+   export OIDC_WORDPRESS_CLIENT_SECRET=<same as OWL_OIDC_CLIENT_SECRET in wp-config.php>
+   deploy/make-env.sh        # writes deploy/.env (mode 600); SESSION_SECRET generated
+   deploy/up.sh              # builds web/api/compiler, starts all 4, waits for healthy
+   curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/healthz   # expect 200
+   ```
+
+**Security group / SSH:** the only public inbound rule is **443** (Caddy); do not open 22 to the
+internet — use **SSM Session Manager** for admin access (or SSH only from a bastion's security group).
+Outbound needs 80/443 (image/package pulls, OIDC to www, GitHub sources, ACME) and 53 (DNS).
+
+**Housekeeping:** image rebuilds leave dangling layers — run `docker image prune -f` periodically and
+watch `df -h` (the 4.9 GB compiler image plus base/built images is ~7 GB of the 20 GB disk).
+
 ## Ordered steps
 
 1. **Stand up the new site** on its host: bring up the stack (`deploy/up.sh`; see `deploy/README.md`,
