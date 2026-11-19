@@ -9,7 +9,9 @@
 # $LOOP_ROOT/.cache/owl-wp and checked against its sha256), the cutover claims plugin copied from the OwlServer
 # worktree ($OWLSERVER_DIR, default ../OwlServer next to this repo) and a fresh RSA key pair into <outdir>/stage;
 # starts the compose project (test/wordpress/docker-compose.yml: mariadb, wordpress on 127.0.0.1:<wp-port>);
-# installs WordPress with wp-cli, activates both plugins and creates the two test users. <site-url> is the
+# installs WordPress with wp-cli, activates both plugins and creates the two test users. The mu-plugin
+# test/wordpress/opl-production-like.php and an application password for the administrator make this HTTP site
+# answer `Authorization: Basic` on REST requests as the live HTTPS site does (core's 401, so client_secret_basic fails). <site-url> is the
 # patch-library site the claims plugin registers as client (its /api/login/callback is the redirect URI).
 # It writes <outdir>/wp.env (passwords and ids for the test; gitignored build output) and prints "wp ready".
 # Exit 3 when OwlServer or the plugin download is not available (the caller reports a SKIP).
@@ -68,12 +70,13 @@ import sys, zipfile
 zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
 ' "$zip" "$out/stage" || { echo "setup: could not unpack the plugin" >&2; exit 1; }
 cp "$claims_src" "$out/stage/owl-oidc-claims.php"
+cp test/wordpress/opl-production-like.php "$out/stage/opl-production-like.php"
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$out/stage/keys/oidc.key" 2>/dev/null \
   && openssl rsa -in "$out/stage/keys/oidc.key" -pubout -out "$out/stage/keys/public.key" 2>/dev/null \
   || { echo "setup: could not generate the key pair" >&2; exit 1; }
 # Throwaway test keys, read by www-data (uid 33) inside the container through a read-only bind mount.
 chmod 755 "$out/stage" "$out/stage/keys"
-chmod 644 "$out/stage/keys/"* "$out/stage/owl-oidc-claims.php"
+chmod 644 "$out/stage/keys/"* "$out/stage/owl-oidc-claims.php" "$out/stage/opl-production-like.php"
 
 rand() { python3 -c 'import secrets; print(secrets.token_hex(12))'; }
 db_password=$(rand)
@@ -113,7 +116,8 @@ echo "== install WordPress, plugins, users"
   wp rewrite structure '/%postname%/' --hard &&
   wp user update wpadmin --display_name="Åsa Admin" &&
   wp user create zoe zoe@example.invalid --role=subscriber --user_pass="$user_password" --display_name="Zoë Müller" &&
-  wp plugin activate openid-connect-server owl-oidc-claims
+  wp plugin activate openid-connect-server owl-oidc-claims &&
+  wp user application-password create wpadmin opl-test --porcelain
 } > "$out/wp-install.log" 2>&1 || { tail -n 30 "$out/wp-install.log"; echo "setup: WordPress install failed" >&2; exit 1; }
 
 admin_id=$(wp user get wpadmin --field=ID 2>/dev/null | tr -d '\r\n')

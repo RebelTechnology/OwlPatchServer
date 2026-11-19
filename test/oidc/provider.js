@@ -65,12 +65,11 @@ const createProvider = (options = {}) => {
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
   });
 
+  // client_secret_post only, like the WordPress provider as the live site runs it: there, core answers a request
+  // carrying `Authorization: Basic` itself (application-password auth, a 401 invalid_username) and the plugin never
+  // sees it. So a Basic header is refused here and the credentials are accepted only in the request body.
   const clientCredentials = (req, form) => {
-    const header = req.headers.authorization || '';
-    if (/^Basic /i.test(header)) {
-      const [ id, secret ] = Buffer.from(header.slice(6), 'base64').toString('utf8').split(':');
-      return { id: decodeURIComponent(id), secret: decodeURIComponent(secret || '') };
-    }
+    if (/^Basic /i.test(req.headers.authorization || '')) return { basic: true };
     return { id: form.get('client_id'), secret: form.get('client_secret') };
   };
 
@@ -87,6 +86,8 @@ const createProvider = (options = {}) => {
         response_types_supported: [ 'code' ],
         subject_types_supported: [ 'public' ],
         id_token_signing_alg_values_supported: [ 'RS256' ],
+        // Both are advertised, as the WordPress plugin does: a client left on openid-client's default then picks
+        // client_secret_basic (given only client_secret_post it would switch by itself and hide a regression).
         token_endpoint_auth_methods_supported: [ 'client_secret_basic', 'client_secret_post' ],
         code_challenge_methods_supported: [ 'S256' ],
         scopes_supported: [ 'openid', 'profile', 'email' ],
@@ -128,6 +129,7 @@ const createProvider = (options = {}) => {
         idp.log.push({ type: 'token-error', error });
         return send(res, status, { error });
       };
+      if (credentials.basic) return fail('invalid_username', 401);
       if (credentials.id !== clientId || credentials.secret !== clientSecret) {
         return fail('invalid_client', 401);
       }

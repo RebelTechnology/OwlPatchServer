@@ -133,10 +133,19 @@ const issuedClaims = async (b, discovery) => {
   assert.strictEqual(callback.searchParams.get('state'), state);
   const code = callback.searchParams.get('code');
   assert.ok(code, 'no code in the callback');
+  const form = { grant_type: 'authorization_code', code, redirect_uri: redirectUri };
+  // As on the live site (opl-production-like.php), core answers client_secret_basic itself, with a 401, before the
+  // plugin sees the request (so the code is not used up), and only client_secret_post reaches the plugin.
   const basic = Buffer.from(`${env.WP_CLIENT_ID}:${env.WP_CLIENT_SECRET}`).toString('base64');
-  const token = await b.request('POST', discovery.token_endpoint, {
-    body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: redirectUri }).toString(),
+  const refused = await b.request('POST', discovery.token_endpoint, {
+    body: new URLSearchParams(form).toString(),
     headers: { Authorization: `Basic ${basic}`, Cookie: '' },
+  });
+  assert.strictEqual(refused.status, 401, `token endpoint with client_secret_basic: ${refused.status} ${refused.text}`);
+  assert.strictEqual(refused.body && refused.body.code, 'invalid_username', `token endpoint with client_secret_basic: ${refused.text}`);
+  const token = await b.request('POST', discovery.token_endpoint, {
+    body: new URLSearchParams({ ...form, client_id: env.WP_CLIENT_ID, client_secret: env.WP_CLIENT_SECRET }).toString(),
+    headers: { Cookie: '' },
   });
   assert.strictEqual(token.status, 200, `token endpoint: ${token.text}`);
   const idToken = decodeJwt(token.body.id_token);
