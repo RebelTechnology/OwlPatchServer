@@ -2,6 +2,14 @@
 
 Every bug fix made while moving the patch library, with what was wrong and the commit.
 
+- The Source tab of a patch with a `github.com` source crashed with `ReferenceError: url is not defined` when the
+  client could not fetch that source (a non-OK GitHub contents response, e.g. offline or a non-public repo):
+  `fetchPatchSourceCodeFiles.js`'s GitHub error branch referenced an undefined `url` instead of `fileUrl`, so an
+  uncaught ReferenceError leaked out of the thunk instead of the handled `FETCH_PATCH_SOURCE_FILE_ERROR`. Two
+  sibling guards in the same file threw `new error(...)` (lowercase) with the same effect. Surfaced by the
+  functional UI check on migrated data. Fixed in "Fix the GitHub source fetch error path: undefined `url` and
+  `new error`".
+
 - `lib/owlCmd.js` imported a named export (`availableParameterIds`) that does not exist and never used it;
   `lib/index.js` re-exported a default that `owlCmd.js` does not have. Babel let both through as `undefined`.
   Fixed in "Replace webpack 1, Babel 6 and karma with Vite".
