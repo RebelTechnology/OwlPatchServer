@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL6 parity on real data: the operator's live-data subset (ESC4: $LOOP_ROOT/opl-migration, the whole patches
+# parity on real data: a live-data subset ($OPL_ROOT/opl-migration, the whole patches
 # collection and WordPress users, a sample of the uploads and builds) staged into build/live-data by
 # test/stage-live-subset.sh, then the same run as ci/full.d/91-parity.sh: a fresh stack, a dry run that writes
 # nothing, --apply, a second --apply that changes nothing, and migrate/parity.js in its light --sample mode, a
@@ -14,9 +14,9 @@
 # failure. Slow (stack, 7020 patches, compiles): full gate only.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
-subset=${LIVE_SUBSET:-${LOOP_ROOT:+$LOOP_ROOT/opl-migration}}
+subset=${LIVE_SUBSET:-${OPL_ROOT:+$OPL_ROOT/opl-migration}}
 if [ -z "$subset" ] || [ ! -d "$subset" ]; then
-  echo "92-parity-real: SKIP: no live-data subset at '${subset:-\$LOOP_ROOT/opl-migration}' (ESC4); nothing to check on this host"
+  echo "92-parity-real: SKIP: no live-data subset at '${subset:-\$OPL_ROOT/opl-migration}' ; nothing to check on this host"
   exit 0
 fi
 dest=build/live-data

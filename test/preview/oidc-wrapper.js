@@ -1,5 +1,5 @@
 'use strict';
-// Runs the mock OIDC provider (test/oidc/provider.js) for the PH3 preview stack, with its issuer
+// Runs the mock OIDC provider (test/oidc/provider.js) for the preview stack, with its issuer
 // fixed to a public base so the operator's browser (through the tunnel) and the API (locally) use
 // the same URLs. The provider binds 127.0.0.1 on a free port; the front door (test/preview-
 // frontdoor.js) proxies <base>/oidc/* to it (stripping /oidc), so the discovery document, the

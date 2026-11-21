@@ -10,7 +10,7 @@ const getFileErrors = (files) => {
   },'');
 }
 
-// Uploads source files to the API (DEL3). For an existing patch the files go to
+// Uploads source files to the API. For an existing patch the files go to
 // POST /api/patch/:id/files; for a patch that does not exist yet they go to POST /api/uploads,
 // which answers a temporary directory (in each file's `path`) that the SPA stores in `github` and
 // the API moves to the patch directory when the patch is saved (docs/api.md). Both answer

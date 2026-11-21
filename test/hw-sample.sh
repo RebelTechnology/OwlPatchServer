@@ -1,20 +1,18 @@
 #!/bin/sh
-# PH3 hardware-sample operator validation page (GOALS.md DEL4, PLAN.md PH3; prompts/common.md
-# "Operator validation"). Serves, over an HTTPS tunnel the operator opens with Midway, the real
+# Hardware-sample validation page. Serves, over an HTTPS tunnel, the real
 # SPA backed by the real compiler, Mongo and the API, with six patches (one per compilation type,
 # test/preview/patches.js) seeded and compiled at startup, so each patch page has a .syx and the
 # SPA's device Load/Run control. HTTPS is required for Web MIDI, which the device Load/Run uses.
-# The operator connects an OWL2 over USB, opens the link, and loads/runs each listed patch from its
+# Connect an OWL2 over USB, open the link, and load/run each listed patch from its
 # Device tab; see test/hw-sample.md.
 #
 #   test/hw-sample.sh            (from the repo root or anywhere)
 #
 # It prints `LINK: <url>` and, per patch, the patch page URL, stays in the foreground, and on
 # SIGTERM cleans up the tunnel, the containers and the stack. Everything binds 127.0.0.1; only the
-# web port is tunnelled (never the API, Mongo, the compiler or the OIDC provider directly). No
-# --allow: the link is for the operator alone, who signs in with Midway. The seeded patches are
-# published, so the operator views every page and uses Load/Run and the preview without logging in
-# to the app; no app credentials are used.
+# web port is tunnelled (never the API, Mongo, the compiler or the OIDC provider directly). The
+# seeded patches are published, so you can view every page and use Load/Run and the preview without
+# logging in to the app; no app credentials are used.
 #
 # Testing: set PREVIEW_TUNNEL_CMD to a stub command to run without a real tunnel, e.g.
 #   PREVIEW_TUNNEL_CMD="test/tunnel-stub.sh" test/hw-sample.sh
@@ -32,7 +30,7 @@ TUNNEL_CMD="${PREVIEW_TUNNEL_CMD:-tunnel}"
 TUNNEL_NAME="${HW_SAMPLE_TUNNEL_NAME:-opl-hw-sample}"
 command -v "$TUNNEL_CMD" >/dev/null 2>&1 || [ -x "$TUNNEL_CMD" ] || { echo "hw-sample: tunnel command '$TUNNEL_CMD' not found" >&2; exit 1; }
 
-PREVIEW_NAME=$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-hw
+PREVIEW_NAME=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-hw
 PREVIEW_OUT="$ROOT/build/hw-sample"
 export PREVIEW_NAME PREVIEW_OUT
 # shellcheck source=test/preview-stack.sh

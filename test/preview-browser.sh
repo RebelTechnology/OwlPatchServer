@@ -1,16 +1,16 @@
 #!/bin/sh
-# PH3 in-browser web-build preview check (ci/full.d/73-preview.sh): for each compilation type's
+# in-browser web-build preview check (ci/full.d/73-preview.sh): for each compilation type's
 # matrix-A build, open the patch's Emulate preview in the real, built SPA driven by a real browser,
 # press Play, and check that the web build starts, shows the patch's name and parameters, and
 # produces finite, non-silent audio. This is the in-browser counterpart to compiler/test/webjs.js
-# (which runs a web build in a Node VM): PLAN.md PH3 asks for the preview to be exercised in the
+# (which runs a web build in a Node VM): the preview is also exercised in the
 # SPA with agent-browser. Fails on any agent-browser page/console error and on missing content.
 #
 #   test/preview-browser.sh      (from the repo root or anywhere)
 #
 # Brings the whole stack up through test/preview-stack.sh (the real compiler compiles the six
 # fixtures at startup), serves it behind the single-origin front door on 127.0.0.1, and drives it
-# headless in an agent-browser session/container named after $LOOP_SESSION. A screenshot per patch
+# headless in an agent-browser session/container named after $OPL_SESSION. A screenshot per patch
 # and a contact grid go to test/out/preview/. Needs docker, node, python3 and agent-browser.
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -25,14 +25,14 @@ OUT="$ROOT/test/out/preview"
 rm -rf "$OUT"
 mkdir -p "$OUT" || exit 2
 
-PREVIEW_NAME=$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-preview
+PREVIEW_NAME=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-preview
 PREVIEW_OUT="$ROOT/build/preview"
 export PREVIEW_NAME PREVIEW_OUT
 # shellcheck source=test/preview-stack.sh
 . "$ROOT/test/preview-stack.sh"
 
-# A browser session named after the loop session (its own container).
-SESSION="${LOOP_SESSION:-local}-preview"
+# A browser session named after $OPL_SESSION (its own container).
+SESSION="${OPL_SESSION:-local}-preview"
 : "${AGENT_BROWSER_DEFAULT_TIMEOUT:=20000}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT
 ab() { agent-browser --session "$SESSION" "$@"; }
@@ -41,7 +41,7 @@ status=0
 step=""
 cleanup() {
   ab close >/dev/null 2>&1
-  # The loop wrapper only removes its container when `close` is the first argument (backlog c54b04f9).
+  # The agent-browser wrapper only removes its container when `close` is the first argument.
   agent-browser container stop >/dev/null 2>&1
   preview_stack_cleanup
 }

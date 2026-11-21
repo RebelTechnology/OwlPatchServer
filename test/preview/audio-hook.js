@@ -1,4 +1,4 @@
-// Browser-side audio hook for the PH3 preview check (ci/full.d/73-preview.sh). Injected with
+// Browser-side audio hook for the preview check (ci/full.d/73-preview.sh). Injected with
 // agent-browser `eval` on a fresh page BEFORE the SPA's Emulate "Play" button is pressed. The
 // SPA's preview (spa/src/lib/webAudio.js) runs the web build through a ScriptProcessorNode whose
 // onaudioprocess fills the output buffer, then connects it to the AudioContext destination.

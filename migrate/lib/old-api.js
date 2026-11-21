@@ -5,7 +5,7 @@
  * parity check does not trust the migration's own output. Each function follows the old code it names, with the
  * changes the new site makes on purpose (migrate/README.md, "What parity allows"):
  *
- *   - lists are for an anonymous caller and leave unpublished patches out (ESC1 3; the old GET /patches listed
+ *   - lists are for an anonymous caller and leave unpublished patches out (the private-patch policy; the old GET /patches listed
  *     every patch);
  *   - the `author.wordpressId` filter matches (docs/bugfixes.md: it never matched before);
  *   - one star per user (the migration's dedupe), source URLs moved to the API (checked file by file).

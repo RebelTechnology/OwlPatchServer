@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL2/DEL3 integrated browser flow: the real, built SPA driven in a real browser against the real
+# Integrated browser flow: the real, built SPA driven in a real browser against the real
 # API, a throwaway Mongo and the mock OpenID Connect provider, all on 127.0.0.1. This is the end to
 # end criterion that ci/full.d/60-oidc-flow.sh (which drives the API directly, no browser) does not
 # cover: it proves the SPA's own login chooser, create/edit forms, star control, My Patches list and
@@ -7,7 +7,7 @@
 #
 #   test/smoke-flow.sh            (from the repo root or anywhere; builds spa/dist and api deps if missing)
 #
-# Wiring (reused from ci/full.d/60-oidc-flow.sh): a Mongo container named after $LOOP_SESSION bound to
+# Wiring (reused from ci/full.d/60-oidc-flow.sh): a Mongo container named after $OPL_SESSION bound to
 # 127.0.0.1; node api/bin/www with the OIDC and upload environment; the mock provider; and one front
 # door, test/flow-server.js, that serves spa/dist at / and proxies /api to the API from a single
 # origin (the SPA's API_END_POINT is always //<host>/api, so the page and the API must share one).
@@ -16,10 +16,10 @@
 # star then unstar it, confirm it in My Patches, delete it; sign in separately with Google; log out
 # and confirm the logged-out state. Fails on any agent-browser page/console error and on missing
 # expected content (specific text and counts, not just HTTP 200). The browser is headless in its own
-# agent-browser session/container named after $LOOP_SESSION, closed on exit.
+# agent-browser session/container named after $OPL_SESSION, closed on exit.
 #
-# The one-time run against a local WordPress with the real OIDC plugin is DEFERRED (it needs the DEL7
-# WordPress claim names from PH4) and is not attempted here.
+# The one-time run against a local WordPress with the real OIDC plugin is DEFERRED (it needs the
+# WordPress claim names) and is not attempted here.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 ROOT=$(pwd)
@@ -33,10 +33,10 @@ command -v python3 >/dev/null 2>&1 || { echo "smoke-flow: python3 not found" >&2
 command -v agent-browser >/dev/null 2>&1 || { echo "smoke-flow: agent-browser not found" >&2; exit 1; }
 
 # A session-named, lower-cased, docker-safe prefix for the container and the browser session.
-name=$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-flow
-LOOP_SESSION="${LOOP_SESSION:-local}-flow"
-export LOOP_SESSION
-SESSION="$LOOP_SESSION"
+name=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-flow
+OPL_SESSION="${OPL_SESSION:-local}-flow"
+export OPL_SESSION
+SESSION="$OPL_SESSION"
 : "${AGENT_BROWSER_DEFAULT_TIMEOUT:=20000}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT
 
@@ -48,8 +48,8 @@ pids=""
 cleanup() {
   for p in $pids; do kill "$p" 2>/dev/null; done
   ab close >/dev/null 2>&1
-  # The loop's wrapper only removes its container when `close` is the first argument (backlog
-  # c54b04f9); stop the container explicitly so nothing is left running.
+  # The agent-browser wrapper only removes its container when `close` is the first argument;
+  # stop the container explicitly so nothing is left running.
   agent-browser container stop >/dev/null 2>&1
   docker rm -f "$name-mongo" >/dev/null 2>&1
   rm -rf "$OUT/uploads"
@@ -199,7 +199,9 @@ check_errors
 
 step="login chooser"
 ab open "$SITE/login" >/dev/null 2>&1 || fail "could not open the login chooser"
-wait_for "document.querySelectorAll('.content-container a.button').length >= 2" "the chooser links"
+# The WordPress link is always shown; the Google button is hidden until the Google provider is
+# configured, so the chooser has at least one link (this flow drives the Google login by URL below).
+wait_for "document.querySelectorAll('.content-container a.button').length >= 1" "the chooser links"
 expect_text '.content-container' "Sign in"
 check_errors
 

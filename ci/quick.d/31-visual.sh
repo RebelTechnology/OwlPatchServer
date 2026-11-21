@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL8 (PH5): visual-regression check. The built SPA, served on the synthetic fixtures, must
+# visual-regression check. The built SPA, served on the synthetic fixtures, must
 # look unchanged across the dependency upgrades: /patches/latest, a patch page's Source,
 # Emulate (preview) and Device tabs, and the device page, compared against the committed
 # baseline in test/visual-baseline/ with a small per-pixel tolerance. Fails with which view

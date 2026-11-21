@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The three security-relevant behaviours of ESC1, decided by the operator (docs/api.md, "Decided").
+ * The three security-relevant policy behaviours (docs/api.md, "Policy").
  *
  * Each is ONE function below. These are the active behaviours now; the old opt-in switches and their
  * "today" branches are gone. Nothing else in the API makes these decisions: routes call these functions.
@@ -10,7 +10,7 @@
  */
 
 /**
- * (a) Who may set `author.wordpressId`.  [ESC1 1a]
+ * (a) Who may set `author.wordpressId`.  [the author policy]
  *
  * Only an admin may set an author, and only to a wpUserId that exists in `users` (`400` on `author`
  * otherwise), on both POST /patches and PUT /patch/:id; everybody else is always the author.
@@ -38,7 +38,7 @@ const needsKnownUsers = (user, requested) =>
   user.isAdmin && !!requested && typeof requested === 'object' && !!requested.wordpressId;
 
 /**
- * (b) Fields a user may set: `downloadCount`, `starList`, `creationTimeUtc`.  [ESC1 2a]
+ * (b) Fields a user may set: `downloadCount`, `starList`, `creationTimeUtc`.  [the server-owned-field policy]
  *
  * `downloadCount` and `starList` belong to the server (kept from the stored patch on PUT, empty on POST);
  * `creationTimeUtc` is settable by admins only (for the migration); `published` stays user-settable.
@@ -65,7 +65,7 @@ const restrictServerOwnedFields = (patch, existing, user) => {
 };
 
 /**
- * (c) Who sees unpublished patches in lists and search.  [ESC1 3]
+ * (c) Who sees unpublished patches in lists and search.  [the private-patch policy]
  *
  * A private (unpublished) patch never appears in a list or search result, except that an authenticated
  * user still sees their own private patches (so My Patches can find them). Admins are not special here:

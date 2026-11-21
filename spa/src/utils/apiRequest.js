@@ -1,6 +1,6 @@
 import { API_END_POINT } from 'constants';
 
-// A thin fetch wrapper for the patch library API (DEL3).
+// A thin fetch wrapper for the patch library API.
 //
 // Every API call carries the session cookie (credentials: 'include'), and every state-changing
 // request (POST, PUT, DELETE) carries the X-Requested-With header the API requires as its CSRF

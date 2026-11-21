@@ -1,5 +1,5 @@
 'use strict';
-// The compile matrix (PLAN.md PH3), driven by compile-matrix.sh against the running compiler
+// The compile matrix, driven by compile-matrix.sh against the running compiler
 // container. Host Node 20.
 //
 //   node matrix.js CONTAINER OUTDIR [A|B|C|AC|...] [ID ...]

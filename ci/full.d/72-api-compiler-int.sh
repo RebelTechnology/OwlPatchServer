@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL4 end to end, the API side: the real API (node, bin/www) on a throwaway Mongo (a container named after the
+# end to end, the API side: the real API (node, bin/www) on a throwaway Mongo (a container named after the
 # session, bound to 127.0.0.1) builds a two-file C++ patch with the real compiler container (opl-compiler, named
 # after the session, --network none as compiler/test/compile-check.sh runs it). The API reaches the offline
 # compiler through api/test/int/exec-bridge.js (127.0.0.1 -> docker exec), so no compiler port exists anywhere.
@@ -13,7 +13,7 @@ command -v node >/dev/null 2>&1 || { echo "72-api-compiler-int: node not found" 
 command -v python3 >/dev/null 2>&1 || { echo "72-api-compiler-int: python3 not found" >&2; exit 1; }
 [ -d api/node_modules ] || (cd api && npm ci --no-audit --no-fund --prefer-offline) || exit 1
 
-name=$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-apicc
+name=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-apicc
 out=build/api-compiler-int
 rm -rf "$out"
 mkdir -p "$out/uploads" "$out/build" "$out/build-js" "$out/build-c" "$out/downloads" || exit 2

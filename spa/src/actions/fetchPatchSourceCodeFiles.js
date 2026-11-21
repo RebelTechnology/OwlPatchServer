@@ -10,8 +10,8 @@ const rebelTechDomains = [
   'rebeltech.org'
 ];
 
-// A source file served by the patch library API: GET /api/patch/:id/files/:name (DEL3), or the
-// legacy wp-content/uploads/patch-files path still accepted during the PH4 migration
+// A source file served by the patch library API: GET /api/patch/:id/files/:name, or the
+// legacy wp-content/uploads/patch-files path still accepted during the migration
 // (docs/api.md). Matched on the path, so it covers both a stored full URL and a stored path.
 // The checks use plain substrings (no regex) so the legacy path appears in the bundle with real
 // slashes, as the stored-URL form does.

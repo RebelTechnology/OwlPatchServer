@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL2/DEL3 integrated browser flow: the real, built SPA driven in a real browser against the real
+# Integrated browser flow: the real, built SPA driven in a real browser against the real
 # API, a throwaway Mongo and the mock OpenID Connect provider (test/smoke-flow.sh). This is the end
 # to end criterion that 60-oidc-flow.sh (which drives the API directly, with no browser) does not
 # cover. Slow (starts Mongo and a browser): full gate only. Needs docker, node, python3 and

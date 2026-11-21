@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * DEL6 parity check: the migrated site, through its HTTP front door, against what the live site answered for
+ * Parity check: the migrated site, through its HTTP front door, against what the live site answered for
  * the same copy of the data (lib/old-api.js works that out from the source itself). See migrate/README.md.
  *
  *   node migrate/parity.js --source DIR --base http://127.0.0.1:PORT [--dump FILE] [--users FILE]

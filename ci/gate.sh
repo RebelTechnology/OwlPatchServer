@@ -1,6 +1,6 @@
 #!/bin/sh
 # The loop's gate: `ci/gate.sh quick` (Workers) runs every executable ci/quick.d/*.sh;
-# `ci/gate.sh full` (Curator) runs those, then ci/full.d/*.sh. Run from the repo root.
+# `ci/gate.sh full` runs those, then ci/full.d/*.sh. Run from the repo root.
 # Each check exits non-zero on failure and prints why. Output of each check goes to
 # build/gate/<check>.log; a summary is printed at the end.
 set -u

@@ -1,4 +1,4 @@
-// The three ESC1 behaviours (lib/policy.js), now the decided default (the opt-in switches are gone).
+// The three security policy behaviours (lib/policy.js), the decided default (the opt-in switches are gone).
 // This file focuses on the policy functions through the routes; patches-write (1a, 2a) and read (3) pin
 // the same behaviour from the endpoint side.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,7 +20,7 @@ afterAll(() => api.close());
 const create = (patch, cookie, extra = {}) => api.request('POST', '/patches', { cookie, body: { patch, ...extra } });
 const update = (id, patch, cookie) => api.request('PUT', `/patch/${id}`, { cookie, body: { patch: { _id: id, author: { wordpressId: 7 }, ...patch } } });
 
-describe('ESC1 1a: who may set the author', () => {
+describe('the author policy: who may set the author', () => {
   it('lets an administrator create a patch for an existing user', async () => {
     const { status, body } = await create({ name: 'for bob', author: { wordpressId: 8 } }, admin);
     expect(status).toBe(200);
@@ -51,7 +51,7 @@ describe('ESC1 1a: who may set the author', () => {
   });
 });
 
-describe('ESC1 2a: fields the server owns', () => {
+describe('the server-owned-field policy: fields the server owns', () => {
   it('ignores downloadCount, starList and (for users) creationTimeUtc on create', async () => {
     const { body } = await create({ name: 'forged', downloadCount: 500, starList: [ { userId: 3, timeStamp: 1 } ], creationTimeUtc: 1000 }, alice);
     expect(body.patch).toMatchObject({ downloadCount: 0, starList: [] });
@@ -74,7 +74,7 @@ describe('ESC1 2a: fields the server owns', () => {
   });
 });
 
-describe('ESC1 3: private patches', () => {
+describe('the private-patch policy: private patches', () => {
   let ids;
   beforeAll(async () => {
     await api.collection.remove({});

@@ -1,11 +1,11 @@
 #!/bin/sh
-# The compile matrix (PLAN.md PH3, ci/full.d/71-compile-matrix.sh): matrix A (a known-good patch
+# The compile matrix: matrix A (a known-good patch
 # for every compilation type, outputs validated) and matrix C (failures, hostile names, the
 # concurrency limit, a time-out) through the compiler's HTTP service on the pinned OwlProgram
 # image; matrix B (real library patches, fixtures/B/, ci/full.d/74-compile-matrix-b.sh) when asked
 # for. matrix.js says what each case checks.
 #
-# One container, named after $LOOP_SESSION, no network, no published port, removed on exit, also on
+# One container, named after $OPL_SESSION, no network, no published port, removed on exit, also on
 # failure. About 3 minutes for A and C (the time-out case waits the service's 80 s floor, alongside
 # the rest), about 2 minutes for B. Outputs go to build/compile-matrix/ (B: build/compile-matrix-B/).
 # Usage: compiler/test/compile-matrix.sh [A|B|C|AC|...] [CASE-ID ...]   (default: A and C, every case)
@@ -22,7 +22,7 @@ case "$part" in
 esac
 out=build/compile-matrix
 [ "$part" = B ] && out=build/compile-matrix-B
-name="${LOOP_SESSION:-local}-compiler-matrix"
+name="${OPL_SESSION:-local}-compiler-matrix"
 mkdir -p "$out" || exit 2
 rm -rf "$out/req" "$out/out"
 mkdir -p "$out/req" "$out/out"

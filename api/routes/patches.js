@@ -64,9 +64,9 @@ router.post('/', requireUser('Access denied.'), (req, res) => {
   let adopted;
   known
     .then(knownIds => {
-      // The author: see lib/policy.js, ESC1 (a).
+      // The author: see lib/policy.js (author policy).
       newPatch.author = policy.chooseAuthor(user, requestedAuthor, true, knownIds);
-      policy.restrictServerOwnedFields(newPatch, null, user); // ESC1 (b)
+      policy.restrictServerOwnedFields(newPatch, null, user); // server-owned fields
       if (!newPatch.name) {
         newPatch.generateRandomName();
       }

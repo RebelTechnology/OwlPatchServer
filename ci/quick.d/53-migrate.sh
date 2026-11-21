@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL6 migration, offline: the migration's unit tests (node:test: the BSON and JSON dump readers, the URL rewrite,
+# migration, offline: the migration's unit tests (node:test: the BSON and JSON dump readers, the URL rewrite,
 # the star dedupe, users, builds, apply and its idempotence on an in-memory target, the old API's list semantics),
 # then a dry run of migrate/migrate.js on the synthetic dump, from the mongoexport JSON and from the mongodump
 # BSON, against an empty database. No containers, no network; a few seconds. ci/full.d/91-parity.sh runs the

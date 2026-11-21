@@ -45,8 +45,8 @@ services:
       OIDC_WORDPRESS_CLIENT_SECRET: ${OIDC_WORDPRESS_CLIENT_SECRET:-}
       OIDC_GOOGLE_CLIENT_ID: ${OIDC_GOOGLE_CLIENT_ID:-}
       OIDC_GOOGLE_CLIENT_SECRET: ${OIDC_GOOGLE_CLIENT_SECRET:-}
-      # Where builds are stored. Patches are compiled by the compiler service (compiler/, PH3), which this stack
-      # does not run yet (PH4 adds it on an internal network): PUT /builds/:id answers 502 here.
+      # Where builds are stored. Patches are compiled by the compiler service (compiler/), which this stack
+      # does not run yet (it is added on an internal network): PUT /builds/:id answers 502 here.
       COMPILER_URL: http://compiler:8080
       SYSEX_PATH: /tmp/build
       JS_PATH: /tmp/build-js

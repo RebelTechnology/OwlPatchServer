@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL2: the API has no WordPress coupling left: no XML-RPC client, JWT, API key, upload secret, WordPress
+# the API has no WordPress coupling left: no XML-RPC client, JWT, API key, upload secret, WordPress
 # cookie or admin-ajax in its code, configuration or dependencies. ("wordpress" as an OIDC provider name and
 # `wordpressId` as the stored author id stay.)
 set -eu

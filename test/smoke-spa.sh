@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser smoke of the built SPA against the fixture mock (DEL1): the patch lists (latest,
+# Browser smoke of the built SPA against the fixture mock: the patch lists (latest,
 # popular, an author, a tag, search), a patch page with every tab, the web audio preview,
 # the sources (C++, multi-file, Pd, gen), the not-found page, the device page, and the Vite
 # dev server. Fails on page errors, console errors, missing content and wrong counts.
@@ -8,13 +8,13 @@
 #
 # Two fixture sets back the smoke. The list, search, filter, About-tab, device and login
 # assertions run against the real API snapshot (test/fixtures/api, written by fetch.js) when it
-# exists, so DEL1 is proven on the real patch library; they fall back to the synthetic set
+# exists, so the smoke is proven on the real patch library; they fall back to the synthetic set
 # otherwise. The web-audio preview and the source views need the uploaded sources and a web
 # build, which the snapshot does not carry (fetch.js fetches only the API JSON; the live-site
 # rules keep us from bulk-downloading sources), so that block always runs against the synthetic
 # set (test/fixtures/synthetic), which has them. Expected counts come from the fixtures
 # (test/smoke-spa-expect.js). Servers bind 127.0.0.1 on free ports; the browser is headless, in
-# its own agent-browser session and container (named after $LOOP_SESSION), closed on exit.
+# its own agent-browser session and container (named after $OPL_SESSION), closed on exit.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 ROOT=$(pwd)
@@ -22,9 +22,9 @@ OUT="$ROOT/test/out/smoke"
 mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT"/*.port "$OUT"/*.log
 
-LOOP_SESSION="${LOOP_SESSION:-local}-smoke"
-export LOOP_SESSION
-SESSION="$LOOP_SESSION"
+OPL_SESSION="${OPL_SESSION:-local}-smoke"
+export OPL_SESSION
+SESSION="$OPL_SESSION"
 : "${AGENT_BROWSER_DEFAULT_TIMEOUT:=20000}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT
 
@@ -37,7 +37,7 @@ pids=""
 cleanup() {
   for p in $pids; do kill "$p" 2>/dev/null; done
   ab close >/dev/null 2>&1
-  # The loop's wrapper only removes its container when `close` is the first argument.
+  # The agent-browser wrapper only removes its container when `close` is the first argument.
   agent-browser container stop >/dev/null 2>&1
 }
 trap cleanup EXIT
@@ -236,10 +236,11 @@ check_errors
 # wp-login redirect). Its links start the API's login flow, one per provider.
 step="login chooser"
 visit "login"
-wait_for "document.querySelectorAll('.content-container a').length >= 2" "the chooser links"
+# The WordPress link is always shown; the Google link is hidden until the Google provider is
+# configured on the server, so it is not asserted here.
+wait_for "document.querySelectorAll('.content-container a').length >= 1" "the chooser links"
 hrefs=$(ab eval "[...document.querySelectorAll('.content-container a')].map(a => a.getAttribute('href')).join('\n')" 2>&1)
 printf '%s' "$hrefs" | grep -q '/api/login?provider=wordpress&returnTo=' || fail "no WordPress login link (got: $hrefs)"
-printf '%s' "$hrefs" | grep -q '/api/login?provider=google&returnTo=' || fail "no Google login link (got: $hrefs)"
 printf '%s' "$hrefs" | grep -q 'wp-login' && fail "a WordPress wp-login link remains"
 check_errors
 

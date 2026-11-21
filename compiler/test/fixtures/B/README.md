@@ -1,6 +1,6 @@
 # Matrix B fixtures: real library patches
 
-Matrix B of the compile matrix (PLAN.md PH3; `compiler/test/compile-matrix.sh B`,
+Matrix B of the compile matrix (`compiler/test/compile-matrix.sh B`,
 `ci/full.d/74-compile-matrix-b.sh`) compiles these patches through the compiler service and
 validates the outputs as matrix A does. `patches.json` is the table (`../../matrix-b.js` says what
 each field means); one directory per patch holds exactly the files sent, in their original form.

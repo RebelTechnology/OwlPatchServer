@@ -113,7 +113,7 @@ test('the WordPress users file: wp-cli JSON, or mysql --batch with or without it
   }
 });
 
-test('the live mongoexport (ESC4) and wp_users shapes: relaxed numbers, a patch without an author, no TSV header', () => {
+test('the live mongoexport (a live-data subset) and wp_users shapes: relaxed numbers, a patch without an author, no TSV header', () => {
   // Shortened lines in the shape of the operator's mongo/dump.json: times as plain numbers, a star time in
   // exponent notation, parameter ids as 0.0, a newline in a string, a patch without author or github.
   const text = [

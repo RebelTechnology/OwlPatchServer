@@ -1,5 +1,5 @@
 'use strict';
-// The patches seeded and compiled for the two PH3 preview checks (test/hw-sample.sh and
+// The patches seeded and compiled for the two preview checks (test/hw-sample.sh and
 // ci/full.d/73-preview.sh), one per compilation type, from the known-good matrix-A fixtures in
 // compiler/test/fixtures/ (the same patches ci/full.d/71-compile-matrix.sh builds). Each entry
 // carries what the API's create+build path needs (name, compilationType, parameters, source

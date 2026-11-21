@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL4 compile matrix B: about 20 real library patches from the GitHub repositories the library
+# compile matrix B: about 20 real library patches from the GitHub repositories the library
 # links to (compiler/test/fixtures/B/, sources and commits in its README), every compilation type
 # that has public patches, through the compiler service in one container (no network, removed on
 # exit). Outputs validated as matrix A: well-formed .syx, a web build that loads, shows its
