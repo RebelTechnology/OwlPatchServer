@@ -15,9 +15,12 @@ www.rebeltech.org, with no WordPress or PHP.
 - [docs/install.md](docs/install.md): run it locally and in production.
 - [docs/contributing.md](docs/contributing.md): how to work on it, the gate, conventions.
 - [docs/api.md](docs/api.md): the HTTP API.
-- [docs/cutover.md](docs/cutover.md): the WordPress→standalone cutover (TLS, DNS).
 - [AGENTS.md](AGENTS.md): guidance for AI coding agents.
 
 ## License
 
 GPL-3.0. See [LICENSE](LICENSE).
+
+---
+
+<sub>Created by Martin Klang. Written by [ten thousand monkeys](https://github.com/pingdynasty/10km).</sub>

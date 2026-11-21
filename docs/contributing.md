@@ -63,9 +63,8 @@ node --test compiler/test/unit.test.js
 
 - Keep commits focused; write a message that says what changed and why.
 - Make sure `ci/gate.sh full` passes before opening a change for review.
-- Deploys and the WordPress→standalone cutover are documented in
-  [cutover.md](cutover.md); production data lives in bind mounts under
-  `DATA_DIR` and must be backed up before migrations.
+- Production data lives in bind mounts under `DATA_DIR` and must be backed up
+  before migrations.
 
 ## License
 

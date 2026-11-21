@@ -40,8 +40,8 @@ image have what they must), `ci/full.d/90-deploy-stack.sh` (builds and starts th
 loopback port with the mock OIDC provider, checks the SPA, deep links, `/api`, the 301s, the headers, the audio and
 theme files, ports, networks and isolation, signs in and compiles a C++ patch through nginx, then removes everything).
 
-Not done: the live Mongo data, uploads and builds come with the migration (DEL6); TLS and DNS are in `docs/cutover.md`
-(DEL7); `/api/builds` writes to bind mounts, so the data directory must be writable by `OPL_UID`.
+Note: `/api/builds` writes to bind mounts, so the data directory must be writable by `OPL_UID`. Terminating
+TLS and pointing DNS at the stack is deployment-specific and left to the operator.
 
 ## Local development stack (PH2 preparation)
 

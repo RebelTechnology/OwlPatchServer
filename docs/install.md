@@ -85,8 +85,8 @@ deploy/up.sh down       # stop it (data under DATA_DIR is kept)
   `deploy/.env`, then run `deploy/up.sh`.
 
 The full production reference — networks, isolation, nginx routing, security
-headers — is in `deploy/README.md`. TLS, DNS and the WordPress→standalone
-cutover are in `docs/cutover.md`.
+headers — is in `deploy/README.md`. Terminating TLS and pointing DNS at the
+stack is deployment-specific and left to the operator.
 
 ## The compiler image
 

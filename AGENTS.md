@@ -13,6 +13,5 @@ Two things that matter most for an agent:
 - **Make the gate pass before you call a change done** (`ci/gate.sh quick|full`
   — see contributing.md). A dropped or failing check means the change is not
   done. Don't report success without it.
-- **Treat the live site and its data as production.** Deploys and the cutover
-  are in [docs/cutover.md](docs/cutover.md); don't run destructive commands
-  against the running stack or the bind-mounted data under `DATA_DIR`.
+- **Treat the live site and its data as production.** Don't run destructive
+  commands against the running stack or the bind-mounted data under `DATA_DIR`.
