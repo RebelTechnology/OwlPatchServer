@@ -24,7 +24,7 @@ beforeEach(() => api.collection.remove({}));
 describe('stars', () => {
   let id;
   beforeEach(async () => {
-    // Published so it shows in the anonymous /patches list (ESC1 3 hides unpublished patches from lists).
+    // Published so it shows in the anonymous /patches list (the private-patch policy hides unpublished patches from lists).
     id = (await create({ name: 'Starry', description: 'd', instructions: 'i', published: true }, { cookie: alice })).body._id;
   });
 

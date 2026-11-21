@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL2's deferred check, with the DEL7 cutover claims plugin: the real API (node, bin/www) on a throwaway Mongo,
+# The deferred WordPress-OIDC check, with the cutover claims plugin: the real API (node, bin/www) on a throwaway Mongo,
 # signing users in through a real, local WordPress (official wordpress and mariadb images, wp-cli) running
 # Automattic's "OpenID Connect Server" plugin (pinned version and sha256, test/wordpress/setup.sh) and OwlServer's
 # owl-oidc-claims.php. test/wordpress/flow.js logs an ordinary user and an administrator (display names with a
@@ -26,7 +26,7 @@ OWLSERVER_DIR=$owlserver
 export OWLSERVER_DIR
 [ -d api/node_modules ] || (cd api && npm ci --no-audit --no-fund --prefer-offline) || exit 1
 
-name=$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-wpoidc
+name=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-wpoidc
 out=build/wordpress-oidc
 rm -rf "$out"
 mkdir -p "$out/uploads" || exit 2

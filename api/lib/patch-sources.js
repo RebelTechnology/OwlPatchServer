@@ -13,7 +13,7 @@ const patchFiles = require('./patch-files');
  *   /api/patch/<patchId or tmp-hash>/files/<name>          stored by this API under UPLOAD_PATH (also with a host)
  *   https://<rebeltech host>/wp-content/uploads/patch-files/<dir>/<name>
  *                                                          the WordPress form, read from UPLOAD_PATH/<dir>/<name>
- *                                                          until PH4 rewrites the stored URLs
+ *                                                          until the migration rewrites the stored URLs
  *   https://github.com/<owner>/<repo>/blob/<branch>/<path> read through GitHub's contents API
  *
  * A file that cannot be read rejects with a SourceError, which the build reports as a failed compile, as

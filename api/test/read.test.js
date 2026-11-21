@@ -38,12 +38,12 @@ describe('GET /patches', () => {
     expect(body.result[0]).not.toHaveProperty('github');
   });
 
-  it('excludes unpublished patches from the anonymous list (ESC1 3)', async () => {
+  it('excludes unpublished patches from the anonymous list (private-patch policy)', async () => {
     const { body } = await api.request('GET', '/patches');
     expect(body.result.find(p => p.name === 'Zeta draft')).toBeUndefined();
   });
 
-  it('includes the caller\'s own unpublished patches, for My Patches (ESC1 3)', async () => {
+  it('includes the caller\'s own unpublished patches, for My Patches (private-patch policy)', async () => {
     const { body } = await api.request('GET', '/patches', { cookie: zed });
     const names = body.result.map(p => p.name);
     expect(names).toContain('Zeta draft'); // zed's own draft

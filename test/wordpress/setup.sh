@@ -6,7 +6,7 @@
 #   test/wordpress/setup.sh logs <outdir>      (the WordPress container log)
 #
 # `up` stages the plugin (Automattic's OpenID Connect Server, one pinned version, downloaded once into
-# $LOOP_ROOT/.cache/owl-wp and checked against its sha256), the cutover claims plugin copied from the OwlServer
+# $OPL_ROOT/.cache/owl-wp and checked against its sha256), the cutover claims plugin copied from the OwlServer
 # worktree ($OWLSERVER_DIR, default ../OwlServer next to this repo) and a fresh RSA key pair into <outdir>/stage;
 # starts the compose project (test/wordpress/docker-compose.yml: mariadb, wordpress on 127.0.0.1:<wp-port>);
 # installs WordPress with wp-cli, activates both plugins and creates the two test users. The mu-plugin
@@ -27,7 +27,7 @@ mode=${1:-}
 out=${2:-}
 [ -n "$out" ] || { echo "usage: setup.sh up <outdir> <wp-port> <site-url> | down <outdir>" >&2; exit 2; }
 case "$out" in /*) ;; *) out=$root/$out ;; esac
-name=$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-wp
+name=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-wp
 compose="deploy/compose.sh -p $name --env-file $out/compose.env -f test/wordpress/docker-compose.yml"
 
 case "$mode" in
@@ -53,7 +53,7 @@ claims_src=$owlserver/web/wordpress/wp-content/plugins/owl-oidc-claims.php
 [ -f "$claims_src" ] || { echo "setup: $claims_src not found (set OWLSERVER_DIR)" >&2; exit 3; }
 command -v openssl >/dev/null 2>&1 || { echo "setup: openssl not found" >&2; exit 1; }
 
-cache=${LOOP_ROOT:+$LOOP_ROOT/.cache/owl-wp}
+cache=${OPL_ROOT:+$OPL_ROOT/.cache/owl-wp}
 cache=${cache:-$root/build/cache/owl-wp}
 mkdir -p "$cache" || exit 2
 zip=$cache/openid-connect-server.$PLUGIN_VERSION.zip

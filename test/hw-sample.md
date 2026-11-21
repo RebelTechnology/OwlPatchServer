@@ -1,12 +1,12 @@
-# Hardware sample: loading patches onto an OWL2 (PH3 operator validation)
+# Hardware sample: loading patches onto an OWL2
 
-This is the one part of the compiler's "valid output" that the loop cannot check itself: that a
-compiled `.syx` loads and runs on a real OWL2 device. `test/hw-sample.sh` serves a page over an
-HTTPS tunnel with six patches, one per compilation type, each compiled at startup by the real
-compiler, so you can load and run each one on a device from its patch page and report what happens.
+This is the one part of the compiler's "valid output" that an automated check cannot verify itself:
+that a compiled `.syx` loads and runs on a real OWL2 device. `test/hw-sample.sh` serves a page with
+six patches, one per compilation type, each compiled at startup by the real compiler, so you can
+load and run each one on a device from its patch page and see what happens.
 
-HTTPS is required because the Load/Run control uses **Web MIDI**, which browsers allow only on a
-secure origin.
+The Load/Run control uses **Web MIDI**, which browsers allow only on a secure (HTTPS) origin, so the
+page must be served over HTTPS (or a local HTTP link for a quick smoke test, see below).
 
 ## What is served
 
@@ -23,14 +23,14 @@ same patches `ci/full.d/71-compile-matrix.sh` builds):
 | `maximilian` | MaxiSine | A Maximilian sine oscillator. |
 
 The patches are published, so you can open every page and use Load/Run and the in-browser preview
-without signing in to the app.
+without signing in.
 
 ## What you do
 
 1. Connect an OWL2 device over USB (OWL2 firmware; the browser needs Web MIDI — use Chrome or Edge;
    grant the MIDI permission prompt).
-2. Open the `LINK:` URL the script prints (sign in with Midway when prompted). You land on the
-   patch list; the script also prints a direct Device-tab URL for each patch.
+2. Open the `LINK:` URL the script prints. You land on the patch list; the script also prints a
+   direct Device-tab URL for each patch.
 3. For each of the six patches:
    - Open the patch page and select the **Device** tab.
    - Click **Connect to Device** and pick the OWL2 when the browser asks.
@@ -41,9 +41,9 @@ without signing in to the app.
    - Optional: the **Emulate** tab plays the web build in the browser (press Play), a quick check
      that the same build is sound before you load it to hardware.
 
-## What to report back
+## What to record
 
-For each patch, in the escalation reply:
+For each patch:
 
 - **Loads**: did **Load** complete without an error?
 - **Runs**: does the patch run on the device (audio passes / the synth makes sound)?
@@ -51,23 +51,23 @@ For each patch, in the escalation reply:
 - **CPU / memory**: the CPU and memory figures the device/page shows while the patch runs.
 - **Errors**: any error shown on the page (the Load dialog, the status line) or on the device.
 
-If a patch fails to load or run on the device, say which and paste any error: that is a real PH3
+If a patch fails to load or run on the device, note which and any error shown: that is a real
 finding (the build is valid by every other check, so a device failure points at the toolchain or
 the sysex).
 
-## Running it again
+## Running it
 
-The Planner serves this page from `main` so it outlives any one session
-(`prompts/common.md`, "Operator validation"):
+```sh
+test/hw-sample.sh
+```
 
-    scripts/operator-page start opl-hw-sample <commit> test/hw-sample.sh
+brings the whole stack up and serves the page. For a quick local smoke test without an HTTPS
+front end:
 
-`<commit>` is the commit recorded in the escalation. `operator-page list` shows it;
-`operator-page stop opl-hw-sample` stops it. The page checks fail-closed: an anonymous request must
-get a Midway redirect (or 401/403) and `tunnel curl` must get the page, or it stops itself.
+```sh
+PREVIEW_TUNNEL_CMD=test/tunnel-stub.sh test/hw-sample.sh
+```
 
-A worker can smoke-test the serving script without a real tunnel:
-
-    PREVIEW_TUNNEL_CMD=test/tunnel-stub.sh test/hw-sample.sh
-
-which brings the whole stack up and prints a local (HTTP) link instead of a real HTTPS tunnel.
+which prints a local (HTTP) link instead of a real HTTPS tunnel. Note: Web MIDI needs a secure
+origin, so the device Load/Run control works only over HTTPS; the local HTTP link is for checking
+that the stack and pages come up.

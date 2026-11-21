@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { API_END_POINT } from 'constants';
 import withRouter from '../../lib/withRouter';
 
-// The login chooser (DEL3). It replaces the old WordPress /wp-login.php redirect with links to
+// The login chooser. It replaces the old WordPress /wp-login.php redirect with links to
 // the API's OIDC login, one per provider. The API starts the authorisation-code flow and, when it
 // completes, redirects back to returnTo. "My Patches" sends a logged-out user here, so the default
 // destination is the my-patches list; a ?returnTo= in the URL overrides it.

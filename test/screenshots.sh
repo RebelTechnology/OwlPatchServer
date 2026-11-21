@@ -1,5 +1,5 @@
 #!/bin/sh
-# Screenshot pairs for review (DEL1): one screenshot per route of the built SPA on the
+# Screenshot pairs for review: one screenshot per route of the built SPA on the
 # synthetic fixtures (local-<route>.png) and, only when the live API answers, the same route
 # on rebeltech.org (live-<route>.png), in test/out/screenshots/. Prints SKIP for the live half
 # when the live API does not answer 200.
@@ -16,9 +16,9 @@ OUT="$ROOT/test/out/screenshots"
 mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT"/*.log "$OUT"/*.port "$OUT"/*.json
 
-LOOP_SESSION="${LOOP_SESSION:-local}-shots"
-export LOOP_SESSION
-SESSION="$LOOP_SESSION"
+OPL_SESSION="${OPL_SESSION:-local}-shots"
+export OPL_SESSION
+SESSION="$OPL_SESSION"
 : "${AGENT_BROWSER_DEFAULT_TIMEOUT:=30000}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT
 LIVE="https://www.rebeltech.org"
@@ -30,7 +30,7 @@ pids=""
 cleanup() {
   for p in $pids; do kill "$p" 2>/dev/null; done
   ab close >/dev/null 2>&1
-  # The loop's wrapper only removes its container when `close` is the first argument.
+  # The agent-browser wrapper only removes its container when `close` is the first argument.
   agent-browser container stop >/dev/null 2>&1
 }
 trap cleanup EXIT
@@ -76,7 +76,7 @@ shoot() { # shoot <prefix> <base url> <patch seoName> [width height suffix basep
   done
 }
 
-# The local SPA now serves at / (DEL3); the live site keeps its /patch-library/ basename until
+# The local SPA now serves at /; the live site keeps its /patch-library/ basename until
 # the cutover.
 shoot local "$LOCAL" "$(enc "$WEB_SEO")" 1280 900 '' /
 # The header at phone width (the off-canvas menu and search are links to the main site).

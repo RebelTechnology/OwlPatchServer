@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL3: the built SPA has no WordPress coupling left. The app serves at /, talks only to the
+# the built SPA has no WordPress coupling left. The app serves at /, talks only to the
 # patch library API, and logs in through the API's OIDC chooser. This check fails if the built
 # output (spa/dist) refers to any WordPress admin/login/content endpoint or to the removed
 # /session API.

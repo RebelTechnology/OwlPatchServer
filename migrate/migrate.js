@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * DEL6: loads a copy of the live patch library into the new site. Dry run unless --apply. See migrate/README.md.
+ * Loads a copy of the live patch library into the new site. Dry run unless --apply. See migrate/README.md.
  *
  *   node migrate/migrate.js --source DIR [--apply] [options]
  *

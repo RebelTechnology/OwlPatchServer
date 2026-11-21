@@ -92,7 +92,7 @@ patches.push(make(8, {
   starList: [{ userId: 2, timeStamp: BASE + 8 * DAY + 2000 }],
 }));
 
-// An unpublished patch: the anonymous GET /patches list excludes it (ESC1 3); it shows in the list
+// An unpublished patch: the anonymous GET /patches list excludes it (private-patch policy); it shows in the list
 // only for its own author. A direct fetch by id or seoName still returns it to anyone.
 patches.push(make(9, {
   name: 'Seed unpublished draft',

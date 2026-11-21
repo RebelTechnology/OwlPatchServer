@@ -98,7 +98,7 @@ describe('POST /patches', () => {
     expect(noInstructions.body).toMatchObject({ type: 'field_required', field: 'instructions' });
   });
 
-  describe('author (ESC1 1a)', () => {
+  describe('author policy', () => {
     it('is the logged-in user for an ordinary user, whatever the body says', async () => {
       const { body } = await create({ name: 'p', author: { wordpressId: 8, name: 'Bob' } }, { cookie: alice });
       expect(body.patch.author).toEqual({ wordpressId: 7 });
@@ -124,7 +124,7 @@ describe('POST /patches', () => {
 
   });
 
-  describe('server-owned and administrator-only fields (ESC1 2a)', () => {
+  describe('server-owned and administrator-only fields', () => {
     it('creationTimeUtc is set to now for an ordinary user', async () => {
       const { body } = await create({ name: 'p', creationTimeUtc: 1000 }, { cookie: alice });
       expect(body.patch.creationTimeUtc).toBeGreaterThan(1000);
@@ -257,7 +257,7 @@ describe('POST /patches', () => {
       });
     });
 
-    describe('starList (ESC1 2a: the server owns it on create)', () => {
+    describe('starList (server owns it on create)', () => {
       it('is ignored on create whatever the body holds, valid or not', async () => {
         const bad = await create({ name: 'p-bad-stars', starList: [{ userId: 'x' }] }, { cookie: alice });
         expect(bad.status).toBe(200);

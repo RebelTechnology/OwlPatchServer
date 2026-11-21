@@ -1,7 +1,7 @@
 #!/bin/sh
-# Functional UI coverage on MIGRATED LIVE DATA (operator answer to ESC5, part 1b): the real, built SPA driven in
+# Functional UI coverage on MIGRATED LIVE DATA: the real, built SPA driven in
 # a real browser against the full production compose stack (web, api, compiler, mongo) with the mock OIDC
-# provider, seeded by migrating the operator's live-data subset (ESC4). Proves end to end through the UI the five
+# provider, seeded by migrating a live-data subset. Proves end to end through the UI the five
 # functions that the synthetic lifecycle flow (ci/full.d/80) and the API-level compiler tests (72, 71/73/74) do
 # not cover together: create+add-source+compile in the create UI, search, download (with downloadCount), tag
 # filter, and sort order on real data. See test/func-migrated.sh for the wiring and the assertions.

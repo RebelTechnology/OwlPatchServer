@@ -1,5 +1,5 @@
 'use strict';
-// The PH3 preview front door: one origin that serves the built SPA (spa/dist) at /, proxies
+// The preview front door: one origin that serves the built SPA (spa/dist) at /, proxies
 // /api/<path> to the API as /<path>, and proxies /oidc/<path> to the mock OIDC provider as
 // /<path>. This is what test/hw-sample.sh exposes over the tunnel and what ci/full.d/73-preview.sh
 // points agent-browser at. Keeping the SPA, the API and the provider behind a single origin lets a

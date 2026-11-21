@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL6 parity: the migration for real, on a fresh production stack (deploy/docker-compose.yml with the mock OIDC
+# parity: the migration for real, on a fresh production stack (deploy/docker-compose.yml with the mock OIDC
 # provider), then the parity check through the one published port.
 #
 #   1. bring the stack up from nothing (session-named compose project, free 127.0.0.1 port, data under build/);
@@ -26,7 +26,7 @@ synthetic=0
 [ "$src" = "$root/migrate/fixtures/synthetic" ] && synthetic=1
 compile=${PARITY_COMPILE:-2}
 
-name=$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-par
+name=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-par
 out=build/parity
 env_file=$root/$out/env
 compose="deploy/compose.sh --env-file $env_file -f deploy/docker-compose.yml -f deploy/docker-compose.oidc-mock.yml"

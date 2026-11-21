@@ -2,7 +2,7 @@
 // Checks a web build (.min.js from web.mk, asm.js with -s WASM=0) without a browser: loads it in a
 // fresh VM context the way a page would (a global `Module`), sets the patch up, feeds it a sine on
 // every input and checks that the output is finite and not silent, and that the patch name and the
-// expected parameter names come back. The full in-browser preview check is PH3's compile matrix.
+// expected parameter names come back. The full in-browser preview check is the compile matrix.
 //
 // Usage: node webjs.js FILE PATCHNAME [PARAMETER_NAME ...]
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL1: the SPA installs and builds with the current toolchain, and the built page has no run-time
+# the SPA installs and builds with the current toolchain, and the built page has no run-time
 # dependency on rebeltech.org assets (the API excepted).
 set -eu
 cd "$(dirname "$0")/../../spa"

@@ -5,7 +5,7 @@
 #     (syx.js) and a web build that runs and passes audio (webjs.js);
 #   - the same patch with a syntax error must give HTTP 200, success:false and the compiler's error.
 # The container has no network: the requests go through `docker exec` (post.js), so no port is
-# published at all. One container, named after $LOOP_SESSION, removed on exit, also on failure.
+# published at all. One container, named after $OPL_SESSION, removed on exit, also on failure.
 # Needs docker and node 20+. Run from anywhere.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
@@ -13,7 +13,7 @@ command -v docker >/dev/null 2>&1 || { echo "docker not found"; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "node not found"; exit 1; }
 
 out=build/compiler-check
-name="${LOOP_SESSION:-local}-compiler"
+name="${OPL_SESSION:-local}-compiler"
 mkdir -p "$out" || exit 2
 rm -f "$out"/*.json "$out"/*.out "$out"/patch.*
 

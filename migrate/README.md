@@ -1,4 +1,4 @@
-# Migration (DEL6)
+# Migration
 
 Loads a copy of the live patch library (the Mongo `patches` collection, the WordPress users, the
 `patch-files` uploads, the existing builds) into the new site, and checks that the new site then answers what
@@ -57,7 +57,7 @@ not from the migration's output, and compares the new site's answers with it. Th
 ones the new site makes on purpose:
 
 - lists (`GET /api/patches`, `/api/authors`, `/api/tags`) are an anonymous caller's: unpublished patches are left
-  out (ESC1 3; the old `GET /patches` listed them);
+  out (the private-patch policy; the old `GET /patches` listed them);
 - `GET /api/patches?author.wordpressId=<id>` matches (it never did: `docs/bugfixes.md`);
 - one star per user;
 - uploaded source URLs point at the API; each is fetched and must have the bytes of the live file.
@@ -73,7 +73,7 @@ against a copy. GitHub sources are not fetched (the browser fetches them from Gi
 ## Commands for the operator: the copy of the live data
 
 All read only on the live side: they dump, export and archive; nothing is changed there. Run them on the live
-server, in a directory with room for the dump and archives, and copy the results to the loop host.
+server, in a directory with room for the dump and archives, and copy the results to the deploy host.
 
 **1. The live API's settings.** The paths below come from the running API's environment
 (`OwlServer/web/api/example.env` lists them). Read them from wherever it runs:
@@ -134,7 +134,7 @@ anything that differed from these commands.
 
 ## Layout
 
-Place the copy on the loop host under `$LOOP_ROOT/live-data/`:
+Place the copy under `$OPL_ROOT/live-data/` (or any directory; pass it with `--source`):
 
 ```
 live-data/
@@ -149,7 +149,7 @@ live-data/
 From the archives of the commands above:
 
 ```sh
-D=$LOOP_ROOT/live-data; mkdir -p "$D/sysex" "$D/js" "$D/c"
+D=$OPL_ROOT/live-data; mkdir -p "$D/sysex" "$D/js" "$D/c"
 cp -R "$OUT/dump" "$D/" && cp "$OUT"/wp-users.* "$D/"
 tar -C "$D" -xzf "$OUT/patch-files.tgz"
 for a in sysex js c; do tar -C "$D/$a" -xzf "$OUT/$a.tgz"; done
@@ -162,18 +162,18 @@ for a in sysex js c; do tar -C "$D/$a" -xzf "$OUT/$a.tgz"; done
 **Dry run, no database** (what it would do to an empty site; fast, offline):
 
 ```sh
-node migrate/migrate.js --source "$LOOP_ROOT/live-data" --no-mongo          # --quiet: warnings and summary only
+node migrate/migrate.js --source "$OPL_ROOT/live-data" --no-mongo          # --quiet: warnings and summary only
 ```
 
-**Locally, on a fresh stack, with the parity check** (the loop's run on real data). The copy is bind-mounted
+**Locally, on a fresh stack, with the parity check** (a run on real data). The copy is bind-mounted
 into the API container, so put it inside the worktree first:
 
 ```sh
-cp -R "$LOOP_ROOT/live-data" build/live-data
+cp -R "$OPL_ROOT/live-data" build/live-data
 MIGRATE_SOURCE=build/live-data PARITY_COMPILE=5 ci/full.d/91-parity.sh
 ```
 
-**The operator's subset** (ESC4: `$LOOP_ROOT/opl-migration/`, as supplied: `mongo/dump.json`, the whole patches
+**The operator's subset** (the live-data subset: `$OPL_ROOT/opl-migration/`, as supplied: `mongo/dump.json`, the whole patches
 collection by mongoexport; `users.tsv`, `wp_users` ID and display name without a header; `uploads/<patchId>/`, 10
 of the `patch-files` directories; `builds/*.syx`, 10 SysEx builds). `test/stage-live-subset.sh` copies it into
 `build/live-data/` in the layout above; `ci/full.d/92-parity-real.sh` (full gate) stages it and runs the dry run
@@ -192,7 +192,7 @@ gives: 11194 uploaded sources whose files are not in the 10 directories (rewritt
 one author id (54555) WordPress does not know, and one patch without an author. 6 of the 10 builds belong to no
 patch. Of the two patches whose sources are all present, Flanjoe recompiles; wtable's `wavetable.pd` is an HTML
 page saved from GitHub, not a Pd file, and is not compiled. The run found one bug, a 500 for a patch without an
-author (`docs/bugfixes.md`). This validates DEL6 on a subset; full-site parity (every source and build) still
+author (`docs/bugfixes.md`). This validates the migration on a subset; full-site parity (every source and build) still
 needs the full dump with all of `patch-files`, `build/`, `build-js/` and `build-c/`.
 
 **On the new site's server** (cutover, `docs/cutover.md`), with the stack up (`deploy/up.sh`) and the copy in

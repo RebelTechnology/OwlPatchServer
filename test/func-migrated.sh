@@ -1,7 +1,7 @@
 #!/bin/sh
-# Functional UI coverage on MIGRATED LIVE DATA (operator answer to ESC5, part 1b). The real, built SPA driven in
+# Functional UI coverage on MIGRATED LIVE DATA (the migrated-data coverage run). The real, built SPA driven in
 # a real browser against the full stack INCLUDING the compiler, seeded with the migration of the operator's
-# live-data subset (ESC4). It proves, end to end through the UI, the user functions the synthetic
+# live-data subset (a live-data subset). It proves, end to end through the UI, the user functions the synthetic
 # login/lifecycle flow (test/smoke-flow.sh) and the API-level compiler tests (ci/full.d/72, matrices 71/73/74)
 # do not cover together:
 #
@@ -14,7 +14,7 @@
 #   (iv)  TAG filter: click a tag from the migrated data; assert the list narrows to that tag's patches.
 #   (v)   SORT order: assert the user-visible Latest list order (by creationTimeUtc) on the migrated data.
 #
-# The stack is the real one with the compiler, wired as the PH3 preview stack (test/preview-stack.sh) and the
+# The stack is the real one with the compiler, wired as the preview stack (test/preview-stack.sh) and the
 # API-compiler test (ci/full.d/72) do it, not the compiler-less front door of smoke-flow: a throwaway Mongo
 # container; the API (node bin/www) with the upload/build environment; the REAL compiler container
 # (opl-compiler, --network none), reached through api/test/int/exec-bridge.js (127.0.0.1 -> docker exec), so no
@@ -35,10 +35,10 @@ for tool in docker node python3 agent-browser; do
   command -v "$tool" >/dev/null 2>&1 || { echo "func-migrated: $tool not found" >&2; exit 1; }
 done
 
-# --- the live-data subset (ESC4), read-only through test/stage-live-subset.sh ------------
-subset=${LIVE_SUBSET:-${LOOP_ROOT:+$LOOP_ROOT/opl-migration}}
+# --- the live-data subset (a live-data subset), read-only through test/stage-live-subset.sh ------------
+subset=${LIVE_SUBSET:-${OPL_ROOT:+$OPL_ROOT/opl-migration}}
 if [ -z "$subset" ] || [ ! -d "$subset" ]; then
-  echo "func-migrated: SKIP: no live-data subset at '${subset:-\$LOOP_ROOT/opl-migration}' (ESC4); nothing to check on this host"
+  echo "func-migrated: SKIP: no live-data subset at '${subset:-\$OPL_ROOT/opl-migration}' (a live-data subset); nothing to check on this host"
   exit 0
 fi
 
@@ -46,8 +46,8 @@ rm -rf "$OUT"
 mkdir -p "$OUT/uploads" "$OUT/build" "$OUT/build-js" "$OUT/build-c" || exit 2
 
 # A session-named, lower-cased, docker-safe prefix for the containers and the browser session.
-name=$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-func
-SESSION="${LOOP_SESSION:-local}-func"
+name=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-func
+SESSION="${OPL_SESSION:-local}-func"
 
 dest="$ROOT/build/func-migrated-data"  # the staged subset migrate reads
 GAINCURVE="$ROOT/compiler/test/fixtures/Gain/GainCurve.h"

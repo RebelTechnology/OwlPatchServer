@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL5 end to end: the production stack (deploy/docker-compose.yml) brought up from nothing under a
+# end to end: the production stack (deploy/docker-compose.yml) brought up from nothing under a
 # session-named compose project, on a free 127.0.0.1 port, with the mock OIDC provider added
 # (deploy/docker-compose.oidc-mock.yml). Checks what nginx promises (the SPA, the fallback to index.html for deep
 # links, 404 for missing assets, /api reachable, the 301 from /patch-library/..., security headers, audio and theme
@@ -15,7 +15,7 @@ for tool in docker node python3 curl; do
   command -v "$tool" >/dev/null 2>&1 || { echo "90-deploy-stack: $tool not found" >&2; exit 1; }
 done
 
-name=$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-dep
+name=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-dep
 out=build/deploy-stack
 env_file=$root/$out/env
 compose="deploy/compose.sh --env-file $env_file -f deploy/docker-compose.yml -f deploy/docker-compose.oidc-mock.yml"

@@ -1,6 +1,6 @@
 # deploy/
 
-## Production stack (DEL5)
+## Production stack
 
 One command from nothing to a running site: `deploy/up.sh` (writes `deploy/.env` with `make-env.sh` if there is none,
 builds the images, starts everything and waits until every service is healthy). `deploy/up.sh down` stops it.
@@ -43,7 +43,7 @@ theme files, ports, networks and isolation, signs in and compiles a C++ patch th
 Note: `/api/builds` writes to bind mounts, so the data directory must be writable by `OPL_UID`. Terminating
 TLS and pointing DNS at the stack is deployment-specific and left to the operator.
 
-## Local development stack (PH2 preparation)
+## Local development stack
 
 Mongo and the existing Node API (`api/`), seeded, on your machine. The production stack is above; this one is only for local runs and the quick gate.
 
@@ -52,8 +52,8 @@ Mongo and the existing Node API (`api/`), seeded, on your machine. The productio
 | `docker-compose.dev.yml` | `mongo` (mongo:4.4, tmpfs data, no published port), `api` (published on `127.0.0.1:$API_HOST_PORT` only), `seed` (one-shot, profile `seed`). No named volumes. |
 | `docker-compose.dev.mongo-port.yml` | Optional override: also publish Mongo on `127.0.0.1:$MONGO_HOST_PORT`. |
 | `api.dev.Dockerfile` | node:26 image of `api/` only. `api/Dockerfile` is now Node only too; this one stays for the dev stack. |
-| `gen-env.sh` | Writes the env file: project name from `$LOOP_SESSION` (else `opl-dev`), two free loopback ports, random secrets. Refuses to overwrite. `deploy/.env` is gitignored. |
-| `compose.sh` | Runs Compose v2: `docker compose` if installed, else `docker-compose`, else downloads the pinned v2.29.7 binary (sha256 checked) to `$LOOP_ROOT/.tools/bin` (or `build/bin`). This host has no compose plugin. |
+| `gen-env.sh` | Writes the env file: project name from `$OPL_SESSION` (else `opl-dev`), two free loopback ports, random secrets. Refuses to overwrite. `deploy/.env` is gitignored. |
+| `compose.sh` | Runs Compose v2: `docker compose` if installed, else `docker-compose`, else downloads the pinned v2.29.7 binary (sha256 checked) to `$OPL_ROOT/.tools/bin` (or `build/bin`). This host has no compose plugin. |
 
 Container names are `<project>-mongo` and `<project>-api`; the project name comes from `gen-env.sh`.
 
@@ -76,7 +76,7 @@ snapshot exists (each list entry merged with its `patch-<seoName>.json`); otherw
 `synthetic.js`: 10 patches covering every compilation type (cpp, faust, pd, heavy, gen,
 soul, maximilian), a multi-file patch, a patch named `Dr. Strange's "Über" Delay – ✓`, an
 unpublished patch, and stars (`starList` of `{userId, timeStamp}`). The seed holds no `users` collection (the
-API creates users at login; the migration, PH4, loads the real ones), so author names of
+API creates users at login; the migration loads the real ones), so author names of
 seeded WordPress authors are not resolved until their users exist.
 `--dry-run` prints the count without touching Mongo; `--synthetic` ignores the snapshot.
 
@@ -109,6 +109,6 @@ The stack no longer needs any WordPress setting.
 
 `api/lib/config.js` throws unless `SYSEX_PATH`, `JS_PATH` and `C_PATH` (where builds are stored) are set, so the
 stack sets them to directories in the container. Patches are compiled by the compiler service (`compiler/`,
-`COMPILER_URL`, `COMPILE_TIMEOUT`; see `docs/api.md`, `PUT /builds/:id`), which this stack does not run yet (PH4):
+`COMPILER_URL`, `COMPILE_TIMEOUT`; see `docs/api.md`, `PUT /builds/:id`), which this stack does not run yet:
 here `PUT /builds/:id` answers `502`. The PHP builder's settings (`PATCH_BUILDER_PATH`, `HEAVY_BUILD_SCRIPT_PATH`,
 `BUILD_SOURCE_PATH`, `BUILD_TEMP_PATH`) are gone; `JS_BUILD_TYPE` is optional (default `min`).

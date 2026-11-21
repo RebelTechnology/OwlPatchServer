@@ -18,7 +18,7 @@ const currentUser = res => (res.locals.authenticated ? res.locals.userInfo : nul
  * Convenience function to process patch data as retrieved from the database and
  * add some extra fields to it: the author's display name (from `users`) and the available builds.
  *
- * A private patch stays retrievable by direct link for anyone (ESC1 3); only listing hides it.
+ * A private patch stays retrievable by direct link for anyone (private-patch policy); only listing hides it.
  *
  * @param  {Object} db
  * @param  {?Object} user - the caller (unused here; kept for the call sites)
@@ -150,7 +150,7 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
         throw { message: 'You are not authorized to edit this patch.', status: 401, public: true };
       }
 
-      // The author: see lib/policy.js, ESC1 (a).
+      // The author: see lib/policy.js (author policy).
       const requestedAuthor = updatedPatch.author;
       const known = policy.needsKnownUsers(user, requestedAuthor)
         ? new UserModel(req.db).getByWpUserIds([ requestedAuthor.wordpressId ]).then(users => new Set(users.keys()))
@@ -158,7 +158,7 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
       return known.then(knownIds => {
         updatedPatch.sanitize();
         updatedPatch.author = policy.chooseAuthor(user, requestedAuthor, false, knownIds);
-        policy.restrictServerOwnedFields(updatedPatch, patch, user); // ESC1 (b)
+        policy.restrictServerOwnedFields(updatedPatch, patch, user); // server-owned fields
 
         if (!user.isAdmin) {
           updatedPatch.creationTimeUtc = patch.creationTimeUtc;

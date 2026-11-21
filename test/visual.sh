@@ -1,5 +1,5 @@
 #!/bin/sh
-# Visual-regression check for the SPA (DEL8 / PH5): the built SPA served on the SYNTHETIC
+# Visual-regression check for the SPA: the built SPA served on the SYNTHETIC
 # fixtures must look unchanged across the dependency upgrades. Screenshots are taken headless
 # at a fixed viewport, downscaled, and compared pixel-for-pixel (small tolerance) against the
 # committed baseline in test/visual-baseline/.
@@ -10,7 +10,7 @@
 # The fixtures are pinned to `synthetic` explicitly (not serve.js's auto choice) so that
 # adding the live API snapshot elsewhere cannot move this baseline. Servers bind 127.0.0.1 on
 # a free port; the browser is headless, in its own agent-browser session/container named after
-# $LOOP_SESSION, closed on exit. Routes/views captured:
+# $OPL_SESSION, closed on exit. Routes/views captured:
 #   latest         /patches/latest                 (the patch list)
 #   patch-source   a patch page, Source tab        (the ace source editor)
 #   patch-preview  a patch page, Emulate tab        (the web-audio preview, before Play)
@@ -39,9 +39,9 @@ mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT"/*.port "$OUT"/*.log
 [ "$MODE" = update ] && mkdir -p "$BASELINE"
 
-LOOP_SESSION="${LOOP_SESSION:-local}-visual"
-export LOOP_SESSION
-SESSION="$LOOP_SESSION"
+OPL_SESSION="${OPL_SESSION:-local}-visual"
+export OPL_SESSION
+SESSION="$OPL_SESSION"
 : "${AGENT_BROWSER_DEFAULT_TIMEOUT:=20000}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT
 

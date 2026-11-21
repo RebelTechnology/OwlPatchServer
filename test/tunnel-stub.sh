@@ -1,6 +1,6 @@
 #!/bin/sh
 # A stand-in for `tunnel` so test/hw-sample.sh can be exercised without a real HTTPS tunnel
-# (prompts/common.md asks the serving script to be tested with a stubbed tunnel when one is not
+# (the serving script can be tested with a stubbed tunnel when a real one is not
 # usable). Called as `tunnel-stub.sh create <port> --name <name>`: it prints a LINK line pointing
 # at the local web port (so a curl of the printed URL would still reach the front door, HTTP not
 # HTTPS) and stays in the foreground until it is killed, like the real `tunnel create`.

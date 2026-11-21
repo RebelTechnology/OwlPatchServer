@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL5, offline: the production compose file (alone and with the mock OIDC override) is valid with a generated env
+# , offline: the production compose file (alone and with the mock OIDC override) is valid with a generated env
 # file, and says what the deployment promises: only web publishes a port (on 127.0.0.1 by default), mongo and the
 # compiler are on the internal network alone, the compiler has init and a non-root user, the API image has no PHP
 # or toolchain, nginx waits longer than the compiler, and no env file or secret is committed.

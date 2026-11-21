@@ -1,9 +1,9 @@
 # API contract
 
 What the patch library API does, as the SPA (`spa/src/actions`, `spa/src/containers`) uses it. Sign-in is OpenID
-Connect with a session cookie (DEL2, PH2); WordPress takes no part in the API any more. Everything under "Endpoints" is
-pinned by the Vitest tests in `api/test/`; a test name usually matches a sentence here. "Decided (ESC1)" records
-the operator's answers to ESC1 (who may set an author, which fields a user may set, who sees unpublished patches)
+Connect with a session cookie; WordPress takes no part in the API any more. Everything under "Endpoints" is
+pinned by the Vitest tests in `api/test/`; a test name usually matches a sentence here. "Policy" records
+the security policy decisions (who may set an author, which fields a user may set, who sees unpublished patches)
 and how the API behaves now.
 
 The API is `api/` (Express, MongoDB through monk). It is served under `/api` on the site (the reverse proxy strips
@@ -56,7 +56,7 @@ cookie. A request without a valid session is anonymous.
     provider's claims only, never from the client.** A change applies to the next request, not the next login,
     when it is made in `users`.
   - Claim names (WordPress provider, `OIDC_WORDPRESS_CLAIM_*`): `wp_user_id` (required, positive integer), `name`
-    (display name), `wp_admin`. The WordPress side of PH4 (DEL7) must issue them.
+    (display name), `wp_admin`. The WordPress side must issue them.
 - "Admin" below is a user with `isAdmin`. "Owner" of a patch is the user whose `wpUserId` equals the patch's
   `author.wordpressId`.
 
@@ -105,7 +105,7 @@ Stored fields (anything else is dropped on create and update, see `api/lib/patch
 | `parameters` | array | Items `{ id: number, name: string 1–255, io: 'input'\|'output', type: 'bool'\|'float' }`; other properties dropped. Default: A, B, C, D, Exp (float inputs 0–4) and Pushbutton (bool input 80). |
 | `tags` | array of string | Trimmed. |
 | `soundcloud` | array of string | Each `http(s)://[www.]soundcloud.com/<user>/<track>`. |
-| `github` | array of string | Source file URLs (the name is historical). Each is a GitHub blob URL (`https://github.com/<o>/<r>/blob/<branch>/<path>`), or a file stored by this API: the path `/api/patch/<patchId>/files/<name>` (or `.../patch/tmp-<32 hex>/files/<name>`, a file uploaded before the patch was saved), alone or on a RebelTech host. The old form `<host>/wp-content/uploads/patch-files/<dir>/<file>` is still accepted until the migration (PH4) rewrites the stored URLs. Other hosts, protocols and paths are refused. |
+| `github` | array of string | Source file URLs (the name is historical). Each is a GitHub blob URL (`https://github.com/<o>/<r>/blob/<branch>/<path>`), or a file stored by this API: the path `/api/patch/<patchId>/files/<name>` (or `.../patch/tmp-<32 hex>/files/<name>`, a file uploaded before the patch was saved), alone or on a RebelTech host. The old form `<host>/wp-content/uploads/patch-files/<dir>/<file>` is still accepted until the migration rewrites the stored URLs. Other hosts, protocols and paths are refused. |
 | `cycles`, `bytes` | integer ≥ 0 | Must already be integers (no rounding). |
 | `creationTimeUtc` | integer | Milliseconds since the epoch. |
 | `published` | boolean | `'0'` and anything falsy → false, other values → true. |
@@ -145,14 +145,14 @@ Anonymous. Lists patches, sorted by name ignoring case.
 Query filters (strings, exact match): `author.name`, `author.wordpressId` (digits). Others are ignored.
 
 `200 { success: true, count, result: [<summary>] }`. **Unpublished (private) patches are excluded**, except that an
-authenticated caller also sees their own: see "Decided (ESC1) (c)". The SPA shows "My patches" by filtering this list
+authenticated caller also sees their own: see "Policy (c)". The SPA shows "My patches" by filtering this list
 in the browser (`author.wordpressId` equals the user's `wpUserId`), so a signed-in user finds their own drafts there.
 
 ### `GET /patch/:id` and `GET /patch/?seoName=<seoName>`
 
 Anonymous. `200 { success: true, result: <patch> }`.
 - `404 "Patch not found."` for an unknown id or seoName. A private (unpublished) patch stays retrievable by direct
-  link for anyone who knows its id or seoName (ESC1 (c)); only listing hides it.
+  link for anyone who knows its id or seoName (see Policy (c)); only listing hides it.
 - `GET /patch/` without a string `seoName` is `400 { success: false, status: 400, message: "Invalid seoName." }`.
 - The SPA only calls the `seoName` form and treats a `404` as "patch not found".
 
@@ -163,12 +163,12 @@ Create a patch. Body `{ patch: {…}, fileUploadToken?: <string> }`.
 - Anonymous: `401 "Access denied."`.
 - Author: the user (`{ wordpressId: <wpUserId> }`), whatever the body says. **Only an admin may set an author**, and
   only to a `wpUserId` that exists in `users`; otherwise `400 { type: "not_valid", field: "author", message: "Unknown
-  author." }`. An admin who sends no author is the author. See "Decided (ESC1) (a)".
+  author." }`. An admin who sends no author is the author. See "Policy (a)".
 - `creationTimeUtc` is the time of the request, except that an admin may set it.
 - Missing `name` → `untitled-<hex>`. Missing `patch` entirely creates such an unnamed draft.
 - Default values and field cleaning as in the table above; unknown fields are dropped. **The server owns
   `downloadCount` and `starList`:** both are ignored on create (empty on the stored patch, not validated), whatever the
-  body sends. `published` is still taken from the body. See "Decided (ESC1) (b)".
+  body sends. `published` is still taken from the body. See "Policy (b)".
 - `fileUploadToken`: the token answered by `POST /uploads`. The files uploaded under it (by this user) move to the new
   patch's directory, and the entries of `github` that name them (`/api/patch/tmp-…/files/<name>`, alone or on a
   RebelTech host) are rewritten to `/api/patch/<new id>/files/<name>`. A token with no files is harmless; a malformed
@@ -188,7 +188,7 @@ the body are removed (defaults are re-applied). `author` must be in the body (re
 - A non-admin's `author` is set to themselves and `creationTimeUtc` is kept. An admin may reassign `author`, but
   only to a `wpUserId` that exists in `users` (`400 "Unknown author."` otherwise), and sets `creationTimeUtc` when
   they send one (it is kept otherwise). `downloadCount` and `starList` are kept from the stored patch, whatever the
-  body sends (the server owns them). See "Decided (ESC1) (a), (b)".
+  body sends (the server owns them). See "Policy (a), (b)".
 - `400 "Patch not found!"` when `_id` matches nothing; `400` validation errors (also a missing or non-string
   `name`); `400 "Patch name already taken."` (the patch's own name does not count).
 - `200 { success: true, message: "Patch updated.", patch: <patch, as GET returns it>, _id, seoName }`. The SPA
@@ -322,7 +322,7 @@ runs in the API.
 
 ## What replaced the WordPress calls
 
-The SPA used to call WordPress (`admin-ajax.php`, `wp-content`) for these. DEL3 requires none of them in `spa/`.
+The SPA used to call WordPress (`admin-ajax.php`, `wp-content`) for these. The SPA requires none of them.
 
 | Was | Now |
 | --- | --- |
@@ -344,16 +344,16 @@ Behaviour that is wrong or odd but not changed; each is covered by a test.
 - A published patch given `published: '0'` (string) is checked as published (needs description and
   instructions) and then stored as unpublished.
 - `GET /builds/:id?download=` (empty) is an attachment, although the code tries to treat it as inline.
-- A user can still set `published` on their own patch on create and update (ESC1 (b) left `published` user-settable);
+- A user can still set `published` on their own patch on create and update ((b) left `published` user-settable);
   `downloadCount` and `starList` are server-owned and ignored from the body.
 - Files deleted from a patch's `github` list stay in its directory until the patch is deleted (the WordPress cleanup
   action that removed them is not replaced).
 - The SPA's `loadPatchOnDevice` URL has a literal `&amp;` (`?format=sysex&amp;download=1`), so the server sees
   a parameter `amp;download` and uses the default format; it works because `sysex` is the default.
 
-## Decided (ESC1)
+## Policy
 
-Three behaviours with a security impact were escalated as ESC1; the operator decided them and the API now behaves
+Three behaviours with a security impact, decided as policy; the API behaves
 as below. Each is **one function in `api/lib/policy.js`**. The old opt-in switches (`POLICY_STRICT_AUTHOR`,
 `POLICY_SERVER_OWNED_FIELDS`, `POLICY_HIDE_UNPUBLISHED`) and their "today" branches are gone.
 
@@ -383,12 +383,12 @@ unchanged: `GET /patch/:id` and `GET /patch/?seoName=` return a private patch to
 before. Net: a private patch is reachable only if you already know its id; it never appears in a list or search result
 for anyone but its owner. The list-leak fix is recorded in `docs/bugfixes.md`.
 
-## Left for PH3 and PH4
+## Left for later
 
-- **Builds** (`/builds`) keep their shape and are compiled by the compiler service (PH3). The production compose file
-  (`deploy/docker-compose.yml`, DEL5) runs the compiler next to the API on an internal network (`COMPILER_URL`), nginx
+- **Builds** (`/builds`) keep their shape and are compiled by the compiler service. The production compose file
+  (`deploy/docker-compose.yml`) runs the compiler next to the API on an internal network (`COMPILER_URL`), nginx
   waits 300 s, and `api/Dockerfile` is Node only.
-- **Migration** (PH4): load the real `users` (with `identities: []`), copy the files to `UPLOAD_PATH/<patchId>/<name>`,
+- **Migration**: load the real `users` (with `identities: []`), copy the files to `UPLOAD_PATH/<patchId>/<name>`,
   and rewrite `github` entries from `.../wp-content/uploads/patch-files/<id>/<name>` to `/api/patch/<id>/files/<name>`;
   deduplicate `starList` entries per `userId`. The WordPress side issues the claims named in "Authentication".
 

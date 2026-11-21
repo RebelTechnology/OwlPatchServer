@@ -1,6 +1,6 @@
 # compiler
 
-The patch compiler (GOALS.md DEL4, PLAN.md PH3): the published OwlProgram toolchain image with a
+The patch compiler: the published OwlProgram toolchain image with a
 small HTTP service on top. Sources and metadata in; logs and build outputs out. It replaces
 `patch-builder.php`. Every compilation type is wired and the compile matrix (A, B and C) passes; the
 API side and the hardware sample are still to come (see "Not done yet").
@@ -45,7 +45,7 @@ Run it with no network, no capabilities and a tmpfs for the jobs, as `compile-ch
 `--init` matters: a time-out kills make's process group, and the orphans of a killed make
 (`sleep`, a compiler) are re-parented to the container's first process, which for the service is
 node and does not reap them, so every time-out would leave zombies and eat into `--pids-limit`. In
-compose (PH4, DEL5) it sits on an internal network with the API only, with no published port, and
+compose it sits on an internal network with the API only, with no published port, and
 needs `init: true`.
 
 ## HTTP
@@ -152,7 +152,7 @@ terser, which takes the same `-o OUT IN` and without `-c`/`-m` does the same whi
 minification. `COMPILER_MINIFIER` overrides it. Installing uglify-js in OwlProgram's image would
 make this unnecessary.
 
-## Patch names (backlog 32d7069e)
+## Patch names
 
 The compile matrix (`C-names-reach-device`, `C-hostile-patch-names`) shows what happens to a name with
 spaces, quotes or non-ASCII characters:
@@ -198,7 +198,7 @@ image. An OwlProgram fix would be `PATCH_CPP_SRC := $(filter-out $(PATCHSOURCE)/
 ## The compile matrix
 
 `test/compile-matrix.sh` (full gate, `ci/full.d/71-compile-matrix.sh`; about 3 minutes) starts one
-container named `$LOOP_SESSION-compiler-matrix` (`--init`, no network, no published port), runs
+container named `$OPL_SESSION-compiler-matrix` (`--init`, no network, no published port), runs
 `test/matrix.js` against it and removes it. After the run it checks that `/jobs` is empty and that
 nothing was written outside `/jobs` and emscripten's cache. `compile-matrix.sh A` or `C`, or a case
 id after that, runs part of it; the outputs are in `build/compile-matrix/out/`.
@@ -244,18 +244,18 @@ id after that, runs part of it; the outputs are in `build/compile-matrix/out/`.
   OwlProgram's web build (`WebSource/web.cpp`, `WEB_setButton`) calls the
   patch's `buttonChanged()` before it updates the button bits, so Heavy patches, which read the
   bits there, get presses and releases swapped in the preview (`webjs.js` `events`); setting
-  `getProgramVector()->buttons` before the call would fix it. That one is a backlog item.
+  `getProgramVector()->buttons` before the call would fix it. That one is left as a known issue.
 
 ## The gate check
 
 `ci/quick.d/70-compile-cpp.sh` runs `compiler/test/compile-check.sh`: the unit tests, the image
-build (cached), one container (named `$LOOP_SESSION-compiler`, no network, removed on exit), the
+build (cached), one container (named `$OPL_SESSION-compiler`, no network, removed on exit), the
 Gain fixture compiled (`.syx` framing, header, length and CRC-32 as FirmwareSender writes them;
 the `.min.js` loaded in a VM, its patch and parameter names, finite and non-silent output for a
 sine input), and a syntax error (HTTP 200, `success: false`, the compiler's error). About 10 s
 with the images present; the first run pulls the OwlProgram image (about 5 GB).
 
-## Not done yet (PH3)
+## Not done yet
 
 - The browser preview check (matrices A and B check the web build in a VM, without a browser) and
   the hardware sample for the operator.

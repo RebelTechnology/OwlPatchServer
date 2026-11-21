@@ -1,7 +1,7 @@
 # OWL patch library SPA
 
 React 15, react-router 2 and Redux, built with Vite. Served under `/patch-library/` for now (`base` in
-`vite.config.js`); the router and `base` move to `/` in PH2.
+`vite.config.js`); the router and `base` move to `/`.
 
 ```
 npm ci            # install
@@ -18,7 +18,7 @@ npm test          # unit tests (Vitest)
 `Cookie` and `Authorization` headers.
 
 `/wp-admin/admin-ajax.php?action=owl-get-current-user-info` is answered locally as "not logged in" until the
-WordPress coupling is removed (PH2).
+WordPress coupling is removed.
 
 ## Site look
 

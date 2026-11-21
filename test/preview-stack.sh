@@ -1,5 +1,5 @@
 #!/bin/sh
-# Shared stack for the two PH3 preview checks (test/hw-sample.sh, ci/full.d/73-preview.sh): the
+# Shared stack for the two preview checks (test/hw-sample.sh, ci/full.d/73-preview.sh): the
 # real compiler, Mongo, the API and a single-origin front door, all on 127.0.0.1, with six patches
 # (one per compilation type, test/preview/patches.js) seeded and compiled at startup so each patch
 # page has a .syx (the device Load/Run control) and a .min.js web build (the Emulate preview).
@@ -29,7 +29,7 @@
 # OIDC calls work when SITE is opened directly; signing in through the HTTPS tunnel is not needed
 # and not relied on. No real credentials are used anywhere.
 
-PREVIEW_NAME="${PREVIEW_NAME:-$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-preview}"
+PREVIEW_NAME="${PREVIEW_NAME:-$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-preview}"
 PREVIEW_OUT="${PREVIEW_OUT:-build/preview}"
 
 # Set by the functions below.

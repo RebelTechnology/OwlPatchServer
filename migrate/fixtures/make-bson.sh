@@ -4,7 +4,7 @@
 # what mongodump really writes. Run after make-synthetic.js; commit the result. Needs docker.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-name=$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-make-bson
+name=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-make-bson
 work=$here/../../build/make-bson
 rm -rf "$work" && mkdir -p "$work" || exit 2
 cleanup() { docker rm -f "$name" >/dev/null 2>&1; rm -rf "$work"; }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL4, the API side: PUT /builds/:id builds through the compiler service. api/test/compile.test.js runs the real
+# , the API side: PUT /builds/:id builds through the compiler service. api/test/compile.test.js runs the real
 # app in-process against a stub compiler (and a stub GitHub) on 127.0.0.1: the POST /compile body, the time-out
 # ordering (the client waits longer than COMPILE_TIMEOUT), 503 mapped to "try again", a compile error kept as
 # HTTP 200 success:false, the response shape the SPA reads and where the builds are stored. Offline, seconds.

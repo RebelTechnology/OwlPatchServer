@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL2 end to end: the real API (node, bin/www) on a throwaway Mongo (a docker container named after the
+# end to end: the real API (node, bin/www) on a throwaway Mongo (a docker container named after the
 # session, bound to 127.0.0.1), the mock OpenID Connect provider, and a tiny /api proxy, all on 127.0.0.1.
 # test/oidc/flow.js signs in (WordPress and Google), creates, uploads, edits, stars, deletes and logs out,
 # and checks the indexes the API made. Slow (starts Mongo): full gate only. Needs docker and node.
@@ -11,7 +11,7 @@ command -v node >/dev/null 2>&1 || { echo "60-oidc-flow: node not found" >&2; ex
 command -v python3 >/dev/null 2>&1 || { echo "60-oidc-flow: python3 not found" >&2; exit 1; }
 [ -d api/node_modules ] || (cd api && npm ci --no-audit --no-fund --prefer-offline) || exit 1
 
-name=$(printf '%s' "${LOOP_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-oidc
+name=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-oidc
 out=build/oidc-flow
 rm -rf "$out"
 mkdir -p "$out/uploads" || exit 2

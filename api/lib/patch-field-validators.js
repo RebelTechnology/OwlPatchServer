@@ -312,7 +312,7 @@ const patchFieldValidators = {
         if (validRebelTechHosts.indexOf(url.host) > -1) {
           // e.g.: http://hoxtonowl.localhost:8000/wp-content/uploads/patch-files/tmp55f9a1bd53df71.81542285/Chorus2Patch.hpp
           // url.path = /wp-content/uploads/patch-files/tmp55f9a1bd53df71.81542285/Chorus2Patch.hpp
-          // The old form is accepted while the stored URLs are migrated (PH4); the new form is /api/patch/<id>/files/<name>.
+          // The old form is accepted while the stored URLs are migrated; the new form is /api/patch/<id>/files/<name>.
           if (!/^\/wp-content\/uploads\/patch\-files\/[a-z0-9\-]+\/.+$/i.test(url.path) && !API_FILE_PATH.test(url.pathname || '')) {
             const err = new PatchFieldValidationError('github', 'URL does not seem to belong to a source file hosted on our servers.');
             err.index = i;
