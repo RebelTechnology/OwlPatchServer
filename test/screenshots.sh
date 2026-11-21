@@ -84,7 +84,7 @@ shoot local "$LOCAL" "$(enc "$WEB_SEO")" 390 844 -mobile /
 
 # Live: only when the API answers.
 code=$(curl -s -o "$OUT/live-patches.json" -w '%{http_code}' --max-time 60 \
-  -H 'User-Agent: OwlPatchLibrary-screenshots/1 (GET only)' "$LIVE/api/patches/")
+  -H 'User-Agent: OwlPatchServer-screenshots/1 (GET only)' "$LIVE/api/patches/")
 if [ "$code" != 200 ]; then
   echo "SKIP: live screenshots (GET $LIVE/api/patches/ gave $code)"
   rm -f "$OUT/live-patches.json"

@@ -15,7 +15,7 @@
     "url": "git+https://github.com/pingdynasty/OwlServer.git"
   },
   "author": "gus",
-  "license": "GPL-2.0",
+  "license": "GPL-3.0",
   "bugs": {
     "url": "https://github.com/pingdynasty/OwlServer/issues"
   },

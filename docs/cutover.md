@@ -79,7 +79,7 @@ What the run found, and what to expect at cutover:
 - **Token request.** The API sends its client secret in the token request body (`client_secret_post`), not in an
   `Authorization: Basic` header. On rebeltech.org WordPress core handles a Basic header on REST requests itself
   (application passwords) and answered the token exchange with `401 invalid_username` before the plugin saw it
-  (found at the cutover, fixed in OwlPatchLibrary c3db949). The local run reproduces that core behaviour
+  (found at the cutover, fixed in OwlPatchServer c3db949). The local run reproduces that core behaviour
   (`test/wordpress/opl-production-like.php`) and checks that Basic is refused and the API's request succeeds.
 - **Not run here.** The real rebeltech.org install (its other plugins, WooCommerce roles, caching of
   `/wp-json/openid-connect/userinfo`) and a browser: the check drives the same redirects and forms by HTTP.
@@ -231,8 +231,8 @@ image is amd64-only; 20 GB gp3 root, ext4). Run as the login user (not root); `d
 5. **The code and the compiler image.**
 
    ```sh
-   git clone <OwlPatchLibrary repo URL> ~/OwlPatchLibrary   # or copy it over
-   cd ~/OwlPatchLibrary
+   git clone <OwlPatchServer repo URL> ~/OwlPatchServer   # or copy it over
+   cd ~/OwlPatchServer
    docker pull "$(sed -n 's/^OWLPROGRAM_IMAGE=//p' compiler/image.conf | tr -d '\"')"
    ```
 

@@ -63,7 +63,7 @@ const readGitHub = async (match, url) => {
   let body;
   try {
     const response = await fetch(api, {
-      headers: { 'User-Agent': 'OwlPatchLibrary', Accept: 'application/vnd.github+json' },
+      headers: { 'User-Agent': 'OwlPatchServer', Accept: 'application/vnd.github+json' },
       redirect: 'follow',
       signal: AbortSignal.timeout(config.github.timeoutSeconds * 1000),
     });

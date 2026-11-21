@@ -46,7 +46,7 @@ async function get(urlPath) {
     lastRequest = Date.now();
     const res = await new Promise((resolve, reject) => {
       const req = https.request(BASE + urlPath, { method: 'GET', timeout: 60000,
-        headers: { 'User-Agent': 'OwlPatchLibrary-fixtures/1 (GET only)', Accept: '*/*' } }, r => {
+        headers: { 'User-Agent': 'OwlPatchServer-fixtures/1 (GET only)', Accept: '*/*' } }, r => {
         const chunks = [];
         r.on('data', c => chunks.push(c));
         r.on('end', () => resolve({ status: r.statusCode, headers: r.headers, body: Buffer.concat(chunks) }));

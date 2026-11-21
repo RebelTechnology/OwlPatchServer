@@ -1,7 +1,8 @@
-# OwlPatchLibrary
+# OwlPatchServer
 
-The OWL patch library: browse, preview, compile and share patches for the OWL devices, at
-`patch.rebeltech.org`. It replaces the patch library pages of www.rebeltech.org, with no WordPress or PHP.
+The OWL patch library: browse, preview, compile and share patches for the OWL
+devices, at `patch.rebeltech.org`. It replaces the patch library pages of
+www.rebeltech.org, with no WordPress or PHP.
 
 - `spa/`: the React single page app (history from OwlServer `web/owlspa`).
 - `api/`: the Node API (history from OwlServer `web/api`).
@@ -9,4 +10,14 @@ The OWL patch library: browse, preview, compile and share patches for the OWL de
 - `deploy/`: docker compose and nginx.
 - `test/`, `ci/`: checks; `ci/gate.sh quick|full`.
 
-License: GPL-2.0, as OwlServer.
+## Docs
+
+- [docs/install.md](docs/install.md): run it locally and in production.
+- [docs/contributing.md](docs/contributing.md): how to work on it, the gate, conventions.
+- [docs/api.md](docs/api.md): the HTTP API.
+- [docs/cutover.md](docs/cutover.md): the WordPress→standalone cutover (TLS, DNS).
+- [AGENTS.md](AGENTS.md): guidance for AI coding agents.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
