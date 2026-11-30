@@ -133,7 +133,7 @@ MONGO_URL="mongodb://127.0.0.1:$mongo_port/owl_flow"
 # a patch the user creates, not on these). Synthetic fixtures, not live data.
 echo "== seed"
 MONGO_CONNECTION_STRING="$MONGO_URL" MONGO_COLLECTION=patches API_DIR="$ROOT/api" \
-  node test/seed/seed.js --synthetic > "$OUT/seed.log" 2>&1 || { cat "$OUT/seed.log"; echo "smoke-flow: seed failed" >&2; exit 1; }
+  node test/seed/seed.js --synthetic --no-pd > "$OUT/seed.log" 2>&1 || { cat "$OUT/seed.log"; echo "smoke-flow: seed failed" >&2; exit 1; }
 seeded=$(sed -n 's/^SEEDED \([0-9]*\) .*/\1/p' "$OUT/seed.log")
 [ -n "$seeded" ] || { cat "$OUT/seed.log"; echo "smoke-flow: could not read the seed count" >&2; exit 1; }
 echo "seeded $seeded patches"

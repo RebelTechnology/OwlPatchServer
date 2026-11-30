@@ -23,6 +23,33 @@ spaces, quotes or non-ASCII characters where one exists. `fetch.js` records the 
 
 Source files and builds are not fetched yet.
 
+## Seed (`test/seed/`)
+
+Loads a disposable Mongo (and the API's upload storage) for local stacks; `deploy/README.md`, "Seed", has how to run it.
+
+| File | What |
+|---|---|
+| `seed.js` | Replaces the `patches` collection with the fixture snapshot (or `synthetic.js`) plus the Pd seed, and writes the Pd seed's files to `UPLOAD_PATH`. `--dry-run`, `--synthetic`, `--no-pd`. The dev stack's seed job (`deploy/docker-compose.dev.yml`) runs it, so `ci/quick.d/50-stack.sh` and pd-editor's `bin/owlps-local` get the Pd seed too. |
+| `synthetic.js` | The synthetic seed: 10 patches, every compilation type, used when there is no snapshot. |
+| `pd-seed.js` | The Pd seed, "the library seed set" of DEL7's round-trip gate (`docs/pd-editor-route.md`, T5): the 11 tracked `.pd` files as 8 published patches whose files are stored files (`UPLOAD_PATH/<id>/<name>`, served by `GET /patch/:id/files/:name` with strong ETags), byte for byte. Owned by Mock User (wp_user_id 42, whom the mock OIDC provider signs in) except two owned by wp_user_id 43 (read-only for Mock User). Fixed ids `…9d0001` to `…9d0008`. |
+| `check-pd-seed.js` | `node test/seed/check-pd-seed.js http://127.0.0.1:<port>`: against a seeded stack, each Pd seed patch has its type, owner and `github` list, and each file comes back identical to the tracked file with its sha256 as ETag (304 to `If-None-Match`). Run by `ci/quick.d/50-stack.sh`; `api/test/pd-seed.test.js` checks the same in-process. |
+
+The Pd seed:
+
+| Patch (seoName) | Type | Owner (wp_user_id) | Files (main first) |
+|---|---|---|---|
+| `Pd_Seed_Flanger` | pd | 42 | `flanger.pd` |
+| `Pd_Seed_Hypersaw` | heavy | 42 | `owl_hypersaw.pd` |
+| `Pd_Seed_Kick` | heavy | 42 | `Kick.pd` |
+| `Pd_Seed_Template` | pd | 42 | `template.pd` |
+| `Pd_Seed_KaosSeq` | pd | 42 | `kaos.seq_noarray.pd`, `kaos.adsr.pd`, `kaos.count.pd`, `hv.vline.pd` |
+| `Pd_Seed_Delay` | pdlang | 42 | `delay.pd` |
+| `Pd_Seed_HeavyTest` | heavy | 43 | `HeavyTest.pd` |
+| `Pd_Seed_Drone` | heavy | 43 | `drone.pd` |
+
+Sources: `compiler/test/fixtures/B/<dir>/`, `compiler/test/fixtures/Heavy/` and `test/fixtures/synthetic/sources/`; the seed
+job mounts them read-only.
+
 ## Browser checks
 
 | Path | What |

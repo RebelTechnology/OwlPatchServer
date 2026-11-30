@@ -115,6 +115,12 @@ API creates users at login; the migration loads the real ones), so author names 
 seeded WordPress authors are not resolved until their users exist.
 `--dry-run` prints the count without touching Mongo; `--synthetic` ignores the snapshot.
 
+It also adds the Pd seed (`pd-seed.js`, listed in `test/README.md`): the 11 tracked `.pd` files as 8
+patches (one `pdlang`, one with abstractions, most owned by the mock OIDC user wp_user_id 42) whose
+files it writes to `UPLOAD_PATH`. The seed job shares the API's `UPLOAD_PATH` (an anonymous volume,
+`volumes_from: api`, removed by `down -v`), so the API serves them. `--no-pd` leaves it out; without
+it, `UPLOAD_PATH` must be set. With the snapshot the stack holds 28 patches (20 + 8).
+
 ### Gate check
 
 `ci/quick.d/50-stack.sh` builds and starts the stack with a throwaway env file in

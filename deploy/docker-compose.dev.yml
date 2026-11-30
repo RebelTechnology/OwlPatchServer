@@ -5,7 +5,9 @@
 # Needs the variables in deploy/gen-env.sh's output (COMPOSE_PROJECT_NAME, API_HOST_PORT, ...).
 # Nothing is published except the API on 127.0.0.1:${API_HOST_PORT}. Mongo is reachable only
 # from the stack's network; add docker-compose.dev.mongo-port.yml to publish it on 127.0.0.1.
-# No named volumes: Mongo's data lives in tmpfs and is gone with the container.
+# No named volumes: Mongo's data lives in tmpfs and is gone with the container. The API's upload storage
+# (UPLOAD_PATH) is an anonymous volume, shared with the seed job (which writes the Pd seed's files there) and
+# removed by `down -v`.
 
 services:
   mongo:
@@ -55,6 +57,8 @@ services:
       SYSEX_PATH: /tmp/build
       JS_PATH: /tmp/build-js
       C_PATH: /tmp/build-c
+    volumes:
+      - /tmp/uploads  # UPLOAD_PATH; anonymous, owned by the image's node user (api.dev.Dockerfile)
     ports:
       - "127.0.0.1:${API_HOST_PORT}:3000"
 
@@ -80,7 +84,8 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
-  # One-shot: loads the seed into Mongo. `run --rm seed` (profile, so `up` does not start it).
+  # One-shot: loads the seed into Mongo, and the Pd seed's files (test/seed/pd-seed.js) into the API's
+  # UPLOAD_PATH, which it shares with the API (volumes_from). `run --rm seed` (profile, so `up` does not start it).
   seed:
     profiles: ["seed"]
     image: ${COMPOSE_PROJECT_NAME}-api:dev
@@ -89,7 +94,10 @@ services:
         condition: service_healthy
     environment: *api-env
     working_dir: /seed
+    volumes_from:
+      - api
     volumes:
       - ../test/seed:/seed:ro
       - ../test/fixtures:/fixtures:ro
+      - ../compiler/test/fixtures:/compiler/test/fixtures:ro
     command: ["node", "seed.js"]
