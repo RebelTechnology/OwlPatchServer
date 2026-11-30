@@ -15,8 +15,8 @@ const handler = createHandler(process.argv[2]);
 // (fetch.js does not download the uploaded sources or the web builds, which the live-site
 // rules keep us from bulk-fetching); the synthetic set carries the sources and a web build.
 // So the list/search/filter assertions run on whichever set is asked for, and the patch-page
-// preview and source assertions (WEB_*, MULTI_*, PD_*, GEN_*) are emitted only when the set
-// has local sources, i.e. the synthetic set.
+// preview and source assertions (WEB_*, MULTI_*, PD_*, GEN_*, and EDITOR_* for the Pd editor route) are
+// emitted only when the set has local sources, i.e. the synthetic set.
 const read = request => {
   const e = handler.manifest.entries.find(x => x.request === request);
   if (!e) throw new Error('not in the fixtures: ' + request);
@@ -115,6 +115,14 @@ if (hasLocalSources) {
     WEB_FILE: web.github[0].split('/').pop(),
     MULTI_SEO: multi.seoName, MULTI_NAME: multi.name, MULTI_FILES: multi.github.map(u => u.split('/').pop()).join('|'),
     PD_SEO: pd.seoName, GEN_SEO: gen.seoName,
+  });
+  // The Pd editor route (/patch/<seoName>/editor) opens a Pd patch whose files are stored by the API
+  // (github entries /api/patch/<id>/files/<name>, served with an ETag).
+  const stored = u => /^\/api\/patch\/[^/]+\/files\/[^/]+$/.test(u);
+  const editor = pick('the Pd editor route', d => ['pd', 'heavy', 'pdlang'].includes(d.compilationType)
+    && (d.github || []).length > 0 && d.github.every(stored) && /\.pd$/i.test(d.github[0]));
+  Object.assign(out, {
+    EDITOR_SEO: editor.seoName, EDITOR_NAME: editor.name, EDITOR_FILE: editor.github[0].split('/').pop(),
   });
 }
 for (const [k, v] of Object.entries(out)) console.log(`${k}=${q(v)}`);
