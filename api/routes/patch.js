@@ -5,6 +5,7 @@ const router = require('express').Router();
 const Patch = require('../lib/patch');
 const PatchModel = require('../models/patch');
 const UserModel = require('../models/user');
+const config = require('../lib/config');
 const errorResponse = require('../lib/error-response');
 const patchBuild = require('../lib/patch-build');
 const patchFiles = require('../lib/patch-files');
@@ -13,6 +14,22 @@ const { isValidPatchId, requireValidPatchId } = require('../lib/ids');
 const { requireUser } = require('../middleware/session');
 
 const currentUser = res => (res.locals.authenticated ? res.locals.userInfo : null);
+
+const tooManyFiles = () => ({ public: true, status: 400, message: `At most ${config.uploads.maxFiles} files per patch.` });
+
+/**
+ * Express tags every JSON answer it sends with a weak ETag of the body. On the file routes an ETag is only ever a
+ * file's tag (set by the route), so JSON answers without one go out untagged.
+ */
+const fileTagsOnly = (req, res, next) => {
+  res.json = body => {
+    if (!res.get('Content-Type')) {
+      res.type('json');
+    }
+    return res.end(JSON.stringify(body));
+  };
+  next();
+};
 
 /**
  * Convenience function to process patch data as retrieved from the database and
@@ -74,18 +91,29 @@ router.get('/', (req, res) => {
 
 /**
  * Serves a source file of a patch (or one uploaded for a patch that is not saved yet).
- * The file is shown as plain text and never run as anything else.
+ * The file is shown as plain text and never run as anything else. `ETag` is the strong tag of the bytes (their
+ * sha256), the one `PUT` takes in `If-Match`; a matching `If-None-Match` answers `304`.
  *
  * GET /patch/{id}/files/{name}
  */
-router.get('/:id/files/:name', (req, res) => {
+router.get('/:id/files/:name', fileTagsOnly, (req, res) => {
   const { id, name } = req.params;
   if (!isValidPatchId(id) && !patchFiles.isTmpDir(id)) {
     return errorResponse({ public: true, status: 400, message: 'Invalid patch ID.' }, res);
   }
-  const file = patchFiles.filePath(id, name);
-  if (!file) {
+  let stored;
+  try {
+    stored = patchFiles.readWithTag(id, name);
+  } catch (e) {
+    return errorResponse(e, res);
+  }
+  if (!stored) {
     return errorResponse({ public: true, status: 404, message: 'File not found.' }, res);
+  }
+  res.set('ETag', stored.etag);
+  const ifNoneMatch = req.get('If-None-Match');
+  if (ifNoneMatch !== undefined && !patchFiles.noneMatch(ifNoneMatch, stored.etag)) {
+    return res.status(304).end();
   }
   res.set({
     'Content-Type': 'text/plain; charset=utf-8',
@@ -93,12 +121,68 @@ router.get('/:id/files/:name', (req, res) => {
     'Content-Disposition': 'inline',
     'Content-Security-Policy': 'sandbox',
   });
-  res.sendFile(file.name, { root: file.root, dotfiles: 'deny', headers: {}, cacheControl: false }, error => {
-    if (error && !res.headersSent) {
-      res.removeHeader('Content-Disposition');
-      errorResponse({ public: true, status: 404, message: 'File not found.' }, res);
-    }
-  });
+  return res.status(200).send(stored.buffer);
+});
+
+/**
+ * Writes one source file of a patch, with a precondition, so an editor never overwrites a change it has not seen:
+ * the owner or an admin. The body is the file's bytes (any content type).
+ *
+ * PUT /patch/{id}/files/{name}
+ *
+ * `If-Match: "<etag>"` replaces the file if its tag (from GET or the last PUT) is still that; `If-None-Match: *`
+ * creates it if it does not exist, and appends its URL path to the patch's `github` list. `200` (replaced) or `201`
+ * (created) `{ success, name, path, etag }` with `ETag`; `412` with the current `ETag` when the precondition fails;
+ * `428` without one.
+ */
+router.put('/:id/files/:name', fileTagsOnly, requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
+
+  const user = res.locals.userInfo;
+  const { id, name } = req.params;
+  const patchModel = new PatchModel(req.db);
+  const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  const precondition = { ifMatch: req.get('If-Match'), ifNoneMatch: req.get('If-None-Match') };
+  const urlPath = patchFiles.urlPath(id, name);
+
+  patchModel.getById(id)
+    .then(patch => {
+      if (!patch) {
+        throw { message: 'Patch not found.', status: 404, public: true };
+      }
+      if (!canEdit(user, patch)) {
+        throw { message: 'You are not authorized to edit this patch.', status: 401, public: true };
+      }
+      return patchFiles.withFileLock(id, name, async () => {
+        const written = patchFiles.writeFileIfMatch(id, name, buffer, precondition);
+        if (written.created) {
+          let added = false;
+          try {
+            added = await patchModel.addFile(id, urlPath, config.uploads.maxFiles);
+          } finally {
+            if (!added) { // disk and `github` must agree
+              patchFiles.removeFile(id, name);
+            }
+          }
+          if (!added) {
+            throw tooManyFiles();
+          }
+        }
+        return written;
+      });
+    })
+    .then(written => {
+      res.set('ETag', written.etag);
+      if (written.created) {
+        res.set('Location', urlPath);
+      }
+      return res.status(written.created ? 201 : 200).json({ success: true, name, path: urlPath, etag: written.etag });
+    })
+    .catch(error => {
+      if (error && error.status === 412 && error.etag) {
+        res.set('ETag', error.etag);
+      }
+      return errorResponse(error, res);
+    });
 });
 
 /**

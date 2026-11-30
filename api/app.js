@@ -47,6 +47,14 @@ app.use(cors());
 
 app.use(logger('short'));
 app.use(requireRequestedWith); // CSRF guard: POST, PUT and DELETE need X-Requested-With
+// PUT /patch/:id/files/:name takes the file's bytes as the body, whatever the content type, up to the upload limit.
+// Before the JSON parser, so a file sent as application/json stays bytes.
+app.put('/patch/:id/files/:name', express.raw({ type: () => true, limit: config.uploads.maxFileBytes }), (err, req, res, next) => {
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, status: 413, message: 'File is too large.' });
+  }
+  next(err);
+});
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use((req, res, next) => { // Express 5 leaves req.body undefined when there is no body; routes read req.body.x

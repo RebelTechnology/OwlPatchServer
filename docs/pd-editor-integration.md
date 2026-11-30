@@ -5,6 +5,10 @@ work, milestone M2) can open, save and compile Pd patches from the library.
 This is a survey of the current code, not an implementation. The requirements
 come from pd-editor's `packages/host/docs/v1-review.md`.
 
+Status (cycle 7): sections 1 to 3 are implemented as described, and list
+summaries now carry the computed `compilationType`; `docs/api.md` is the
+contract. Section 4 (the compile proxy) is still open.
+
 Policy: OwlPatchServer changes stay small (D14, a default since D27). A
 database schema change or a login change needs an escalation to the operator
 first (C4). None of the four changes below needs either.

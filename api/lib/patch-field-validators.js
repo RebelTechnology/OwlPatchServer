@@ -64,7 +64,7 @@ const patchFieldValidators = {
   compilationType: {
     required: false,
     validate(val) {
-      const validTypes = [ 'cpp', 'faust', 'pd', 'heavy', 'gen', 'soul', 'maximilian' ];
+      const validTypes = [ 'cpp', 'faust', 'pd', 'heavy', 'gen', 'soul', 'maximilian', 'pdlang' ];
       if (typeof val !== 'string' || !validTypes.includes(val.toLowerCase())) {
         throw new PatchFieldValidationError('compilationType');
       }

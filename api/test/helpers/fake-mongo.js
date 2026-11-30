@@ -80,7 +80,12 @@ const matches = (doc, query) =>
     if (key === '$and') {
       return query.$and.every(sub => matches(doc, sub));
     }
-    return matchCondition(valuesAt(doc, key), query[key]);
+    const condition = query[key];
+    if (condition && typeof condition === 'object' && Object.keys(condition).join() === '$exists') {
+      // By path only, so `list.<n>` is the n-th element of an array (no search through arrays).
+      return (getPath(doc, key) !== undefined) === !!condition.$exists;
+    }
+    return matchCondition(valuesAt(doc, key), condition);
   });
 
 const getPath = (doc, path) => {

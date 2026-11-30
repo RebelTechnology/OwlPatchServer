@@ -116,11 +116,12 @@ const extension = name => (name.includes('.') ? name.split('.').pop().toLowerCas
  * The compiler's compilation type for a patch. `gen`, `maximilian` and `heavy` (the Heavy C export) are only known
  * from the stored type; otherwise the main file decides, as in patch-builder.php (`.dsp` FAUST, `.pd` Pure Data
  * through Heavy, `.soul`/`.soulpatch` SOUL, anything else C++). A stored `faust`, `pd` or `soul` is kept even when
- * the first file is a C++ wrapper.
+ * the first file is a C++ wrapper. `pdlang` (a Pd patch for the pdlang compiler, built by the pd-editor in the
+ * browser) is also only known from the stored type: a `.pd` main file alone stays `pd` (Heavy).
  */
 const compilationTypeOf = (patch, mainFile) => {
   const stored = typeof patch.compilationType === 'string' ? patch.compilationType.toLowerCase() : '';
-  if ([ 'gen', 'maximilian', 'heavy', 'faust', 'pd', 'soul' ].includes(stored)) {
+  if ([ 'gen', 'maximilian', 'heavy', 'faust', 'pd', 'soul', 'pdlang' ].includes(stored)) {
     return stored;
   }
   switch (extension(mainFile)) {
@@ -131,6 +132,12 @@ const compilationTypeOf = (patch, mainFile) => {
     default: return 'cpp';
   }
 };
+
+/** Compilation types the compiler service cannot build for the device (it has no toolchain for them). */
+const NO_DEVICE_BUILD = [ 'pdlang' ];
+
+/** Whether `PUT /builds/:id` can build a patch of this compilation type (from compilationTypeOf). */
+const hasDeviceBuild = compilationType => !NO_DEVICE_BUILD.includes(compilationType);
 
 /**
  * What the compiler should build for a requested format: both the device build and the (minified) web build by
@@ -239,5 +246,6 @@ module.exports = {
   download,
   build,
   compilationTypeOf,
+  hasDeviceBuild,
   targetsFor,
 };
