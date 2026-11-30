@@ -2,7 +2,8 @@
 'use strict';
 // Checks that a seeded stack serves the Pd seed (pd-seed.js) back as tracked:
 //
-//   node check-pd-seed.js <api base>      e.g. http://127.0.0.1:3000 (the API's own root, no /api)
+//   node check-pd-seed.js <api base>      the API's root: http://127.0.0.1:3000, or http://127.0.0.1:8742/api
+//                                         behind a front door (pd-editor's bin/owlps-local)
 //
 // For each Pd seed patch: GET /patch/?seoName= answers it with its compilationType, author and `github` list (the
 // stored files' URL paths, main file first); GET /patch/:id/files/:name answers each file with the tracked file's
@@ -15,8 +16,8 @@ const fs = require('fs');
 const pd = require('./pd-seed');
 
 const base = (process.argv[2] || '').replace(/\/+$/, '');
-if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(base)) {
-  console.error('usage: node check-pd-seed.js http://127.0.0.1:<port>');
+if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/[A-Za-z0-9._-]+)*$/.test(base)) {
+  console.error('usage: node check-pd-seed.js http://127.0.0.1:<port>[/api]');
   process.exit(2);
 }
 
