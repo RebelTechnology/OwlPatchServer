@@ -12,9 +12,9 @@ is `//<host>/api`.
 
 ## Conventions
 
-- JSON in, JSON out, except build downloads. CORS is open (`Access-Control-Allow-Origin: *`).
+- JSON in, JSON out, except build downloads and source files (`GET` and `PUT /patch/:id/files/:name`). CORS is open (`Access-Control-Allow-Origin: *`).
 - Request bodies: JSON or URL-encoded form, at most 100 kB (body-parser's default); larger gives `413`.
-  Malformed JSON gives `400`.
+  Malformed JSON gives `400`. `PUT /patch/:id/files/:name` takes raw bytes instead, up to the upload limit.
 - Ids: a patch `_id` is a 24-character hex string (a MongoDB ObjectId).
 - Every error from a route is `{ "success": false, "status": <http status>, "message": "…" }`, with the same
   HTTP status. Errors that are marked public carry extra fields (see validation errors). Anything not marked
@@ -100,7 +100,7 @@ Stored fields (anything else is dropped on create and update, see `api/lib/patch
 | `seoName` | string | Derived: every run of characters other than `A-Za-z0-9` in `name` becomes `_`. Also unique, ignoring case. The client cannot choose it. |
 | `author` | object | Required. `{ wordpressId: <positive int> }` or `{ name: <1 to 255 chars> }`. Set by the server, see create and update. |
 | `description`, `instructions` | string | At most 1023 characters, trimmed. Required when `published` is truthy. |
-| `compilationType` | string | `cpp` (default), `faust`, `pd`, `heavy`, `gen`, `soul`, `maximilian` (case-insensitive check, stored as sent). |
+| `compilationType` | string | `cpp` (default), `faust`, `pd`, `heavy`, `gen`, `soul`, `maximilian`, `pdlang` (case-insensitive check, stored as sent). `pdlang` is a Pd patch for the pdlang compiler, built by the pd-editor in the browser; it has no device build yet (`PUT /builds/:id` answers `501`). |
 | `inputs`, `outputs` | integer | 0, 1 or 2 (default 0). |
 | `parameters` | array | Items `{ id: number, name: string 1–255, io: 'input'\|'output', type: 'bool'\|'float' }`; other properties dropped. Default: A, B, C, D, Exp (float inputs 0–4) and Pushbutton (bool input 80). |
 | `tags` | array of string | Trimmed. |
@@ -119,8 +119,12 @@ Responses for a single patch add, computed on read (not stored):
   `cLastUpdated` (dates): which builds exist on disk.
 
 A **summary** (list entries) has only `_id, name, author.name, author.url, author.wordpressId, tags, seoName,
-creationTimeUtc, published, description, downloadCount, starList`. In a list `author.name` is the stored name, so
-a WordPress author appears with `wordpressId` only; the SPA resolves names through `/authors`.
+creationTimeUtc, published, description, downloadCount, starList` and `compilationType`. In a list `author.name` is
+the stored name, so a WordPress author appears with `wordpressId` only; the SPA resolves names through `/authors`.
+The summary's `compilationType` is computed on read, the type `PUT /builds/:id` builds with: a stored `gen`,
+`maximilian`, `heavy`, `faust`, `pd`, `soul` or `pdlang`, otherwise the main file's extension (the first `github`
+entry: `.dsp` `faust`, `.pd` `pd`, `.soul`/`.soulpatch` `soul`, anything else, or no file, `cpp`). So a client tells a
+Pd patch (`pd`, `heavy` or `pdlang`) from the others without opening each; the `github` list is not in a summary.
 
 ### Validation errors
 
@@ -221,7 +225,8 @@ Uploads source files for an existing patch: the owner or an admin. `multipart/fo
 - `200 { files: [{ name, path, err, msg }] }`, one entry per file in the order sent. `name` is the stored name,
   `path` the file's URL path (`/api/patch/<patchId>/files/<name>`, present when it was stored), `err` a boolean and
   `msg` `"File uploaded successfully."` or why it failed. The SPA adds the `path` of each successful file to the
-  patch's `github` and saves the patch (`PUT`); nothing else records the file.
+  patch's `github` and saves the patch (`PUT`); nothing else records the file (`PUT /patch/:id/files/:name` with
+  `If-None-Match: *` does, for the pd-editor).
 - **Limits, checked in the API, on each file on its own** (a bad file does not stop the others, and the request
   still answers `200`): at most **256000 bytes** (`"File is too large."`); the extension (after the last dot,
   compared **in lowercase**, so `.CPP` is accepted) one of `c h cc cpp hpp s pd dsp maxproj maxpat gendsp genexpr
@@ -255,6 +260,49 @@ Anonymous. Serves a stored source file (`:id` is a patch id or a `tmp-<32 hex>` 
 unknown file or a name that is not `[A-Za-z0-9._-]` (no dot-files, no path); `400 "Invalid patch ID."`. This replaces
 `/wp-content/uploads/patch-files/<dir>/<file>`; the SPA fetches it to show the code.
 
+- **`ETag`** is strong: `"<sha256 of the file's bytes, 64 hex digits>"`, computed from the file on every read (nothing
+  is stored). It is the tag `PUT /patch/:id/files/:name` takes in `If-Match`. There is no `Last-Modified`.
+- **`If-None-Match`** (weak comparison: `W/"<tag>"` matches too, and `*` matches any file): a match answers `304` with
+  the `ETag` and no body.
+- An error answer here carries no `ETag`.
+
+### `PUT /patch/:id/files/:name`
+
+Writes one source file of an existing patch, with a precondition, so an editor never overwrites a change it has not
+seen: the owner or an admin. Needs `X-Requested-With`. The body is the file's bytes, whatever the `Content-Type`
+(`text/plain` is fine; `application/json` is not parsed), at most **256000 bytes** (`UPLOAD_MAX_FILE_BYTES`); larger
+is `413 "File is too large."`. The name is not changed: it must already be `[A-Za-z0-9._-]` (first character not a
+dot), at most 200 characters, and pass the upload checks of `POST /patch/:id/files` (extension, no PHP).
+
+Exactly one of these preconditions:
+
+- **`If-Match: "<etag>"`** (or a list, or `*`): replace the file if it exists and its current tag is one of these
+  (strong comparison: a weak `W/"…"` tag never matches; `*` matches any existing file).
+  `200 { success: true, name, path, etag }` with `ETag: "<new tag>"`. `github` is not changed.
+- **`If-None-Match: *`**: create the file if it does not exist. The same request appends its URL path
+  (`/api/patch/<id>/files/<name>`) to the end of the patch's `github` list (one MongoDB `$addToSet`: the main file
+  stays first, and a path already listed is not listed twice). `201 { success: true, name, path, etag }` with
+  `ETag: "<new tag>"` and `Location: <path>`. The list holds at most `UPLOAD_MAX_FILES` (20) entries: a create past
+  that is `400 "At most 20 files per patch."` and leaves no file behind; so does a failed database update (`500`).
+  Any other `If-None-Match` value is `400 "If-None-Match must be *."`.
+
+Answers:
+
+- `412 { success: false, status: 412, message: "Precondition failed.", etag }` when the precondition fails (the file
+  changed since that tag, it does not exist for `If-Match`, or it already exists for `If-None-Match: *`). `etag` and
+  the `ETag` header are the file's current tag; both are absent (`etag: null`) when there is no file. Nothing is
+  written. The editor reloads the file (`GET`) and merges, then retries with the new tag.
+- `428` without `If-Match` or `If-None-Match`: nothing is written, so a client cannot overwrite blindly.
+- `401 "Access denied (1)."` anonymous; `401 "You are not authorized to edit this patch."`; `404 "Patch not found."`;
+  `400 "Invalid patch ID."`; `400 "Invalid file name."`, `400 "File extension not valid."`,
+  `400 "File type not allowed."`; `403` without `X-Requested-With`.
+- An answer carries an `ETag` only when it is a file's tag (`200`, `201`, `412` with a file).
+
+The file is written to a temporary dot-file in the patch's directory and renamed, so a reader never sees half a file;
+the compare and the rename (and, for a create, the `github` update) run under a per-file lock in the API process. The
+API runs as one Node process; several processes would need a lock file instead. Folders in names (`lib/voice.pd`)
+are not supported.
+
 ### `GET /authors`, `GET /tags`
 
 Anonymous. `200 { success: true, count, result }`.
@@ -285,6 +333,9 @@ working).
 
 Compile the patch. Optional body `{ format: 'sysex'|'js'|'c' }`. The owner or an admin; otherwise
 `401 "You are not authorized to compile this patch."`. Anonymous `401 "Access denied."`. `400 "Invalid patch ID."`, `404 "Patch not found."`, `500 "Invalid format."`.
+A `pdlang` patch (stored type, any case) is `501 { success: false, status: 501, message: "A pdlang patch has no
+device build yet." }`, for every format, and the compiler is not called: the compiler service has no pdlang
+toolchain; the pd-editor compiles pdlang in the browser. `GET /builds/:id` is unchanged.
 
 The API sends the patch to the compiler service (`compiler/README.md`, `POST <COMPILER_URL>/compile`;
 `api/lib/compiler-client.js`, `api/lib/patch-build.js`) and stores what comes back. No toolchain, PHP or child process

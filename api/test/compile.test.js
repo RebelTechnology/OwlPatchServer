@@ -346,6 +346,29 @@ describe('PUT /builds/:id', () => {
     expect((await compile(heavy)).body).toMatchObject({ success: false, stderr: 'a warning\nThe compiler returned no c build.\n' });
   });
 
+  it('answers 501 for a pdlang patch, which has no device build yet, without calling the compiler', async () => {
+    for (const type of [ 'pdlang', 'PDLang' ]) {
+      const id = await addPatch({ compilationType: type }, { 'Main.pd': '#N canvas 0 0 450 300 12;' });
+      const { status, body } = await compile(id);
+      expect(status).toBe(501);
+      expect(body).toEqual({ success: false, status: 501, message: 'A pdlang patch has no device build yet.' });
+      const js = await compile(id, { body: { format: 'js' } });
+      expect(js.status).toBe(501);
+    }
+    expect(stub.requests).toHaveLength(0);
+    // Other users still get the 401 first.
+    const id = await addPatch({ compilationType: 'pdlang' }, { 'Main.pd': '' });
+    expect((await compile(id, { cookie: bob })).status).toBe(401);
+  });
+
+  it('knows a stored pdlang type, also over a .pd main file', async () => {
+    const build = require('../lib/patch-build');
+    expect(build.compilationTypeOf({ compilationType: 'pdlang' }, 'Main.pd')).toBe('pdlang');
+    expect(build.compilationTypeOf({ compilationType: 'cpp' }, 'Main.pd')).toBe('pd');
+    expect(build.hasDeviceBuild('pdlang')).toBe(false);
+    expect(build.hasDeviceBuild('pd')).toBe(true);
+  });
+
   it('still checks the user before compiling anything', async () => {
     const id = await addPatch();
     expect((await compile(id, { cookie: bob })).status).toBe(401);

@@ -1,7 +1,18 @@
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 
+// Every type the API takes (api/lib/patch-field-validators.js). `pdlang` is a Pd patch for the pdlang compiler,
+// built by the pd-editor in the browser; the compiler service has no device build for it yet
+// (PUT /builds/:id answers 501).
+const ALL_COMPILATION_TYPES = ['cpp', 'pd', 'heavy', 'faust', 'gen', 'maximilian', 'soul', 'pdlang'];
+const NO_DEVICE_BUILD = ['pdlang'];
+
 class CompilationTypeSelector extends Component {
+
+  /** Whether patches of this type can be compiled for the device (the "Compile" buttons). */
+  static hasDeviceBuild(compilationType){
+    return !NO_DEVICE_BUILD.includes(String(compilationType || '').toLowerCase());
+  }
 
   getFileExtension(fileName){
     const dotIndex = fileName.lastIndexOf('.');
@@ -49,7 +60,7 @@ class CompilationTypeSelector extends Component {
 
   render(){
     const { onCompilationTypeChange, compilationType, mainSourceFile } = this.props;
-    const allCompilationTypes = ['cpp', 'pd', 'heavy', 'faust', 'gen', 'maximilian', 'soul'];
+    const allCompilationTypes = ALL_COMPILATION_TYPES;
 
     return (
       <fieldset>
@@ -67,6 +78,11 @@ class CompilationTypeSelector extends Component {
             }
           </select>
         </div>
+        { CompilationTypeSelector.hasDeviceBuild(compilationType) ? null : (
+          <div className="info-message no-device-build" style={{ marginBottom: '15px' }}>
+            A {compilationType} patch has no device build yet: it is compiled in the browser by the Pd editor.
+          </div>
+        ) }
       </fieldset>
     );
   }

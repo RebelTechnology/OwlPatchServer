@@ -189,6 +189,148 @@ const removeDir = dir => {
   fs.rmSync(dirPath(dir), { recursive: true, force: true });
 };
 
+/** The strong entity tag of some bytes: their sha256, in hex, quoted. */
+const etagOf = buffer => `"${crypto.createHash('sha256').update(buffer).digest('hex')}"`;
+
+/**
+ * The bytes of a stored file and their entity tag, or null when there is no such file.
+ *
+ * @return {?{buffer: Buffer, etag: string}}
+ */
+const readWithTag = (dir, name) => {
+  const file = filePath(dir, name);
+  if (!file) {
+    return null;
+  }
+  let buffer;
+  try {
+    buffer = fs.readFileSync(path.join(file.root, file.name));
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'EISDIR' || e.code === 'ENOTDIR') {
+      return null;
+    }
+    throw e;
+  }
+  return { buffer, etag: etagOf(buffer) };
+};
+
+/** The entity tag of a stored file (`readWithTag`), or null. */
+const fileHash = (dir, name) => {
+  const stored = readWithTag(dir, name);
+  return stored ? stored.etag : null;
+};
+
+/**
+ * The entity tags of an `If-Match` or `If-None-Match` header: `'*'`, or a list of `{ tag, weak }`.
+ * A malformed header gives an empty list.
+ */
+const parseTags = header => {
+  const value = String(header).trim();
+  if (value === '*') {
+    return '*';
+  }
+  const tags = [];
+  const pattern = /\s*(W\/)?("[\x21\x23-\x7e\x80-\xff]*")\s*(?:,|$)/gy;
+  let match;
+  let end = 0;
+  while (end < value.length && (match = pattern.exec(value))) {
+    tags.push({ tag: match[2], weak: !!match[1] });
+    end = pattern.lastIndex;
+  }
+  return end === value.length ? tags : [];
+};
+
+/** Weak comparison (If-None-Match, RFC 9110 13.1.2): the opaque tags are the same. */
+const noneMatch = (header, etag) => {
+  const tags = parseTags(header);
+  return !(tags === '*' || tags.some(t => t.tag === etag));
+};
+
+// Per-file in-process locks: the API is one Node process, so a compare and a rename never interleave with another
+// request's for the same file. (Several API processes would need a lock file instead.)
+const locks = new Map();
+
+/** Runs `fn` (sync or async) once no other `withFileLock` for the same file is running; resolves to its result. */
+const withFileLock = (dir, name, fn) => {
+  const key = `${dir}/${name}`;
+  const previous = locks.get(key) || Promise.resolve();
+  const run = previous.then(() => fn());
+  const settled = run.then(() => undefined, () => undefined);
+  locks.set(key, settled);
+  settled.then(() => {
+    if (locks.get(key) === settled) {
+      locks.delete(key);
+    }
+  });
+  return run;
+};
+
+/**
+ * Writes a file of a patch if the request's precondition holds (call it inside `withFileLock`). The precondition is
+ * the request's `If-Match` (replace: the file exists and its tag is one of these, or `*`; a weak tag never matches)
+ * or `If-None-Match: *` (create: there is no such file). The name and the bytes get the checks of an upload
+ * (`checkFile`). The bytes go to a temporary name first and are renamed, so a reader never sees half a file.
+ *
+ * Resolves to `{ created, etag }`; rejects with a public error: `400` (name or content), `412` (precondition
+ * failed, with `etag` the current tag or null) or `428` (no precondition).
+ *
+ * @param {string} dir - a patch id
+ * @param {string} name
+ * @param {Buffer} buffer
+ * @param {{ifMatch?: string, ifNoneMatch?: string}} precondition - the request's header values
+ */
+const writeFileIfMatch = (dir, name, buffer, precondition = {}) => {
+  const { ifMatch, ifNoneMatch } = precondition;
+  if (ifMatch === undefined && ifNoneMatch === undefined) {
+    throw { public: true, status: 428, message: 'Send If-Match with the file\'s ETag to replace it, or If-None-Match: * to create it.' };
+  }
+  if (ifNoneMatch !== undefined && parseTags(ifNoneMatch) !== '*') {
+    throw { public: true, status: 400, message: 'If-None-Match must be *.' };
+  }
+  if (!isValidName(name)) {
+    throw { public: true, status: 400, message: 'Invalid file name.' };
+  }
+  const problem = checkFile(name, buffer, false);
+  if (problem) {
+    throw { public: true, status: 400, message: problem };
+  }
+  const current = fileHash(dir, name);
+  const failed = () => ({ public: true, status: 412, message: 'Precondition failed.', etag: current });
+  if (ifMatch !== undefined) {
+    const tags = parseTags(ifMatch);
+    if (current === null || !(tags === '*' || tags.some(t => !t.weak && t.tag === current))) {
+      throw failed();
+    }
+  }
+  if (ifNoneMatch !== undefined && current !== null) {
+    throw failed();
+  }
+  const directory = dirPath(dir);
+  fs.mkdirSync(directory, { recursive: true, mode: 0o775 });
+  const target = path.resolve(directory, name);
+  if (path.dirname(target) !== directory) { // cannot happen with a valid name; never write elsewhere
+    throw new Error('Invalid path.');
+  }
+  // A dot-file: never served (isValidName) and never adopted.
+  const tmp = path.join(directory, `.${name}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
+  try {
+    fs.writeFileSync(tmp, buffer, { mode: 0o664 });
+    fs.renameSync(tmp, target);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
+  return { created: current === null, etag: etagOf(buffer) };
+};
+
+/** Deletes one stored file, if it is there. */
+const removeFile = (dir, name) => {
+  const file = filePath(dir, name);
+  if (file) {
+    fs.rmSync(path.join(file.root, file.name), { force: true });
+  }
+};
+
 /**
  * Moves the files uploaded under a token to the new patch's directory and returns the `github` list with the
  * tmp URLs rewritten to the patch's.
@@ -252,6 +394,13 @@ module.exports = {
   storeFiles,
   filePath,
   removeDir,
+  etagOf,
+  readWithTag,
+  fileHash,
+  noneMatch,
+  withFileLock,
+  writeFileIfMatch,
+  removeFile,
   adoptTmp,
   purgeStaleTmp,
 };
