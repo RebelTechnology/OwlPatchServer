@@ -1,0 +1,420 @@
+# pd-editor route (design note)
+
+How the pd-editor (the loop's `feature/pd-editor` work) becomes a page of this
+SPA: React versions, packaging, the route, the checks and a task split. This is
+DEL7 (integrated editor, M2), backlog B21. It is a design note: no SPA or API
+code changes with it. The API side is in
+[pd-editor-integration.md](pd-editor-integration.md) (what the editor needs
+from the API) and [api.md](api.md) (the contract).
+
+Measured on 2026-11-30 against OwlPatchServer `6d59d3a` and pd-editor
+`979893f`, in the pinned containers (D21, D24). Probe commands and results are
+in the appendix; the logs are in the loop's evidence directory
+`.10km/evidence/cycle8-worker4-afjp16ii/`. Nothing here touched production (C3).
+
+## Summary of recommendations
+
+| Question | Recommendation |
+|---|---|
+| React | Widen the editor's peer range to `^18.3.0 \|\| ^19.0.0` and keep the SPA on React 18 now. Upgrading the SPA to 19 is independent, passed every probe, and can follow as its own task. Do not mount a second React root. |
+| Packaging | Vendor `pnpm pack` tarballs of six `@pd-editor/*` packages in `spa/vendor/pd-editor/`, referenced by `file:` dependencies plus npm `overrides`. A pd-editor script builds them from a git tag. |
+| Route | `/patch/:patchSeoName/editor`, a lazy-loaded page, opened from a button on the patch page for every Pd patch. Signed-out users get it read-only. Device builds stay on the patch page. |
+| Gates | Round-trip and end-to-end checks live in pd-editor (they need its launcher and host package); the SPA build, unit and route smoke live in OwlPatchServer's gate. A seed of Pd files is missing and is the first thing to add. |
+| Escalation | None needed. Two candidates are listed in section 6. |
+
+## 1. React 18 against React 19
+
+The SPA depends on `react` and `react-dom` `^18.3.1` (`spa/package.json`; its
+`README.md` still says React 15). `@pd-editor/editor` has the peer range
+`^19.0.0` and is developed against 19.3.1.
+
+### Measured
+
+| Probe | Result |
+|---|---|
+| SPA on React 18.3.1, `npm ci`, `npm run build`, `npm test` | builds; 46 unit tests pass; `index-*.js` 1,141.54 kB (341.67 kB gzip) |
+| SPA with `react@19 react-dom@19` (19.3.1), no source change | installs; builds; 46 unit tests pass; `index-*.js` 1,220.91 kB (364.38 kB gzip): +79.4 kB, +22.7 kB gzip |
+| OwlPatchServer `ci/gate.sh quick` on that React 19 copy | all 15 checks `ok`, including `30-spa-smoke` (every route and tab, web audio preview) and `31-visual` (all 5 views match the baseline, at most 5 of 72000 pixels differ) |
+| Editor with `react`, `react-dom` 18.3.1 and `@types/react(-dom)` 18.3, no source change | `tsc` typecheck passes; Vitest 62 of 62; Playwright 56 of 56 (including axe, keyboard, widgets); drag at 500 objects 60.0 fps, 0.25 ms per pointermove (60.0 fps and 0.23 ms on React 19) |
+| Same editor suite on React 19 (as committed) | Vitest 62 of 62; Playwright 56 of 56; 60.0 fps |
+| Minimal `createRoot` bundle, production, minified | React 18: 190.6 kB (50.1 kB gzip); React 19: 297.0 kB (75.4 kB gzip) |
+
+The react-redux 9.3.1, react-router-dom 6.30.6, react-modal 3.16.3, react-ace
+15 and @testing-library/react 16.3.3 versions in the lockfile already accept
+React 19 as a peer. npm printed peer warnings while resolving, and the
+resulting tree is a single React 19.3.1.
+
+### What the SPA's code would still need for 19
+
+A scan of `spa/src` for APIs React 19 removed or changed:
+
+- `defaultProps` on a function component is ignored by 19. One case:
+  `AddParameterButton` (`text` default `'add'`, default `onClick`). The other 17
+  `defaultProps` are on class components and keep working.
+- `UNSAFE_componentWillMount`, `UNSAFE_componentWillReceiveProps` and
+  `UNSAFE_componentWillUpdate` (9 uses) still work in 19.
+- No `ReactDOM.render`, `findDOMNode`, string refs, legacy context or
+  `react-dom/test-utils`.
+- `propTypes` (26 uses) are ignored silently in 19; they are documentation only.
+
+The browser smoke and visual checks did not notice the `defaultProps` change,
+which means no check covers it. An upgrade task should fix it and add a unit
+test.
+
+### Options
+
+1. **Upgrade the SPA to 19.** Works with no source change in the probes. Cost:
+   the bundle grows by 22.7 kB gzip on every page; one component to fix; it
+   widens the diff of an integration change (D14 asks for small changes).
+   Benefit: the editor's declared peer stays as is.
+2. **Widen the editor's peer range to `^18.3.0 || ^19.0.0`.** The editor and
+   its whole Playwright suite pass on 18 with no source change; no new bundle
+   weight for the SPA; the standalone app (DEL5) keeps 19. Cost: pd-editor must
+   keep both majors working, which needs a check (task T1).
+3. **Mount the editor in its own React 19 root.** Costs 75.4 kB gzip (297 kB
+   raw) for a second React, which the SPA would load with the editor chunk. The
+   editor's `react` import would have to resolve to a different package than
+   the SPA's `react`, which npm's flat `node_modules` does not give without an
+   alias or a nested install. It breaks D12's peer-dependency rule (one React,
+   owned by the host). The host adapter has no React, so nothing needs to cross
+   roots, but the cost is for no benefit that option 2 does not also give.
+
+### Recommendation
+
+Option 2 now. The editor is the new code and the one whose range is ours to
+set; the probe shows it needs no change to run on 18. Do option 1 later, as a
+separate SPA task (T9), because the probes show it is safe and small. The two
+do not depend on each other: after both, the SPA is on 19 and the peer range
+still allows 18 for any other host.
+
+Keeping the editor testable on both majors is the open design point in T1. The
+pitfall to avoid: if the editor's `devDependencies` are set to 18 while
+`app-standalone` stays on 19 in the same pnpm workspace, the editor's sources
+resolve `react` from the editor's own `node_modules` when the standalone app
+bundles them, which can put two Reacts in the standalone bundle. A check that
+installs React 18 into a scratch copy (as the probe did) avoids that.
+
+## 2. Packaging (D13)
+
+D13: OwlPatchServer consumes the editor as a versioned package (git tag or
+tarball), never a copied folder, and pins a frozen host interface (host 1.0.0,
+D25).
+
+### What the packages are today
+
+All `@pd-editor/*` packages are `private: true`, and their `exports` point at
+TypeScript sources (`./src/index.ts`; the editor also exports
+`./editor.css`). There is no build step and no registry. Their workspace
+dependencies are `workspace:*`; `pnpm pack` rewrites these to the exact
+versions. The SPA is plain JS with `npm` and a `package-lock.json`.
+
+The closure the SPA needs, with current versions:
+
+| Package | Version | Depends on |
+|---|---|---|
+| `@pd-editor/model` | 0.1.0 | none |
+| `@pd-editor/editor-core` | 0.1.0 | model |
+| `@pd-editor/editor` | 0.1.0 | editor-core, model; peers react, react-dom |
+| `@pd-editor/host` | 1.0.0 | model |
+| `@pd-editor/compiler-client` | 0.1.0 | host |
+| `@pd-editor/host-owlps` | 0.1.0 | host 1.0.0, compiler-client |
+
+`run-bridge` and `runtime` are not needed for the library page's first
+version: running the patch in the page (Run mode with sound) is not in DEL7's
+gates. If it is wanted later, they add two more tarballs.
+
+### Options
+
+- **A git dependency on the pd-editor repository (a tag).** npm cannot install
+  a subdirectory of a monorepo, the packages are not built, and `workspace:`
+  versions do not resolve. Not workable without a publish step.
+- **A registry.** There is none we may publish to (C3: nothing public).
+- **Tarballs from `pnpm pack`, vendored in this repo (recommended).** Probed:
+  six tarballs, 216 kB with the current contents. Added to `spa/package.json`
+  as `file:` dependencies for the two top packages and `overrides` for the
+  other four, `npm install` resolves them (single `@pd-editor/model@0.1.0`
+  deduped), and `vite build` consumes the TypeScript sources with the SPA's
+  unchanged `vite.config.js`: 462 modules, build succeeds, and the editor
+  mounted in Chromium with no page error (screenshot in the evidence
+  directory). Lockfile integrity hashes pin the bytes, so the gate stays
+  offline and reproducible, and a version bump is a visible diff.
+
+### Recommendation
+
+Vendor the tarballs in `spa/vendor/pd-editor/` and commit them.
+
+- A script in pd-editor (`scripts/pack-for-owlps.sh`, run in the D21
+  container) builds the six tarballs from a clean checkout and writes
+  `MANIFEST.json` (package, version, sha256, pd-editor commit). OwlPatchServer
+  gets the files by a normal commit; its README says "never edit".
+- Each packed package gets `"files": ["src", "README.md"]`. Without it the
+  tarballs carry tests, demo patches and `tsconfig.json`. By tarring `src`,
+  `README.md` and `package.json` only, the six packages are 136 kB.
+- The pins in `spa/package.json` are exact:
+  `"@pd-editor/editor": "file:vendor/pd-editor/pd-editor-editor-0.1.0.tgz"` and
+  likewise `host-owlps`; `overrides` for `model`, `editor-core`, `host`,
+  `compiler-client`.
+- Version numbers: tag pd-editor's `feature/pd-editor` at the packed commit
+  with `owlps-pack-<n>` (no tags exist yet) and keep the package versions as
+  the contract: editor 0.1.0, editor-core 0.1.0, model 0.1.0,
+  compiler-client 0.1.0, host-owlps 0.1.0 and **host 1.0.0**, which never
+  changes except by a minor version (D25). A change to a package's content
+  bumps that package's version (and the Curator tags again), so a tarball's
+  file name always shows what it holds. The first cross-repo task (T3) pins
+  the set above; later tasks pin the set their pd-editor task produced.
+- The SPA bundle takes the editor from a lazy chunk (see section 3), so the
+  weight is not paid on other pages. Measured with the editor imported
+  eagerly: +108.9 kB raw (+37.3 kB gzip) of JavaScript, +14.9 kB (+3.2 kB
+  gzip) of CSS, and an 8.4 kB lazy chunk for the online compiler client.
+
+### A CSS finding
+
+In the probe screenshot the editor's tab reads `MAIN.PD` and the toolbar font
+differs from the editor's own demo: the site's global styles (`index.html`
+loads the Shopkeeper theme) reach into the `.pde-editor` subtree. D12 says the
+editor scopes its CSS; the other direction, not inheriting the host page's
+element rules (`text-transform`, fonts, `button` styles), needs to be tested
+inside the SPA. This is task T8.
+
+## 3. The route
+
+### Where it lives
+
+`spa/src/routes.js` has `patch/:patchSeoName?` (the patch page: About, Device,
+Emulate, Source tabs), `edit-patch/:patchSeoName?` (the metadata and file form,
+`CreateAndEditPatchPage`), `create-patch`, `device`, `login`. Nginx already
+serves `index.html` for unknown paths (`try_files ... /index.html`), so a new
+client route needs no server change.
+
+New route: **`/patch/:patchSeoName/editor`**, a child of `App`, rendered through
+`React.lazy` so that the editor, the model and the host adapter are a separate
+chunk loaded on that URL only. The page:
+
+1. Resolves the seoName to a patch with the SPA's existing `fetchPatchDetails`
+   (the patch id and `compilationType`), as the patch page does.
+2. Creates the host once (`createOwlPatchServerHost({ notify, navigate })`)
+   with `notify` wired to the SPA's `newDialog` dialog, and
+   `host.storage.open(id)`; the answer says `writable` (owner or admin, from
+   `/me`) and carries every stored file with its ETag as its version.
+3. Builds an `EditorStore` for the main file with `resolve` over the patch's
+   other files (abstractions), renders `<Editor>` and the host's save and
+   compile controls.
+4. Redirects to `/patch/<seoName>` for a patch that is not an editor kind
+   (below) and to `patch-not-found` for an unknown one, as the patch page does.
+
+Alternatives: an "Editor" tab on the patch page (`TABS`) would give the canvas
+a column of the page's width and mix the editor's keyboard handling with the
+page's; a full-page route has the whole viewport. The tab list stays.
+
+### Which patches
+
+The host maps `compilationType` to a `kind` (`pd`, `heavy`, `pdlang` are `pd`;
+the rest `other`; a stored `cpp` or none decides by the main file's extension,
+so a `.pd` main file is a Pd patch). Rule for the SPA:
+
+| Patch | The patch page | The editor route |
+|---|---|---|
+| `pdlang` | "Open in editor" button; no device build (`PUT /builds/:id` answers 501, `hasDeviceBuild` is false) | opens; **Compile** (D30) is enabled |
+| `pd` (hvcc, a `.pd` main file) | button; device build as today (D16) | opens and saves; Compile is not offered, because the pdlang compile of a Heavy-style patch (`@hv_param`, hv objects) would only list diagnostics. The editor draws unknown objects as broken boxes and keeps them verbatim (D6) |
+| `heavy` | as `pd` | as `pd` |
+| anything else | no button | redirect to the patch page |
+| a `github` entry that is not a stored file (GitHub or WordPress URL) | not part of the set (host-owlps ignores it and never fetches it, C3) | not shown |
+
+A patch with a `.pd` main file and a `cpp` type is treated as `pd`, as
+`compilationType` is computed on read.
+
+### Create, open, save
+
+- **Open:** as above. `GET /patch/:id/files/:name` gives the bytes and a strong
+  ETag; the host reads them as bytes (not text), so a non-UTF-8 file is kept.
+- **Save:** one `PUT /patch/:id/files/:name` per changed file with
+  `If-Match: <etag>` (replace) or `If-None-Match: *` (create; the server appends
+  to `github`, so the main file stays first). The host never sends the whole
+  patch, so a concurrent edit of description or tags in the SPA's form is not
+  overwritten. The patch's metadata form (`edit-patch`) stays the only place
+  that changes name, tags, published and the like.
+- **Conflict:** `412` is a conflict with the current ETag. The editor's reaction
+  is the host contract's: reload the set and offer the user the merge;
+  never retry blindly (the API answers `428` without a precondition).
+- **Create:** a first version does not add a "new Pd patch" entry. The
+  existing create flow (`create-patch`, upload of a `.pd`, type `pdlang` or
+  `pd`) stays, and its saved patch gets the "Open in editor" button. A later
+  task can call `host.storage.create`, which is `POST /uploads` then
+  `POST /patches`, then navigate to the route.
+- **Limits:** flat file names (`limits.flatNames: true`), 256000 bytes per file
+  and 20 files per patch; a patch whose abstractions live in folders cannot be
+  stored, which D25 anticipates. Allowing `/` in names is an API change without
+  a schema change (see pd-editor-integration.md, "Not included").
+
+### Compile and device builds
+
+- **Compile** is the editor's own capability (D8): the host's online compiler
+  posts to the same-origin proxy at `/api/compile/` (D30: an Express route in
+  the API, `401` without a session, `X-Requested-With` required). The default
+  base in host-owlps is currently `/compile/` and changes to `/api/compile/` in
+  that task. The result is wasm in the browser; nothing is stored.
+- **Device builds** (D16) are not in the editor. The patch page keeps
+  Device, Save & Compile and the build flow (`PUT /builds/:id`, the OwlProgram
+  compiler); the editor page links back to it. For a `pdlang` patch there is no
+  device build, as now.
+
+### Anonymous users
+
+- A published patch opens read-only: `GET /patch/:id` and the files are
+  anonymous, and `storage.open` answers `writable: false` without a session.
+  The editor shows it without edit commands.
+- An unpublished patch is retrievable by direct id or seoName today (api.md,
+  policy (c)); the route does not change that.
+- **Compile** is for signed-in users only (the proxy answers 401): the page
+  shows a "Sign in to compile" action that calls `host.identity.signIn`
+  (`/api/login?provider=wordpress&returnTo=<this page>`). No new login method.
+
+### What stays of the current Pd patch page
+
+All of it. The Source tab keeps its read-only SVG of a `.pd` file (pd-fileutils
+via `PatchCode`), which works for anonymous users and for patches the editor
+cannot open; the editor does not replace it in this milestone. Whether to drop
+`pd-fileutils` (a git-tarball dependency whose `fs` and `path` imports Vite
+warns about in every build) after the editor ships is a later question.
+
+## 4. DEL7's gates and where each lives
+
+DEL7 (GOALS.md): *OwlPatchServer's SPA implements the host interface and opens
+every Pd patch in the editor; `pdlang` compilation type; save through the patch
+API. Gates: every Pd patch in the library seed set opens and saves back
+byte-identical when unedited; end-to-end on the local OwlPatchServer (fake OIDC
+login, open, edit, save, compile); conformance suite passes; OwlPatchServer's
+`ci/gate.sh` passes.*
+
+### The seed set has no Pd files in it yet
+
+`test/seed/seed.js` writes patch documents to Mongo only. The snapshot's two
+`.pd` patches (`hczbitcrusher`, `hczfft`) have `github` entries pointing at
+`www.rebeltech.org` upload URLs, not stored files, so the host sees no files
+(and must not fetch them, C3). The synthetic set has `delay.pd` and `drone.pd`
+as sources served by the fixture mock, not by the API's storage.
+
+The Pd files in this repository are the 11 tracked `.pd` files: nine under
+`compiler/test/fixtures` (Flanger, Hypersaw, Kick, KaosSeq x4, Template,
+HeavyTest) and the two synthetic sources. All are UTF-8 with LF. pd-editor
+already holds copies in `testdata/corpus/OwlPatchServer/` for its model
+round-trip test (`packages/model/test/roundtrip.test.ts`, parse and serialise
+byte-identical).
+
+"The library seed set" for DEL7 should therefore mean: these 11 files stored
+as patches in a local OwlPatchServer (a new Pd seed, T5), one of which is of
+type `pdlang`, one with abstractions (`KaosSeq`), owned by a user the fake OIDC
+provider can sign in as, and one owned by someone else (read-only case).
+
+### Checks
+
+| Gate | Check | Lives in | Mode |
+|---|---|---|---|
+| Every seed Pd patch opens and saves back byte-identical, unedited | For each seeded patch: `host.storage.open`, `EditorStore.fromText` per file, `serialize()`, compare with the bytes `GET /patch/:id/files/:name` gave; save of the unedited set sends no `PUT` (changes empty) or an identical body and the ETag is unchanged. Also: the model round-trip over the corpus already in pd-editor | pd-editor `ci/checks/owlps-roundtrip.sh`, needs the D31 launcher | skips with 77 without a sibling OwlPatchServer |
+| End to end on the local OwlPatchServer | Playwright in the pd-editor container against D31's instance (port `PDE_OWLPS_PORT`): fake OIDC login, open a `pdlang` patch at `/patch/<seoName>/editor`, edit (add a box), save, reload and see the edit, compile through `/api/compile/` and get wasm, conflict (`412`) after a second save from another session, signed-out read-only | pd-editor `ci/checks/owlps-e2e.sh`, with the SPA built from OwlPatchServer | as above |
+| Conformance suite | `runHostConformance` of `@pd-editor/host` against host-owlps over the in-process double (exists: `ci/checks/host-owlps.sh`) and the same suite against the real local API with the seed | pd-editor, `host-owlps.sh` and `owlps-e2e.sh` | always / with the launcher |
+| OwlPatchServer's gate | `ci/gate.sh quick` builds the SPA with the vendored tarballs and runs its unit tests (adapter wiring, route redirects, no `defaultProps` regressions) and the smoke of the new route over the fixtures (a page that mounts the editor, no console errors); `ci/gate.sh full` adds the signed-in flow (`80-spa-flow`: open, edit, save the Pd patch) | OwlPatchServer: `spa/src/**.spec.js`, `ci/quick.d/30-spa-smoke.sh` and `test/smoke-spa.sh`, a new `ci/full.d/82-pd-editor-flow.sh` | quick / full |
+| Compile proxy | `401` signed out, the stub upstream signed in (D30) | OwlPatchServer `api/test`, `ci/full.d` | the parallel task |
+| Visual baseline | The route is a new view: add it to `test/visual.sh` and regenerate the baseline as its own commit (D27) | OwlPatchServer | quick |
+
+A check that needs both repos belongs in pd-editor (D31's launcher reuses
+OwlPatchServer's compose files, seed and mock OIDC from a sibling checkout), so
+OwlPatchServer's own gate does not need pd-editor's container. OwlPatchServer's
+gate needs only the vendored tarballs.
+
+## 5. Task split
+
+Each task is inside one repo unless noted. "Pin" names the pd-editor package
+versions a task assumes.
+
+| Task | Repo | Work | Depends on | Pins |
+|---|---|---|---|---|
+| T1 | pd-editor | Peer range `^18.3.0 \|\| ^19.0.0` for `@pd-editor/editor`; a check that runs the editor's typecheck, Vitest and Playwright with React 18 installed in a scratch copy (the probe's recipe); README note | none | editor 0.1.0 -> 0.1.1 |
+| T2 | pd-editor | `files` fields; `scripts/pack-for-owlps.sh` (tarballs plus `MANIFEST.json`); tag `owlps-pack-1`; host-owlps default compile base `/api/compile/` (D30) | T1 for the range | editor 0.1.1, editor-core 0.1.0, model 0.1.0, host 1.0.0, compiler-client 0.1.0, host-owlps 0.1.1 |
+| T3 | OwlPatchServer | Vendor T2's tarballs; `file:` deps and `overrides`; lockfile; `spa/src/pdEditor/` (host factory, notify to `newDialog`), `PdEditorPage` (lazy), route `/patch/:patchSeoName/editor`, "Open in editor" button on the patch page, unit tests; React stays 18; README fix | T2; the compile proxy (D30) for the Compile button | the T2 set |
+| T4 | OwlPatchServer | Compile proxy route (B19 part 4, D30); the parallel task owns it | none | none |
+| T5 | OwlPatchServer | A Pd seed: the 11 `.pd` files stored as patches with their files in `DATA_DIR`-style storage, one `pdlang`, one with abstractions, owners matching the mock OIDC users; `test/seed/pd-seed.js` and a README entry; hooks into `ci/full.d` stack setup | none | none |
+| T6 | pd-editor | `ci/checks/owlps-roundtrip.sh` and `ci/checks/owlps-e2e.sh` over the D31 launcher | T3, T4, T5, the launcher | the T2 set |
+| T7 | OwlPatchServer | Gate: route smoke in `30-spa-smoke`, `ci/full.d/82-pd-editor-flow.sh`, the new visual view and its regenerated baseline (own commit, D27) | T3, T5 | the T2 set |
+| T8 | pd-editor | Isolate the editor from host page styles (the `MAIN.PD` finding), tested in a page that loads the site CSS | none | editor 0.1.x |
+| T9 | OwlPatchServer | Optional: SPA to React 19 (the probes pass; fix `AddParameterButton`'s `defaultProps` with a test; recheck 31-visual); the editor needs no change | none | none |
+| T10 | later | "New Pd patch" in the SPA through `host.storage.create`; `/` in file names (API change, no schema change) and `flatNames: false`; Run mode with sound in the page (`run-bridge`, `runtime`) | T3 | later versions |
+
+Order for cycle 9: T1, T2, T4 (running now), T5 in parallel; then T3; then T6,
+T7, T8. T9 and T10 are backlog.
+
+## 6. Escalation candidates
+
+None blocks this note, and none is raised.
+
+- **A public compile endpoint (D9).** The route as designed has none: Compile
+  needs a session. If the operator later wants anonymous users to compile
+  (read-only visitors running a patch's sound), the proxy would have to answer
+  without a session, which D9 makes an escalation.
+- **Schema or login (C4).** The route uses the existing session cookie and
+  `/api/me`, the ETag save needs no schema, and `compilationType: "pdlang"` is
+  a validator value. A `/` in file names is an API change, not a schema change.
+  Showing the editor to users who are not the owner (for example a fork or
+  suggest-an-edit flow) would need a new field or collaborator concept: a
+  schema change, not in scope.
+
+Also noted, not an escalation: published and unpublished patches are readable
+by direct URL under the existing policy (api.md, policy (c)); the editor page
+inherits that.
+
+## Appendix: probes
+
+All in scratch clones (`git clone --local`), nothing in the worktrees. The
+D24 container is `sh ../loop/scripts/owlps-gate.sh run <cmd>` from the
+OwlPatchServer worktree (Node 26.13.1, npm 11.20.0); the D21 container is
+`sh ci/container.sh run <cmd>` from the pd-editor clone. `$P` is the session's
+`scratch/probe`. Logs are in `.10km/evidence/cycle8-worker4-afjp16ii/`.
+
+1. Baseline SPA: `cp -r spa $P/spa18`; `npm ci`; `npm run build`; `npm test`.
+   Result: build ok, `index-*.js` 1,141.54 kB (341.67 kB gzip), 6 files and 46
+   tests pass (`spa18-build.log`, `spa18-test.log`).
+2. React 19 SPA: `cp -r $P/spa18 $P/spa19`; `npm install react@19 react-dom@19`
+   (19.3.1); `npm ls react react-dom`; build; test. Result: single React
+   19.3.1; 1,220.91 kB (364.38 kB gzip); 46 tests pass (`spa19-*.log`).
+3. Full quick gate on React 19: `git clone --local OwlPatchServer $P/owlps19`;
+   copy the probe's `package.json` and `package-lock.json` into `spa/`;
+   `sh ../../../loop/scripts/owlps-gate.sh quick` from the clone. Result: 15 of
+   15 checks `ok` in 53 s; `31-visual` all views match (`owlps19-quick.log`,
+   `owlps19-30-spa-smoke.log`, `owlps19-31-visual.log`).
+4. API scan for removed React APIs:
+   `grep -rnE "defaultProps|findDOMNode|ReactDOM\.render|createFactory|test-utils|contextTypes|childContextTypes|getChildContext|this\.refs|UNSAFE_" spa/src`:
+   18 `defaultProps` (17 on classes, 1 on the function component
+   `AddParameterButton`), 9 `UNSAFE_` lifecycles, nothing else.
+5. Editor on React 19 (control): `git clone --local pd-editor $P/pde18`;
+   `sh ci/container.sh run sh -c "pnpm install --frozen-lockfile && pnpm --filter @pd-editor/editor typecheck && pnpm exec vitest run packages/editor && pnpm exec playwright test -c packages/editor/playwright.config.ts"`.
+   Result: 62 Vitest and 56 Playwright pass, 60.00 fps (`pde19-editor.log`,
+   `pde19-fps.json`).
+6. Editor on React 18: in the clone, `packages/editor/package.json`
+   `peerDependencies` set to `^18.3.0 || ^19.0.0`, devDependencies `react`,
+   `react-dom` 18.3.1, `@types/react` 18.3.28, `@types/react-dom` 18.3.7;
+   `pnpm install --no-frozen-lockfile`, then the same three commands. Result:
+   typecheck clean; 62 Vitest and 56 Playwright pass; 60.00 fps, 0.25 ms per
+   move; the built demo bundles React 18.3.1 (`pde18-editor.log`,
+   `pde18-fps.json`).
+7. Second-root cost: a one-file Vite library build of
+   `createRoot(document.body).render(createElement('div'))`, production define,
+   minified, in `spa18` and `spa19`: 190,560 B (50,055 B gzip) and 296,952 B
+   (75,405 B gzip).
+8. Packaging: `pnpm --filter @pd-editor/<p> pack --pack-destination $P/tgz` for
+   model, editor-core, host, compiler-client, host-owlps, editor (216 kB in
+   all; 47 files in the editor tarball, with tests and demo). In a copy of
+   `spa19`: `dependencies` `@pd-editor/editor` and `@pd-editor/host-owlps` as
+   `file:../tgz/...`, `overrides` for the other four, a probe module
+   (`createOwlPatchServerHost`, `EditorStore.fromText`, `<Editor>`) imported from
+   `src/index.js`, `npm install`, `npm run build`. Result: install ok, one
+   copy of each package; build ok, 462 modules, 1,329.83 kB (401.65 kB gzip)
+   against 1,220.91 kB (364.38 kB), CSS +14.9 kB, an 8.4 kB lazy compile chunk
+   (`spapkg-*.log`).
+9. Runtime check of 8: a Playwright script in the D21 container served the
+   build, called the probe's mount function and waited for `.pde-editor`.
+   Result: the editor rendered a box `osc~ 440` with toolbar, tabs and sidebar,
+   no page errors (`mount-probe.out`, `spa-with-packed-editor.png`).
+
+Not probed: the editor against the real local API with seed data (no Pd seed
+exists, section 4), the compile proxy (D30, in progress in another task), and
+the SPA with the editor inside the Redux and router tree (T3).
