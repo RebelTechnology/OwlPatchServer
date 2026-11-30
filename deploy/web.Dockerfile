@@ -3,6 +3,8 @@
 FROM node:26-bookworm-slim AS build
 WORKDIR /spa
 COPY spa/package.json spa/package-lock.json ./
+# The vendored pd-editor tarballs (file: pins in package.json) must be present for npm ci.
+COPY spa/vendor/ ./vendor/
 RUN npm ci --no-audit --no-fund
 COPY spa/ ./
 RUN npm run build
