@@ -36,6 +36,7 @@ const tags = require('./routes/tags');
 const builds = require('./routes/builds');
 const authRoutes = require('./routes/auth');
 const uploads = require('./routes/uploads');
+const compile = require('./routes/compile');
 
 const app = express();
 
@@ -47,6 +48,15 @@ app.use(cors());
 
 app.use(logger('short'));
 app.use(requireRequestedWith); // CSRF guard: POST, PUT and DELETE need X-Requested-With
+
+const withDb = (req, res, next) => { // Make our db accessible to our router
+  req.db = db;
+  next();
+};
+
+// The pdlang compile proxy reads its body itself, raw and only after the session check, so it comes before the
+// body parsers, with the cookie and session middleware it needs (routes/compile.js).
+app.use('/compile', cookieParser(), withDb, loadSession, compile);
 // PUT /patch/:id/files/:name takes the file's bytes as the body, whatever the content type, up to the upload limit.
 // Before the JSON parser, so a file sent as application/json stays bytes.
 app.put('/patch/:id/files/:name', express.raw({ type: () => true, limit: config.uploads.maxFileBytes }), (err, req, res, next) => {
@@ -66,10 +76,7 @@ app.use((req, res, next) => { // Express 5 leaves req.body undefined when there 
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 
-app.use((req, res, next) => { // Make our db accessible to our router
-  req.db = db;
-  next();
-});
+app.use(withDb);
 
 app.use(loadSession); // the signed-in user, from the session cookie
 

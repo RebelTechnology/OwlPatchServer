@@ -5,7 +5,8 @@
 #   backend:  api <-> mongo, api <-> compiler. `internal`: no route out, nothing outside can reach it.
 #
 # Only `web` publishes a port: ${WEB_BIND}:${WEB_PORT} (127.0.0.1:8080 by default). Mongo and the compiler have
-# no published port and sit on the internal network alone. Data lives in bind mounts under ${DATA_DIR}, owned by
+# no published port and sit on the internal network alone. With the `pdlang` profile, pdlang-compiler (the
+# pd-editor's compile service) runs inside the API's network namespace, unpublished. Data lives in bind mounts under ${DATA_DIR}, owned by
 # ${OPL_UID}:${OPL_GID} (deploy/make-env.sh sets both); there are no named volumes.
 
 services:
@@ -68,6 +69,10 @@ services:
       # Must equal the compiler's; the API waits COMPILE_TIMEOUT + 30 s and nginx waits 300 s.
       COMPILER_URL: http://compiler:8080
       COMPILE_TIMEOUT: ${COMPILE_TIMEOUT:-180}
+      # The pd-editor's pdlang compile service behind /api/compile/ (docs/api.md, "Compile proxy"). Empty: the
+      # proxy answers 503. With the `pdlang` profile on, http://127.0.0.1:8741 (the pdlang-compiler service below).
+      PDLANG_COMPILER_URL: ${PDLANG_COMPILER_URL:-}
+      PDLANG_COMPILER_MAX_BODY: ${PDLANG_COMPILER_MAX_BODY:-4194304}
     volumes:
       - ${DATA_DIR:?set DATA_DIR}/patch-files:/data/patch-files
       - ${DATA_DIR}/build:/data/build
@@ -110,6 +115,40 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
+  # The pd-editor's pdlang compile service (pd-editor packages/compile-service), reached only through the API's
+  # signed-in proxy at /api/compile/. Off unless the `pdlang` profile is on (COMPOSE_PROFILES=pdlang): pd-editor
+  # publishes no image, so the operator provides one in PDLANG_COMPILER_IMAGE (deploy/README.md, "pdlang compile
+  # service"). The service listens on 127.0.0.1 only and has no address setting, so it shares the API container's
+  # network namespace (as the mock OIDC provider does in docker-compose.oidc-mock.yml): the API reaches it at
+  # http://127.0.0.1:8741, nothing else can, and no port is published.
+  pdlang-compiler:
+    profiles: ["pdlang"]
+    image: ${PDLANG_COMPILER_IMAGE:-pdlang-compiler-image-not-set}
+    container_name: ${COMPOSE_PROJECT_NAME}-pdlang-compiler
+    init: true
+    restart: unless-stopped
+    user: "${OPL_UID}:${OPL_GID}"
+    network_mode: "service:api"
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      PDE_COMPILER_PORT: "8741"
+      PDE_COMPILER_MAX_BODY: ${PDLANG_COMPILER_MAX_BODY:-4194304}
+      PDE_COMPILER_TMP: /tmp/pde-compile-service
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8741/health').then(r => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
 
   mongo:
     image: mongo:4.4  # the API's mongodb 2.x driver needs a server that still speaks OP_QUERY

@@ -48,11 +48,37 @@ services:
       # Where builds are stored. Patches are compiled by the compiler service (compiler/), which this stack
       # does not run yet (it is added on an internal network): PUT /builds/:id answers 502 here.
       COMPILER_URL: http://compiler:8080
+      # The pd-editor's pdlang compile service behind /compile (docs/api.md, "Compile proxy"). Empty: 503. With the
+      # `pdlang` profile on, set it to http://127.0.0.1:8741 (the pdlang-compiler service below).
+      PDLANG_COMPILER_URL: ${PDLANG_COMPILER_URL:-}
+      PDLANG_COMPILER_MAX_BODY: ${PDLANG_COMPILER_MAX_BODY:-4194304}
       SYSEX_PATH: /tmp/build
       JS_PATH: /tmp/build-js
       C_PATH: /tmp/build-c
     ports:
       - "127.0.0.1:${API_HOST_PORT}:3000"
+
+  # The pd-editor's pdlang compile service, only with the `pdlang` profile (`--profile pdlang`, or
+  # COMPOSE_PROFILES=pdlang) and an image in PDLANG_COMPILER_IMAGE (deploy/README.md, "pdlang compile service").
+  # It listens on 127.0.0.1 only, so it shares the API container's network namespace: the API reaches it at
+  # http://127.0.0.1:8741; it publishes nothing (the API's published port is the API's alone).
+  pdlang-compiler:
+    profiles: ["pdlang"]
+    image: ${PDLANG_COMPILER_IMAGE:-pdlang-compiler-image-not-set}
+    container_name: ${COMPOSE_PROJECT_NAME}-pdlang-compiler
+    init: true
+    network_mode: "service:api"
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      PDE_COMPILER_PORT: "8741"
+      PDE_COMPILER_MAX_BODY: ${PDLANG_COMPILER_MAX_BODY:-4194304}
+      PDE_COMPILER_TMP: /tmp/pde-compile-service
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
   # One-shot: loads the seed into Mongo. `run --rm seed` (profile, so `up` does not start it).
   seed:

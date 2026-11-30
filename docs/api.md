@@ -14,7 +14,8 @@ is `//<host>/api`.
 
 - JSON in, JSON out, except build downloads and source files (`GET` and `PUT /patch/:id/files/:name`). CORS is open (`Access-Control-Allow-Origin: *`).
 - Request bodies: JSON or URL-encoded form, at most 100 kB (body-parser's default); larger gives `413`.
-  Malformed JSON gives `400`. `PUT /patch/:id/files/:name` takes raw bytes instead, up to the upload limit.
+  Malformed JSON gives `400`. `PUT /patch/:id/files/:name` takes raw bytes instead, up to the upload limit, and
+  `POST /compile/compile` raw bytes up to `PDLANG_COMPILER_MAX_BODY` (the compile proxy, below).
 - Ids: a patch `_id` is a 24-character hex string (a MongoDB ObjectId).
 - Every error from a route is `{ "success": false, "status": <http status>, "message": "…" }`, with the same
   HTTP status. Errors that are marked public carry extra fields (see validation errors). Anything not marked
@@ -371,6 +372,52 @@ runs in the API.
   waits `COMPILER_CLIENT_TIMEOUT` (default `COMPILE_TIMEOUT` + 30 s) and refuses to start unless that is longer. A
   proxy in front of the API must wait longer still.
 
+### Compile proxy: `GET /compile/health`, `POST /compile/compile`
+
+The pd-editor compiles Pd patches in the browser through the pdlang compile service (pd-editor
+`packages/compile-service`, whose README is the wire format). That service has no CORS, no authentication and
+listens on 127.0.0.1 only, so the API forwards to it, same-origin and **for signed-in users only** (no public
+compile service). On the site the routes are `/api/compile/health` and `/api/compile/compile`, through the same
+`/api/` proxy as every other route (nginx, the dev front door). This is not the device build (`PUT /builds/:id`).
+
+| Route | Forwarded to |
+| --- | --- |
+| `GET` (and `HEAD`) `/compile/health` | `GET <PDLANG_COMPILER_URL>/health` |
+| `POST /compile/compile` | `POST <PDLANG_COMPILER_URL>/compile` |
+
+- **Session:** anonymous (no valid session cookie) is `401 { success: false, status: 401, message: "Sign in to
+  compile." }` on both routes, health included (the service's version and limits are not public either), before the
+  body is read and whether or not a service is configured. The session is the existing cookie; nothing else is
+  accepted.
+- **CSRF:** `POST /compile/compile` needs `X-Requested-With` like every POST (`403` without it, before the session
+  check). The editor's client must send it. `GET /compile/health` does not.
+- **Forwarded:** the method, the path, the body bytes unchanged and its `Content-Type`; no other request header (no
+  cookie, `Authorization`, `Origin`, `X-Requested-With` or `X-Forwarded-*`). `Host` is the configured URL's.
+- **Answer:** the service's status and body unchanged, with its `Content-Type`, `Content-Length`, `Cache-Control`,
+  `X-Content-Type-Options`, `Retry-After` and `Allow` headers; no other header of the service (no `Set-Cookie`). So a
+  compile is `200 { ok, wasm, wasmSha256, diagnostics, log, cached, key, pdlang }` (an `ok: false` with diagnostics is
+  still 200), and the service's own errors (`400` `invalid-json`/`invalid-request`, `413`, `415`, `500`, `503 busy`
+  with `Retry-After`, `504 compile-timeout`) come back as `{ error: { code, message } }` with their status.
+- **Answers of the proxy itself** have the API's error shape plus the service's `error` object, so the editor's client
+  reads the same codes as from the service:
+  `{ success: false, status, message, error: { code, message } }`, `Cache-Control: no-store`:
+
+  | Status | `error.code` | When |
+  | --- | --- | --- |
+  | `413` | `too-large` | the body is over `PDLANG_COMPILER_MAX_BODY` (declared or sent); nothing is forwarded |
+  | `502` | `service-unavailable` | the service cannot be reached |
+  | `503` | `service-unavailable` | `PDLANG_COMPILER_URL` is not set (`message` says so) |
+  | `504` | `service-timeout` | no answer within `PDLANG_COMPILER_TIMEOUT` (an answer still arriving then is cut off) |
+
+- Another method on either path is `405` with `Allow` (`POST`, or `GET, HEAD`); another path under `/compile` is
+  `404`. Both in the API's error shape, after the session check.
+- **Limits:** `PDLANG_COMPILER_MAX_BODY` (default 4194304, the service's `PDE_COMPILER_MAX_BODY`; set both alike).
+  `PDLANG_COMPILER_TIMEOUT` (default 45 s) is longer than the service's own compile deadline (30 s), so its
+  `504 compile-timeout` gets through, and shorter than the editor's (60 s). nginx allows 10 MB bodies and waits 300 s.
+
+Tests: `api/test/compile-proxy.test.js` (a stub service), `ci/full.d/75-compile-proxy.sh` (signs in through the mock
+OIDC provider and compiles through the front door against a stub that keeps the service's checks).
+
 ## What replaced the WordPress calls
 
 The SPA used to call WordPress (`admin-ajax.php`, `wp-content`) for these. The SPA requires none of them.
@@ -464,6 +511,8 @@ Environment variables (`api/example.env` has the full list and comments).
 | `COMPILE_TIMEOUT`, `COMPILER_CLIENT_TIMEOUT` | The compiler's time-out (180 s, set it to the service's) and the API's (default + 30 s; must be longer). |
 | `SYSEX_PATH`, `JS_PATH`, `C_PATH`, `JS_BUILD_TYPE` | Where builds are stored (`JS_BUILD_TYPE` `min`, the default, or `js`). |
 | `GITHUB_API_URL` | GitHub's API, for GitHub-hosted sources (default `https://api.github.com`; tests point it at a stub). |
+| `PDLANG_COMPILER_URL` | The pd-editor's pdlang compile service behind `/compile` (empty, the default: the proxy answers `503`). In the compose stacks, `http://127.0.0.1:8741` with the `pdlang` profile (`deploy/README.md`). |
+| `PDLANG_COMPILER_MAX_BODY`, `PDLANG_COMPILER_TIMEOUT` | The proxy's body limit (4194304 bytes, the service's) and time-out (45 s). |
 
 Removed: `WORDPRESS_*`, `PATCH_UPLOAD_SECRET`, `JWT_SECRET`, `API_KEY`, `PATCH_SOURCE_URL_FRAGMENT`,
 `PATCH_FILES_SOURCE_PATH`, `PATCH_BUILDER_PATH`, `HEAVY_BUILD_SCRIPT_PATH`, `BUILD_SOURCE_PATH`, `BUILD_TEMP_PATH`.

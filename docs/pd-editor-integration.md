@@ -5,9 +5,12 @@ work, milestone M2) can open, save and compile Pd patches from the library.
 This is a survey of the current code, not an implementation. The requirements
 come from pd-editor's `packages/host/docs/v1-review.md`.
 
-Status (cycle 7): sections 1 to 3 are implemented as described, and list
-summaries now carry the computed `compilationType`; `docs/api.md` is the
-contract. Section 4 (the compile proxy) is still open.
+Status (cycle 8): sections 1 to 4 are implemented, and list summaries carry
+the computed `compilationType`; `docs/api.md` is the contract. Sections 1 to 3
+are as described below. Section 4 took the Express variant (pd-editor decision
+D30): `GET /api/compile/health` and `POST /api/compile/compile` in the API
+(`api/routes/compile.js`, `PDLANG_COMPILER_URL`), with no nginx, `/me` or auth
+change; see "Implemented" at the end of section 4.
 
 Policy: OwlPatchServer changes stay small (D14, a default since D27). A
 database schema change or a login change needs an escalation to the operator
@@ -157,6 +160,25 @@ would be a login change and need an escalation (C4). Publishing the compile
 service without a session check would be a deployment decision for the
 operator (D9).
 
+Implemented (cycle 8, D30): the Express route, mounted at `/compile` in the API
+before the body parsers, so the browser reaches `/api/compile/health` and
+`/api/compile/compile` through the existing `/api/` proxies (nginx: 10 MB
+bodies, 300 s; `test/preview-frontdoor.js` passes everything through; neither
+changed). It answers `401` without a session (`res.locals.authenticated` from
+the existing `loadSession`), keeps the `X-Requested-With` guard on `POST`,
+forwards only the body and its content type to `PDLANG_COMPILER_URL` (unset:
+`503`), and passes the service's status, body and a few headers back; its own
+errors are `413`, `502`, `503`, `504` (`docs/api.md`, "Compile proxy"). Health
+is signed-in only too. The compose files run the service as `pdlang-compiler`
+under the `pdlang` profile with an operator-provided image
+(`PDLANG_COMPILER_IMAGE`), in the API container's network namespace because
+the service listens on 127.0.0.1 only (`deploy/README.md`). The files touched
+are `api/routes/compile.js`, `api/app.js`, `api/lib/config.js`, the two
+compose files, `ci/quick.d/51-deploy-lint.sh`, `api/test/compile-proxy.test.js`
+and `ci/full.d/75-compile-proxy.sh` with `test/compile-proxy/`. The
+`deploy/nginx/default.conf` and `api/routes/auth.js` changes listed above were
+not needed.
+
 ## Summary
 
 | Change | Files | Schema | Login |
@@ -164,4 +186,4 @@ operator (D9).
 | `pdlang` compilation type | patch-field-validators.js, patch-build.js, routes/builds.js, CompilationTypeSelector, docs/api.md, tests | no | no |
 | Per-file conditional save, strong ETags | routes/patch.js, lib/patch-files.js, app.js, docs/api.md, tests | no | no |
 | Server-side add of a new file | models/patch.js, routes/patch.js | no | no |
-| Compile proxy and its session check | deploy/nginx/default.conf, routes/auth.js, deploy compose files, a gate check | no | no |
+| Compile proxy and its session check | routes/compile.js, app.js, lib/config.js, deploy compose files, gate checks | no | no |
