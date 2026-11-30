@@ -14,6 +14,7 @@ import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchDetailsTile } fr
 import { PatchPreview, PatchCode } from 'containers';
 import customHistory from '../../customHistory';
 import withRouter from '../../lib/withRouter';
+import OpenInEditorButton from '../../pdEditor/OpenInEditorButton';
 
 const TABS = ['About', 'Device', 'Emulate', 'Source'];
 
@@ -413,6 +414,8 @@ class PatchDetailsPage extends Component {
 
               {showingAbout && (
                 <div>
+                  <OpenInEditorButton patch={patch} />
+
                   <PatchSoundcloud
                     soundcloud={soundcloud}
                     editMode={editMode}
