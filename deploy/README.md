@@ -7,7 +7,7 @@ builds the images, starts everything and waits until every service is healthy). 
 
 | File | What |
 |---|---|
-| `docker-compose.yml` | The stack: `web`, `api`, `compiler`, `mongo`. |
+| `docker-compose.yml` | The stack: `web`, `api`, `compiler`, `mongo`; `pdlang-compiler` with the `pdlang` profile (below). |
 | `web.Dockerfile`, `nginx/` | `web`: the SPA built with Vite, served by nginx-unprivileged (build context: the repo root, see `.dockerignore`). `nginx/default.conf` is the site; `nginx/security-headers.conf` is included in each location. |
 | `../api/Dockerfile` | `api`: Node 26 only, no PHP or toolchain, runs as the uid that owns the data directory. |
 | `../compiler/Dockerfile` | `compiler`: built on the pinned OwlProgram image (`compiler/image.conf`; `make-env.sh` copies the names into the env file). |
@@ -43,13 +43,48 @@ theme files, ports, networks and isolation, signs in and compiles a C++ patch th
 Note: `/api/builds` writes to bind mounts, so the data directory must be writable by `OPL_UID`. Terminating
 TLS and pointing DNS at the stack is deployment-specific and left to the operator.
 
+### pdlang compile service (profile `pdlang`)
+
+The pd-editor compiles Pd patches in the browser through its pdlang compile service (pd-editor
+`packages/compile-service`), which the API forwards to for signed-in users at `/api/compile/` (`docs/api.md`,
+"Compile proxy"). Both compose files have it as the service `pdlang-compiler`, off by default: without the profile
+the stack starts as before and `/api/compile/*` answers `503` (signed in) or `401`.
+
+- **Network:** the service listens on 127.0.0.1 only and has no address setting (pd-editor decision D9), so it
+  runs in the API container's network namespace (`network_mode: service:api`, like the mock OIDC provider): the API
+  reaches it at `http://127.0.0.1:8741`, no other container or host can, and it publishes no port. Recreating `api`
+  recreates it.
+- **Image:** pd-editor publishes none; the operator builds one and names it in `PDLANG_COMPILER_IMAGE`. It must
+  hold node 24 or later (it runs `packages/compile-service/src/main.ts` as it is), pd-editor's
+  `packages/compile-service` and `scripts/wasm-link.sh` at their paths relative to each other, a pdlang binary named
+  by `PDLANG_BIN` (and `PDLANG_COMMIT`, its commit), `wasm-ld`, `llvm-nm` and the wasi-sdk sysroot that
+  `wasm-link.sh` uses. pdlang's CI image (`pdlang-ci:c32`, what pd-editor's `bin/compile-service` runs it in) has all
+  but the sources and the binary; for example, a `Dockerfile` `FROM pdlang-ci:c32` that copies a pd-editor checkout
+  to `/opt/pd-editor` and a release pdlang to `/usr/local/bin/pdlang`, sets `ENV PDLANG_BIN=/usr/local/bin/pdlang`
+  and `CMD ["node", "/opt/pd-editor/packages/compile-service/src/main.ts"]`. Its default command must start the
+  service. Files must be readable by `OPL_UID` (it runs as that user, read-only root, a 512 MB tmpfs `/tmp`, no
+  capabilities, 1 GB, 256 processes).
+- **Turning it on:** add to `deploy/.env`
+
+  ```sh
+  COMPOSE_PROFILES=pdlang
+  PDLANG_COMPILER_IMAGE=<your image>
+  PDLANG_COMPILER_URL=http://127.0.0.1:8741
+  ```
+
+  then `deploy/up.sh`. `PDLANG_COMPILER_MAX_BODY` (default 4194304) sets the body limit of both the API's proxy and
+  the service. The dev stack takes the same variables (`--profile pdlang`).
+- **Checks:** `ci/quick.d/51-deploy-lint.sh` validates both files with the profile on and checks the service
+  publishes nothing and sits in the API's namespace; `ci/full.d/75-compile-proxy.sh` tests the proxy against a stub
+  service. No gate check runs a real compile service image.
+
 ## Local development stack
 
 Mongo and the existing Node API (`api/`), seeded, on your machine. The production stack is above; this one is only for local runs and the quick gate.
 
 | File | What |
 |---|---|
-| `docker-compose.dev.yml` | `mongo` (mongo:4.4, tmpfs data, no published port), `api` (published on `127.0.0.1:$API_HOST_PORT` only), `seed` (one-shot, profile `seed`). No named volumes. |
+| `docker-compose.dev.yml` | `mongo` (mongo:4.4, tmpfs data, no published port), `api` (published on `127.0.0.1:$API_HOST_PORT` only), `seed` (one-shot, profile `seed`), `pdlang-compiler` (profile `pdlang`, see "pdlang compile service" above). No named volumes. |
 | `docker-compose.dev.mongo-port.yml` | Optional override: also publish Mongo on `127.0.0.1:$MONGO_HOST_PORT`. |
 | `api.dev.Dockerfile` | node:26 image of `api/` only. `api/Dockerfile` is now Node only too; this one stays for the dev stack. |
 | `gen-env.sh` | Writes the env file: project name from `$OPL_SESSION` (else `opl-dev`), two free loopback ports, random secrets. Refuses to overwrite. `deploy/.env` is gitignored. |

@@ -2,7 +2,8 @@
 # , offline: the production compose file (alone and with the mock OIDC override) is valid with a generated env
 # file, and says what the deployment promises: only web publishes a port (on 127.0.0.1 by default), mongo and the
 # compiler are on the internal network alone, the compiler has init and a non-root user, the API image has no PHP
-# or toolchain, nginx waits longer than the compiler, and no env file or secret is committed.
+# or toolchain, nginx waits longer than the compiler, and no env file or secret is committed. With the `pdlang`
+# profile, the pdlang compile service (both compose files) is in the API's network namespace and publishes nothing.
 # Needs no docker daemon, only the compose binary (deploy/compose.sh) and node. The stack itself is
 # ci/full.d/90-deploy-stack.sh.
 set -u
@@ -62,6 +63,49 @@ if (bad.length) {
   process.exit(1);
 }
 console.log('compose file: ok');
+EOF
+
+# The pdlang compile service (profile `pdlang`): off by default (above: four services), and with the profile on, in
+# the API's network namespace with nothing published, locked down like the others, with the API's body limit.
+COMPOSE_PROFILES=pdlang PDLANG_COMPILER_IMAGE=lint-pdlang:test PDLANG_COMPILER_URL=http://127.0.0.1:8741 \
+  deploy/compose.sh --env-file "$out/env" -f deploy/docker-compose.yml config --format json > "$out/pdlang.json" 2> "$out/pdlang.err" \
+  || { cat "$out/pdlang.err"; fail "docker-compose.yml does not validate with the pdlang profile"; }
+COMPOSE_PROFILES=pdlang PDLANG_COMPILER_IMAGE=lint-pdlang:test COMPOSE_PROJECT_NAME=lint API_HOST_PORT=3999 \
+  deploy/compose.sh --env-file /dev/null -f deploy/docker-compose.dev.yml config --format json > "$out/pdlang-dev.json" 2> "$out/pdlang-dev.err" \
+  || { cat "$out/pdlang-dev.err"; fail "docker-compose.dev.yml does not validate with the pdlang profile"; }
+node - "$out/stack.json" "$out/pdlang.json" "$out/pdlang-dev.json" <<'EOF' || exit 1
+const fs = require('fs');
+const [ plain, prod, dev ] = process.argv.slice(2).map(f => JSON.parse(fs.readFileSync(f, 'utf8')));
+const bad = [];
+if (plain.services.api.environment.PDLANG_COMPILER_URL !== '') bad.push(`PDLANG_COMPILER_URL defaults to ${plain.services.api.environment.PDLANG_COMPILER_URL}`);
+const names = Object.keys(prod.services).sort().join(',');
+if (names !== 'api,compiler,mongo,pdlang-compiler,web') bad.push(`with the pdlang profile the services are ${names}`);
+for (const [ file, stack ] of [ [ 'docker-compose.yml', prod ], [ 'docker-compose.dev.yml', dev ] ]) {
+  const svc = stack.services['pdlang-compiler'];
+  if (!svc) {
+    bad.push(`${file}: no pdlang-compiler with the pdlang profile`);
+    continue;
+  }
+  if ((svc.ports || []).length || (svc.expose || []).length) bad.push(`${file}: pdlang-compiler publishes ${JSON.stringify(svc.ports || svc.expose)}`);
+  if (svc.network_mode !== 'service:api') bad.push(`${file}: pdlang-compiler network_mode is ${svc.network_mode}`);
+  if (svc.networks && Object.keys(svc.networks).length) bad.push(`${file}: pdlang-compiler is on ${Object.keys(svc.networks)}`);
+  if (svc.image !== 'lint-pdlang:test') bad.push(`${file}: pdlang-compiler image is ${svc.image}, not PDLANG_COMPILER_IMAGE`);
+  if (!(svc.cap_drop || []).includes('ALL')) bad.push(`${file}: pdlang-compiler keeps its capabilities`);
+  if (!(svc.security_opt || []).includes('no-new-privileges:true')) bad.push(`${file}: pdlang-compiler lacks no-new-privileges`);
+  if (svc.environment.PDE_COMPILER_PORT !== '8741') bad.push(`${file}: pdlang-compiler port is ${svc.environment.PDE_COMPILER_PORT}`);
+  if (svc.environment.PDE_COMPILER_MAX_BODY !== stack.services.api.environment.PDLANG_COMPILER_MAX_BODY) bad.push(`${file}: the API's and the compile service's body limits differ`);
+}
+const p = prod.services['pdlang-compiler'];
+if (p) {
+  if (p.read_only !== true) bad.push('pdlang-compiler has a writable root file system');
+  if (!/^\d+:\d+$/.test(String(p.user)) || /^0:/.test(String(p.user))) bad.push(`pdlang-compiler runs as ${p.user}`);
+  if (prod.services.api.environment.PDLANG_COMPILER_URL !== 'http://127.0.0.1:8741') bad.push('PDLANG_COMPILER_URL is not passed to the API');
+}
+if (bad.length) {
+  console.error('51-deploy-lint: ' + bad.join('\n51-deploy-lint: '));
+  process.exit(1);
+}
+console.log('pdlang compile service: ok');
 EOF
 
 # nginx: every proxy time-out well above the compiler's 180 s default, the redirect and the fallback present.
