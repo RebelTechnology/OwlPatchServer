@@ -107,7 +107,10 @@ if (hasLocalSources) {
   const web = pick('the preview', d => d.jsAvailable);
   const multiFile = d => (d.github || []).length > 1;
   const multi = details.find(d => multiFile(d) && /[^ -~]|["']/.test(d.name)) || pick('a multi-file source', multiFile);
-  const pd = pick('a Pd source', d => (d.github || []).some(u => /\.pd$/i.test(u)));
+  // A Pd file the API does not store (an upload URL) keeps the read-only drawing on the Source tab;
+  // a stored one opens in the Pd editor there (EDITOR_* below).
+  const stored = u => /^\/api\/patch\/[^/]+\/files\/[^/]+$/.test(u);
+  const pd = pick('a Pd source', d => (d.github || []).some(u => /\.pd$/i.test(u) && !stored(u)));
   const gen = pick('a gen source', d => (d.github || []).some(u => /\.gendsp$/i.test(u)));
   Object.assign(out, {
     WEB_SEO: web.seoName, WEB_NAME: web.name,
@@ -118,7 +121,6 @@ if (hasLocalSources) {
   });
   // The Pd editor route (/patch/<seoName>/editor) opens a Pd patch whose files are stored by the API
   // (github entries /api/patch/<id>/files/<name>, served with an ETag).
-  const stored = u => /^\/api\/patch\/[^/]+\/files\/[^/]+$/.test(u);
   const editor = pick('the Pd editor route', d => ['pd', 'heavy', 'pdlang'].includes(d.compilationType)
     && (d.github || []).length > 0 && d.github.every(stored) && /\.pd$/i.test(d.github[0]));
   Object.assign(out, {
