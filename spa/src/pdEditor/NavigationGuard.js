@@ -4,7 +4,8 @@ import { UNSAFE_DataRouterContext, useBlocker } from 'react-router-dom';
 export const LEAVE_MESSAGE = 'You have unsaved changes in the editor. Leave this page and lose them?';
 
 function Blocker({ when }) {
-  const blocker = useBlocker(when);
+  // A hash change on the same page (the patch page's tabs) keeps the editor mounted: no prompt.
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
     if (window.confirm(LEAVE_MESSAGE)) blocker.proceed();

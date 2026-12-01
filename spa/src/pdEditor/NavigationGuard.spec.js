@@ -63,6 +63,16 @@ describe('NavigationGuard', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
+  it('does not ask for a hash change on the same page (page tabs)', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { router } = setup(true);
+    await act(async () => {
+      await router.navigate({ pathname: '/', hash: '#Source' });
+    });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(router.state.location.hash).toBe('#Source');
+  });
+
   it('never asks when clean', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const { router, getByText } = setup(false);
