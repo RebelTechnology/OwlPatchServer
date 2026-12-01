@@ -16,6 +16,8 @@
 #                row above the file tabs and no canvas tabs (D34 (2), (5)); signed in,
 #                its Save and Compile are site buttons in one row (B32), an edit survives a page tab change
 #                (the editor stays mounted), Save writes one more box, and a reload shows it
+#   nav guard    (B37) with an unsaved edit in the Source tab a nav bar link asks first: dismissed, the page and
+#                the edit stay; accepted, it leaves; a clean page never asks
 #   not mine     a seed patch of another user (Pd Seed HeavyTest) opens read-only while signed in
 #   signed out   after logout the route is read-only again and shows the edit
 # Fails on any agent-browser page/console error and on missing expected content. Wiring as test/smoke-flow.sh
@@ -342,6 +344,44 @@ step="Source tab: reload shows the edit"
 visit "patch/$MINE_SEO#Source"
 wait_for "document.querySelectorAll('$SBOXES').length === $sboxes_before + 1" "the saved box after a reload"
 expect_text "$SCANVAS" "print $SMARK"
+check_errors
+
+step="Source tab: an unsaved edit asks before in-app navigation (B37)"
+NAVLATEST="document.querySelector('#secondary-nav-bar a[href\$=\"patches/latest\"]').click()"
+# window.confirm is replaced by a counter that answers window.__answer.
+FAKECONFIRM="window.__asked = 0; window.__answer = false; window.confirm = () => { window.__asked++; return window.__answer; }"
+# Clean page: the nav bar link leaves without asking.
+visit "patch/$MINE_SEO#Source"
+wait_for "document.querySelectorAll('$SBOXES').length > 0" "the editor's boxes in the Source tab"
+ab eval "$FAKECONFIRM; $NAVLATEST; 0" >/dev/null 2>&1
+wait_for "location.pathname.endsWith('/patches/latest')" "the clean nav bar click to leave"
+expect_eval "window.__asked" "0" "a clean page asked before leaving"
+# Unsaved edit: the nav bar link asks; dismissed, the page and the edit stay.
+visit "patch/$MINE_SEO#Source"
+wait_for "document.querySelectorAll('$SBOXES').length > 0" "the editor's boxes in the Source tab"
+nboxes=$(ab eval "document.querySelectorAll('$SBOXES').length" 2>&1)
+ab eval "$FAKECONFIRM; document.querySelector('#github-files .pde-viewport').scrollIntoView({block: 'center'}); 0" >/dev/null 2>&1
+spot=$(ab eval "(r => Math.round(r.left + r.width * 0.6) + ' ' + Math.round(r.top + r.height * 0.6))(document.querySelector('#github-files .pde-viewport').getBoundingClientRect())" 2>&1 | tr -d '"')
+set -- $spot
+[ $# -eq 2 ] || fail "no Source tab canvas position (got: $spot)"
+ab mouse move "$1" "$2" >/dev/null 2>&1
+ab mouse down >/dev/null 2>&1
+ab mouse up >/dev/null 2>&1
+ab press Control+1 >/dev/null 2>&1 || fail "could not press Ctrl+1"
+wait_for "document.querySelector('#github-files .pde-text-input') !== null" "the new box's text input"
+ab keyboard type "print nav-guard-flow" >/dev/null 2>&1 || fail "could not type the box text"
+ab press Enter >/dev/null 2>&1
+wait_for "document.querySelectorAll('$SBOXES').length === $nboxes + 1" "one more box in the Source tab"
+expect_text "$STOOLBAR" "Unsaved changes."
+ab eval "$NAVLATEST; 0" >/dev/null 2>&1
+wait_for "window.__asked === 1" "the nav bar click to ask"
+expect_eval "location.pathname" "/patch/$MINE_SEO" "a dismissed prompt still left the patch page"
+expect_text "$STOOLBAR" "Unsaved changes."
+ab screenshot "$OUT/nav-guard-stayed.png" >/dev/null 2>&1
+# Accepted: the same click leaves.
+ab eval "window.__answer = true; $NAVLATEST; 0" >/dev/null 2>&1
+wait_for "location.pathname.endsWith('/patches/latest')" "the accepted nav bar click to leave"
+expect_eval "window.__asked" "2" "the prompt was not asked once more"
 check_errors
 
 step="signed in, another user's patch: read-only"

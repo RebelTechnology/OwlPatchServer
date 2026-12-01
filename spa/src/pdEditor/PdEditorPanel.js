@@ -4,6 +4,7 @@ import { useDispatch, useSelector, useStore } from 'react-redux';
 import { Editor } from '@pd-editor/editor';
 import { createPdEditorHost } from './host';
 import { PdEditorSession } from './session';
+import NavigationGuard from './NavigationGuard';
 
 const errorText = (e) => (e && e.message ? e.message : String(e));
 
@@ -98,7 +99,7 @@ export default function PdEditorPanel({
     if (onDirtyChange) onDirtyChange(dirty);
   }, [dirty, onDirtyChange]);
 
-  // Leaving or reloading the page with unsaved edits asks first.
+  // Reloading or closing the page with unsaved edits asks first (in-app navigation: NavigationGuard).
   useEffect(() => {
     if (!dirty) return undefined;
     const onBeforeUnload = (e) => {
@@ -197,6 +198,7 @@ export default function PdEditorPanel({
 
   return (
     <div className="pd-editor-panel">
+      <NavigationGuard when={dirty} />
       {toolbarTarget ? createPortal(row, toolbarTarget) : row}
       <div className="pd-editor-frame" style={frameStyle}>
         <Editor
