@@ -10,8 +10,7 @@ import classNames from 'classnames';
 import { isGitHubUrl, isHostedUrl } from 'utils';
 import { GenPatchFileSVG, Icon } from 'components';
 import customHistory from '../../customHistory';
-import { Link } from 'react-router-dom';
-import { editorKindOf, editorPath } from '../../pdEditor/eligibility';
+import { editorKindOf } from '../../pdEditor/eligibility';
 import { sourceFileView, storedFileName, UNSAVED_WARNING } from '../../pdEditor/sourceTab';
 import pdfu from 'pd-fileutils';
 import AceEditor from 'react-ace';
@@ -31,9 +30,19 @@ class PatchCode extends Component {
       editorNightMode: false,
       hasGenDspFile: false,
       patchSourceCodeFilesLoaded: false,
-      editorDirty: false
+      editorDirty: false,
+      editorToolbarSlot: null
     };
     this.handleEditorDirtyChange = this.handleEditorDirtyChange.bind(this);
+    this.setEditorToolbarSlot = this.setEditorToolbarSlot.bind(this);
+  }
+
+  // The element the Pd editor's button row is rendered into (above the file tabs, where the C++ view has
+  // its toolbar, D34 (2)). The panel mounts once it exists, so the row never shows anywhere else.
+  setEditorToolbarSlot(el){
+    if(el !== this.state.editorToolbarSlot){
+      this.setState({ editorToolbarSlot: el });
+    }
   }
 
   handleEditorDirtyChange(editorDirty){
@@ -42,12 +51,6 @@ class PatchCode extends Component {
     }
     if(this.props.onUnsavedChange){
       this.props.onUnsavedChange(editorDirty);
-    }
-  }
-
-  handleOpenFullEditorClick(e){
-    if(this.state.editorDirty && !window.confirm(UNSAVED_WARNING)){
-      e.preventDefault();
     }
   }
 
@@ -236,7 +239,10 @@ class PatchCode extends Component {
     const activeView = views[activeTab];
     // One editor for the patch's whole stored Pd set, mounted from the first time a Pd file tab shows and
     // kept mounted (hidden) on the other tabs, so its unsaved edits survive a file tab change. A Pd file
-    // tab shows that file in it: the main file, or an abstraction opened on top of it.
+    // tab shows that file in it: the main file, or an abstraction opened on top of it. Its layout is the
+    // C++ view's (D34 (2)): its button row (Save, Compile or Sign in to compile, the note) under the
+    // heading, then the file tabs, then the editor in the tab content, without its own canvas tabs
+    // (D34 (5)).
     const editorKind = editorKindOf(patch);
     const showsEditor = activeView === 'editor';
     if(showsEditor){
@@ -276,6 +282,13 @@ class PatchCode extends Component {
     return (
       <div id="git-code">
           <h2 className="bolder">Patch code</h2>
+          { mountEditor && (
+            <div
+              ref={this.setEditorToolbarSlot}
+              className="pd-editor-toolbar-slot"
+              style={showsEditor ? {marginBottom: '10px'} : {display: 'none'}}
+            />
+          )}
           { canEdit && !showsEditor && (
             <h6 className="patchcode-toolbar" style={{marginBottom: '10px'}}>
               { showPatchCodeEditControls && (
@@ -345,7 +358,7 @@ class PatchCode extends Component {
 
               { isGenFile && genFileJson && <GenPatchFileSVG data={genFileJson} /> }
 
-              { mountEditor && (
+              { mountEditor && this.state.editorToolbarSlot && (
                 <div className="patch-source-pd-editor" style={showsEditor ? {} : {display: 'none'}}>
                   <Suspense fallback={<p className="pd-editor-loading">Loading the editor…</p>}>
                     <PdEditorPanel
@@ -354,15 +367,9 @@ class PatchCode extends Component {
                       file={this.editorFile}
                       returnTo={'/patch/' + patch.seoName + '#Source'}
                       onDirtyChange={this.handleEditorDirtyChange}
+                      toolbarTarget={this.state.editorToolbarSlot}
+                      canvasTabs={false}
                       frameStyle={{ height: '70vh', minHeight: 480 }}
-                      controls={
-                        <Link
-                          className="pd-editor-open-full"
-                          to={editorPath(patch)}
-                          onClick={e => this.handleOpenFullEditorClick(e)}>
-                          Open the full-page editor
-                        </Link>
-                      }
                     />
                   </Suspense>
                 </div>

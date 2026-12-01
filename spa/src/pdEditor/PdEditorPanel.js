@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import { Editor } from '@pd-editor/editor';
 import { createPdEditorHost } from './host';
@@ -17,7 +18,12 @@ const errorText = (e) => (e && e.message ? e.message : String(e));
 // - `file`: the stored file to show; the main file shows the patch, another file of the set is opened
 //   as an abstraction document on top of it. Default: the main file.
 // - `onDirtyChange(dirty)`: told when unsaved edits appear or are saved, so a host page can warn.
-// - `controls`: extra elements at the end of the button row (links back or to the full page).
+// - `controls`: extra elements at the end of the button row (the route page's link back).
+// - `toolbarTarget`: a DOM element the host page gives for the button row (the Source tab's, above its
+//   file tabs, where the C++ view has its toolbar, D34 (2)); the row is rendered there through a portal,
+//   so it stays part of this panel (one session, one state). Without it the row is above the editor.
+// - `canvasTabs`: show the editor's canvas tabs (default true); false where the host page shows its own
+//   file tabs (the Source tab, D34 (5)). The editor's breadcrumb still goes up.
 // - `frameStyle`: the editor frame's size.
 export default function PdEditorPanel({
   patch,
@@ -26,6 +32,8 @@ export default function PdEditorPanel({
   file,
   onDirtyChange,
   controls,
+  toolbarTarget,
+  canvasTabs = true,
   frameStyle = { height: '70vh', minHeight: 480 },
   hostFactory = createPdEditorHost,
 }) {
@@ -160,37 +168,42 @@ export default function PdEditorPanel({
     note = 'Unsaved changes.';
   }
 
+  const row = (
+    <div className="patchcode-toolbar pd-editor-toolbar" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline' }}>
+      {session.writable && (
+        <button type="button" className="btn-large pd-editor-save" disabled={!dirty || busy !== null} onClick={onSave}>
+          {busy === 'save' ? 'Saving…' : 'Save'}
+        </button>
+      )}
+      {canCompile && currentUser.loggedIn === true && (
+        <button type="button" className="btn-large pd-editor-compile" disabled={busy !== null} onClick={onCompile}>
+          {busy === 'compile' ? 'Compiling…' : 'Compile'}
+        </button>
+      )}
+      {canCompile && currentUser.loggedIn === false && (
+        <button type="button" className="btn-large pd-editor-sign-in" onClick={onSignIn}>Sign in to compile</button>
+      )}
+      {conflict && (
+        <button type="button" className="btn-large" onClick={() => { setSession(null); setReloads((n) => n + 1); }}>
+          Reload the latest version (drops your unsaved edits)
+        </button>
+      )}
+      {note && (
+        <span className={session.writable ? 'pd-editor-status' : 'pd-editor-readonly'} style={{ marginRight: 15 }}>{note}</span>
+      )}
+      {controls}
+    </div>
+  );
+
   return (
     <div className="pd-editor-panel">
-      <div className="patchcode-toolbar pd-editor-toolbar" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline' }}>
-        {session.writable && (
-          <button type="button" className="btn-large pd-editor-save" disabled={!dirty || busy !== null} onClick={onSave}>
-            {busy === 'save' ? 'Saving…' : 'Save'}
-          </button>
-        )}
-        {canCompile && currentUser.loggedIn === true && (
-          <button type="button" className="btn-large pd-editor-compile" disabled={busy !== null} onClick={onCompile}>
-            {busy === 'compile' ? 'Compiling…' : 'Compile'}
-          </button>
-        )}
-        {canCompile && currentUser.loggedIn === false && (
-          <button type="button" className="btn-large pd-editor-sign-in" onClick={onSignIn}>Sign in to compile</button>
-        )}
-        {conflict && (
-          <button type="button" className="btn-large" onClick={() => { setSession(null); setReloads((n) => n + 1); }}>
-            Reload the latest version (drops your unsaved edits)
-          </button>
-        )}
-        {note && (
-          <span className={session.writable ? 'pd-editor-status' : 'pd-editor-readonly'} style={{ marginRight: 15 }}>{note}</span>
-        )}
-        {controls}
-      </div>
+      {toolbarTarget ? createPortal(row, toolbarTarget) : row}
       <div className="pd-editor-frame" style={frameStyle}>
         <Editor
           store={session.store}
           console={log}
           diagnostics={diagnostics}
+          canvasTabs={canvasTabs}
           onMessage={(m) => addLog(m.level, m.text)}
         />
       </div>
