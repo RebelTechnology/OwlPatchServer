@@ -1,8 +1,9 @@
 #!/bin/sh
 # Browser smoke of the built SPA against the fixture mock: the patch lists (latest,
 # popular, an author, a tag, search), a patch page with every tab, the web audio preview,
-# the sources (C++, multi-file, Pd, gen), the not-found page, the device page, and the Vite
-# dev server. Fails on page errors, console errors, missing content and wrong counts.
+# the sources (C++, multi-file, Pd, gen, a stored Pd file), the Pd editor route
+# (/patch/<seoName>/editor, read-only when signed out), the not-found page, the device page, and
+# the Vite dev server. Fails on page errors, console errors, missing content and wrong counts.
 #
 #   test/smoke-spa.sh            (from the repo root or anywhere; builds spa/dist if missing)
 #
@@ -213,6 +214,36 @@ for seo in "$SYN_PD_SEO" "$SYN_GEN_SEO"; do
   wait_for "document.querySelectorAll('#github-files .tab-content svg').length > 0" "the patch drawing"
   check_errors
 done
+
+# --- the Pd editor route (docs/pd-editor-route.md, sections 3 and 4) ----------------------
+# A Pd patch whose files the API stores (/api/patch/<id>/files/<name>, with an ETag), over the synthetic set:
+# its Source tab reads the stored file, the patch page's "Open in editor" goes to /patch/<seoName>/editor,
+# and that page mounts the editor on the file, read-only for a signed-out user, with no page or console errors.
+step="patch $SYN_EDITOR_SEO, Source of a stored file (synthetic)"
+visit "patch/$(enc "$SYN_EDITOR_SEO")#Source" "$SYNBASE"
+wait_for "document.querySelectorAll('#github-files .tab-content svg').length > 0" "the patch drawing"
+expect_text '#github-files .tab-nav' "$SYN_EDITOR_FILE"
+check_errors
+
+step="patch $SYN_EDITOR_SEO, Open in editor (synthetic)"
+visit "patch/$(enc "$SYN_EDITOR_SEO")" "$SYNBASE"
+wait_for "[...document.querySelectorAll('.open-in-editor button')].some(b => b.textContent.trim() === 'Open in editor')" "the Open in editor button"
+ab click '.open-in-editor button' >/dev/null 2>&1 || fail "could not press Open in editor"
+ab wait --url "**/patch/$SYN_EDITOR_SEO/editor" >/dev/null 2>&1 || fail "Open in editor did not go to the editor route"
+wait_for "document.querySelectorAll('.pd-editor-page .pde-editor .pde-boxes .pde-box').length > 0" "the editor's boxes"
+check_errors
+
+step="editor route $SYN_EDITOR_SEO (synthetic)"
+visit "patch/$(enc "$SYN_EDITOR_SEO")/editor" "$SYNBASE"
+wait_for "document.querySelectorAll('.pd-editor-page .pde-editor .pde-boxes .pde-box').length > 0" "the editor's boxes"
+expect_text '.pd-editor-page h5' "$SYN_EDITOR_NAME"
+expect_text '.pd-editor-page .pde-tablist' "$SYN_EDITOR_FILE"
+expect_text '.pd-editor-toolbar' "Read only"
+[ "$(ab eval "document.querySelectorAll('.pd-editor-toolbar button').length" 2>&1)" = "0" ] \
+  || fail "the signed-out editor shows a Save or Compile button"
+expect_text '.pd-editor-page' "Back to the patch page"
+ab screenshot "$OUT/pd-editor.png" >/dev/null 2>&1
+check_errors
 
 step="patch not found"
 visit "patch/no-such-patch-fixture"

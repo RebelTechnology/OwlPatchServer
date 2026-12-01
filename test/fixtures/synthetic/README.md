@@ -12,7 +12,7 @@ Nothing here comes from rebeltech.org. Every patch and author name says "Synthet
 | `make.js` | Writes `api/*.json` and `manifest.json` from the patch table in the script. Run it after changing the table: `node test/fixtures/synthetic/make.js`. |
 | `manifest.json` | As `../manifest.json`, marked `"synthetic": true`; entries may carry a `contentType`. |
 | `api/` | `/api/patches/` (9 patches, one private), the list per author, `/api/authors/`, `/api/tags/`, one `/api/patch/?seoName=` per patch, and a not-found answer. |
-| `sources/` | The patch sources, served at `/wp-content/uploads/patch-files/<patchId>/<file>` as uploaded sources are on the live site. Hand-written. |
+| `sources/` | The patch sources, served at `/wp-content/uploads/patch-files/<patchId>/<file>` as uploaded sources are on the live site, except for a patch marked `stored` in `make.js` (Synthetic Pd Delay): its `github` entries are the API's `/api/patch/<id>/files/<name>`, served with the API's strong ETag (the sha256 of the bytes), and `/api/patch/<id>` answers its detail, so the Pd editor route can open it. Hand-written. |
 | `builds/synthetic-gain.js` | A stand-in for an Emscripten web build (`/api/builds/<id>?format=js`): the globals and `WEB_*` functions `spa/src/lib/webAudio.js` calls, producing a test tone. Hand-written. It records `window.__syntheticBuild` (blocks processed, output peak) for the checks. |
 
 The set covers every compilation type (cpp, faust, pd, heavy, gen, soul, maximilian), a

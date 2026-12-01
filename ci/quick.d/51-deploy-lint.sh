@@ -2,7 +2,8 @@
 # , offline: the production compose file (alone and with the mock OIDC override) is valid with a generated env
 # file, and says what the deployment promises: only web publishes a port (on 127.0.0.1 by default), mongo and the
 # compiler are on the internal network alone, the compiler has init and a non-root user, the API image has no PHP
-# or toolchain, nginx waits longer than the compiler, and no env file or secret is committed. With the `pdlang`
+# or toolchain, nginx waits longer than the compiler, deploy/web.Dockerfile copies every local file: package of the SPA
+# (the vendored pd-editor tarballs) before its npm ci, and no env file or secret is committed. With the `pdlang`
 # profile, the pdlang compile service (both compose files) is in the API's network namespace and publishes nothing.
 # Needs no docker daemon, only the compose binary (deploy/compose.sh) and node. The stack itself is
 # ci/full.d/90-deploy-stack.sh.
@@ -124,6 +125,76 @@ if grep -v '^#' api/Dockerfile | grep -iE 'php|composer|gcc|emsdk|emscripten|fau
 fi
 grep -q '^USER ' api/Dockerfile || fail "api/Dockerfile does not set a user"
 echo "api/Dockerfile: ok"
+
+# deploy/web.Dockerfile: every local `file:` package the SPA installs (spa/package.json dependencies and overrides,
+# and the lockfile's `resolved` entries, e.g. the vendored pd-editor tarballs in spa/vendor/) is copied into the
+# build stage before its `npm ci`, and is not excluded by .dockerignore. Otherwise the image's npm ci fails, which
+# only ci/full.d/90-deploy-stack.sh would show (cycle 10: spa/vendor/ was copied after npm ci).
+node - deploy/web.Dockerfile spa/package.json spa/package-lock.json .dockerignore <<'EOF' || exit 1
+const fs = require('fs');
+const path = require('path');
+const [ dockerfile, pkgFile, lockFile, ignoreFile ] = process.argv.slice(2);
+const bad = [];
+const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'));
+const lock = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
+const specs = new Set();
+const add = v => { if (typeof v === 'string' && v.startsWith('file:')) specs.add(path.posix.normalize(v.slice(5))); };
+for (const field of [ 'dependencies', 'devDependencies', 'optionalDependencies', 'overrides' ]) {
+  for (const v of Object.values(pkg[field] || {})) add(v);
+}
+for (const p of Object.values(lock.packages || {})) add(p.resolved);
+// The first stage, up to its first `RUN npm ci`: WORKDIR and the COPY lines before it (sources are repo-relative).
+const lines = fs.readFileSync(dockerfile, 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+let workdir = '/';
+const copies = [];
+let ci = false;
+for (const l of lines.slice(1)) {
+  if (/^FROM\s/i.test(l)) break;
+  const w = /^WORKDIR\s+(\S+)/i.exec(l);
+  if (w) workdir = path.posix.resolve(workdir, w[1]);
+  const c = /^COPY\s+(?!--from)(.+)$/i.exec(l);
+  if (c) {
+    const parts = c[1].split(/\s+/).filter(x => !x.startsWith('--'));
+    const dest = path.posix.resolve(workdir, parts.pop());
+    for (const src of parts) copies.push({ src: src.replace(/\/+$/, ''), dest });
+  }
+  if (/^RUN\s.*\bnpm\s+ci\b/i.test(l)) { ci = true; break; }
+}
+if (!ci) bad.push(`${dockerfile}: no RUN npm ci in the build stage`);
+const spaDir = path.posix.resolve(workdir); // package.json is copied to the WORKDIR
+const copied = target => copies.some(({ src, dest }) => {
+  // `COPY spa/vendor/ ./vendor/` puts spa/vendor/<x> at <dest>/<x>; a file source lands at <dest> (or <dest>/<base>).
+  const rel = path.posix.relative(src, target);
+  if (rel.startsWith('..') || path.posix.isAbsolute(rel)) return false;
+  const inImage = rel === '' ? dest : path.posix.join(dest, rel);
+  return inImage === path.posix.join(spaDir, path.posix.relative('spa', target))
+    || (rel === '' && path.posix.join(dest, path.posix.basename(src)) === path.posix.join(spaDir, path.posix.relative('spa', target)));
+});
+const ignore = fs.readFileSync(ignoreFile, 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+// .dockerignore here is "* then !spa ...": a path is sent when the last matching rule is a ! rule.
+const sent = target => {
+  let ok = true;
+  for (const r of ignore) {
+    const neg = r.startsWith('!');
+    const pat = (neg ? r.slice(1) : r).replace(/^\/+|\/+$/g, '');
+    const re = new RegExp('^' + pat.split('**/').map(s => s.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')).join('(?:.*/)?') + '(?:/|$)');
+    if (re.test(target)) ok = neg;
+  }
+  return ok;
+};
+if (!specs.size) bad.push(`${pkgFile} has no file: packages (the vendored pd-editor tarballs are expected)`);
+for (const s of specs) {
+  const target = path.posix.join('spa', s);
+  if (!fs.existsSync(target)) bad.push(`${target} (file: in ${pkgFile} or its lockfile) does not exist`);
+  if (!copied(target)) bad.push(`${dockerfile} does not copy ${target} into ${spaDir} before npm ci`);
+  if (!sent(target)) bad.push(`.dockerignore excludes ${target} from the build context`);
+}
+if (bad.length) {
+  console.error('51-deploy-lint: ' + bad.join('\n51-deploy-lint: '));
+  process.exit(1);
+}
+console.log(`web.Dockerfile: ok (${specs.size} file: packages copied before npm ci)`);
+EOF
 
 # No env file or secret in the repository.
 if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v 'example'; then fail "an env file is tracked"; fi

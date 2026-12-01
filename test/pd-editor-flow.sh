@@ -1,0 +1,300 @@
+#!/bin/sh
+# The Pd editor route, signed in, end to end on the Pd seed: the real, built SPA in a real browser against
+# the real API, a throwaway Mongo seeded with the Pd seed (test/seed/pd-seed.js, files in the API's upload
+# storage) and the mock OpenID Connect provider, all on 127.0.0.1 (docs/pd-editor-route.md, section 4).
+#
+#   test/pd-editor-flow.sh        (from the repo root or anywhere; builds spa/dist and api deps if missing)
+#
+# The flow, on the `pdlang` seed patch "Pd Seed Delay" (owned by Mock User, wp_user_id 42):
+#   signed out   /patch/<seo>/editor mounts the editor read-only: no Save, "Sign in to compile"
+#   sign in      as Mock User through the SPA's login link, back on the editor route
+#   open         the editor shows the stored file; Save is offered and disabled while unedited
+#   edit         place an object box ([print pd-editor-flow]) with Ctrl+1 on the canvas
+#   save         one conditional PUT; the editor reports "Saved."; GET of the file has the box
+#   reload       a fresh load of the route shows the box; the rest of the file is unchanged
+#   not mine     a seed patch of another user (Pd Seed HeavyTest) opens read-only while signed in
+#   signed out   after logout the route is read-only again and shows the edit
+# Fails on any agent-browser page/console error and on missing expected content. Wiring as test/smoke-flow.sh
+# (ci/full.d/80-spa-flow.sh); the browser is headless in its own agent-browser session named after
+# $OPL_SESSION, closed on exit. Screenshots in test/out/pd-editor-flow/.
+set -u
+cd "$(dirname "$0")/.." || exit 2
+ROOT=$(pwd)
+OUT="$ROOT/test/out/pd-editor-flow"
+rm -rf "$OUT"
+mkdir -p "$OUT/uploads" || exit 2
+
+for c in docker node python3 curl agent-browser; do
+  command -v "$c" >/dev/null 2>&1 || { echo "pd-editor-flow: $c not found" >&2; exit 1; }
+done
+
+name=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-pdeflow
+OPL_SESSION="${OPL_SESSION:-local}-pdeflow"
+export OPL_SESSION
+SESSION="$OPL_SESSION"
+: "${AGENT_BROWSER_DEFAULT_TIMEOUT:=20000}"
+export AGENT_BROWSER_DEFAULT_TIMEOUT
+
+ab() { agent-browser --session "$SESSION" "$@"; }
+
+status=0
+step=""
+pids=""
+cleanup() {
+  for p in $pids; do kill "$p" 2>/dev/null; done
+  ab close >/dev/null 2>&1
+  agent-browser container stop >/dev/null 2>&1
+  docker rm -f "$name-mongo" >/dev/null 2>&1
+  rm -rf "$OUT/uploads"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+fail() {
+  echo "FAIL [$step]: $*"
+  status=1
+  ab screenshot "$OUT/fail-$(echo "$step" | tr -c 'a-zA-Z0-9-' '_').png" >/dev/null 2>&1
+}
+
+check_errors() {
+  errs=$(ab errors 2>&1)
+  [ -n "$errs" ] && fail "page errors: $errs"
+  cons=$(ab console 2>&1 | grep '^\[error\]')
+  [ -n "${1:-}" ] && cons=$(printf '%s\n' "$cons" | grep -v -- "$1")
+  [ -n "$cons" ] && fail "console errors: $cons"
+  ab errors --clear >/dev/null 2>&1
+  ab console --clear >/dev/null 2>&1
+}
+
+expect_text() {
+  got=$(ab get text "$1" 2>&1) || { fail "no element $1"; return; }
+  printf '%s' "$got" | grep -qiF -- "$2" || fail "$1 does not show '$2' (shows: $(printf '%s' "$got" | head -c 300))"
+}
+
+expect_no_text() {
+  got=$(ab get text "$1" 2>&1)
+  printf '%s' "$got" | grep -qiF -- "$2" && fail "$1 shows '$2'"
+}
+
+wait_for() { ab wait --fn "$1" >/dev/null 2>&1 || fail "timed out waiting for $2"; }
+
+# expect_eval <js> <expected> <what>: the expression's printed value is <expected> (a string result without
+# the quotes agent-browser prints it with).
+expect_eval() {
+  got=$(ab eval "$1" 2>&1 | sed 's/^"\(.*\)"$/\1/')
+  [ "$got" = "$2" ] || fail "$3 (got: $got, expected: $2)"
+}
+
+set_identity() {
+  curl -fsS -m 5 -o /dev/null -X POST --data "$1" "$IDP/__identity" 2>/dev/null \
+    || fail "could not set the mock identity"
+}
+
+# visit <path>: a fresh page load with cleared error buffers.
+visit() {
+  ab open "about:blank" >/dev/null 2>&1
+  ab errors --clear >/dev/null 2>&1
+  ab console --clear >/dev/null 2>&1
+  ab open "$SITE/$1" >/dev/null 2>&1 || fail "could not open $1"
+}
+
+# The editor has mounted the patch's files (a box drawn on the canvas).
+BOXES='.pd-editor-page .pde-editor .pde-boxes .pde-box'
+CANVAS='.pd-editor-page .pde-editor .pde-boxes'
+wait_editor() { wait_for "document.querySelectorAll('$BOXES').length > 0" "the editor's boxes"; }
+
+# --- build the SPA and the API deps ------------------------------------------------------
+if [ ! -s spa/dist/index.html ]; then
+  (cd spa && { [ -d node_modules ] || npm ci --no-audit --no-fund --prefer-offline; } && npm run build) \
+    > "$OUT/spa-build.log" 2>&1 || { echo "SPA build failed, see $OUT/spa-build.log"; exit 1; }
+fi
+[ -d api/node_modules ] || (cd api && npm ci --no-audit --no-fund --prefer-offline) > "$OUT/api-install.log" 2>&1 || exit 1
+
+# --- the seed patches the flow uses (from pd-seed.js) ------------------------------------
+eval "$(node -e '
+const pd = require("./test/seed/pd-seed");
+const by = n => pd.patches.find(p => p.name === n);
+const mine = by("Pd Seed Delay"), other = by("Pd Seed HeavyTest");
+const q = s => "\x27" + String(s).replace(/\x27/g, "\x27\\\x27\x27") + "\x27";
+const out = { MINE_ID: mine._id, MINE_SEO: mine.seoName, MINE_TYPE: mine.compilationType,
+  MINE_FILE: pd.files[mine._id][0].name, MINE_FROM: pd.files[mine._id][0].from,
+  MINE_WPID: mine.author.wordpressId, MINE_USER: mine.author.name,
+  OTHER_SEO: other.seoName, OTHER_WPID: other.author.wordpressId };
+for (const [k, v] of Object.entries(out)) console.log(k + "=" + q(v));
+')" || { echo "pd-editor-flow: could not read the Pd seed" >&2; exit 1; }
+[ "$MINE_TYPE" = pdlang ] || { echo "pd-editor-flow: $MINE_SEO is $MINE_TYPE, expected pdlang" >&2; exit 1; }
+[ "$MINE_WPID" != "$OTHER_WPID" ] || { echo "pd-editor-flow: the two seed patches have the same owner" >&2; exit 1; }
+
+# --- four free ports on 127.0.0.1 --------------------------------------------------------
+ports=$(python3 -c '
+import socket
+s = [socket.socket() for _ in range(4)]
+for x in s: x.bind(("127.0.0.1", 0))
+print(*[x.getsockname()[1] for x in s])
+') || exit 2
+set -- $ports
+mongo_port=$1 api_port=$2 idp_port=$3 site_port=$4
+SITE="http://127.0.0.1:$site_port"
+IDP="http://127.0.0.1:$idp_port"
+
+# --- mongo and the seed (synthetic patches plus the Pd seed, files in UPLOAD_PATH) --------
+echo "== mongo ($name-mongo on 127.0.0.1:$mongo_port)"
+docker rm -f "$name-mongo" >/dev/null 2>&1
+docker run -d --name "$name-mongo" -p "127.0.0.1:$mongo_port:27017" --tmpfs /data/db mongo:4.4 \
+  mongod --bind_ip_all --nojournal > "$OUT/mongo.id" 2>&1 \
+  || { cat "$OUT/mongo.id"; echo "pd-editor-flow: could not start mongo" >&2; exit 1; }
+i=0
+until docker exec "$name-mongo" mongo --quiet --eval 'db.runCommand({ping: 1}).ok' >/dev/null 2>&1; do
+  i=$((i + 1))
+  [ "$i" -ge 60 ] && { echo "pd-editor-flow: mongo did not come up" >&2; exit 1; }
+  sleep 1
+done
+MONGO_URL="mongodb://127.0.0.1:$mongo_port/owl_pdeflow"
+
+echo "== seed"
+MONGO_CONNECTION_STRING="$MONGO_URL" MONGO_COLLECTION=patches API_DIR="$ROOT/api" UPLOAD_PATH="$OUT/uploads" \
+  node test/seed/seed.js --synthetic > "$OUT/seed.log" 2>&1 || { cat "$OUT/seed.log"; echo "pd-editor-flow: seed failed" >&2; exit 1; }
+grep '^PD-SEEDED ' "$OUT/seed.log" || { cat "$OUT/seed.log"; echo "pd-editor-flow: no Pd seed" >&2; exit 1; }
+
+# --- mock provider, API, front door -----------------------------------------------------
+echo "== mock provider, API, front door"
+node test/oidc/provider.js --port "$idp_port" --client-id opl-client --client-secret opl-client-secret \
+  --redirect-uri "$SITE/api/login/callback" > "$OUT/idp.log" 2>&1 &
+pids="$pids $!"
+
+(
+  cd api || exit 2
+  NODE_ENV=staging API_PORT="$api_port" \
+  MONGO_CONNECTION_STRING="$MONGO_URL" MONGO_COLLECTION=patches \
+  PUBLIC_BASE_URL="$SITE" SESSION_SECRET="pd-editor-flow-session-secret-0123456789" \
+  UPLOAD_PATH="$OUT/uploads" \
+  OIDC_WORDPRESS_ISSUER="$IDP" OIDC_WORDPRESS_CLIENT_ID=opl-client OIDC_WORDPRESS_CLIENT_SECRET=opl-client-secret \
+  PATCH_BUILDER_PATH=/nonexistent/patch-builder.php HEAVY_BUILD_SCRIPT_PATH=/nonexistent/compile-heavy.sh \
+  BUILD_SOURCE_PATH="$OUT/build-src" BUILD_TEMP_PATH="$OUT/build-tmp" \
+  SYSEX_PATH="$OUT/build" JS_PATH="$OUT/build-js" C_PATH="$OUT/build-c" JS_BUILD_TYPE=min \
+  exec node bin/www
+) > "$OUT/api.log" 2>&1 &
+pids="$pids $!"
+
+node test/flow-server.js "$site_port" "$api_port" > "$OUT/front.log" 2>&1 &
+pids="$pids $!"
+
+i=0
+until curl -fsS -m 3 -o /dev/null "$SITE/api/patches" 2>/dev/null \
+  && curl -fsS -m 3 -o /dev/null "$SITE/" 2>/dev/null \
+  && curl -fsS -m 3 -o /dev/null "$IDP/.well-known/openid-configuration" 2>/dev/null; do
+  i=$((i + 1))
+  if [ "$i" -ge 40 ]; then
+    tail -n 30 "$OUT/api.log" "$OUT/idp.log" "$OUT/front.log"
+    echo "pd-editor-flow: the API, provider or front door did not come up" >&2
+    exit 1
+  fi
+  sleep 1
+done
+echo "SPA + API on $SITE, provider on $IDP"
+
+# The stored file as the API serves it, before the flow: the seed's tracked bytes.
+FILE_URL="$SITE/api/patch/$MINE_ID/files/$MINE_FILE"
+curl -fsS -m 5 -o "$OUT/before.pd" "$FILE_URL" || { echo "pd-editor-flow: cannot read $FILE_URL" >&2; exit 1; }
+cmp -s "$OUT/before.pd" "$MINE_FROM" || { echo "pd-editor-flow: $FILE_URL differs from $MINE_FROM" >&2; exit 1; }
+
+ab set viewport 1280 900 >/dev/null 2>&1 || { echo "agent-browser did not start"; exit 1; }
+EDITOR="patch/$MINE_SEO/editor"
+MARK="pd-editor-flow"
+
+# =========================================================================================
+# The flow
+# =========================================================================================
+
+step="signed out: read-only"
+visit "$EDITOR"
+wait_editor
+expect_text '.pd-editor-toolbar' "Read only: sign in as the author to edit."
+expect_text '.pd-editor-page .pde-tablist' "$MINE_FILE"
+expect_eval "[...document.querySelectorAll('.pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" \
+  "Sign in to compile" "the signed-out toolbar is not just 'Sign in to compile'"
+ab screenshot "$OUT/signed-out.png" >/dev/null 2>&1
+check_errors
+
+step="sign in as $MINE_USER"
+set_identity "{\"sub\":\"pde-flow-$MINE_WPID\",\"name\":\"$MINE_USER\",\"wp_user_id\":$MINE_WPID}"
+ab open "$SITE/api/login?provider=wordpress&returnTo=%2Fpatch%2F$MINE_SEO%2Feditor" >/dev/null 2>&1 \
+  || fail "could not start the WordPress login"
+ab wait --url "**/$EDITOR" >/dev/null 2>&1 || fail "login did not land back on the editor route"
+wait_editor
+check_errors
+
+step="open: writable, nothing to save"
+wait_for "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => b.textContent.trim() === 'Save')" "the Save button"
+expect_eval "[...document.querySelectorAll('.pd-editor-toolbar button')].find(b => b.textContent.trim() === 'Save').disabled" \
+  "true" "Save is enabled before any edit"
+expect_no_text '.pd-editor-toolbar' "Read only"
+expect_no_text "$CANVAS" "$MARK"
+boxes_before=$(ab eval "document.querySelectorAll('$BOXES').length" 2>&1)
+check_errors
+
+step="edit: place [print $MARK]"
+# An empty spot of the canvas, below and right of the seed's boxes (viewport coordinates).
+spot=$(ab eval "(r => Math.round(r.left + r.width * 0.5) + ' ' + Math.round(r.top + r.height * 0.45))(document.querySelector('.pd-editor-page .pde-viewport').getBoundingClientRect())" 2>&1 | tr -d '"')
+set -- $spot
+[ $# -eq 2 ] || fail "no canvas position (got: $spot)"
+ab mouse move "$1" "$2" >/dev/null 2>&1
+ab mouse down >/dev/null 2>&1
+ab mouse up >/dev/null 2>&1
+ab press Control+1 >/dev/null 2>&1 || fail "could not press Ctrl+1"
+wait_for "document.querySelector('.pde-text-input') !== null" "the new box's text input"
+ab keyboard type "print $MARK" >/dev/null 2>&1 || fail "could not type the box text"
+ab press Enter >/dev/null 2>&1
+wait_for "document.querySelectorAll('$BOXES').length === $boxes_before + 1" "one more box"
+expect_text "$CANVAS" "print $MARK"
+wait_for "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => b.textContent.trim() === 'Save' && !b.disabled)" "Save to be enabled"
+check_errors
+
+step="save"
+ab click '.pd-editor-toolbar button' >/dev/null 2>&1 || fail "could not press Save"
+wait_for "document.querySelector('.pd-editor-page').textContent.includes('Saved.')" "the editor to report Saved."
+wait_for "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => b.textContent.trim() === 'Save' && b.disabled)" "Save to be disabled again"
+curl -fsS -m 5 -o "$OUT/after.pd" "$FILE_URL" || fail "cannot read $FILE_URL after the save"
+grep -q "^#X obj [0-9-]* [0-9-]* print $MARK;\$" "$OUT/after.pd" || fail "the saved file has no [print $MARK] line"
+# The edit adds exactly one line: every line of the seed file is still there, in order.
+grep -v "print $MARK;\$" "$OUT/after.pd" | cmp -s - "$OUT/before.pd" || fail "the save changed more than the new box"
+ab screenshot "$OUT/saved.png" >/dev/null 2>&1
+check_errors
+
+step="reload: the edit is there"
+visit "$EDITOR"
+wait_editor
+expect_text "$CANVAS" "print $MARK"
+expect_eval "document.querySelectorAll('$BOXES').length" "$((boxes_before + 1))" "the reloaded box count"
+wait_for "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => b.textContent.trim() === 'Save' && b.disabled)" "a disabled Save after the reload"
+ab screenshot "$OUT/reloaded.png" >/dev/null 2>&1
+check_errors
+
+step="signed in, another user's patch: read-only"
+visit "patch/$OTHER_SEO/editor"
+wait_editor
+expect_text '.pd-editor-toolbar' "Read only: this is not your patch."
+expect_eval "document.querySelectorAll('.pd-editor-toolbar button').length" "0" "a Save or Compile button on another user's patch"
+check_errors
+
+step="signed out again: read-only with the edit"
+logout_status=$(ab eval "fetch('/api/logout',{method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'},credentials:'include'}).then(r=>r.status)" 2>&1)
+printf '%s' "$logout_status" | grep -q '204' || fail "logout did not return 204 (got: $logout_status)"
+visit "$EDITOR"
+wait_editor
+expect_text '.pd-editor-toolbar' "Read only: sign in as the author to edit."
+expect_text "$CANVAS" "print $MARK"
+expect_eval "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => b.textContent.trim() === 'Save')" "false" "Save shown after logout"
+# Without a session the API refuses a write, whatever the page shows.
+put_status=$(curl -s -m 5 -o /dev/null -w '%{http_code}' -X PUT -H 'X-Requested-With: XMLHttpRequest' -H 'If-Match: *' \
+  --data-binary @"$OUT/before.pd" "$FILE_URL")
+[ "$put_status" = 401 ] || [ "$put_status" = 403 ] || fail "an anonymous PUT answered $put_status"
+check_errors
+
+# =========================================================================================
+if [ $status -eq 0 ]; then
+  echo "pd-editor-flow ok (screenshots: $OUT/signed-out.png, $OUT/saved.png, $OUT/reloaded.png)"
+else
+  echo "pd-editor-flow FAILED (screenshots in $OUT)"
+fi
+exit $status

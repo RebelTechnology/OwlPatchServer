@@ -36,7 +36,8 @@ What it does:
   `OIDC_*` variables when running `make-env.sh`, or edit the file, then `deploy/up.sh`.
 
 Checks: `ci/quick.d/51-deploy-lint.sh` (offline: the compose file validates and keeps its promises, nginx and the API
-image have what they must), `ci/full.d/90-deploy-stack.sh` (builds and starts the stack under `<session>-dep` on a free
+image have what they must, and `web.Dockerfile` copies every `file:` package of the SPA, such as the vendored pd-editor
+tarballs in `spa/vendor/`, into its build stage before `npm ci`), `ci/full.d/90-deploy-stack.sh` (builds and starts the stack under `<session>-dep` on a free
 loopback port with the mock OIDC provider, checks the SPA, deep links, `/api`, the 301s, the headers, the audio and
 theme files, ports, networks and isolation, signs in and compiles a C++ patch through nginx, then removes everything).
 
