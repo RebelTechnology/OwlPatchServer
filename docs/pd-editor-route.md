@@ -402,7 +402,7 @@ versions a task assumes.
 | T7 | OwlPatchServer | Gate: route smoke in `30-spa-smoke`, `ci/full.d/82-pd-editor-flow.sh`, the new visual view and its regenerated baseline (own commit, D27) | T3, T5 | the T2 set |
 | T8 | pd-editor | Isolate the editor from host page styles (the `MAIN.PD` finding), tested in a page that loads the site CSS | none | editor 0.1.x |
 | T9 | OwlPatchServer | Optional: SPA to React 19 (the probes pass; fix `AddParameterButton`'s `defaultProps` with a test; recheck 31-visual); the editor needs no change | none | none |
-| T10 | later | "New Pd patch" in the SPA through `host.storage.create`; `/` in file names (API change, no schema change) and `flatNames: false`; Run mode with sound in the page (`run-bridge`, `runtime`) | T3 | later versions |
+| T10 | later | "New Pd patch" in the SPA through `host.storage.create`; `/` in file names (API change, no schema change) and `flatNames: false`; Run mode with sound in the page (`run-bridge`, `runtime`); designed in [pd-editor-run.md](pd-editor-run.md) (cycle 20) | T3 | later versions |
 
 Order for cycle 9: T1, T2, T4 (running now), T5 in parallel; then T3; then T6,
 T7, T8. T9 and T10 are backlog.
