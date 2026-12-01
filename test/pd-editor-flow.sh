@@ -298,7 +298,8 @@ expect_eval "[...document.querySelectorAll('$STOOLBAR button')].every(b => b.cla
 expect_eval "new Set([...document.querySelectorAll('$STOOLBAR button')].map(b => Math.round(b.getBoundingClientRect().top))).size" "1" \
   "the Source tab's editor buttons are not in one row"
 sboxes_before=$(ab eval "document.querySelectorAll('$SBOXES').length" 2>&1)
-spot=$(ab eval "(r => Math.round(r.left + r.width * 0.3) + ' ' + Math.round(r.top + r.height * 0.7))(document.querySelector('#github-files .pde-viewport').getBoundingClientRect())" 2>&1 | tr -d '"')
+ab eval "document.querySelector('#github-files .pde-viewport').scrollIntoView({block: 'center'})" >/dev/null 2>&1
+spot=$(ab eval "(r => Math.round(r.left + r.width * 0.6) + ' ' + Math.round(r.top + r.height * 0.25))(document.querySelector('#github-files .pde-viewport').getBoundingClientRect())" 2>&1 | tr -d '"')
 set -- $spot
 [ $# -eq 2 ] || fail "no Source tab canvas position (got: $spot)"
 ab mouse move "$1" "$2" >/dev/null 2>&1
