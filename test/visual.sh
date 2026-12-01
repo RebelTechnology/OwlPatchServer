@@ -17,6 +17,7 @@
 #   patch-device   a patch page, Device tab         (the device panel)
 #   device         /device                          (the device page)
 #   pd-editor      /patch/<seoName>/editor           (the Pd editor route on a stored Pd patch, signed out)
+#   patch-source-pd the same patch page, Source tab   (the Pd editor in the Source tab, signed out)
 # The web patch's seoName comes from the fixtures (test/smoke-spa-expect.js), so this follows
 # the fixtures like the smoke does. Reduced-motion is requested and the preview is captured
 # before any audio starts, so nothing animates. A difference prints which view changed and
@@ -34,7 +35,7 @@ CMP="$ROOT/test/visual-compare.py"
 SCALE=4
 TOLERANCE=16
 MAX_RATIO=0.02
-VIEWS="latest patch-source patch-preview patch-device device pd-editor"
+VIEWS="latest patch-source patch-preview patch-device device pd-editor patch-source-pd"
 
 mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT"/*.port "$OUT"/*.log
@@ -160,6 +161,13 @@ ab eval "if (document.activeElement) document.activeElement.blur()" >/dev/null 2
 settle
 shot pd-editor
 
+# --- the Pd editor in the patch page's Source tab (D33 (1)) --------------------------------
+ab open "$BASE/patch/$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$EDITOR_SEO")#Source" >/dev/null 2>&1 \
+  || fail patch-source-pd "could not open"
+wait_for "document.querySelectorAll('#github-files .pde-editor .pde-boxes .pde-box').length > 0" patch-source-pd "the editor's boxes"
+ab eval "if (document.activeElement) document.activeElement.blur()" >/dev/null 2>&1 || true
+settle
+shot patch-source-pd
 if [ "$MODE" = update ]; then
   echo "visual baseline updated in $BASELINE"
   exit 0
