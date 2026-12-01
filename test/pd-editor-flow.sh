@@ -12,6 +12,9 @@
 #   edit         place an object box ([print pd-editor-flow]) with Ctrl+1 on the canvas
 #   save         one conditional PUT; the editor reports "Saved."; GET of the file has the box
 #   reload       a fresh load of the route shows the box; the rest of the file is unchanged
+#   Source tab   the patch page's Source tab shows the same editor (D33 (1)): read-only signed out; signed in,
+#                its Save and Compile are site buttons in one row (B32), an edit survives a page tab change
+#                (the editor stays mounted), Save writes one more box, and a reload shows it
 #   not mine     a seed patch of another user (Pd Seed HeavyTest) opens read-only while signed in
 #   signed out   after logout the route is read-only again and shows the edit
 # Fails on any agent-browser page/console error and on missing expected content. Wiring as test/smoke-flow.sh
@@ -102,6 +105,11 @@ visit() {
 BOXES='.pd-editor-page .pde-editor .pde-boxes .pde-box'
 CANVAS='.pd-editor-page .pde-editor .pde-boxes'
 wait_editor() { wait_for "document.querySelectorAll('$BOXES').length > 0" "the editor's boxes"; }
+# The same editor in the patch page's Source tab (D33 (1)).
+SBOXES='#github-files .pde-editor .pde-boxes .pde-box'
+SCANVAS='#github-files .pde-editor .pde-boxes'
+STOOLBAR='#github-files .pd-editor-toolbar'
+PAGETAB='.patch-library > ul.tab-nav > li'
 
 # --- build the SPA and the API deps ------------------------------------------------------
 if [ ! -s spa/dist/index.html ]; then
@@ -216,6 +224,15 @@ expect_eval "[...document.querySelectorAll('.pd-editor-toolbar button')].map(b =
 ab screenshot "$OUT/signed-out.png" >/dev/null 2>&1
 check_errors
 
+step="signed out: the Source tab's editor is read-only"
+visit "patch/$MINE_SEO#Source"
+wait_for "document.querySelectorAll('$SBOXES').length > 0" "the editor's boxes in the Source tab"
+expect_text "$STOOLBAR" "Read only: sign in as the author to edit."
+expect_eval "[...document.querySelectorAll('$STOOLBAR button')].map(b => b.textContent.trim()).join('|')" \
+  "Sign in to compile" "the signed-out Source tab toolbar is not just 'Sign in to compile'"
+ab screenshot "$OUT/source-signed-out.png" >/dev/null 2>&1
+check_errors
+
 step="sign in as $MINE_USER"
 set_identity "{\"sub\":\"pde-flow-$MINE_WPID\",\"name\":\"$MINE_USER\",\"wp_user_id\":$MINE_WPID}"
 ab open "$SITE/api/login?provider=wordpress&returnTo=%2Fpatch%2F$MINE_SEO%2Feditor" >/dev/null 2>&1 \
@@ -270,6 +287,53 @@ wait_for "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => 
 ab screenshot "$OUT/reloaded.png" >/dev/null 2>&1
 check_errors
 
+SMARK="source-tab-flow"
+step="Source tab: edit, keep the edit across tabs, save"
+visit "patch/$MINE_SEO#Source"
+wait_for "document.querySelectorAll('$SBOXES').length > 0" "the editor's boxes in the Source tab"
+expect_text "$SCANVAS" "print $MARK"
+wait_for "[...document.querySelectorAll('$STOOLBAR button')].some(b => b.textContent.trim() === 'Save' && b.disabled)" "a disabled Save in the Source tab"
+expect_eval "[...document.querySelectorAll('$STOOLBAR button')].every(b => b.classList.contains('btn-large'))" "true" \
+  "the Source tab's editor buttons do not use the site's button class"
+expect_eval "new Set([...document.querySelectorAll('$STOOLBAR button')].map(b => Math.round(b.getBoundingClientRect().top))).size" "1" \
+  "the Source tab's editor buttons are not in one row"
+sboxes_before=$(ab eval "document.querySelectorAll('$SBOXES').length" 2>&1)
+ab eval "document.querySelector('#github-files .pde-viewport').scrollIntoView({block: 'center'})" >/dev/null 2>&1
+spot=$(ab eval "(r => Math.round(r.left + r.width * 0.6) + ' ' + Math.round(r.top + r.height * 0.25))(document.querySelector('#github-files .pde-viewport').getBoundingClientRect())" 2>&1 | tr -d '"')
+set -- $spot
+[ $# -eq 2 ] || fail "no Source tab canvas position (got: $spot)"
+ab mouse move "$1" "$2" >/dev/null 2>&1
+ab mouse down >/dev/null 2>&1
+ab mouse up >/dev/null 2>&1
+ab press Control+1 >/dev/null 2>&1 || fail "could not press Ctrl+1"
+wait_for "document.querySelector('#github-files .pde-text-input') !== null" "the new box's text input"
+ab keyboard type "print $SMARK" >/dev/null 2>&1 || fail "could not type the box text"
+ab press Enter >/dev/null 2>&1
+wait_for "document.querySelectorAll('$SBOXES').length === $sboxes_before + 1" "one more box in the Source tab"
+expect_text "$STOOLBAR" "Unsaved changes."
+# Another page tab and back: the editor stays mounted, so the unsaved edit is still there.
+ab click "$PAGETAB:nth-child(1)" >/dev/null 2>&1 || fail "no About tab"
+wait_for "getComputedStyle(document.querySelector('.patch-source-tab')).display === 'none'" "the Source tab to be hidden"
+ab click "$PAGETAB:nth-child(4)" >/dev/null 2>&1 || fail "no Source tab"
+wait_for "document.querySelectorAll('$SBOXES').length === $sboxes_before + 1" "the unsaved box after a tab change"
+expect_text "$SCANVAS" "print $SMARK"
+wait_for "[...document.querySelectorAll('$STOOLBAR button')].some(b => b.textContent.trim() === 'Save' && !b.disabled)" "Save to be enabled in the Source tab"
+ab screenshot "$OUT/source-signed-in.png" >/dev/null 2>&1
+ab click "$STOOLBAR .pd-editor-save" >/dev/null 2>&1 || fail "could not press Save in the Source tab"
+wait_for "document.querySelector('#github-files').textContent.includes('Saved.')" "the Source tab editor to report Saved."
+wait_for "[...document.querySelectorAll('$STOOLBAR button')].some(b => b.textContent.trim() === 'Save' && b.disabled)" "Save to be disabled again in the Source tab"
+curl -fsS -m 5 -o "$OUT/after-source.pd" "$FILE_URL" || fail "cannot read $FILE_URL after the Source tab save"
+grep -q "^#X obj [0-9-]* [0-9-]* print $SMARK;\$" "$OUT/after-source.pd" || fail "the saved file has no [print $SMARK] line"
+grep -v "print $SMARK;\$" "$OUT/after-source.pd" | cmp -s - "$OUT/after.pd" || fail "the Source tab save changed more than the new box"
+ab screenshot "$OUT/source-saved.png" >/dev/null 2>&1
+check_errors
+
+step="Source tab: reload shows the edit"
+visit "patch/$MINE_SEO#Source"
+wait_for "document.querySelectorAll('$SBOXES').length === $sboxes_before + 1" "the saved box after a reload"
+expect_text "$SCANVAS" "print $SMARK"
+check_errors
+
 step="signed in, another user's patch: read-only"
 visit "patch/$OTHER_SEO/editor"
 wait_editor
@@ -293,7 +357,7 @@ check_errors
 
 # =========================================================================================
 if [ $status -eq 0 ]; then
-  echo "pd-editor-flow ok (screenshots: $OUT/signed-out.png, $OUT/saved.png, $OUT/reloaded.png)"
+  echo "pd-editor-flow ok (screenshots: $OUT/signed-out.png, $OUT/source-signed-out.png, $OUT/saved.png, $OUT/reloaded.png, $OUT/source-signed-in.png, $OUT/source-saved.png)"
 else
   echo "pd-editor-flow FAILED (screenshots in $OUT)"
 fi

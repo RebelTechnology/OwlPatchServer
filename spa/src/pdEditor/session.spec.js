@@ -87,4 +87,36 @@ describe('PdEditorSession', () => {
     expect(req.files.map((f) => f.name)).toEqual(['main.pd', 'voice.pd']);
     expect(new TextDecoder().decode(req.files[0].bytes)).toContain('print');
   });
+
+  it('shows a file of the set: the main file, or an abstraction on top of it', () => {
+    const s = new PdEditorSession(setOf());
+    const names = () => s.store.getSnapshot().documents;
+    expect(names()).toEqual(['main.pd']);
+    expect(s.show('voice.pd')).toBe(true);
+    expect(names()).toEqual(['main.pd', 'voice.pd']);
+    expect(s.show('voice.pd')).toBe(true);
+    expect(names()).toEqual(['main.pd', 'voice.pd']);
+    expect(s.show('main.pd')).toBe(true);
+    expect(names()).toEqual(['main.pd']);
+    expect(s.show('other.pd')).toBe(false);
+    expect(names()).toEqual(['main.pd']);
+  });
+
+  it('keeps an abstraction\'s unsaved edit when another file is shown and it is shown again', async () => {
+    const s = new PdEditorSession(setOf());
+    s.show('voice.pd');
+    expect(s.store.placeObject(10, 10, 'outlet').ok).toBe(true);
+    expect(s.isDirty()).toBe(true);
+    s.show('main.pd');
+    expect(s.isDirty()).toBe(true);
+    s.show('voice.pd');
+    expect(s.isDirty()).toBe(true);
+    expect(s.store.serialize()).toContain('outlet');
+    const storage = { save: vi.fn(async () => ({ status: 'saved', saved: { 'voice.pd': '"v5"' } })) };
+    expect((await s.save(storage)).status).toBe('saved');
+    const changes = storage.save.mock.calls[0][1];
+    expect(changes.map((c) => c.name)).toEqual(['voice.pd']);
+    expect(changes[0].baseVersion).toBe('"v2"');
+    expect(new TextDecoder().decode(changes[0].bytes)).toContain('outlet');
+  });
 });

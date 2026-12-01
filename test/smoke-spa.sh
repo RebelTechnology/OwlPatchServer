@@ -217,12 +217,21 @@ done
 
 # --- the Pd editor route (docs/pd-editor-route.md, sections 3 and 4) ----------------------
 # A Pd patch whose files the API stores (/api/patch/<id>/files/<name>, with an ETag), over the synthetic set:
-# its Source tab reads the stored file, the patch page's "Open in editor" goes to /patch/<seoName>/editor,
-# and that page mounts the editor on the file, read-only for a signed-out user, with no page or console errors.
-step="patch $SYN_EDITOR_SEO, Source of a stored file (synthetic)"
+# its Source tab opens the stored file in the Pd editor (D33 (1)), read-only for a signed-out user, with a
+# link to the full page; the patch page's "Open in editor" goes to /patch/<seoName>/editor, and that page
+# mounts the editor on the file, read-only too, with no page or console errors.
+step="patch $SYN_EDITOR_SEO, Source of a stored file in the editor (synthetic)"
 visit "patch/$(enc "$SYN_EDITOR_SEO")#Source" "$SYNBASE"
-wait_for "document.querySelectorAll('#github-files .tab-content svg').length > 0" "the patch drawing"
+wait_for "document.querySelectorAll('#github-files .tab-content .pde-editor .pde-boxes .pde-box').length > 0" "the editor's boxes in the Source tab"
 expect_text '#github-files .tab-nav' "$SYN_EDITOR_FILE"
+expect_text '#github-files .pd-editor-toolbar' "Read only"
+[ "$(ab eval "document.querySelectorAll('#github-files .pd-editor-toolbar button').length" 2>&1)" = "0" ] \
+  || fail "the signed-out Source tab editor shows a Save or Compile button"
+[ "$(ab eval "document.querySelectorAll('#github-files .tab-content svg:not(.pde-editor svg)').length" 2>&1)" = "0" ] \
+  || fail "the Source tab still shows the pd-fileutils drawing for a stored Pd file"
+[ "$(ab eval "document.querySelector('#github-files .pd-editor-open-full').getAttribute('href')" 2>&1)" = "\"/patch/$SYN_EDITOR_SEO/editor\"" ] \
+  || fail "the Source tab has no link to the full-page editor"
+ab screenshot "$OUT/source-tab-editor.png" >/dev/null 2>&1
 check_errors
 
 step="patch $SYN_EDITOR_SEO, Open in editor (synthetic)"

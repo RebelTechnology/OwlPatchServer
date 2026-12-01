@@ -271,11 +271,51 @@ A patch with a `.pd` main file and a `cpp` type is treated as `pd`, as
 
 ### What stays of the current Pd patch page
 
-All of it. The Source tab keeps its read-only SVG of a `.pd` file (pd-fileutils
-via `PatchCode`), which works for anonymous users and for patches the editor
-cannot open; the editor does not replace it in this milestone. Whether to drop
-`pd-fileutils` (a git-tarball dependency whose `fs` and `path` imports Vite
-warns about in every build) after the editor ships is a later question.
+All of it, except the Source tab's drawing of a stored `.pd` file. As designed
+here the Source tab kept its read-only SVG (pd-fileutils via `PatchCode`) in
+this milestone; the operator's review (D33 (1), cycle 12) changed that: the
+editor now opens in the Source tab too. The route stays (DEL7's gates and
+pd-editor's `owlps-e2e` use it), see "The Source tab" below.
+
+### The Source tab (D33)
+
+- **Which files.** `spa/src/pdEditor/sourceTab.js` picks each file tab's view:
+  a `.pd` file that the API stores for this patch
+  (`/api/patch/<id>/files/<name>`) of a `pd`, `heavy` or `pdlang` patch (the
+  route's rule, `eligibility.js`) opens in the editor; any other `.pd` file (a
+  GitHub or old upload URL, which the editor never fetches, C3) keeps the
+  pd-fileutils drawing; `.gendsp` keeps its drawing; other files keep the code
+  view (Ace) and its EDIT/SAVE/COMPILE row.
+- **Several files.** One editor for the patch's whole stored Pd set, like the
+  route, and the existing file tabs stay. A Pd file tab shows that file in the
+  one editor: the main file is the patch; an abstraction is opened as a document
+  on top of it (`PdEditorSession.show`). This was chosen over one editor per
+  tab because a single session saves the set with one ETag per file, resolves
+  abstractions from the other files' current (possibly unsaved) contents, and
+  cannot hold two diverging copies of the same abstraction.
+- **Unsaved edits.** The editor stays mounted (hidden) on non-Pd file tabs and,
+  once the Source tab has been shown, on the other page tabs, so a tab change
+  keeps its edits. Links that leave the patch page (the full-page link, "Open
+  in editor", the file-list edit icon) ask first when there are unsaved edits,
+  and the browser asks before a reload or close.
+- **Shared code.** `PdEditorPanel` (host, session, Save, Compile, the conflict
+  reload, the editor) is used by both the route page and the Source tab; the
+  Source tab loads it as its own lazy chunk. Same rules: read-only signed out
+  or for another user's patch, Save for the owner, Compile for `pdlang` and
+  signed-in users through `/api/compile/`; device builds stay with the patch
+  page's own buttons.
+- **Buttons (D33 (2), B32).** Save, Compile, "Sign in to compile" and the
+  conflict reload use the site's `btn-large` buttons inside `patchcode-toolbar`
+  (the Source tab's own compact style: auto width, 15 px apart), in one row with
+  the read-only or "Unsaved changes." note and the links, on the route page and
+  in the Source tab.
+- **Checks.** Unit: `sourceTab.spec.js`, `PatchCode.spec.js`, `session.spec.js`
+  (`show`, an abstraction's edit kept); smoke (`30-spa-smoke`): the stored
+  synthetic Pd patch's Source tab shows the editor read-only, no drawing;
+  visual: the `patch-source-pd` view; flow (`82-pd-editor-flow`): signed out
+  read-only, signed in edit, tab change, save, reload.
+- **pd-fileutils** stays for the `.pd` files the editor does not open; dropping
+  it is still a later question.
 
 ## 4. DEL7's gates and where each lives
 
