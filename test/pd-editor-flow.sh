@@ -12,7 +12,8 @@
 #   edit         place an object box ([print pd-editor-flow]) with Ctrl+1 on the canvas
 #   save         one conditional PUT; the editor reports "Saved."; GET of the file has the box
 #   reload       a fresh load of the route shows the box; the rest of the file is unchanged
-#   Source tab   the patch page's Source tab shows the same editor (D33 (1)): read-only signed out; signed in,
+#   Source tab   the patch page's Source tab shows the same editor (D33 (1)): read-only signed out, its button
+#                row above the file tabs and no canvas tabs (D34 (2), (5)); signed in,
 #                its Save and Compile are site buttons in one row (B32), an edit survives a page tab change
 #                (the editor stays mounted), Save writes one more box, and a reload shows it
 #   not mine     a seed patch of another user (Pd Seed HeavyTest) opens read-only while signed in
@@ -108,7 +109,8 @@ wait_editor() { wait_for "document.querySelectorAll('$BOXES').length > 0" "the e
 # The same editor in the patch page's Source tab (D33 (1)).
 SBOXES='#github-files .pde-editor .pde-boxes .pde-box'
 SCANVAS='#github-files .pde-editor .pde-boxes'
-STOOLBAR='#github-files .pd-editor-toolbar'
+# Its button row is above the file tabs (D34 (2)), in the slot under the 'Patch code' heading.
+STOOLBAR='#git-code > .pd-editor-toolbar-slot .pd-editor-toolbar'
 PAGETAB='.patch-library > ul.tab-nav > li'
 
 # --- build the SPA and the API deps ------------------------------------------------------
@@ -218,7 +220,7 @@ step="signed out: read-only"
 visit "$EDITOR"
 wait_editor
 expect_text '.pd-editor-toolbar' "Read only: sign in as the author to edit."
-expect_text '.pd-editor-page .pde-tablist' "$MINE_FILE"
+expect_text '.pd-editor-page .pde-tablist' "${MINE_FILE%.pd}"
 expect_eval "[...document.querySelectorAll('.pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" \
   "Sign in to compile" "the signed-out toolbar is not just 'Sign in to compile'"
 ab screenshot "$OUT/signed-out.png" >/dev/null 2>&1
@@ -230,6 +232,8 @@ wait_for "document.querySelectorAll('$SBOXES').length > 0" "the editor's boxes i
 expect_text "$STOOLBAR" "Read only: sign in as the author to edit."
 expect_eval "[...document.querySelectorAll('$STOOLBAR button')].map(b => b.textContent.trim()).join('|')" \
   "Sign in to compile" "the signed-out Source tab toolbar is not just 'Sign in to compile'"
+expect_eval "document.querySelectorAll('#github-files .pde-tablist, #github-files .pd-editor-toolbar, #git-code .pd-editor-open-full').length" \
+  "0" "the Source tab shows canvas tabs, the row under the file tabs or the full-page link"
 ab screenshot "$OUT/source-signed-out.png" >/dev/null 2>&1
 check_errors
 

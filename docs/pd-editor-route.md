@@ -296,8 +296,8 @@ pd-editor's `owlps-e2e` use it), see "The Source tab" below.
   cannot hold two diverging copies of the same abstraction.
 - **Unsaved edits.** The editor stays mounted (hidden) on non-Pd file tabs and,
   once the Source tab has been shown, on the other page tabs, so a tab change
-  keeps its edits. Links that leave the patch page (the full-page link, "Open
-  in editor", the file-list edit icon) ask first when there are unsaved edits,
+  keeps its edits. Links that leave the patch page ("Open in editor", the
+  file-list edit icon) ask first when there are unsaved edits,
   and the browser asks before a reload or close.
 - **Shared code.** `PdEditorPanel` (host, session, Save, Compile, the conflict
   reload, the editor) is used by both the route page and the Source tab; the
@@ -316,9 +316,26 @@ pd-editor's `owlps-e2e` use it), see "The Source tab" below.
   (the Source tab's own compact style: auto width, 15 px apart), in one row with
   the read-only or "Unsaved changes." note and the links, on the route page and
   in the Source tab.
+- **Layout (D34, pack `owlps-pack-3`, editor 0.1.3).** The Pd view is laid out
+  as the C++ view: under the "Patch code" heading, where the C++ view has its
+  `patchcode-toolbar` row, the editor's button row (Save, Compile or "Sign in
+  to compile", the read-only or status note, the conflict reload); then the
+  file tabs (`tab-nav`); then the editor directly in the tab content.
+  `PatchCode` renders an empty `.pd-editor-toolbar-slot` there and passes it
+  as `PdEditorPanel`'s `toolbarTarget`: the panel renders its row into it
+  through a React portal, so the one panel (one session, unsaved edits kept
+  across file tabs) still owns it; the slot is hidden with the editor on a
+  non-Pd file tab. The Source tab passes `canvasTabs={false}` (its own file
+  tabs show; the editor's breadcrumb, whose ancestor crumbs are buttons, goes
+  up from a subpatch or an abstraction), and has no "Open the full-page
+  editor" link. The route page keeps its row above its editor, the canvas
+  tabs and "Back to the patch page"; the About tab's "Open in editor" stays.
+  The editor shows short titles (`kaos.seq_noarray`, `foo` for `pd foo`) and
+  has no Up button.
 - **Checks.** Unit: `sourceTab.spec.js`, `PatchCode.spec.js`, `session.spec.js`
   (`show`, an abstraction's edit kept); smoke (`30-spa-smoke`): the stored
-  synthetic Pd patch's Source tab shows the editor read-only, no drawing;
+  synthetic Pd patch's Source tab shows the editor read-only, no drawing, its
+  row above the file tabs, no canvas tabs and no full-page link;
   visual: the `patch-source-pd` view; flow (`82-pd-editor-flow`): signed out
   read-only, signed in edit, tab change, save, reload.
 - **pd-fileutils** stays for the `.pd` files the editor does not open; dropping
