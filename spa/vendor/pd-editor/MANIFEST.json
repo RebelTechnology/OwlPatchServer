@@ -1,6 +1,6 @@
 {
-  "pdEditorCommit": "301a333489d94411c0efcd0467437ffa39111579",
-  "ref": "owlps-pack-1",
+  "pdEditorCommit": "5f87382e1dea31cdbee938ee194ddaaf669d6c2e",
+  "ref": "owlps-pack-2",
   "packages": [
     {
       "package": "@pd-editor/model",
@@ -16,9 +16,9 @@
     },
     {
       "package": "@pd-editor/editor",
-      "version": "0.1.1",
-      "file": "pd-editor-editor-0.1.1.tgz",
-      "sha256": "29a3df23962c490ba6fe09ecb87cce8948189660af38656e8bf5186326623b08"
+      "version": "0.1.2",
+      "file": "pd-editor-editor-0.1.2.tgz",
+      "sha256": "f613bea75d2a41c3b34eb926eabf929aa574437e1af8b217a65343b3ac7cde5a"
     },
     {
       "package": "@pd-editor/host",
