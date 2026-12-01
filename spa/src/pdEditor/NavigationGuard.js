@@ -1,4 +1,4 @@
-import { useContext, useEffect } from 'react';
+import React, { useContext, useEffect } from 'react';
 import { UNSAFE_DataRouterContext, useBlocker } from 'react-router-dom';
 
 export const LEAVE_MESSAGE = 'You have unsaved changes in the editor. Leave this page and lose them?';
