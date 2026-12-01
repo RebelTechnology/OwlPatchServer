@@ -50,8 +50,11 @@ class PatchDetailsPage extends Component {
       editMode: false,
       soundcloud,
       parameters,
-      tags
+      tags,
+      sourceVisited: false,
+      sourceUnsaved: false
     };
+    this.handleSourceUnsavedChange = sourceUnsaved => this.setState({ sourceUnsaved });
   }
 
   patchIsCached(patchSeoName){
@@ -250,6 +253,7 @@ class PatchDetailsPage extends Component {
       showingDevice,
       showingEdit,
       activeTab,
+      sourceVisited: this.state.sourceVisited || !!showingSource,
     });
 
     customHistory.push('/patch/'+ patchSeoName + '#' + name);
@@ -349,6 +353,8 @@ class PatchDetailsPage extends Component {
       showingEmulate,
       showingDevice,
       showingEdit,
+      sourceVisited,
+      sourceUnsaved,
     } = this.state;
 
     const patch = patchDetails.patches[patchSeoName];
@@ -414,7 +420,7 @@ class PatchDetailsPage extends Component {
 
               {showingAbout && (
                 <div>
-                  <OpenInEditorButton patch={patch} />
+                  <OpenInEditorButton patch={patch} unsaved={sourceUnsaved} />
 
                   <PatchSoundcloud
                     soundcloud={soundcloud}
@@ -443,12 +449,16 @@ class PatchDetailsPage extends Component {
                 </div>
               )}
 
-              {showingSource && (
-                <PatchCode
-                  onCompileClick={(e) => this.handleCompileClick(e,patch)}
-                  canEdit={canEdit}
-                  patch={patch}
-                  fileUrls={patch.github} />
+              {(showingSource || sourceVisited) && (
+                // Kept mounted (hidden) once shown, so the Pd editor's unsaved edits survive a tab change.
+                <div className="patch-source-tab" style={showingSource ? {} : {display: 'none'}}>
+                  <PatchCode
+                    onCompileClick={(e) => this.handleCompileClick(e,patch)}
+                    onUnsavedChange={this.handleSourceUnsavedChange}
+                    canEdit={canEdit}
+                    patch={patch}
+                    fileUrls={patch.github} />
+                </div>
               )}
             </div>
           </div>

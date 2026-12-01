@@ -1,4 +1,4 @@
-import React, { Component } from 'react';
+import React, { Component, Suspense, lazy } from 'react';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import {
@@ -10,11 +10,17 @@ import classNames from 'classnames';
 import { isGitHubUrl, isHostedUrl } from 'utils';
 import { GenPatchFileSVG, Icon } from 'components';
 import customHistory from '../../customHistory';
+import { Link } from 'react-router-dom';
+import { editorKindOf, editorPath } from '../../pdEditor/eligibility';
+import { sourceFileView, storedFileName, UNSAVED_WARNING } from '../../pdEditor/sourceTab';
 import pdfu from 'pd-fileutils';
 import AceEditor from 'react-ace';
 import 'ace-builds/src-noconflict/mode-c_cpp';
 import 'ace-builds/src-noconflict/theme-github';
 import 'ace-builds/src-noconflict/theme-monokai';
+
+// The Pd editor (D33 (1)), the same panel as the /patch/:patchSeoName/editor route, in its own chunk.
+const PdEditorPanel = lazy(() => import('../../pdEditor/PdEditorPanel'));
 
 class PatchCode extends Component {
   constructor(props){
@@ -24,8 +30,25 @@ class PatchCode extends Component {
       editModeActive: false,
       editorNightMode: false,
       hasGenDspFile: false,
-      patchSourceCodeFilesLoaded: false
+      patchSourceCodeFilesLoaded: false,
+      editorDirty: false
     };
+    this.handleEditorDirtyChange = this.handleEditorDirtyChange.bind(this);
+  }
+
+  handleEditorDirtyChange(editorDirty){
+    if(editorDirty !== this.state.editorDirty){
+      this.setState({ editorDirty });
+    }
+    if(this.props.onUnsavedChange){
+      this.props.onUnsavedChange(editorDirty);
+    }
+  }
+
+  handleOpenFullEditorClick(e){
+    if(this.state.editorDirty && !window.confirm(UNSAVED_WARNING)){
+      e.preventDefault();
+    }
   }
 
   patchFilesConstainsGenDsp(files){
@@ -186,6 +209,9 @@ class PatchCode extends Component {
   }
 
   handleAddFileClick(){
+    if(this.state.editorDirty && !window.confirm(UNSAVED_WARNING)){
+      return;
+    }
     customHistory.push('/edit-patch/'+ this.props.patch.seoName);
   }
 
@@ -206,7 +232,18 @@ class PatchCode extends Component {
     const isGitHubfile = this.isGitHubfile(fileUrls[activeTab]);
     const activeTabFileName = fileUrls.length && this.getFileName(fileUrls[activeTab]);
     const filesAreSaving = patchSourceCodeFiles[patch._id] && patchSourceCodeFiles[patch._id].some(file => file.isSaving);
-    const isPdFile = /\.pd$/i.test(activeTabFileName);
+    const views = fileUrls.map(fileUrl => sourceFileView(patch, fileUrl));
+    const activeView = views[activeTab];
+    // One editor for the patch's whole stored Pd set, mounted from the first time a Pd file tab shows and
+    // kept mounted (hidden) on the other tabs, so its unsaved edits survive a file tab change. A Pd file
+    // tab shows that file in it: the main file, or an abstraction opened on top of it.
+    const editorKind = editorKindOf(patch);
+    const showsEditor = activeView === 'editor';
+    if(showsEditor){
+      this.editorFile = storedFileName(patch, fileUrls[activeTab]);
+    }
+    const mountEditor = !!this.editorFile && views.includes('editor');
+    const isPdFile = activeView === 'pd-drawing';
     const isGenFile = /\.gendsp$/i.test(activeTabFileName); //  || /\.maxpat$/i.test(activeTabFileName) || /\.maxproj$/i.test(activeTabFileName); fix GenPatchFileSVG to support maxpat and maxproj structures
     const isBinFile = /\.wav$/i.test(activeTabFileName) || /\.bin$/i.test(activeTabFileName);
     const unsavedFileChanges = patchSourceCodeFiles[patch._id] && this.getPatchCodeHasBeenEdited(patchSourceCodeFiles[patch._id]);
@@ -214,7 +251,7 @@ class PatchCode extends Component {
     const editorReadOnly = !canEdit || filesAreSaving || !isHostedFile || !editModeActive;
     let pdPatchSvg = null;
     let genFileJson;
-    const showPatchCodeEditControls = !isPdFile && !isGenFile && !isBinFile;
+    const showPatchCodeEditControls = !isPdFile && !showsEditor && !isGenFile && !isBinFile;
 
     if(isPdFile && typeof activeTabFileString === 'string' && activeTabFileString !== 'Loading...'){
       pdPatchSvg = <div dangerouslySetInnerHTML={{__html: this.getSvgString(activeTabFileString)}} />
@@ -239,7 +276,7 @@ class PatchCode extends Component {
     return (
       <div id="git-code">
           <h2 className="bolder">Patch code</h2>
-          { canEdit && (
+          { canEdit && !showsEditor && (
             <h6 className="patchcode-toolbar" style={{marginBottom: '10px'}}>
               { showPatchCodeEditControls && (
                 <button
@@ -308,6 +345,29 @@ class PatchCode extends Component {
 
               { isGenFile && genFileJson && <GenPatchFileSVG data={genFileJson} /> }
 
+              { mountEditor && (
+                <div className="patch-source-pd-editor" style={showsEditor ? {} : {display: 'none'}}>
+                  <Suspense fallback={<p className="pd-editor-loading">Loading the editor…</p>}>
+                    <PdEditorPanel
+                      patch={patch}
+                      kind={editorKind}
+                      file={this.editorFile}
+                      returnTo={'/patch/' + patch.seoName + '#Source'}
+                      onDirtyChange={this.handleEditorDirtyChange}
+                      frameStyle={{ height: '70vh', minHeight: 480 }}
+                      controls={
+                        <Link
+                          className="pd-editor-open-full"
+                          to={editorPath(patch)}
+                          onClick={e => this.handleOpenFullEditorClick(e)}>
+                          Open the full-page editor
+                        </Link>
+                      }
+                    />
+                  </Suspense>
+                </div>
+              )}
+
             </div>
           </div>
       </div>
@@ -332,7 +392,8 @@ PatchCode.propTypes = {
   fileUrls: PropTypes.array,
   patch: PropTypes.object,
   canEdit: PropTypes.bool,
-  onCompileClick: PropTypes.func
+  onCompileClick: PropTypes.func,
+  onUnsavedChange: PropTypes.func
 }
 
 const mapStateToProps = ({ patchSourceCodeFiles }) => {

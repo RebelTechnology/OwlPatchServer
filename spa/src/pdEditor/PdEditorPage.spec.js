@@ -97,6 +97,18 @@ describe('PdEditorPage', () => {
     expect(queryByText(/Device builds/)).not.toBeNull();
   });
 
+  it('puts Save and Compile in one row of the site\'s compact buttons, with the status note', async () => {
+    const host = fakeHost();
+    const { findByText, container } = show({ patch: { compilationType: 'pdlang' }, loggedIn: true, host });
+    const save = await findByText('Save');
+    const row = container.querySelector('.patchcode-toolbar.pd-editor-toolbar');
+    expect(row).not.toBeNull();
+    expect(save.closest('.pd-editor-toolbar')).toBe(row);
+    expect(save.className).toContain('btn-large');
+    expect(row.querySelector('.pd-editor-compile').className).toContain('btn-large');
+    expect(container.querySelector('.patch-preview-buttons')).toBeNull();
+  });
+
   it('sends a patch that is not a Pd patch back to the patch page', async () => {
     const host = fakeHost();
     const { findByTestId } = show({ patch: { compilationType: 'faust' }, loggedIn: true, host });

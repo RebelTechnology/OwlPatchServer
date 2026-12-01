@@ -64,7 +64,8 @@ export class PdEditorSession {
       if (!stored) {
         continue;
       }
-      this.parsed.delete(d.name);
+      // Keep the edited patch: an abstraction closed and opened again shows its unsaved edits.
+      this.parsed.set(d.name, d.patch);
       const bytes = serializePatchBytes(d.patch);
       if (sameBytes(bytes, stored.bytes)) {
         this.dirty.delete(d.name);
@@ -77,6 +78,30 @@ export class PdEditorSession {
       for (const fn of this.listeners) fn();
       if (this.onChange) this.onChange();
     }
+  }
+
+  // Show a file of the set: the main file is the patch itself, any other file is opened as an
+  // abstraction document on top of it (the Source tab's file tabs). Edits stay in the session, so
+  // switching files keeps them. Returns false for a file that is not in the set.
+  show(name) {
+    if (!this.files.has(name)) {
+      return false;
+    }
+    const open = this.store.documents();
+    const top = open[open.length - 1];
+    if (top && top.name === name) {
+      return true;
+    }
+    while (this.store.documents().length > 1) {
+      this.store.closeAbstraction();
+    }
+    if (name !== this.main) {
+      const patch = this.resolve(name);
+      if (!patch || !this.store.pushDocument(name, patch).ok) {
+        return false;
+      }
+    }
+    return true;
   }
 
   subscribe(fn) {
