@@ -158,8 +158,8 @@ Vendor the tarballs in `spa/vendor/pd-editor/` and commit them.
   with `owlps-pack-<n>` (no tags exist yet) and keep the package versions as
   the contract: editor 0.1.0, editor-core 0.1.0, model 0.1.0,
   compiler-client 0.1.0, host-owlps 0.1.0 and **host 1.0.0**, which never
-  changes except by a minor version (D25). Current pin: `owlps-pack-2`, editor
-  0.1.2, the other five as above. A change to a package's content
+  changes except by a minor version (D25). Current pin: `owlps-pack-3`, editor
+  0.1.3, compiler-client 0.1.1 and host-owlps 0.1.1, the other three as above. A change to a package's content
   bumps that package's version (and the Curator tags again), so a tarball's
   file name always shows what it holds. The first cross-repo task (T3) pins
   the set above; later tasks pin the set their pd-editor task produced.
