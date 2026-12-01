@@ -158,7 +158,8 @@ Vendor the tarballs in `spa/vendor/pd-editor/` and commit them.
   with `owlps-pack-<n>` (no tags exist yet) and keep the package versions as
   the contract: editor 0.1.0, editor-core 0.1.0, model 0.1.0,
   compiler-client 0.1.0, host-owlps 0.1.0 and **host 1.0.0**, which never
-  changes except by a minor version (D25). A change to a package's content
+  changes except by a minor version (D25). Current pin: `owlps-pack-2`, editor
+  0.1.2, the other five as above. A change to a package's content
   bumps that package's version (and the Curator tags again), so a tarball's
   file name always shows what it holds. The first cross-repo task (T3) pins
   the set above; later tasks pin the set their pd-editor task produced.
@@ -304,6 +305,12 @@ pd-editor's `owlps-e2e` use it), see "The Source tab" below.
   or for another user's patch, Save for the owner, Compile for `pdlang` and
   signed-in users through `/api/compile/`; device builds stay with the patch
   page's own buttons.
+- **Editor defaults (D33 (3)-(5), pack `owlps-pack-2`, editor 0.1.2).** The
+  library's editor opens fitted to the patch (fit-on-open), with its sidebar
+  collapsed behind the toggle (`.pde-side-toggle`, with the count badge), and
+  shows the Inspector in run mode. `PdEditorPanel` keeps these defaults: it
+  passes neither `fitOnOpen=false` nor `sidebarOpen`. Tests that place boxes
+  or read the sidebar work from the fitted view and open the sidebar first.
 - **Buttons (D33 (2), B32).** Save, Compile, "Sign in to compile" and the
   conflict reload use the site's `btn-large` buttons inside `patchcode-toolbar`
   (the Source tab's own compact style: auto width, 15 px apart), in one row with

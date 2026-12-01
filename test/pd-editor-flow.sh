@@ -319,6 +319,12 @@ wait_for "document.querySelectorAll('$SBOXES').length === $sboxes_before + 1" "t
 expect_text "$SCANVAS" "print $SMARK"
 wait_for "[...document.querySelectorAll('$STOOLBAR button')].some(b => b.textContent.trim() === 'Save' && !b.disabled)" "Save to be enabled in the Source tab"
 ab screenshot "$OUT/source-signed-in.png" >/dev/null 2>&1
+# The sidebar starts collapsed (editor 0.1.2, D33): open it through its toggle, then collapse it again.
+ab click "#github-files .pde-side-toggle" >/dev/null 2>&1 || fail "no sidebar toggle in the Source tab"
+wait_for "document.querySelector('#github-files .pde-sidebar') !== null && !document.querySelector('#github-files .pde-sidebar').hidden" "the Source tab sidebar to open"
+ab screenshot "$OUT/source-signed-in-sidebar.png" >/dev/null 2>&1
+ab click "#github-files .pde-side-toggle" >/dev/null 2>&1 || fail "no sidebar toggle in the Source tab"
+wait_for "document.querySelector('#github-files .pde-sidebar').hidden" "the Source tab sidebar to collapse"
 ab click "$STOOLBAR .pd-editor-save" >/dev/null 2>&1 || fail "could not press Save in the Source tab"
 wait_for "document.querySelector('#github-files').textContent.includes('Saved.')" "the Source tab editor to report Saved."
 wait_for "[...document.querySelectorAll('$STOOLBAR button')].some(b => b.textContent.trim() === 'Save' && b.disabled)" "Save to be disabled again in the Source tab"
