@@ -88,6 +88,36 @@ The full production reference — networks, isolation, nginx routing, security
 headers — is in `deploy/README.md`. Terminating TLS and pointing DNS at the
 stack is deployment-specific and left to the operator.
 
+### The in-browser compiler under `/pdlang/`
+
+The editor's Run loads pdlang's in-browser compiler from the web container, as
+public static files like `/assets/` (no sign-in). nginx (`deploy/nginx/default.conf`)
+and the preview front door (`test/preview-frontdoor.js`, used by `owlps-local`)
+answer the same way:
+
+| Path | Answer |
+|---|---|
+| `/pdlang/version.json` (names the current pdlang commit) | 200, `application/json`, `Cache-Control: no-store` |
+| `/pdlang/<40 hex commit>/pdlang.wasm` | 200, `application/wasm`, `Cache-Control: public, max-age=31536000, immutable` |
+| `/pdlang/<40 hex commit>/pdlang.js` | 200, `text/javascript`, the same immutable header |
+| either of those two not present | 404, `no-store` |
+| any other `/pdlang/` path | 404, `no-store` (never the SPA's `index.html`) |
+
+Every one of these answers carries the security headers of
+`deploy/nginx/security-headers.conf`. `ci/full.d/76-pdlang-serving.sh` checks all
+of it on both layers with a stub dist; `ci/quick.d/51-deploy-lint.sh` lints the
+nginx locations.
+
+The files themselves are not in the repository or the image yet. They come from
+the SPA's build output (`spa/dist/pdlang/`, copied by `web.Dockerfile` with the
+rest of `dist`), once task L3 of `docs/pd-editor-run.md` adds them: the
+compressed artefact (gzip or brotli, the operator's choice), its manifest and the
+`version.json` writer. If L3 keeps the artefact outside `spa/public/` (for example
+`spa/vendor/pdlang/`), it adds a `web.Dockerfile` step that unpacks or copies it to
+`/usr/share/nginx/html/pdlang/<commit>/`. Until then every `/pdlang/` path is a 404. nginx does not
+compress wasm on the fly (`gzip_types` has no `application/wasm`); serving the
+precompressed file (`gzip_static`) is L3's.
+
 ## The compiler image
 
 `compiler/build.sh` pulls the pinned OwlProgram image (`compiler/image.conf`, by
