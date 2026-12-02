@@ -1,4 +1,4 @@
-import { RunController, createBrowserModuleStore, createRunCompiler, loadPlayer } from '@pd-editor/run';
+import { RunController, createBrowserModuleStore, createRunCompiler, inputSources, loadPlayer } from '@pd-editor/run';
 
 // Run mode (B24 L2): the run controller of @pd-editor/run over one session's files. The compiler is the
 // in-browser pdlang, whose artefact the site serves at /pdlang/ (an absolute path: the editor's page is
@@ -19,6 +19,11 @@ import { RunController, createBrowserModuleStore, createRunCompiler, loadPlayer 
 // network. Signed in and signed out alike: the store is local, and an entry is keyed by the compile copy
 // and the compiler's kind and version. See docs/pd-editor-route.md, "Run in the panel".
 export const PDLANG_INDEX_URL = '/pdlang/version.json';
+
+// The folder of the example sounds of the audio input select (D38): the mp3 files of spa/public/audio, served by
+// this site (same origin, so the page never fetches another origin's audio). No Input is the select's default and
+// the microphone is asked for only when it is chosen (the run package).
+export const SOUNDS_URL = '/audio/';
 
 const errorText = (e) => (e && e.message ? e.message : String(e));
 
@@ -201,6 +206,7 @@ export function createRun({ source, online, signedIn, say, print, modules = theP
     chooser: compiler,
     createPlayer: loadPlayer,
     moduleStore: attached.store,
+    inputSources: inputSources({ soundsUrl: SOUNDS_URL }),
     say,
     print,
   });

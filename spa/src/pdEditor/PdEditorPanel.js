@@ -11,6 +11,8 @@ const noSubscribe = () => () => {};
 const noRunState = { state: 'idle', problems: [], widgetValues: null, parameters: [] };
 const noParameters = [];
 const noChooser = { unavailable: null };
+const noInput = { id: 'none', status: 'none', fileName: null, message: null };
+const noSources = [];
 
 // The in-browser compiler could not be fetched because the site does not serve the pdlang artefact
 // (artefact.ts: "<url> answered 404", "is not JSON", "names no version"; the compile Worker: "<url of
@@ -191,6 +193,26 @@ export default function PdEditorPanel({
   const onParameter = useCallback((name, value) => {
     if (controller && controller.setParameter) Promise.resolve(controller.setParameter(name, value)).catch(() => {});
   }, [controller]);
+  // D38: the editor's audio input select (Run mode, above the canvas) over the controller's input sources. Absent
+  // when the controller has none (a fake or an older run package). No Input is the controller's default; only
+  // choosing Microphone asks the browser for it.
+  const inputSources = runSnap.inputSources || noSources;
+  const input = runSnap.input || noInput;
+  const audioInput = useMemo(
+    () => (inputSources.length === 0 || !controller || !controller.setInput
+      ? undefined
+      : {
+        options: inputSources.map((s) => ({ id: s.id, label: s.label, group: s.group, file: s.kind === 'file' })),
+        value: input.id,
+        detail: input.message
+          ?? (input.status === 'starting' ? 'starting…'
+            : input.fileName && input.id === 'file' ? input.fileName
+              : runSnap.inputs === 0 && input.id !== 'none' ? 'this patch has no adc~' : null),
+        error: input.status === 'failed',
+        onChange: (id, file) => { Promise.resolve(controller.setInput(id, file)).catch(() => {}); },
+      }),
+    [inputSources, input, runSnap.inputs, controller]
+  );
   const chooser = run && run.chooser ? run.chooser : null;
   const compilerState = useSyncExternalStore(
     chooser ? chooser.subscribe : noSubscribe,
@@ -355,6 +377,7 @@ export default function PdEditorPanel({
           {...(runSnap.widgetValues ? { widgetValues: runSnap.widgetValues } : {})}
           parameters={runSnap.parameters || noParameters}
           onParameter={onParameter}
+          {...(audioInput ? { audioInput } : {})}
           canvasTabs={canvasTabs}
           onMessage={(m) => addLog(m.level, m.text)}
         />

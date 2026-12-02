@@ -33,7 +33,7 @@ function fakeHost(writable = true) {
 
 // A run controller with the snapshot a test sets: the panel only subscribes to it and calls run, edit and act.
 function fakeRunFactory(initial = {}) {
-  const f = { snap: { state: 'idle', problems: [], widgetValues: null, ...initial }, chooser: { unavailable: null }, listeners: new Set() };
+  const f = { snap: { state: 'idle', problems: [], widgetValues: null, inputSources: [], input: { id: 'none', status: 'none', fileName: null, message: null }, inputs: null, ...initial }, chooser: { unavailable: null }, listeners: new Set() };
   f.controller = {
     subscribe: (fn) => { f.listeners.add(fn); return () => f.listeners.delete(fn); },
     getSnapshot: () => f.snap,
@@ -42,6 +42,7 @@ function fakeRunFactory(initial = {}) {
     edited: vi.fn(),
     act: vi.fn(),
     setParameter: vi.fn(async () => true),
+    setInput: vi.fn(async () => true),
     dispose: vi.fn(),
   };
   const choosers = new Set();
@@ -225,6 +226,27 @@ describe('PdEditorPanel Run (B24 L2)', () => {
     { name: 'Channel-B', label: 'B', kind: 'knob', min: 0, max: 1, default: 0.5, value: 0.25, live: true },
     { name: 'Channel-Push', label: 'Push', kind: 'button', min: 0, max: 1, default: 0, value: 0, live: true },
   ];
+
+  // D38: the editor's "Audio input" select, from the controller's input sources, in Run mode.
+  it("shows the controller's audio input select in Run mode, No Input chosen, and a choice calls setInput", async () => {
+    const sources = [
+      { id: 'none', label: 'No Input', kind: 'none', group: null },
+      { id: 'mic', label: 'Microphone', kind: 'microphone', group: null },
+      { id: 'gtr-jazz', label: 'Jazz Guitar', kind: 'sound', group: 'Sounds', url: '/audio/gtr-jazz.mp3' },
+      { id: 'file', label: 'Audio file...', kind: 'file', group: null },
+    ];
+    const run = fakeRunFactory({ inputSources: sources, input: { id: 'none', status: 'none', fileName: null, message: null }, inputs: 1 });
+    const { container } = showRun(run, { loggedIn: false });
+    fireEvent.click(await runBtn(container));
+    run.set({ state: 'running' });
+    await waitFor(() => expect(container.querySelector('.pde-input select')).not.toBeNull());
+    const select = container.querySelector('.pde-input select');
+    expect(select.value).toBe('none');
+    expect([...select.options].map((o) => o.textContent)).toEqual(['No Input', 'Microphone', 'Jazz Guitar', 'Audio file...']);
+    expect(run.controller.setInput).not.toHaveBeenCalled();
+    fireEvent.change(select, { target: { value: 'gtr-jazz' } });
+    expect(run.controller.setInput).toHaveBeenCalledWith('gtr-jazz', undefined);
+  });
 
   it("shows the controller's OWL parameters in Run mode, signed in and out, and a move calls setParameter (B64)", async () => {
     for (const loggedIn of [true, false]) {
