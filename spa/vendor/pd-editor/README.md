@@ -1,6 +1,6 @@
 # Vendored pd-editor packages
 
-Ten `@pd-editor/*` tarballs (`pnpm pack`), the Pd editor the SPA mounts at
+Eleven `@pd-editor/*` tarballs (`pnpm pack`), the Pd editor the SPA mounts at
 `/patch/:patchSeoName/editor` (decisions D13 and D32; design in
 `docs/pd-editor-route.md`). **Never edit these files by hand.** They are
 produced by the pd-editor repository's `scripts/pack-for-owlps.sh <tag> <dir>`
@@ -9,14 +9,15 @@ and copied here with the `MANIFEST.json` the script writes (package, version,
 file, sha256, and the pd-editor commit).
 
 - `spa/package.json` pins `@pd-editor/editor` and `@pd-editor/host-owlps` by
-  exact `file:` paths and lists the other ones (compiler-client, model, editor-core, host) in `overrides`; run, run-bridge, runtime and wasm-link are direct entries (compiler-client's optional peer, and the Run mode);
+  exact `file:` paths and lists the other ones (compiler-client, model, editor-core, host, pd-help) in `overrides`; run, run-bridge, runtime and wasm-link are direct entries (compiler-client's optional peer, and the Run mode);
   `package-lock.json` holds the integrity hashes, so installs stay offline and
   reproducible. A new pack is a new set of file names (a package whose content
   changed has a new version), the old files are deleted, and `package.json`,
   `package-lock.json` and `MANIFEST.json` change in the same commit.
-- Current set: pd-editor tag `owlps-pack-6` (pdlang host ABI 2, D39; editor 0.1.6, editor-core 0.1.0,
-  model 0.1.0, host 1.0.0, compiler-client 0.3.0, host-owlps 0.1.2, runtime 0.2.0, run-bridge 0.2.0,
-  wasm-link 0.1.0, run 0.1.3; the other six tarballs are byte-identical to `owlps-pack-5`'s). The runtime
+- Current set: pd-editor tag `owlps-pack-7` (object help and nested file names, D39 (2); editor 0.1.8,
+  editor-core 0.1.2, pd-help 0.1.0 (new, with its `data/`), host-owlps 0.1.3, model 0.1.0, host 1.0.0,
+  compiler-client 0.3.0, runtime 0.2.0, run-bridge 0.2.0, wasm-link 0.1.0, run 0.1.3; the last six are
+  byte-identical to `owlps-pack-6`'s). It is the set of pdlang host ABI 2 (`owlps-pack-6`) plus help and folders. The runtime
   and the run bridge address a patch's receivers by descriptor index (ABI 2), so this set needs the
   in-browser pdlang of `MANIFEST.json`'s pd-editor commit (its `testdata/precompiled/manifest.json`
   `pdlang_commit`), not the one owlps-pack-5 was packed against.

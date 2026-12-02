@@ -335,7 +335,7 @@ Answers:
 The file is written to a temporary dot-file in the patch's directory and renamed, so a reader never sees half a file;
 the compare and the rename (and, for a create, the `github` update) run under a per-file lock in the API process. The
 API runs as one Node process; several processes would need a lock file instead. Folders in names (`lib/voice.pd`)
-are not supported.
+are supported, see "File names".
 
 ### `GET /authors`, `GET /tags`
 

@@ -240,10 +240,14 @@ A patch with a `.pd` main file and a `cpp` type is treated as `pd`, as
 - **Create:** the existing create flow (`create-patch`, upload of a `.pd`, type `pdlang` or
   `pd`) stays, and its saved patch gets the "Open in editor" button. "New Pd patch" is the second
   entry (section "New Pd patch (B24 L4)" below).
-- **Limits:** flat file names (`limits.flatNames: true`), 256000 bytes per file
-  and 20 files per patch; a patch whose abstractions live in folders cannot be
-  stored, which D25 anticipates. Allowing `/` in names is an API change without
-  a schema change (see pd-editor-integration.md, "Not included").
+- **Limits:** 256000 bytes per file and 20 files per patch. Since `owlps-pack-7` (host-owlps 0.1.3, L5b) file
+  names may have folders (`limits.flatNames: false`): one to three `/`-separated segments (docs/api.md, "File
+  names"), each percent-encoded on its own on the wire. A new set with a folder in a name is created by
+  `POST /patches` with no files and one `PUT` with `If-None-Match: *` per file, the main file first (uploads
+  stay flat); a failed one deletes the new patch again. The Source tab names the tab of a nested file with its
+  folders (`lib/voice.pd`, `fileTabLabel` in `spa/src/pdEditor/sourceTab.js`) and opens it in the editor.
+  An abstraction reference resolves against the main file's set by its path (`[lib/voice]` is `lib/voice.pd`);
+  the API has no rename and no file delete, so neither has the editor's host.
 
 ### Compile and device builds
 
@@ -423,6 +427,27 @@ Run would make again. `localStorage["pd-editor-app:module-store"] = "off"` switc
 
   Every hit said "from the module store" and none said "Waiting for pdlang"; without the wrapper's
   confirmation run 0.1.1 would start pdlang (and download it) before each of these hits.
+
+## Object help (`owlps-pack-7`)
+
+The vendored editor 0.1.8 shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
+the Inspector and beside the autocomplete list, the context menu's "Help", the `?` key on one selected box and
+the palette's "Help for selected box". The help patch opens as a read-only document (`pushDocument(..., {
+readOnly: true })`), so the panel's session never holds it and nothing is saved: no Save, no `PUT`. The panel
+and the host need no change (the editor takes no new prop).
+
+- **Lazy chunks (D12):** pd-help is loaded on the first card or help, as one chunk for its index and the card
+  data (`reference-<hash>.js`, about 100 kB, 21 kB gzipped) and one per help patch (148 files,
+  `<name>-help.pd-<hash>.js`, `~` kept in the file name), all under `/assets/` of the SPA's own origin, so the
+  existing `/assets/` location of `deploy/nginx/default.conf` serves them (immutable, gzip on the fly like every
+  other asset) and so does the Node front door of `bin/owlps-local`. pd-help's `data/help-names.tsv` is a build
+  input of the package and is not in the SPA. Brotli: the web image's nginx has the static module only (for
+  `pdlang.wasm.br`), which needs a file compressed ahead; these small text chunks get gzip.
+- **Checks:** `ci/full.d/78-help-serving.sh` (the web image's nginx with the real `spa/dist`: the card data and the
+  `osc~` help chunk answer 200 as JavaScript, immutable, gzip with `Vary` and a body that decompresses to the built
+  file, identity for a client without gzip, a missing chunk a 404 and not `index.html`); pd-editor's `owlps-e2e`
+  (`?` on a box in the editor route opens "osc~ help" read only with its chunks from the stack's origin, Esc
+  goes back, no write request, the stored file unchanged).
 
 ## New Pd patch (B24 L4)
 
