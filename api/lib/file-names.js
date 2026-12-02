@@ -42,6 +42,21 @@ const fromSegments = segments => {
   return isValidName(name) ? name : null;
 };
 
+/**
+ * Whether two names are different names of one file or folder on a case-insensitive volume: equal but for case
+ * in their first differing segment (`Lib/a.pd` and `lib/b.pd`, `main.pd` and `Main.pd`).
+ */
+const differOnlyInCase = (a, b) => {
+  const x = a.split('/');
+  const y = b.split('/');
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    if (x[i] !== y[i]) {
+      return x[i].toLowerCase() === y[i].toLowerCase();
+    }
+  }
+  return false;
+};
+
 module.exports = {
   SEGMENT_PATTERN,
   MAX_DEPTH,
@@ -49,4 +64,5 @@ module.exports = {
   isValidSegment,
   isValidName,
   fromSegments,
+  differOnlyInCase,
 };

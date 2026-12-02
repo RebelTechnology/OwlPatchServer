@@ -341,6 +341,39 @@ describe('PUT /builds/:id', () => {
     expect((await compile(id)).body).toMatchObject({ success: false, stderr: 'Download of https://github.com/pingdynasty/OwlPatches/blob/master/Phaser/PhaserPatch.hpp failed.\n' });
   });
 
+  // Review F6 (cycle 32 nested-names review): the blob's path is split, checked and encoded before it reaches GitHub.
+  it('never sends a GitHub blob path with dot or empty segments, or an unsafe file name, to the contents API', async () => {
+    github.reply = () => ({ status: 200, body: { content: b64('class X {};') } });
+    const refused = [
+      'https://github.com/o/r/blob/main/a/../../x.pd',
+      'https://github.com/o/r/blob/main/a/%2e%2e/%2E%2E/x.pd',
+      'https://github.com/o/r/blob/main/./x.pd',
+      'https://github.com/o/r/blob/main/a//x.pd',
+      'https://github.com/o/r/blob/main/a%2F..%2F..%2Fx.pd',
+      'https://github.com/o/r/blob/main/lib/-rf.pd',
+      'https://github.com/o/r/blob/main/lib/.hidden.h',
+      'https://github.com/o/r/blob/main/lib/a%20b.h',
+      'https://github.com/o/r/blob/main/lib/%zz.h',
+      'https://github.com/../r/blob/main/x.pd',
+      'https://github.com/o/%2e%2e/blob/main/x.pd',
+    ];
+    for (const entry of refused) {
+      const id = await addPatch({ github: [ entry ] }, {});
+      const { body } = await compile(id);
+      expect(body, entry).toMatchObject({ success: false, stderr: `Download of ${entry} failed.\n` });
+    }
+    expect(github.requests.map(r => r.url)).toEqual([]);
+    expect(stub.requests).toHaveLength(0);
+  });
+
+  it('encodes each segment of a GitHub blob path', async () => {
+    github.reply = () => ({ status: 200, body: { content: b64('class X {};') } });
+    const id = await addPatch({ github: [ 'https://github.com/o/r/blob/main/my%20dir/sub;x/X.hpp?raw=true' ] }, {});
+    expect((await compile(id)).body.success).toBe(true);
+    expect(github.requests.map(r => r.url)).toEqual([ '/repos/o/r/contents/my%20dir/sub%3Bx/X.hpp?ref=main' ]);
+    expect(stub.requests[0].body.files).toEqual([ { name: 'X.hpp', content: b64('class X {};') } ]);
+  });
+
   it('picks the compilation type from the stored type, else from the main file', async () => {
     const cases = [
       [ { compilationType: 'cpp' }, { 'Fx.dsp': 'process = _;' }, 'faust' ],
