@@ -75,6 +75,8 @@ export function checkedStore(store, { indexUrl = PDLANG_INDEX_URL, fetcher = (..
     discard: (key) => store.discard(key),
     off: () => store.off(),
     version: (kind) => store.version(kind),
+    // a later run package asks this before a lookup (and then waits for pdlang itself); run 0.1.0 does not
+    confirmed: (kind) => (typeof store.confirmed === 'function' ? store.confirmed(kind) : false),
     usage: () => store.usage(),
     get hits() { return store.hits; },
     get misses() { return store.misses; },

@@ -163,5 +163,8 @@ describe('checkedStore', () => {
     expect(store.discard).toHaveBeenCalledWith('k');
     expect(await s.usage()).toEqual({ entries: 1, bytes: 10 });
     expect([s.hits, s.misses, s.version('in-browser')]).toEqual([2, 3, MARKER]);
+    expect(s.confirmed('in-browser')).toBe(false); // run 0.1.0's store has no confirmed()
+    store.confirmed = vi.fn(() => true);
+    expect(s.confirmed('in-browser')).toBe(true);
   });
 });

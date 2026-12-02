@@ -354,6 +354,40 @@ shipped yet (L3). Decision: the existing **Compile** button stays (signed-in `pd
 without starting audio, and its diagnostics and Console lines are unchanged.
 Run design and sizes: [pd-editor-run.md](pd-editor-run.md).
 
+### The module store (B63)
+
+`run.js` gives the controller the vendored run package's IndexedDB module store (`createBrowserModuleStore`,
+database `pd-editor-modules`, in the visitor's browser only; nothing is sent anywhere). There is one store per page
+load, made when the first panel opens a patch and shared by every panel after it; its problems (no IndexedDB, a
+failed write, a broken entry) are info lines in the panel's Console, never errors, and a store that cannot be made
+is none: every Run compiles, as before. Signed in and signed out alike: an entry is a successful compile of exactly
+the same compile copy (files, main file, mode, flags) by the same compiler kind and version, so it is the module
+Run would make again. `localStorage["pd-editor-app:module-store"] = "off"` switches it off (the package's switch).
+
+- **The pdlang version check.** The store keys in-browser modules by the version pdlang reported when it compiled
+  (`pdlang version 0.0.1 (<first 12 characters of version.json's "version">)`). Before a lookup `run.js` fetches
+  `/pdlang/version.json` (`no-store`, a few bytes, at most 1 s) and lets a stored in-browser module play only
+  when that build is the one in the store's marker; otherwise (another build, no answer) the Run compiles and
+  the started compiler's new version evicts the old entries; the Console says why. The vendored run 0.1.0
+  (`owlps-pack-4`) does not check this itself, and later run packages do it by waiting for the 26 MB pdlang to
+  start, which this check avoids (backlog issue 7521441a: a cheap check in the package before `owlps-pack-5`).
+- **Nothing warms up.** Opening the editor loads no pdlang: the 26 MB artefact downloads only on a Run that
+  compiles (a store miss). The store opens IndexedDB when the panel opens, with no network request. A visitor
+  who never presses Run downloads nothing.
+- **Measured** (pd-editor `owlps-run` setup: `bin/owlps-local` on a scratch port with the cached pdlang
+  19c04b2, Chromium in the D21 container, `Pd_Seed_Hypersaw` signed out, a persistent profile closed and
+  reopened between Runs; median of 5 rounds, cycle 27, on a busy 16-core host: 1-minute load average 32 to 42):
+
+  | Run | Run to sound (median, range) | pdlang requests |
+  | --- | --- | --- |
+  | first Run, fresh profile | 4.1 s (3.8 to 4.3 s) | version.json, pdlang.js, pdlang.wasm |
+  | after reopening the profile, unchanged patch (store hit) | 0.21 s (0.19 to 0.28 s) | version.json only, none in the next 3 s |
+  | after reopening, store off (compile, HTTP cache warm) | 2.0 s (1.8 to 3.7 s) | version.json, pdlang.js, pdlang.wasm (from the cache) |
+  | after reopening, version.json names another build | 4.5 s (4.3 to 4.6 s) | as a first Run; the stored module is not played |
+
+  The Console of a hit says `Compiled owl_hypersaw.pd (from the module store: 28857 bytes, ... ms, in-browser
+  compiler, pdlang version 0.0.1 (19c04b2ac4d2)); DSP on`. The cycle 25 first Run (2.5 s) was on a quieter host.
+
 ## New Pd patch (B24 L4)
 
 My Patches shows a **New Pd patch** tile next to "Create patch", for signed-in users only
