@@ -45,38 +45,70 @@ export function sameBuild(marker, served) {
   return typeof marker === 'string' && typeof served === 'string' && served !== '' && marker.endsWith('(' + served.slice(0, 12) + ')');
 }
 
-// The store as the controller sees it, with one check before a lookup: a stored in-browser module plays
-// only when the store's in-browser version names the pdlang build that /pdlang/version.json names now, so
-// that a module of an older pdlang does not play after the site's pdlang was updated (B58 (b)). The check
-// costs one small no-store request instead of starting pdlang (the vendored run 0.1.0 does not wait for
-// pdlang's version itself). A failed check is a miss for the in-browser kind: the Run compiles, and the
-// started compiler's version evicts the old entries.
+// The store as the controller sees it, with the site's own check of the in-browser version (B58 (b), B64): a
+// stored in-browser module plays only when the store's in-browser version names the pdlang build that
+// /pdlang/version.json names now, so that a module of an older pdlang does not play after the site's pdlang
+// was updated. The vendored run 0.1.1 waits for the in-browser engine (26 MB of pdlang) to report its version
+// before such a module plays, unless `confirmed('in-browser')` is true; it asks right after awaiting `off()`,
+// and again when it picks the kinds to look up. So `off()` runs the check (one small no-store request) and
+// `confirmed('in-browser')` is true when it matched: a store hit then needs neither pdlang nor its wait.
+//
+// The check runs again on every Run (every `off()`) until the engine itself has confirmed its version in this
+// page load: a page left open across a pdlang update must not play the old build's modules, and a Run that
+// compiled would load the new one. A failed check (another build, no answer within VERSION_CHECK_MS, an error)
+// leaves the kind unconfirmed: the controller waits for the engine, whose version evicts the old entries if
+// it changed. `lookup` keeps its own guard, so a stored in-browser module never plays on an unconfirmed
+// version, whichever order a caller uses; it reuses the result of the check `off()` started.
 export function checkedStore(store, { indexUrl = PDLANG_INDEX_URL, fetcher = (...a) => fetch(...a), say = () => {} } = {}) {
-  const inBrowserUsable = async () => {
-    await store.off();
+  const engineConfirmed = (kind) => typeof store.confirmed === 'function' && store.confirmed(kind) === true;
+  let matched = null; // the in-browser marker the last check found the served build to be
+  let pending = null; // the check the last off() started, for the lookup that follows it
+  const needsCheck = () => store.version('in-browser') !== undefined && !engineConfirmed('in-browser');
+  const check = async () => {
     const marker = store.version('in-browser');
+    matched = null;
     if (marker === undefined) return true; // nothing stored for it
     const served = await servedPdlang(indexUrl, fetcher);
-    if (sameBuild(marker, served)) return true;
+    if (sameBuild(marker, served)) {
+      matched = marker;
+      return true;
+    }
     if (served !== null) say('The site\'s pdlang (' + served.slice(0, 12) + ') is not the one that made the stored modules (' + marker + '); compiling');
     return false;
   };
+  const safeCheck = () => check().catch(() => {
+    matched = null;
+    return false;
+  });
   return {
+    async off() {
+      const why = await store.off(); // the markers are read at the store's start
+      if (needsCheck()) {
+        pending = safeCheck();
+        await pending;
+      }
+      return why;
+    },
     async lookup(request, kinds) {
       let usable = kinds;
       if (kinds.includes('in-browser')) {
-        const ok = await inBrowserUsable().catch(() => false);
-        if (!ok) usable = kinds.filter((k) => k !== 'in-browser');
+        await store.off();
+        const started = pending;
+        pending = null;
+        if (needsCheck()) {
+          const ok = (await (started || safeCheck())) && matched === store.version('in-browser');
+          if (!ok) usable = kinds.filter((k) => k !== 'in-browser');
+        }
       }
       return usable.length > 0 ? store.lookup(request, usable) : null;
     },
     save: (request, compiler, result) => store.save(request, compiler, result),
     noteVersion: (compiler) => store.noteVersion(compiler),
     discard: (key) => store.discard(key),
-    off: () => store.off(),
     version: (kind) => store.version(kind),
-    // a later run package asks this before a lookup (and then waits for pdlang itself); run 0.1.0 does not
-    confirmed: (kind) => (typeof store.confirmed === 'function' ? store.confirmed(kind) : false),
+    // the engine's own confirmation, or (in-browser) this page's check of version.json naming the stored build
+    confirmed: (kind) => engineConfirmed(kind)
+      || (kind === 'in-browser' && matched !== null && matched === store.version('in-browser')),
     usage: () => store.usage(),
     get hits() { return store.hits; },
     get misses() { return store.misses; },

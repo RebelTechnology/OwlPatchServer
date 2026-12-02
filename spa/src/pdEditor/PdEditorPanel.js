@@ -8,7 +8,8 @@ import NavigationGuard from './NavigationGuard';
 import { createRun } from './run';
 
 const noSubscribe = () => () => {};
-const noRunState = { state: 'idle', problems: [], widgetValues: null };
+const noRunState = { state: 'idle', problems: [], widgetValues: null, parameters: [] };
+const noParameters = [];
 const noChooser = { unavailable: null };
 
 // The in-browser compiler could not be fetched because the site does not serve the pdlang artefact
@@ -50,7 +51,8 @@ const errorText = (e) => (e && e.message ? e.message : String(e));
 //   file tabs (the Source tab, D34 (5)). The editor's breadcrumb still goes up.
 // - `frameStyle`: the editor frame's size.
 // - `runFactory`: makes the run controller (run.js); tests pass a fake. Run (the button, and the editor's
-//   own Run mode) compiles in the browser and plays; see run.js.
+//   own Run mode) compiles in the browser and plays; see run.js. The editor's Parameters strip shows the
+//   controller's `parameters` in Run mode (none: hidden) and its moves call `setParameter`.
 export default function PdEditorPanel({
   patch,
   kind,
@@ -173,6 +175,11 @@ export default function PdEditorPanel({
     controller ? controller.subscribe : noSubscribe,
     controller ? controller.getSnapshot : () => noRunState
   );
+  // B62/B64: the editor's Parameters strip (OWL's Channel-A..H knobs and Push/B1..B8 buttons of the running
+  // patch) shows in Run mode when the controller's snapshot has any; a move sets the value in the patch.
+  const onParameter = useCallback((name, value) => {
+    if (controller && controller.setParameter) Promise.resolve(controller.setParameter(name, value)).catch(() => {});
+  }, [controller]);
   const chooser = run && run.chooser ? run.chooser : null;
   const compilerState = useSyncExternalStore(
     chooser ? chooser.subscribe : noSubscribe,
@@ -335,6 +342,8 @@ export default function PdEditorPanel({
           compiling={compilingRun}
           onWidgetAction={(ref, action) => controller.act(ref, action)}
           {...(runSnap.widgetValues ? { widgetValues: runSnap.widgetValues } : {})}
+          parameters={runSnap.parameters || noParameters}
+          onParameter={onParameter}
           canvasTabs={canvasTabs}
           onMessage={(m) => addLog(m.level, m.text)}
         />

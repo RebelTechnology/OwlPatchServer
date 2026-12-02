@@ -19,14 +19,16 @@ vi.mock('@pd-editor/run', () => ({
   createBrowserModuleStore: vi.fn(() => null),
 }));
 
-import { createRun, createPageModules, checkedStore, sameBuild, PDLANG_INDEX_URL } from './run';
+import { createRun, createPageModules, checkedStore, sameBuild, PDLANG_INDEX_URL, VERSION_CHECK_MS } from './run';
 
 const BUILD = '1234567890abcdef1234567890abcdef12345678';
 const MARKER = 'pdlang version 0.0.1 (1234567890ab)';
 
-// A ModuleStore's surface, with the in-browser version `marker` (null: none).
-function fakeStore(marker = MARKER) {
+// A ModuleStore's surface, with the in-browser version `marker` (null: none); `engine`: the kinds the engine
+// itself confirmed (run 0.1.1's confirmed()).
+function fakeStore(marker = MARKER, engine = []) {
   return {
+    confirmed: vi.fn((kind) => engine.includes(kind)),
     off: vi.fn(async () => null),
     version: vi.fn((kind) => (kind === 'in-browser' && marker !== null ? marker : undefined)),
     lookup: vi.fn(async () => ({ key: 'k', kind: 'in-browser' })),
@@ -163,8 +165,131 @@ describe('checkedStore', () => {
     expect(store.discard).toHaveBeenCalledWith('k');
     expect(await s.usage()).toEqual({ entries: 1, bytes: 10 });
     expect([s.hits, s.misses, s.version('in-browser')]).toEqual([2, 3, MARKER]);
-    expect(s.confirmed('in-browser')).toBe(false); // run 0.1.0's store has no confirmed()
+    expect(s.confirmed('online')).toBe(false);
     store.confirmed = vi.fn(() => true);
+    expect(s.confirmed('online')).toBe(true);
     expect(s.confirmed('in-browser')).toBe(true);
+    expect(await s.off()).toBeNull();
+  });
+});
+
+// run 0.1.1's order (controller #confirmStoredVersions and #usableKinds): await off(), ask confirmed('in-browser')
+// synchronously, then look up the kinds it allows.
+async function controllerRun(s, request, kinds) {
+  await s.off();
+  const usable = kinds.filter((k) => k !== 'in-browser' || s.confirmed('in-browser') || s.version('in-browser') === undefined);
+  return { confirmed: s.confirmed('in-browser'), hit: await s.lookup(request, usable) };
+}
+
+describe('checkedStore confirmation (B64)', () => {
+  const request = { main: 'main.pd' };
+
+  it('confirms the in-browser kind after off() when version.json names the stored build, with one request', async () => {
+    const store = fakeStore();
+    const fetcher = served(BUILD);
+    const s = checkedStore(store, { fetcher });
+    expect(s.confirmed('in-browser')).toBe(false); // nothing checked yet
+    const r = await controllerRun(s, request, ['in-browser']);
+    expect(r.confirmed).toBe(true);
+    expect(r.hit).toEqual({ key: 'k', kind: 'in-browser' });
+    expect(store.lookup).toHaveBeenCalledWith(request, ['in-browser']);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(s.confirmed('online')).toBe(false);
+  });
+
+  it('does not confirm on another build, and the lookup leaves the in-browser kind out', async () => {
+    const store = fakeStore();
+    const say = vi.fn();
+    const s = checkedStore(store, { fetcher: served('abcdefabcdef0000'), say });
+    const r = await controllerRun(s, request, ['in-browser', 'online']);
+    expect(r.confirmed).toBe(false);
+    expect(store.lookup).toHaveBeenCalledWith(request, ['online']);
+    expect(say).toHaveBeenCalledWith(expect.stringContaining('abcdefabcdef'));
+  });
+
+  it('does not confirm when version.json fails or cannot be fetched', async () => {
+    for (const fetcher of [served(BUILD, 404), served(''), vi.fn(async () => { throw new Error('offline'); })]) {
+      const store = fakeStore();
+      const s = checkedStore(store, { fetcher });
+      const r = await controllerRun(s, request, ['in-browser']);
+      expect(r.confirmed).toBe(false);
+      expect(r.hit).toBeNull();
+      expect(store.lookup).not.toHaveBeenCalled();
+    }
+  });
+
+  it('does not confirm when version.json does not answer within VERSION_CHECK_MS', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetcher = vi.fn((url, { signal }) => new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('aborted')));
+      }));
+      const store = fakeStore();
+      const s = checkedStore(store, { fetcher });
+      const off = s.off();
+      await vi.advanceTimersByTimeAsync(VERSION_CHECK_MS - 1);
+      let done = false;
+      off.then(() => { done = true; });
+      await Promise.resolve();
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await off;
+      expect(s.confirmed('in-browser')).toBe(false);
+      expect(await s.lookup(request, ['in-browser'])).toBeNull();
+      expect(store.lookup).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('checks again on the next Run, so a pdlang update while the page is open is seen', async () => {
+    const store = fakeStore();
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ version: BUILD }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ version: 'ffffffffffff0000' }) });
+    const s = checkedStore(store, { fetcher });
+    expect((await controllerRun(s, request, ['in-browser'])).confirmed).toBe(true);
+    const second = await controllerRun(s, request, ['in-browser']);
+    expect(second.confirmed).toBe(false);
+    expect(second.hit).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks nothing once the engine itself confirmed its version, or when nothing in-browser is stored', async () => {
+    const fetcher = served(BUILD);
+    const engine = fakeStore(MARKER, ['in-browser']);
+    const s = checkedStore(engine, { fetcher });
+    const r = await controllerRun(s, request, ['in-browser']);
+    expect(r.confirmed).toBe(true);
+    expect(engine.lookup).toHaveBeenCalledWith(request, ['in-browser']);
+    const empty = fakeStore(null);
+    const e = checkedStore(empty, { fetcher });
+    await controllerRun(e, request, ['in-browser']);
+    expect(empty.lookup).toHaveBeenCalledWith(request, ['in-browser']);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('a failed check followed by the engine confirming (the controller waited for pdlang) looks the module up', async () => {
+    const engine = [];
+    const store = fakeStore(MARKER, engine);
+    const s = checkedStore(store, { fetcher: served(BUILD, 404) });
+    await s.off();
+    expect(s.confirmed('in-browser')).toBe(false);
+    engine.push('in-browser'); // noteVersion with the same version
+    expect(s.confirmed('in-browser')).toBe(true);
+    await s.lookup(request, ['in-browser']);
+    expect(store.lookup).toHaveBeenCalledWith(request, ['in-browser']);
+  });
+
+  it('no longer confirms a marker that changed after the check', async () => {
+    let marker = MARKER;
+    const store = fakeStore();
+    store.version = vi.fn((kind) => (kind === 'in-browser' ? marker : undefined));
+    const s = checkedStore(store, { fetcher: served(BUILD) });
+    await s.off();
+    expect(s.confirmed('in-browser')).toBe(true);
+    marker = 'pdlang version 0.0.1 (ffffffffffff)';
+    expect(s.confirmed('in-browser')).toBe(false);
+    expect(await s.lookup(request, ['in-browser'])).toBeNull();
   });
 });
