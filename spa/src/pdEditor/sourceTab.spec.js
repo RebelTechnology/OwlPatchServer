@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sourceFileView, storedFileName } from './sourceTab';
+import { fileTabLabel, sourceFileView, storedFileName } from './sourceTab';
 
 const ID = '0123456789abcdef01234567';
 const stored = (name) => '/api/patch/' + ID + '/files/' + name;
@@ -49,5 +49,29 @@ describe('sourceFileView', () => {
     expect(sourceFileView(patch, stored('a.wav'))).toBe('binary');
     expect(sourceFileView(patch, stored('a.bin'))).toBe('binary');
     expect(sourceFileView({ _id: ID, compilationType: 'cpp' }, 'https://github.com/a/b/blob/master/x.cpp')).toBe('code');
+  });
+});
+
+describe('nested file names (L5b)', () => {
+  const patch = { _id: ID, compilationType: 'pdlang' };
+
+  it('names a stored file with its folders, up to three segments', () => {
+    expect(storedFileName(patch, stored('lib/voice.pd'))).toBe('lib/voice.pd');
+    expect(storedFileName(patch, stored('lib/osc/saw.pd'))).toBe('lib/osc/saw.pd');
+    expect(storedFileName(patch, 'https://example.org' + stored('lib/voice.pd'))).toBe('lib/voice.pd');
+  });
+
+  it('refuses names the API does not store', () => {
+    for (const n of ['a/b/c/d.pd', 'lib/../x.pd', '../x.pd', 'lib//x.pd', 'lib/.x.pd', 'lib%2Fx.pd', '.hidden/x.pd']) {
+      expect(storedFileName(patch, stored(n)), n).toBeNull();
+    }
+  });
+
+  it('opens a nested .pd file in the editor and labels its tab with the folders', () => {
+    expect(sourceFileView({ ...patch, github: [stored('lib/voice.pd')] }, stored('lib/voice.pd'))).toBe('editor');
+    expect(fileTabLabel(stored('lib/voice.pd'))).toBe('lib/voice.pd');
+    expect(fileTabLabel('https://example.org' + stored('main.pd'))).toBe('main.pd');
+    expect(fileTabLabel('https://github.com/a/b/blob/master/src/x.cpp')).toBe('x.cpp');
+    expect(fileTabLabel(undefined)).toBe('');
   });
 });

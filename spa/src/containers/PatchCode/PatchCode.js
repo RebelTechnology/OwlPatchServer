@@ -11,7 +11,7 @@ import { isGitHubUrl, isHostedUrl } from 'utils';
 import { GenPatchFileSVG, Icon } from 'components';
 import customHistory from '../../customHistory';
 import { editorKindOf } from '../../pdEditor/eligibility';
-import { sourceFileView, storedFileName, UNSAVED_WARNING } from '../../pdEditor/sourceTab';
+import { fileTabLabel, sourceFileView, storedFileName, UNSAVED_WARNING } from '../../pdEditor/sourceTab';
 import pdfu from 'pd-fileutils';
 import AceEditor from 'react-ace';
 import 'ace-builds/src-noconflict/mode-c_cpp';
@@ -271,7 +271,7 @@ class PatchCode extends Component {
       const fileName = this.getFileName(fileUrl);
       return (
         <li onClick={(e) => this.handleTabClick(e,i)} key={i} className={ classNames({active: (i === activeTab)}) }>
-          <span>{fileName}</span>
+          <span>{fileTabLabel(fileUrl)}</span>
           { i === activeTab && (
             <a onClick={(e)=> e.stopPropagation()} target="_blank" download={fileName} className="file-download-link" href={this.getDownloadUrl(fileUrl)}></a>
           )}

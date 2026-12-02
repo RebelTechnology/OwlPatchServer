@@ -9,7 +9,7 @@ describe('createPdEditorHost', () => {
     const host = createPdEditorHost({ dispatch: () => {}, fetch: async () => json({}) });
     expect(host.interfaceVersion).toBe('1.0.0');
     expect(host.name).toBe('owlpatchserver');
-    expect(host.storage.limits).toEqual({ flatNames: true, maxFileBytes: 256000 });
+    expect(host.storage.limits).toEqual({ flatNames: false, maxFileBytes: 256000 });
     expect(host.identity).toBeDefined();
     expect(host.compiler).toBeDefined();
   });
