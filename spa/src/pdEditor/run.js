@@ -53,7 +53,7 @@ export function sameBuild(marker, served) {
 // The store as the controller sees it, with the site's own check of the in-browser version (B58 (b), B64): a
 // stored in-browser module plays only when the store's in-browser version names the pdlang build that
 // /pdlang/version.json names now, so that a module of an older pdlang does not play after the site's pdlang
-// was updated. The vendored run 0.1.1 waits for the in-browser engine (26 MB of pdlang) to report its version
+// was updated. The vendored run (0.1.1 and later) waits for the in-browser engine (26 MB of pdlang) to report its version
 // before such a module plays, unless `confirmed('in-browser')` is true; it asks right after awaiting `off()`,
 // and again when it picks the kinds to look up. So `off()` runs the check (one small no-store request) and
 // `confirmed('in-browser')` is true when it matched: a store hit then needs neither pdlang nor its wait.
