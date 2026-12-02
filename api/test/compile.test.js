@@ -289,6 +289,40 @@ describe('PUT /builds/:id', () => {
     expect(stub.requests).toHaveLength(0);
   });
 
+  it('never builds a patch with a nested file: a pd or heavy patch with lib/voice.pd fails before the compiler', async () => {
+    for (const compilationType of [ 'pd', 'heavy' ]) {
+      const id = await addPatch({ compilationType }, {});
+      fs.mkdirSync(path.join(api.uploadsDir, id, 'lib'), { recursive: true });
+      fs.writeFileSync(path.join(api.uploadsDir, id, 'Main.pd'), '#N canvas 0 0 450 300 12;\n');
+      fs.writeFileSync(path.join(api.uploadsDir, id, 'lib', 'voice.pd'), '#N canvas 0 0 450 300 12;\n');
+      await api.collection.update({ _id: id }, { $set: { github: [ `/api/patch/${id}/files/Main.pd`, `/api/patch/${id}/files/lib/voice.pd` ] } });
+      const { body } = await compile(id);
+      expect(body, compilationType).toMatchObject({ success: false, stderr: `Download of /api/patch/${id}/files/lib/voice.pd failed.\n` });
+    }
+    // Nor with an encoded `/`, nor a nested main file.
+    const id = await addPatch({ compilationType: 'pd' }, {});
+    fs.mkdirSync(path.join(api.uploadsDir, id, 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(api.uploadsDir, id, 'lib', 'voice.pd'), '#N canvas 0 0 450 300 12;\n');
+    for (const entry of [ `/api/patch/${id}/files/lib%2Fvoice.pd`, `/api/patch/${id}/files/lib/voice.pd`, `https://www.rebeltech.org/wp-content/uploads/patch-files/${id}/lib%2Fvoice.pd` ]) {
+      await api.collection.update({ _id: id }, { $set: { github: [ entry ] } });
+      const { body } = await compile(id);
+      expect(body.success, entry).toBe(false);
+      expect(body.stderr, entry).toMatch(/^Download of .* failed\.\n$/);
+    }
+    expect(stub.requests).toHaveLength(0);
+  });
+
+  it('never reads a source through a symlink', async () => {
+    const outside = fs.mkdtempSync(path.join(path.dirname(api.uploadsDir), 'outside-'));
+    fs.writeFileSync(path.join(outside, 'secret.h'), 'secret');
+    const id = await addPatch({}, { 'GainPatch.hpp': 'class GainPatch {};' });
+    fs.symlinkSync(path.join(outside, 'secret.h'), path.join(api.uploadsDir, id, 'Secret.h'));
+    await api.collection.update({ _id: id }, { $set: { github: [ `/api/patch/${id}/files/GainPatch.hpp`, `/api/patch/${id}/files/Secret.h` ] } });
+    const { body } = await compile(id);
+    expect(body).toMatchObject({ success: false, stderr: `Download of /api/patch/${id}/files/Secret.h failed.\n` });
+    expect(stub.requests).toHaveLength(0);
+  });
+
   it('reads the WordPress form of a stored URL from UPLOAD_PATH/<dir>/<name>', async () => {
     fs.mkdirSync(path.join(api.uploadsDir, 'tmp55f9a1bd53df71.81542285'), { recursive: true });
     fs.writeFileSync(path.join(api.uploadsDir, 'tmp55f9a1bd53df71.81542285', 'Chorus2Patch.hpp'), 'class Chorus2Patch {};');

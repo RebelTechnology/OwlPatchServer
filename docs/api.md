@@ -106,7 +106,7 @@ Stored fields (anything else is dropped on create and update, see `api/lib/patch
 | `parameters` | array | Items `{ id: number, name: string 1–255, io: 'input'\|'output', type: 'bool'\|'float' }`; other properties dropped. Default: A, B, C, D, Exp (float inputs 0–4) and Pushbutton (bool input 80). |
 | `tags` | array of string | Trimmed. |
 | `soundcloud` | array of string | Each `http(s)://[www.]soundcloud.com/<user>/<track>`. |
-| `github` | array of string | Source file URLs (the name is historical). Each is a GitHub blob URL (`https://github.com/<o>/<r>/blob/<branch>/<path>`), or a file stored by this API: the path `/api/patch/<patchId>/files/<name>` (or `.../patch/tmp-<32 hex>/files/<name>`, a file uploaded before the patch was saved), alone or on a RebelTech host. The old form `<host>/wp-content/uploads/patch-files/<dir>/<file>` is still accepted until the migration rewrites the stored URLs. Other hosts, protocols and paths are refused. |
+| `github` | array of string | Source file URLs (the name is historical). Each is a GitHub blob URL (`https://github.com/<o>/<r>/blob/<branch>/<path>`), or a file stored by this API: the path `/api/patch/<patchId>/files/<name>` (or `.../patch/tmp-<32 hex>/files/<name>`, a file uploaded before the patch was saved), alone or on a RebelTech host, where `<name>` follows the file name rule (see "File names": `lib/voice.pd` is a legal entry, `lib/../voice.pd` or `lib%2Fvoice.pd` is not). The old form `<host>/wp-content/uploads/patch-files/<dir>/<file>` is still accepted until the migration rewrites the stored URLs. Other hosts, protocols and paths are refused. |
 | `cycles`, `bytes` | integer ≥ 0 | Must already be integers (no rounding). |
 | `creationTimeUtc` | integer | Milliseconds since the epoch. |
 | `published` | boolean | `'0'` and anything falsy → false, other values → true. |
@@ -176,7 +176,8 @@ Create a patch. Body `{ patch: {…}, fileUploadToken?: <string> }`.
   body sends. `published` is still taken from the body. See "Policy (b)".
 - `fileUploadToken`: the token answered by `POST /uploads`. The files uploaded under it (by this user) move to the new
   patch's directory, and the entries of `github` that name them (`/api/patch/tmp-…/files/<name>`, alone or on a
-  RebelTech host) are rewritten to `/api/patch/<new id>/files/<name>`. A token with no files is harmless; a malformed
+  RebelTech host) are rewritten to `/api/patch/<new id>/files/<name>`. The move takes folders along (names of up to
+  three segments, "File names"); dot-files and symlinks are not moved. A token with no files is harmless; a malformed
   token is `400 "Invalid file upload token."`.
 - `200 { success: true, message: "New patch saved.", patch: <patch as stored>, _id, seoName, url }`, where `url`
   is `<PUBLIC_BASE_URL>/patch/<seoName>`.
@@ -218,6 +219,32 @@ Signed-in users only: anonymous `401 "Access denied (1)."`. `userId` is the user
 - `DELETE`: `200 { success: true }`, also when there was no star.
 - A malformed id is `400 "Invalid patch ID."`.
 
+### File names
+
+A stored file's name is one to **three** segments joined by `/` (`Main.pd`, `lib/voice.pd`, `lib/osc/saw.pd`), each
+segment `[A-Za-z0-9_-][A-Za-z0-9._-]*` (so no empty segment, no `.` or `..`, no dot-file, no `\`, no NUL, nothing
+else), at most **200** characters in all (`api/lib/file-names.js`). A `/` means nested folders below the patch's
+directory: `lib/voice.pd` is stored as `UPLOAD_PATH/<patchId>/lib/voice.pd`, and served and written as
+`/api/patch/<patchId>/files/lib/voice.pd`. Files stored before this rule existed keep their flat names; nothing was
+moved. `github` stays an array of strings (the URL paths); nothing indexes or queries files by name.
+
+- **On the wire** the name is the rest of the path after `/files/`, one URL segment per name segment, each
+  percent-encoded on its own (`encodeURIComponent` of each segment, joined by `/`). Each segment is checked after
+  decoding, so an encoded `/` (`%2F`) is never a folder separator: `.../files/lib%2Fvoice.pd` is `400 "Invalid file
+  name."` on `PUT` and `404` on `GET` when it reaches the API. (Behind nginx in production it may not: nginx decodes
+  `%2F` before it proxies, which is why the route takes real `/`s.) The same holds for `%2e%2e`, `%5C` and `%00`.
+- **Paths** are resolved inside the patch's directory and checked to stay there; folders are made one level at a
+  time as a file is written. **No symlink is followed**: a symlink as the patch's directory, as a folder or as the
+  file itself makes `GET` answer `404` and `PUT` `400 "Invalid file path."` (the API makes every file and folder
+  there itself, so a symlink is never one of its own). A file where a folder of the name must go (`Main.pd/x.pd`
+  when `Main.pd` is a file), or a folder where the file must go, is `409 "A file or folder of that name is in the
+  way."`.
+- **Uploads stay flat**: `POST /patch/:id/files` and `POST /uploads` drop any path from an uploaded file's name
+  (below). A nested file is written with `PUT /patch/:id/files/<name>` only.
+- **Builds stay flat**: `PUT /builds/:id` reads a patch's stored files by flat name only, so a patch with a nested
+  file in `github` fails to build (`"Download of <url> failed."`) and no nested name ever reaches the compiler or
+  OwlProgram's command line (the compiler refuses a path in a file name too).
+
 ### `POST /patch/:id/files`
 
 Uploads source files for an existing patch: the owner or an admin. `multipart/form-data`, one or more parts named
@@ -255,10 +282,12 @@ before the files, or in any order: the server reads the whole request). Without 
 
 ### `GET /patch/:id/files/:name`
 
+`:name` may be `/`-separated (`lib/voice.pd`, see "File names"); the route is the catch-all `/:id/files/*name`.
 Anonymous. Serves a stored source file (`:id` is a patch id or a `tmp-<32 hex>` directory). `200`, the file as
 `Content-Type: text/plain; charset=utf-8`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`,
 `Content-Security-Policy: sandbox`: never as HTML or script, whatever it contains. `404 "File not found."` for an
-unknown file or a name that is not `[A-Za-z0-9._-]` (no dot-files, no path); `400 "Invalid patch ID."`. This replaces
+unknown file, a name that breaks the rule of "File names" (no dot-files, no `..`, no encoded `/`, at most three
+segments) or a symlink on the way; `400 "Invalid patch ID."`. This replaces
 `/wp-content/uploads/patch-files/<dir>/<file>`; the SPA fetches it to show the code.
 
 - **`ETag`** is strong: `"<sha256 of the file's bytes, 64 hex digits>"`, computed from the file on every read (nothing
@@ -269,11 +298,14 @@ unknown file or a name that is not `[A-Za-z0-9._-]` (no dot-files, no path); `40
 
 ### `PUT /patch/:id/files/:name`
 
+`:name` may be `/`-separated (`lib/voice.pd`, see "File names"), as for `GET`.
 Writes one source file of an existing patch, with a precondition, so an editor never overwrites a change it has not
 seen: the owner or an admin. Needs `X-Requested-With`. The body is the file's bytes, whatever the `Content-Type`
 (`text/plain` is fine; `application/json` is not parsed), at most **256000 bytes** (`UPLOAD_MAX_FILE_BYTES`); larger
-is `413 "File is too large."`. The name is not changed: it must already be `[A-Za-z0-9._-]` (first character not a
-dot), at most 200 characters, and pass the upload checks of `POST /patch/:id/files` (extension, no PHP).
+is `413 "File is too large."`. The name is not changed: it must already follow "File names" (one to three
+`/`-separated segments of `[A-Za-z0-9._-]`, first character of each not a dot, at most 200 characters; `lib/voice.pd`
+creates the folder `lib`), and its last segment must pass the upload checks of `POST /patch/:id/files` (extension,
+no PHP).
 
 Exactly one of these preconditions:
 
@@ -296,7 +328,8 @@ Answers:
 - `428` without `If-Match` or `If-None-Match`: nothing is written, so a client cannot overwrite blindly.
 - `401 "Access denied (1)."` anonymous; `401 "You are not authorized to edit this patch."`; `404 "Patch not found."`;
   `400 "Invalid patch ID."`; `400 "Invalid file name."`, `400 "File extension not valid."`,
-  `400 "File type not allowed."`; `403` without `X-Requested-With`.
+  `400 "File type not allowed."`; `400 "Invalid file path."` (a symlink on the way); `409 "A file or folder of that
+  name is in the way."`; `403` without `X-Requested-With`.
 - An answer carries an `ETag` only when it is a file's tag (`200`, `201`, `412` with a file).
 
 The file is written to a temporary dot-file in the patch's directory and renamed, so a reader never sees half a file;

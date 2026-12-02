@@ -2,6 +2,8 @@
 
 const urlParser = require('url');
 
+const fileNames = require('./file-names');
+
 class PatchFieldValidationError extends Error {
   constructor(field, message = 'Illegal value.') {
     super(message);
@@ -11,8 +13,13 @@ class PatchFieldValidationError extends Error {
   }
 }
 
-// A source file stored by this API: /api/patch/<patch id, or tmp-<hash> before the patch is saved>/files/<name>
-const API_FILE_PATH = /^\/api\/patch\/(?:[a-f\d]{24}|tmp-[a-f\d]{32})\/files\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+// A source file stored by this API: /api/patch/<patch id, or tmp-<hash> before the patch is saved>/files/<name>, where
+// the name follows lib/file-names.js (up to three `/`-separated segments: `lib/voice.pd`).
+const API_FILE_PREFIX = /^\/api\/patch\/(?:[a-f\d]{24}|tmp-[a-f\d]{32})\/files\/(.+)$/;
+const isApiFilePath = value => {
+  const match = API_FILE_PREFIX.exec(value);
+  return !!match && fileNames.isValidName(match[1]);
+};
 
 const requiredParameterProperties = [
   { name: 'id', type: 'number' }, 
@@ -287,7 +294,7 @@ const patchFieldValidators = {
 
         // A file stored by this API, as a path: /api/patch/<id>/files/<name>
         if (val[i].charAt(0) === '/') {
-          if (!API_FILE_PATH.test(val[i])) {
+          if (!isApiFilePath(val[i])) {
             const err = new PatchFieldValidationError('github', 'URL does not seem to belong to a source file hosted on our servers.');
             err.index = i;
             throw err;
@@ -313,7 +320,7 @@ const patchFieldValidators = {
           // e.g.: http://hoxtonowl.localhost:8000/wp-content/uploads/patch-files/tmp55f9a1bd53df71.81542285/Chorus2Patch.hpp
           // url.path = /wp-content/uploads/patch-files/tmp55f9a1bd53df71.81542285/Chorus2Patch.hpp
           // The old form is accepted while the stored URLs are migrated; the new form is /api/patch/<id>/files/<name>.
-          if (!/^\/wp-content\/uploads\/patch\-files\/[a-z0-9\-]+\/.+$/i.test(url.path) && !API_FILE_PATH.test(url.pathname || '')) {
+          if (!/^\/wp-content\/uploads\/patch\-files\/[a-z0-9\-]+\/.+$/i.test(url.path) && !isApiFilePath(url.pathname || '')) {
             const err = new PatchFieldValidationError('github', 'URL does not seem to belong to a source file hosted on our servers.');
             err.index = i;
             throw err;

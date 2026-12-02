@@ -117,3 +117,11 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   plugin. Found at the cutover bring-up; fixed in c3db949 "Use client_secret_post for the OIDC token request".
   The gate missed it because its local WordPress ran over plain HTTP on 127.0.0.1, where application-password
   auth is off; see the following test commits for the checks that now catch it.
+- The API followed symlinks below `UPLOAD_PATH`: `GET /patch/:id/files/:name`, the source read of `PUT /builds/:id`
+  and the multipart uploads opened or wrote a flat file name through a symlink planted in a patch's directory (or
+  as the directory itself), so such a link could read or overwrite a file outside it. Nothing the API does creates
+  a symlink, so it took write access to the data directory; still, the reads and writes now check every path below
+  the patch's directory with `lstat` and refuse a symlink (`GET` 404, `PUT` 400, a build "Download of ... failed."),
+  and reads open with `O_NOFOLLOW`. Found while adding `/` to file names; fixed in "api: '/' in patch file names
+  (nested folders), with traversal and symlink checks", checked by `api/test/nested-files.test.js` ("symlinks below
+  the upload root") and `api/test/compile.test.js` ("never reads a source through a symlink").

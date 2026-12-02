@@ -6,6 +6,7 @@ const path = require('path');
 const busboy = require('busboy');
 
 const config = require('./config');
+const fileNames = require('./file-names');
 
 /**
  * Patch source files, stored under UPLOAD_PATH:
@@ -15,14 +16,22 @@ const config = require('./config');
  *
  * Served as /api/patch/<patchId or tmp-hash>/files/<name>. A tmp directory is named after a keyed hash of the
  * user and the upload token, so only that user can claim it when saving the patch.
+ *
+ * A name may have up to three `/`-separated segments (lib/file-names.js): `lib/voice.pd` is the file
+ * <UPLOAD_PATH>/<patchId>/lib/voice.pd. Every path built from a name is resolved inside the patch's directory and
+ * checked to stay there, and no symlink is followed anywhere below the upload root (the API writes every file and
+ * folder there itself, so a symlink is never one of its own). Uploads (multipart) stay flat.
  */
 
 const ALLOWED_EXTENSIONS = [ 'c', 'h', 'cc', 'cpp', 'hpp', 's', 'pd', 'dsp', 'maxproj', 'maxpat', 'gendsp', 'genexpr', 'soul', 'soulpatch' ];
 const PHP_EXTENSION = /^(php\d?|phtml|phar|pht)$/i;
-const NAME_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+const NAME_PATTERN = fileNames.SEGMENT_PATTERN;
 const TMP_DIR_PATTERN = /^tmp-[a-f0-9]{32}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
-const MAX_NAME_LENGTH = 200;
+const MAX_NAME_LENGTH = fileNames.MAX_NAME_LENGTH;
+
+const invalidPath = () => ({ public: true, status: 400, message: 'Invalid file path.' });
+const inTheWay = () => ({ public: true, status: 409, message: 'A file or folder of that name is in the way.' });
 
 const root = () => path.resolve(config.uploads.path);
 
@@ -46,7 +55,7 @@ const sanitizeName = original => {
   return NAME_PATTERN.test(name) && name !== '_' ? name : null;
 };
 
-const isValidName = name => typeof name === 'string' && name.length <= MAX_NAME_LENGTH && NAME_PATTERN.test(name);
+const { isValidName } = fileNames;
 
 /** The directory of a patch's files (the id is validated by the caller) or of a tmp upload. */
 const dirPath = dir => {
@@ -55,6 +64,101 @@ const dirPath = dir => {
     throw new Error('Invalid directory.');
   }
   return full;
+};
+
+/**
+ * Where a file of `dir` is: `{ base, segments, target }`, the patch's directory, the name's segments and the file's
+ * resolved path, or null when the directory or the name is not valid. `target` is always strictly inside `base`.
+ */
+const locate = (dir, name) => {
+  if (!isValidName(name)) {
+    return null;
+  }
+  let base;
+  try {
+    base = dirPath(dir);
+  } catch (e) {
+    return null;
+  }
+  const segments = name.split('/');
+  const target = path.resolve(base, ...segments);
+  if (!target.startsWith(base + path.sep)) { // cannot happen with a valid name; never anywhere else
+    return null;
+  }
+  return { base, segments, target };
+};
+
+/** The paths from the patch's directory down to the file: base, base/a, base/a/b, ..., target. */
+const pathsOf = location => {
+  const paths = [ location.base ];
+  location.segments.forEach(segment => paths.push(path.join(paths[paths.length - 1], segment)));
+  return paths;
+};
+
+/** `fs.lstatSync`, or null when there is nothing there (or a file is where a folder should be). */
+const lstatOrNull = file => {
+  try {
+    return fs.lstatSync(file);
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') {
+      return null;
+    }
+    throw e;
+  }
+};
+
+/** Whether the patch's directory, a folder of the name or the file itself is a symlink. */
+const hasSymlink = location => {
+  for (const file of pathsOf(location)) {
+    const stat = lstatOrNull(file);
+    if (stat === null) {
+      return false; // nothing below a missing path exists either
+    }
+    if (stat.isSymbolicLink()) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * Creates the patch's directory and the folders of the name, as `mkdir -p` does, but one level at a time and never
+ * through a symlink (rejects with 400) or a file where a folder should be (409). The upload root itself is created
+ * with `recursive` and may be a symlink (a deployment's choice, not a file of a patch).
+ */
+const makeDirs = location => {
+  fs.mkdirSync(root(), { recursive: true, mode: 0o775 });
+  const folders = pathsOf(location).slice(0, -1);
+  folders.forEach(folder => {
+    let stat = lstatOrNull(folder);
+    if (stat === null) {
+      try {
+        fs.mkdirSync(folder, { mode: 0o775 });
+      } catch (e) {
+        if (e.code !== 'EEXIST') {
+          throw e;
+        }
+      }
+      stat = fs.lstatSync(folder);
+    }
+    if (stat.isSymbolicLink()) {
+      throw invalidPath();
+    }
+    if (!stat.isDirectory()) {
+      throw inTheWay();
+    }
+  });
+};
+
+/** Checks the file's own path before it is written: not a symlink (400), not a folder (409). */
+const checkTarget = location => {
+  const stat = lstatOrNull(location.target);
+  if (stat && stat.isSymbolicLink()) {
+    throw invalidPath();
+  }
+  if (stat && !stat.isFile()) {
+    throw inTheWay();
+  }
 };
 
 /** The tmp directory name for a user and an upload token. */
@@ -71,7 +175,8 @@ const checkFile = (name, buffer, truncated) => {
   if (truncated || buffer.length > config.uploads.maxFileBytes) {
     return 'File is too large.';
   }
-  const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+  const base = name.split('/').pop();
+  const ext = base.includes('.') ? base.split('.').pop().toLowerCase() : '';
   if (PHP_EXTENSION.test(ext) || /^\s*<\?php/i.test(buffer.slice(0, 64).toString('latin1'))) {
     return 'File type not allowed.';
   }
@@ -156,13 +261,13 @@ const storeFiles = async (upload, dir) => {
       continue;
     }
     try {
-      const directory = dirPath(dir);
-      fs.mkdirSync(directory, { recursive: true, mode: 0o775 });
-      const target = path.resolve(directory, name);
-      if (path.dirname(target) !== directory) { // cannot happen with a sanitised name; never write elsewhere
+      const location = locate(dir, name);
+      if (!location || location.segments.length !== 1) { // cannot happen with a sanitised name; never write elsewhere
         throw new Error('Invalid path.');
       }
-      fs.writeFileSync(target, file.buffer, { mode: 0o664 });
+      makeDirs(location);
+      checkTarget(location);
+      fs.writeFileSync(location.target, file.buffer, { mode: 0o664 });
       results.push({ name, path: urlPath(dir, name), err: false, msg: 'File uploaded successfully.' });
     } catch (e) {
       process.stderr.write(`upload: could not store ${name} in ${dir}: ${e.message}\n`);
@@ -172,16 +277,20 @@ const storeFiles = async (upload, dir) => {
   return results;
 };
 
-/** `{ root, name }` of a stored file, for res.sendFile, or null when the directory or name is not valid. */
+/**
+ * `{ root, name, path }` of a stored file (`path` is the file's resolved path, inside `root`, the patch's
+ * directory), or null when the directory or name is not valid or a symlink is on the way.
+ */
 const filePath = (dir, name) => {
-  if (!isValidName(name)) {
-    return null;
-  }
+  const location = locate(dir, name);
   try {
-    return { root: dirPath(dir), name };
+    if (!location || hasSymlink(location)) {
+      return null;
+    }
   } catch (e) {
     return null;
   }
+  return { root: location.base, name, path: location.target };
 };
 
 /** Deletes a patch's directory with its files. */
@@ -193,7 +302,9 @@ const removeDir = dir => {
 const etagOf = buffer => `"${crypto.createHash('sha256').update(buffer).digest('hex')}"`;
 
 /**
- * The bytes of a stored file and their entity tag, or null when there is no such file.
+ * The bytes of a stored file and their entity tag, or null when there is no such file (also: not a regular file,
+ * or a symlink on the way). The file is opened with O_NOFOLLOW, so a symlink planted after the check is not
+ * followed either.
  *
  * @return {?{buffer: Buffer, etag: string}}
  */
@@ -203,13 +314,22 @@ const readWithTag = (dir, name) => {
     return null;
   }
   let buffer;
+  let fd;
   try {
-    buffer = fs.readFileSync(path.join(file.root, file.name));
+    fd = fs.openSync(file.path, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    if (!fs.fstatSync(fd).isFile()) {
+      return null;
+    }
+    buffer = fs.readFileSync(fd);
   } catch (e) {
-    if (e.code === 'ENOENT' || e.code === 'EISDIR' || e.code === 'ENOTDIR') {
+    if (e.code === 'ENOENT' || e.code === 'EISDIR' || e.code === 'ENOTDIR' || e.code === 'ELOOP') {
       return null;
     }
     throw e;
+  } finally {
+    if (fd !== undefined) {
+      fs.closeSync(fd);
+    }
   }
   return { buffer, etag: etagOf(buffer) };
 };
@@ -290,6 +410,13 @@ const writeFileIfMatch = (dir, name, buffer, precondition = {}) => {
   if (!isValidName(name)) {
     throw { public: true, status: 400, message: 'Invalid file name.' };
   }
+  const location = locate(dir, name);
+  if (!location) {
+    throw { public: true, status: 400, message: 'Invalid file name.' };
+  }
+  if (hasSymlink(location)) {
+    throw invalidPath();
+  }
   const problem = checkFile(name, buffer, false);
   if (problem) {
     throw { public: true, status: 400, message: problem };
@@ -305,30 +432,82 @@ const writeFileIfMatch = (dir, name, buffer, precondition = {}) => {
   if (ifNoneMatch !== undefined && current !== null) {
     throw failed();
   }
-  const directory = dirPath(dir);
-  fs.mkdirSync(directory, { recursive: true, mode: 0o775 });
-  const target = path.resolve(directory, name);
-  if (path.dirname(target) !== directory) { // cannot happen with a valid name; never write elsewhere
-    throw new Error('Invalid path.');
-  }
-  // A dot-file: never served (isValidName) and never adopted.
-  const tmp = path.join(directory, `.${name}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
+  makeDirs(location);
+  checkTarget(location);
+  // A dot-file next to the target: never served or adopted (not a valid segment).
+  const folder = path.dirname(location.target);
+  const base = location.segments[location.segments.length - 1];
+  const tmp = path.join(folder, `.${base}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
   try {
-    fs.writeFileSync(tmp, buffer, { mode: 0o664 });
-    fs.renameSync(tmp, target);
+    fs.writeFileSync(tmp, buffer, { mode: 0o664, flag: 'wx' });
+    fs.renameSync(tmp, location.target);
   } catch (e) {
     fs.rmSync(tmp, { force: true });
+    if (e.code === 'EISDIR' || e.code === 'ENOTDIR' || e.code === 'ENOTEMPTY' || e.code === 'EEXIST') {
+      throw inTheWay();
+    }
     throw e;
   }
   return { created: current === null, etag: etagOf(buffer) };
 };
 
-/** Deletes one stored file, if it is there. */
+/**
+ * Deletes one stored file, if it is there (never a folder, never through a symlink), and then the folders of its
+ * name that are left empty (never the patch's directory itself).
+ */
 const removeFile = (dir, name) => {
-  const file = filePath(dir, name);
-  if (file) {
-    fs.rmSync(path.join(file.root, file.name), { force: true });
+  const location = locate(dir, name);
+  if (!location || hasSymlink(location)) {
+    return;
   }
+  const stat = lstatOrNull(location.target);
+  if (!stat || !stat.isFile()) {
+    return;
+  }
+  fs.rmSync(location.target, { force: true });
+  const folders = pathsOf(location).slice(1, -1).reverse();
+  for (const folder of folders) {
+    try {
+      fs.rmdirSync(folder); // only when empty
+    } catch (e) {
+      break;
+    }
+  }
+};
+
+/**
+ * Moves the files and folders below `from` into `to`, recursively, at most MAX_DEPTH segments deep. Only valid
+ * names move (so no dot-file, such as a temporary name); a symlink is never followed or moved, and nothing in `to`
+ * is replaced by something of another kind.
+ */
+const moveTree = (from, to, prefix = '') => {
+  fs.readdirSync(from, { withFileTypes: true }).forEach(entry => {
+    const name = prefix + entry.name;
+    if (!fileNames.isValidSegment(entry.name) || !isValidName(name)) {
+      return;
+    }
+    const source = path.join(from, entry.name);
+    const target = path.join(to, entry.name);
+    const existing = lstatOrNull(target);
+    if (entry.isDirectory()) { // a Dirent is the entry itself: a symlink to a folder is not a directory
+      if (name.split('/').length >= fileNames.MAX_DEPTH) {
+        return;
+      }
+      if (existing === null) {
+        fs.mkdirSync(target, { mode: 0o775 });
+      } else if (existing.isSymbolicLink() || !existing.isDirectory()) {
+        return;
+      }
+      moveTree(source, target, name + '/');
+      if (existing === null) {
+        try {
+          fs.rmdirSync(target); // only when nothing moved into it
+        } catch (e) { /* not empty */ }
+      }
+    } else if (entry.isFile() && (existing === null || existing.isFile())) {
+      fs.renameSync(source, target);
+    }
+  });
 };
 
 /**
@@ -345,17 +524,23 @@ const adoptTmp = (tmpDir, patchId, github) => {
     github: rewritten,
     move() {
       const source = dirPath(tmpDir);
-      if (!fs.existsSync(source)) {
+      const sourceStat = lstatOrNull(source);
+      if (sourceStat === null) {
         return;
       }
-      const target = dirPath(patchId);
-      fs.mkdirSync(target, { recursive: true, mode: 0o775 });
-      fs.readdirSync(source).forEach(name => {
-        if (isValidName(name)) {
-          fs.renameSync(path.join(source, name), path.join(target, name));
+      if (sourceStat.isDirectory()) {
+        const target = dirPath(patchId);
+        fs.mkdirSync(root(), { recursive: true, mode: 0o775 });
+        if (lstatOrNull(target) === null) {
+          fs.mkdirSync(target, { mode: 0o775 });
         }
-      });
-      fs.rmSync(source, { recursive: true, force: true });
+        const targetStat = fs.lstatSync(target);
+        if (targetStat.isSymbolicLink() || !targetStat.isDirectory()) {
+          throw new Error('Invalid directory.');
+        }
+        moveTree(source, target);
+      }
+      fs.rmSync(source, { recursive: true, force: true }); // a symlink is removed, not followed
     },
   };
 };
