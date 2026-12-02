@@ -7,6 +7,7 @@ import { PatchTile , SubFilter, SearchInput } from 'containers';
 import { PatchCounter, CreatePatchTile } from 'components';
 import { getFilteredSortedPatches } from './selectors';
 import withRouter from '../../lib/withRouter';
+import NewPdPatch from '../../pdEditor/NewPdPatch';
 
 class PatchListPage extends Component {
 
@@ -60,6 +61,7 @@ class PatchListPage extends Component {
             { topFilter === 'search' && <SearchInput /> }
             <PatchCounter patches={filteredSortedPatches} myPatches={topFilter === 'my-patches'} />
             { topFilter === 'my-patches' && <CreatePatchTile /> }
+            { topFilter === 'my-patches' && <NewPdPatch /> }
             { patchesToBeRendered }
           </div>
         </div>

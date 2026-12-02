@@ -237,11 +237,9 @@ A patch with a `.pd` main file and a `cpp` type is treated as `pd`, as
 - **Conflict:** `412` is a conflict with the current ETag. The editor's reaction
   is the host contract's: reload the set and offer the user the merge;
   never retry blindly (the API answers `428` without a precondition).
-- **Create:** a first version does not add a "new Pd patch" entry. The
-  existing create flow (`create-patch`, upload of a `.pd`, type `pdlang` or
-  `pd`) stays, and its saved patch gets the "Open in editor" button. A later
-  task can call `host.storage.create`, which is `POST /uploads` then
-  `POST /patches`, then navigate to the route.
+- **Create:** the existing create flow (`create-patch`, upload of a `.pd`, type `pdlang` or
+  `pd`) stays, and its saved patch gets the "Open in editor" button. "New Pd patch" is the second
+  entry (section "New Pd patch (B24 L4)" below).
 - **Limits:** flat file names (`limits.flatNames: true`), 256000 bytes per file
   and 20 files per patch; a patch whose abstractions live in folders cannot be
   stored, which D25 anticipates. Allowing `/` in names is an API change without
@@ -355,6 +353,30 @@ once the runtime supports input; until then the controller's own message is show
 shipped yet (L3). Decision: the existing **Compile** button stays (signed-in `pdlang` patches): it checks a patch
 without starting audio, and its diagnostics and Console lines are unchanged.
 Run design and sizes: [pd-editor-run.md](pd-editor-run.md).
+
+## New Pd patch (B24 L4)
+
+My Patches shows a **New Pd patch** tile next to "Create patch", for signed-in users only
+(`spa/src/pdEditor/NewPdPatch.js`). The tile opens a small dialog with one field, the name. **Create** runs the
+thunk `createNewPdPatch` (`spa/src/pdEditor/newPdPatch.js`):
+
+1. The name is trimmed and must have 1 to 255 characters (a field error otherwise, nothing sent).
+2. `host.storage.create` gets one file, `main.pd`, containing `#N canvas 0 50 450 300 12;\n`. The host does
+   `POST /uploads` then `POST /patches` with type `pdlang`, unpublished.
+3. `host.storage.create` returns a `PatchSet` that has the id but no seoName, and `GET /api/patch/<seoName>`
+   answers `400`, so the SPA reads the seoName with one `GET /api/patch/<id>` (`result.seoName`). Neither
+   host-owlps nor the vendored tarballs change.
+4. The SPA navigates to `/patch/<seoName>/editor`.
+
+Errors: a taken name (`400 "Patch name already taken."`, mapped by the host to `invalid` on field `name`) is
+shown as an error under the name field and the dialog stays open, as is a blank or too long name. Any other
+failure (the API unavailable, a lost session) is shown in the dialog, which stays open. If the patch was created
+but its seoName cannot be read, the message says so and points to My Patches. Signed out, the entry is not
+rendered and the thunk refuses without calling the host.
+
+No API, schema or login change. Tests: `newPdPatch.spec.js` (success, taken name, signed out, create failure),
+`NewPdPatch.spec.js` (the dialog) and the `pd-editor-flow` check (creates a patch against the local server and
+opens the editor).
 
 ## 4. DEL7's gates and where each lives
 
