@@ -5,8 +5,9 @@
 # or toolchain, nginx waits longer than the compiler, deploy/web.Dockerfile copies every local file: package of the SPA
 # (the vendored pd-editor tarballs) before its npm ci, and no env file or secret is committed. With the `pdlang`
 # profile, the pdlang compile service (both compose files) is in the API's network namespace and publishes nothing.
-# nginx serves /pdlang/ (the in-browser compiler) from locations with the security headers, the cache headers and a
-# 404 for anything not found.
+# nginx serves /pdlang/ (the in-browser compiler, installed by hand in DATA_DIR/pdlang and mounted read-only) from
+# locations with the security headers, the cache headers, pdlang.wasm.gz precompressed (gzip_static) and a 404 for
+# anything not found.
 # Needs no docker daemon, only the compose binary (deploy/compose.sh) and node. The stack itself is
 # ci/full.d/90-deploy-stack.sh.
 set -u
@@ -52,6 +53,13 @@ if (nets('compiler') !== 'backend') bad.push(`compiler is on ${nets('compiler')}
 if (nets('api') !== 'backend,frontend') bad.push(`api is on ${nets('api')}`);
 if (nets('web') !== 'frontend') bad.push(`web is on ${nets('web')}`);
 if (!stack.networks.backend || stack.networks.backend.internal !== true) bad.push('the backend network is not internal');
+// The in-browser compiler the operator installs (docs/install.md): DATA_DIR/pdlang, read-only, at nginx's /pdlang/.
+const pdlangDir = (s.web.volumes || []).find(v => v.target === '/usr/share/nginx/html/pdlang');
+if (!pdlangDir) bad.push('web does not mount the pdlang directory at /usr/share/nginx/html/pdlang');
+else {
+  if (pdlangDir.type !== 'bind' || !String(pdlangDir.source).endsWith('/data/pdlang')) bad.push(`web's pdlang mount is ${JSON.stringify(pdlangDir)}, not DATA_DIR/pdlang`);
+  if (pdlangDir.read_only !== true) bad.push('web mounts the pdlang directory writable');
+}
 if (s.compiler.init !== true) bad.push('the compiler has no init');
 if (!/^10001(:|$)/.test(String(s.compiler.user))) bad.push(`the compiler runs as ${s.compiler.user}`);
 if (!s.compiler.tmpfs || !s.compiler.tmpfs.some(t => String(t).startsWith('/jobs'))) bad.push('the compiler has no tmpfs /jobs');
@@ -142,8 +150,9 @@ const block = sel => {
 };
 const want = {
   '= /pdlang/version.json': [ /add_header Cache-Control "no-store" always;/, /try_files \$uri =404;/ ],
+  // pdlang.wasm is installed as pdlang.wasm.gz only (D37): served precompressed, unpacked for a client without gzip
   '~ "^/pdlang/[0-9a-f]{40}/pdlang\\.(wasm|js)$"': [
-    /add_header Cache-Control \$pdlang_cache_control always;/, /try_files \$uri =404;/,
+    /add_header Cache-Control \$pdlang_cache_control always;/, /gzip_static always;/, /gunzip on;/,
     /types\s*\{[^}]*application\/wasm wasm;[^}]*text\/javascript js;[^}]*\}/,
   ],
   '/pdlang/': [ /add_header Cache-Control "no-store" always;/, /return 404;/ ],
@@ -153,6 +162,11 @@ for (const [ sel, res ] of Object.entries(want)) {
   if (b === null) { bad.push(`no location ${sel}`); continue; }
   if (!b.includes('include /etc/nginx/owl/security-headers.conf;')) bad.push(`location ${sel} does not include security-headers.conf`);
   for (const re of res) if (!re.test(b)) bad.push(`location ${sel} lacks ${re}`);
+}
+// try_files $uri looks for the uncompressed file only, so it would make an installed pdlang.wasm.gz a 404.
+{
+  const b = block('~ "^/pdlang/[0-9a-f]{40}/pdlang\\.(wasm|js)$"');
+  if (b !== null && /try_files/.test(b)) bad.push('the pdlang file location has try_files, which hides pdlang.wasm.gz');
 }
 // A ^~ /pdlang/ prefix would stop nginx from trying the regex location.
 if (/location\s+\^~\s+\/pdlang\//.test(conf)) bad.push('a ^~ /pdlang/ location hides the pdlang file location');

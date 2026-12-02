@@ -14,6 +14,7 @@
 
 const http = require('http');
 const fs = require('fs');
+const zlib = require('zlib');
 const path = require('path');
 const { URL } = require('url');
 
@@ -72,16 +73,34 @@ function sendFile(res, file, head, extra = {}) {
   res.end(head ? undefined : body);
 }
 
+const isFile = f => f.startsWith(dist + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile();
+// Whether Accept-Encoding takes gzip: a "gzip" (or "*") entry whose q is not 0.
+const acceptsGzip = req => String(req.headers['accept-encoding'] || '').split(',').some(entry => {
+  const [ coding, ...params ] = entry.split(';').map(x => x.trim().toLowerCase());
+  const q = params.find(x => x.startsWith('q='));
+  return (coding === 'gzip' || coding === '*') && !(q && Number(q.slice(2)) === 0);
+});
+
 // rel: the decoded path below /pdlang/'s parent, e.g. "pdlang/version.json"; file: its resolved path in dist.
-function sendPdlang(res, rel, file, head) {
-  const found = file.startsWith(dist + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile();
+// A pdlang file with a .gz beside it is sent as nginx's `gzip_static always` + `gunzip on` send it (D37: the operator
+// installs pdlang.wasm.gz only): the .gz with Content-Encoding: gzip when the client accepts gzip, else unpacked.
+function sendPdlang(req, res, rel, file, head) {
+  const found = isFile(file);
   if (found && rel === 'pdlang/version.json') {
     return sendFile(res, file, head, { ...SECURITY_HEADERS, 'Cache-Control': 'no-store' });
   }
-  if (found && PDLANG_FILE.test(rel)) {
-    return sendFile(res, file, head, {
-      ...SECURITY_HEADERS, 'Content-Type': PDLANG_TYPES[path.extname(rel)], 'Cache-Control': IMMUTABLE,
-    });
+  if (PDLANG_FILE.test(rel)) {
+    const headers = { ...SECURITY_HEADERS, 'Content-Type': PDLANG_TYPES[path.extname(rel)], 'Cache-Control': IMMUTABLE };
+    if (isFile(file + '.gz')) {
+      const gz = fs.readFileSync(file + '.gz');
+      const body = acceptsGzip(req) ? gz : zlib.gunzipSync(gz);
+      res.writeHead(200, {
+        ...headers, 'Content-Length': body.length, Vary: 'Accept-Encoding',
+        ...(body === gz ? { 'Content-Encoding': 'gzip' } : {}),
+      });
+      return res.end(head ? undefined : body);
+    }
+    if (found) return sendFile(res, file, head, headers);
   }
   res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
   return res.end(head ? undefined : 'not found\n');
@@ -123,7 +142,7 @@ const server = http.createServer((req, res) => {
   try { rel = decodeURIComponent(p.replace(/^\//, '')); } catch (e) { rel = ''; }
   const file = path.resolve(dist, rel);
   if (rel.startsWith('pdlang/')) {
-    return sendPdlang(res, rel, file, req.method === 'HEAD');
+    return sendPdlang(req, res, rel, file, req.method === 'HEAD');
   }
   if (rel && file.startsWith(dist + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
     return sendFile(res, file, req.method === 'HEAD');

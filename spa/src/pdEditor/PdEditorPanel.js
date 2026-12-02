@@ -13,20 +13,31 @@ const noParameters = [];
 const noChooser = { unavailable: null };
 
 // The in-browser compiler could not be fetched because the site does not serve the pdlang artefact
-// (artefact.ts: "<url> answered 404", "is not JSON", "names no version").
+// (artefact.ts: "<url> answered 404", "is not JSON", "names no version"; the compile Worker: "<url of
+// pdlang.wasm or pdlang.js> answered 404"). The operator installs it by hand (D37, docs/install.md).
 const NO_ARTEFACT = /answered 4\d\d|is not JSON|names no version/;
 
+export const NOT_INSTALLED = 'Run unavailable: the compiler file (pdlang.wasm) is not installed on this server.';
+
 // What the Run button says when Run cannot start or failed, from the compiler's state and the run's
-// problems (docs/pd-editor-run.md, section 3). `null` while there is nothing to say.
+// problems (docs/pd-editor-run.md, section 3). `null` while there is nothing to say. When the in-browser
+// compiler cannot start, a signed-out Run fails at once (run.js, signedInOnly) and the note says why, plainly;
+// a signed-in Run compiled online instead (D30), so its problem comes first and the reason follows.
 export function runMessage({ failed, chooser, problems, signedIn }) {
   if (!failed) return null;
+  const first = problems.find((p) => p.diagnostic.severity === 'error') || problems[0];
   if (chooser.unavailable !== null) {
-    const why = NO_ARTEFACT.test(chooser.unavailable)
-      ? 'The in-browser compiler is not installed on this server yet, so Run is not available.'
-      : 'The in-browser compiler could not start (' + chooser.unavailable + ').';
+    const missing = NO_ARTEFACT.test(chooser.unavailable);
+    if (signedIn && first) {
+      const reason = missing
+        ? 'the compiler file (pdlang.wasm) is not installed on this server'
+        : 'the in-browser compiler could not start (' + chooser.unavailable + ')';
+      return 'Run failed: ' + first.diagnostic.message + ' (compiled online: ' + reason + ').';
+    }
+    if (missing) return NOT_INSTALLED;
+    const why = 'Run unavailable: the in-browser compiler could not start (' + chooser.unavailable + ').';
     return signedIn ? why : why + ' Sign in to compile online, or use a browser that can load the compiler.';
   }
-  const first = problems.find((p) => p.diagnostic.severity === 'error') || problems[0];
   return first ? 'Run failed: ' + first.diagnostic.message : 'Run failed.';
 }
 

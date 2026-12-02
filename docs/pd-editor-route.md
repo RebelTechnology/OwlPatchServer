@@ -344,13 +344,17 @@ pd-editor's `owlps-e2e` use it), see "The Source tab" below.
 The one `PdEditorPanel` (the route and the Source tab) has a **Run** button in its row, for `pd` and `pdlang`
 patches, signed in or not, read-only or not. It mounts `@pd-editor/run`'s `RunController` (`spa/src/pdEditor/run.js`)
 over the session's files and compiles in the browser with the pdlang artefact at `/pdlang/version.json`; a
-signed-in user falls back to the compile proxy, a signed-out visitor never does (D9). States: Run, Compiling…
+signed-in user falls back to the compile proxy, a signed-out visitor never does (D9): `run.js`'s `signedInOnly`
+gives the run package an online compiler that, signed out, sends nothing and fails the compile at once (cycle 32;
+before, the package's fallback sent the compile to `/api/compile/` and showed its 401). States: Run, Compiling…
 (disabled), Stop (DSP off), and a message beside the button for a failed compile (the compiler's first error),
-for no artefact on the server ("not installed on this server yet"), and for a compiler that cannot start
-(signed out: "Sign in to compile online, or use a browser that can load the compiler"). A read-only patch opens in
+for no artefact on the server (D37, `PdEditorPanel.js` `NOT_INSTALLED`: "Run unavailable: the compiler file
+(pdlang.wasm) is not installed on this server."; `version.json`, `pdlang.wasm` or `pdlang.js` answering 404; signed
+in, after the online compile's own message when that failed too), and for a compiler that cannot start (signed
+out: "Sign in to compile online, or use a browser that can load the compiler"). A read-only patch opens in
 Run mode but stays silent until Run is pressed (autoplay needs the click). `adc~` patches run with silence only
 once the runtime supports input; until then the controller's own message is shown. The real `pdlang.wasm` is not
-shipped yet (L3). Decision: the existing **Compile** button stays (signed-in `pdlang` patches): it checks a patch
+in the repository: the operator installs it (D37, L3; [install.md](install.md), "Installing the in-browser compiler"). Decision: the existing **Compile** button stays (signed-in `pdlang` patches): it checks a patch
 without starting audio, and its diagnostics and Console lines are unchanged.
 Run design and sizes: [pd-editor-run.md](pd-editor-run.md).
 

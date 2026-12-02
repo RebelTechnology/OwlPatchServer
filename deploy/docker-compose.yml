@@ -27,6 +27,11 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    volumes:
+      # The in-browser compiler, installed by hand (docs/install.md, "Installing the in-browser compiler"):
+      # version.json and <pdlang commit>/{pdlang.wasm.gz,pdlang.js}, readable by nginx's uid 101. Empty: every
+      # /pdlang/ path is a 404 and the editor's Run says the compiler is not installed.
+      - ${DATA_DIR:?set DATA_DIR}/pdlang:/usr/share/nginx/html/pdlang:ro
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     healthcheck:

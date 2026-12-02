@@ -19,7 +19,8 @@
 #   nav guard    (B37) with an unsaved edit in the Source tab a nav bar link asks first: dismissed, the page and
 #                the edit stay; accepted, it leaves; a clean page never asks
 #   Run          (B24 L2) the Run button is in the editor's row, signed out and signed in, route and Source tab. With no
-#                /pdlang/ artefact (the front door answers 404) Run says the in-browser compiler is not installed and
+#                /pdlang/ artefact (the front door answers 404) Run says plainly that it is unavailable because the
+#                compiler file is not installed on this server, sends nothing to /api/compile/ (signed out) and
 #                the button comes back; with a stub artefact (version.json and a few bytes, never the real 26 MB wasm)
 #                Run starts the in-browser compiler, which cannot load the stub: a clear message, no page error
 #   New Pd patch (B24 L4) My Patches has a "New Pd patch" entry next to "Create patch"; its dialog refuses a blank
@@ -243,8 +244,11 @@ step="signed out: Run without a pdlang artefact says so"
 wait_for "[...document.querySelectorAll('.pd-editor-run')].some(b => b.textContent.trim() === 'Run' && !b.disabled)" "the Run button"
 ab click '.pd-editor-run' >/dev/null 2>&1 || fail "could not press Run"
 wait_for "document.querySelector('.pd-editor-run-note') !== null" "the Run message"
-expect_text '.pd-editor-run-note' "not installed on this server"
-expect_text '.pd-editor-run-note' "Sign in to compile online"
+expect_text '.pd-editor-run-note' "Run unavailable: the compiler file (pdlang.wasm) is not installed on this server."
+expect_no_text '.pd-editor-run-note' "Sign in"
+# signed out, the in-browser compiler only (D9, D37): no request to the online compile proxy
+expect_eval "performance.getEntriesByType('resource').some(e => e.name.includes('/api/compile'))" "false" \
+  "a signed-out Run sent a request to /api/compile/"
 expect_eval "document.querySelector('.pd-editor-run').textContent.trim()" "Run" "the Run button did not come back"
 ab screenshot "$OUT/run-no-artefact.png" >/dev/null 2>&1
 check_errors "$NOART"

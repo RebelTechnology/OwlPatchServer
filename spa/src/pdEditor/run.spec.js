@@ -19,7 +19,7 @@ vi.mock('@pd-editor/run', () => ({
   createBrowserModuleStore: vi.fn(() => null),
 }));
 
-import { createRun, createPageModules, checkedStore, sameBuild, PDLANG_INDEX_URL, VERSION_CHECK_MS } from './run';
+import { createRun, createPageModules, checkedStore, sameBuild, signedInOnly, PDLANG_INDEX_URL, SIGNED_OUT_CODE, VERSION_CHECK_MS } from './run';
 
 const BUILD = '1234567890abcdef1234567890abcdef12345678';
 const MARKER = 'pdlang version 0.0.1 (1234567890ab)';
@@ -98,6 +98,54 @@ describe('createRun', () => {
     const modules = createPageModules({ make: () => null });
     createRun(args(modules));
     expect(made.controllers[0].options.moduleStore).toBeNull();
+  });
+
+  // D9, D37: without the compiler file the run package falls back to the online compiler; signed out it must not
+  // send anything, and the Run fails at once with a diagnostic that says why (the panel then says the file is missing).
+  it('never compiles online for a signed-out visitor, and does once the visitor signs in', async () => {
+    const a = args(createPageModules({ make: () => null }), false);
+    a.online = { compile: vi.fn(async () => ({ ok: true, diagnostics: [] })), info: vi.fn(async () => ({ version: 'v' })) };
+    const run = createRun(a);
+    const online = made.compilers[0].options.online;
+    const r = await online.compile({ main: 'main.pd' });
+    expect(r.ok).toBe(false);
+    expect(r.diagnostics).toHaveLength(1);
+    expect(r.diagnostics[0]).toMatchObject({ severity: 'error', code: SIGNED_OUT_CODE, box: null });
+    expect(r.diagnostics[0].message).toContain('Run unavailable');
+    await expect(online.info()).rejects.toThrow('needs a sign-in');
+    expect(a.online.compile).not.toHaveBeenCalled();
+    expect(a.online.info).not.toHaveBeenCalled();
+
+    run.setSignedIn(true);
+    expect(made.compilers[0].setChoice).toHaveBeenLastCalledWith('auto');
+    await expect(online.compile({ main: 'main.pd' }, { signal: null })).resolves.toEqual({ ok: true, diagnostics: [] });
+    expect(a.online.compile).toHaveBeenCalledWith({ main: 'main.pd' }, { signal: null });
+    await expect(online.info()).resolves.toEqual({ version: 'v' });
+
+    run.setSignedIn(false);
+    expect(made.compilers[0].setChoice).toHaveBeenLastCalledWith('in-browser');
+    expect((await online.compile({ main: 'main.pd' })).diagnostics[0].code).toBe(SIGNED_OUT_CODE);
+    expect(a.online.compile).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a signed-in user\'s compiles to the host\'s online compiler', async () => {
+    const a = args(createPageModules({ make: () => null }), true);
+    a.online = { compile: vi.fn(async () => ({ ok: true, diagnostics: [] })), info: vi.fn() };
+    createRun(a);
+    await made.compilers[0].options.online.compile({ main: 'main.pd' });
+    expect(a.online.compile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('signedInOnly', () => {
+  it('reads the sign-in state on every call', async () => {
+    let inn = false;
+    const online = { compile: vi.fn(async () => 'compiled'), info: vi.fn(async () => 'info') };
+    const gated = signedInOnly(online, () => inn);
+    expect((await gated.compile({})).ok).toBe(false);
+    inn = true;
+    expect(await gated.compile({})).toBe('compiled');
+    expect(await gated.info()).toBe('info');
   });
 });
 

@@ -7,7 +7,10 @@
 # Cache-Control of version.json (200, no-store), pdlang.wasm (200, application/wasm, immutable), pdlang.js
 # (200, text/javascript, immutable), and that a missing hex directory, another file in a hex directory and any
 # other /pdlang/ path are 404 with no-store and are not the SPA's index.html; every one of these answers carries the
-# headers of security-headers.conf with the same values. nginx -t runs first. The nginx container gets its files with
+# headers of security-headers.conf with the same values. A commit directory holding pdlang.wasm.gz only (the manual
+# install of D37, docs/install.md) serves pdlang.wasm as the .gz bytes with Content-Encoding: gzip and
+# Content-Type: application/wasm to a client that sends Accept-Encoding: gzip, unpacked without Content-Encoding to one
+# that does not, and the .gz's own URL is a 404. nginx -t runs first. The nginx container gets its files with
 # docker cp (the repo may not be readable by nginx's uid as a bind mount) and publishes on 127.0.0.1 only; the front
 # door binds 127.0.0.1. Full gate only (starts a container). Needs docker, node, curl and python3.
 set -u
@@ -33,12 +36,17 @@ fail() { echo "76-pdlang-serving: $*" >&2; exit 1; }
 rm -rf "$out"
 commit=0123456789abcdef0123456789abcdef01234567
 missing=fedcba9876543210fedcba9876543210fedcba98
-mkdir -p "$out/dist/pdlang/$commit" || exit 2
+gzcommit=89abcdef0123456789abcdef0123456789abcdef
+mkdir -p "$out/dist/pdlang/$commit" "$out/dist/pdlang/$gzcommit" "$out/plain" || exit 2
 echo '<!doctype html><title>pdlang serving check</title>' > "$out/dist/index.html" || exit 2
 printf '{"commit":"%s"}\n' "$commit" > "$out/dist/pdlang/version.json" || exit 2
 printf '\000asm\001\000\000\000' > "$out/dist/pdlang/$commit/pdlang.wasm" || exit 2
 echo 'export default function pdlang() {}' > "$out/dist/pdlang/$commit/pdlang.js" || exit 2
 echo 'not served' > "$out/dist/pdlang/$commit/notes.txt" || exit 2
+# The installed form: pdlang.wasm.gz (no pdlang.wasm) and pdlang.js. A few kB, so that gzip is worth it.
+python3 -c 'import sys; sys.stdout.buffer.write(b"\0asm\1\0\0\0" + bytes(range(256)) * 16)' > "$out/plain/pdlang.wasm" || exit 2
+gzip -9 -n -c "$out/plain/pdlang.wasm" > "$out/dist/pdlang/$gzcommit/pdlang.wasm.gz" || exit 2
+cp "$out/dist/pdlang/$commit/pdlang.js" "$out/dist/pdlang/$gzcommit/pdlang.js" || exit 2
 
 ports=$(python3 -c '
 import socket
@@ -93,8 +101,10 @@ done
 sed -n 's/^add_header \([A-Za-z-]*\) "\(.*\)" always;$/\1: \2/p' deploy/nginx/security-headers.conf > "$out/security-headers"
 [ "$(wc -l < "$out/security-headers")" -ge 5 ] || fail "could not read the headers of security-headers.conf"
 
-get() { # get <base> <path>: headers to $out/h, body to $out/b; prints the status code
-  curl -sS -m 10 -o "$out/b" -D "$out/h" -w '%{http_code}' "$1$2"
+get() { # get <base> <path> [curl args]: headers to $out/h, body to $out/b (as sent: never decoded); prints the status
+  g_base=$1 g_path=$2
+  shift 2
+  curl -sS -m 10 -o "$out/b" -D "$out/h" -w '%{http_code}' "$@" "$g_base$g_path"
 }
 header() { grep -i "^$1:" "$out/h" | head -n 1 | tr -d '\r' | cut -d' ' -f2-; }
 expect() { # expect <what> <got> <want>
@@ -137,6 +147,23 @@ for layer in nginx frontdoor; do
   missing "$layer /pdlang/other" "$base" /pdlang/other
   missing "$layer /pdlang/" "$base" /pdlang/
   missing "$layer short hex directory" "$base" /pdlang/0123456789abcdef/pdlang.wasm
+  # The manual install: pdlang.wasm.gz only.
+  what="$layer pdlang.wasm.gz, Accept-Encoding: gzip"
+  expect "$what status" "$(get "$base" "/pdlang/$gzcommit/pdlang.wasm" -H 'Accept-Encoding: gzip')" 200
+  expect "$what Content-Type" "$(header content-type)" application/wasm
+  expect "$what Content-Encoding" "$(header content-encoding)" gzip
+  expect "$what Cache-Control" "$(header cache-control)" "$immutable"
+  cmp -s "$out/b" "$out/dist/pdlang/$gzcommit/pdlang.wasm.gz" || fail "$what: the body is not pdlang.wasm.gz"
+  secure "$what"
+  echo "ok: $what"
+  what="$layer pdlang.wasm.gz, no Accept-Encoding"
+  expect "$what status" "$(get "$base" "/pdlang/$gzcommit/pdlang.wasm")" 200
+  expect "$what Content-Type" "$(header content-type)" application/wasm
+  expect "$what Content-Encoding" "$(header content-encoding)" ""
+  cmp -s "$out/b" "$out/plain/pdlang.wasm" || fail "$what: the body is not the unpacked pdlang.wasm"
+  echo "ok: $what"
+  found "$layer pdlang.js beside pdlang.wasm.gz" "$base" "/pdlang/$gzcommit/pdlang.js" text/javascript "$immutable" "pdlang/$gzcommit/pdlang.js"
+  missing "$layer the .gz's own URL" "$base" "/pdlang/$gzcommit/pdlang.wasm.gz"
   # The SPA fallback outside /pdlang/ is unchanged.
   expect "$layer deep link" "$(get "$base" /patch/some-patch)" 200
   cmp -s "$out/b" "$out/dist/index.html" || fail "$layer: a deep link is not index.html"

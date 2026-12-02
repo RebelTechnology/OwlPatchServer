@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
-import PdEditorPanel, { runMessage } from './PdEditorPanel';
+import PdEditorPanel, { NOT_INSTALLED, runMessage } from './PdEditorPanel';
 
 // The panel's host-facing layout props (D34 (2), (5)): the button row rendered into a container the
 // host page gives (the Source tab's, above its file tabs), and the editor's canvas tabs turned off.
@@ -160,22 +160,46 @@ describe('PdEditorPanel Run (B24 L2)', () => {
     expect(container.querySelector('.pd-editor-run').textContent).toBe('Run');
   });
 
-  it('says the in-browser compiler is not installed when /pdlang/ has no artefact, with the sign-in hint when signed out', async () => {
+  it('says plainly that Run is unavailable when the server has no compiler file (D37), signed out', async () => {
     const run = fakeRunFactory();
     const { container } = showRun(run, { loggedIn: false });
     fireEvent.click(await runBtn(container));
-    run.set({ state: 'failed', problems: [problem('no compiler')] }, { unavailable: 'http://x/pdlang/version.json answered 404' });
+    run.set(
+      { state: 'failed', problems: [problem('Run unavailable: the in-browser compiler could not start, and compiling online needs a sign-in.')] },
+      { unavailable: 'http://x/pdlang/version.json answered 404' }
+    );
     const note = () => container.querySelector('.pd-editor-run-note').textContent;
-    await waitFor(() => expect(note()).toContain('not installed on this server'));
-    expect(note()).toContain('Sign in to compile online');
+    await waitFor(() => expect(note()).toBe(NOT_INSTALLED));
+    expect(note()).toBe('Run unavailable: the compiler file (pdlang.wasm) is not installed on this server.');
+    expect(container.querySelector('.pd-editor-run').textContent).toBe('Run');
+  });
+
+  it('names the missing compiler file whichever part of the artefact is missing', () => {
+    const base = { failed: true, problems: [], signedIn: false };
+    for (const why of [
+      'http://x/pdlang/version.json answered 404',
+      'http://x/pdlang/version.json is not JSON',
+      'http://x/pdlang/0123456789abcdef0123456789abcdef01234567/pdlang.wasm answered 404',
+      'The compiler failed: http://x/pdlang/0123456789abcdef0123456789abcdef01234567/pdlang.js answered 404',
+    ]) {
+      expect(runMessage({ ...base, chooser: { unavailable: why } })).toBe(NOT_INSTALLED);
+      expect(runMessage({ ...base, signedIn: true, chooser: { unavailable: why } })).toBe(NOT_INSTALLED);
+    }
+  });
+
+  it('signed in, puts the online compile\'s problem first and the missing file after it', () => {
+    const base = { failed: true, problems: [problem('r Channel-A has no sender')], signedIn: true };
+    expect(runMessage({ ...base, chooser: { unavailable: 'x answered 404' } })).toBe(
+      'Run failed: r Channel-A has no sender (compiled online: the compiler file (pdlang.wasm) is not installed on this server).'
+    );
+    expect(runMessage({ ...base, chooser: { unavailable: 'it crashed' } })).toBe(
+      'Run failed: r Channel-A has no sender (compiled online: the in-browser compiler could not start (it crashed)).'
+    );
   });
 
   it('does not offer the sign-in hint to a signed-in user, and names a start failure', () => {
     const base = { failed: true, problems: [], signedIn: true };
-    expect(runMessage({ ...base, chooser: { unavailable: 'x answered 404' } })).toBe(
-      'The in-browser compiler is not installed on this server yet, so Run is not available.'
-    );
-    expect(runMessage({ ...base, chooser: { unavailable: 'it crashed' } })).toBe('The in-browser compiler could not start (it crashed).');
+    expect(runMessage({ ...base, chooser: { unavailable: 'it crashed' } })).toBe('Run unavailable: the in-browser compiler could not start (it crashed).');
     expect(runMessage({ ...base, signedIn: false, chooser: { unavailable: 'it crashed' } })).toContain('Sign in to compile online');
     expect(runMessage({ ...base, chooser: { unavailable: null } })).toBe('Run failed.');
     expect(runMessage({ ...base, failed: false, chooser: { unavailable: 'x' } })).toBeNull();
