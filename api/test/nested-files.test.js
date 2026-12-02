@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startApi } from './helpers/harness.js';
 
 const require = createRequire(import.meta.url);
@@ -446,5 +446,185 @@ describe('the move at POST /patches', () => {
     expect(tree(path.join(api.uploadsDir, saved.body._id))).toEqual([]);
     expect(fs.existsSync(path.join(api.uploadsDir, tmpDir))).toBe(false); // the link is removed, not followed
     outsideUnchanged();
+  });
+});
+
+// The findings of the cycle 32 nested-names security review (F1 to F4); each test fails on the code before the fix.
+describe('canonical patch ids (review F1)', () => {
+  const files = (patchId, name) => `/patch/${patchId}/files/${name}`;
+
+  it('stores an upper-case id\'s file in the lower-case directory, and DELETE leaves nothing behind', async () => {
+    const upper = id.toUpperCase();
+    const created = await api.request('PUT', files(upper, 'lib/x.pd'), { body: 'x', raw: true, headers: { 'Content-Type': 'text/plain', ...create }, cookie: alice });
+    expect(created.status).toBe(201);
+    expect(created.body.path).toBe(url('lib/x.pd'));
+    expect(fs.existsSync(path.join(api.uploadsDir, upper))).toBe(false);
+    expect(onDisk('lib/x.pd')).toBe('x');
+    expect(await github()).toEqual([ url('Main.pd'), url('lib/x.pd') ]);
+    expect((await api.request('GET', files(upper, 'lib/x.pd'))).body).toBe('x');
+    expect((await api.request('DELETE', `/patch/${id}`, { cookie: alice })).status).toBe(200);
+    expect((await api.request('GET', files(upper, 'lib/x.pd'))).status).toBe(404);
+    expect((await api.request('GET', files(id, 'lib/x.pd'))).status).toBe(404);
+    expect(fs.readdirSync(api.uploadsDir).filter(dir => dir.toLowerCase() === id)).toEqual([]);
+  });
+
+  it('deletes by an upper-case id too, and never reads an upper-case directory planted on disk', async () => {
+    const upper = id.toUpperCase();
+    fs.mkdirSync(path.join(api.uploadsDir, upper));
+    fs.writeFileSync(path.join(api.uploadsDir, upper, 'planted.pd'), 'planted');
+    expect((await api.request('GET', files(upper, 'planted.pd'))).status).toBe(404);
+    expect(patchFiles.filePath(upper, 'planted.pd')).toBeNull();
+    expect(patchFiles.readWithTag(upper, 'planted.pd')).toBeNull();
+    expect((await api.request('DELETE', `/patch/${upper}`, { cookie: alice })).status).toBe(200);
+    expect(fs.existsSync(patchDir())).toBe(false);
+  });
+});
+
+describe('the file cap of a patch (review F2)', () => {
+  // UPLOAD_MAX_FILES is 5 in this file.
+  const savePatch = list => api.request('PUT', `/patch/${id}`, { cookie: alice, body: { patch: { _id: id, name: 'Mine', compilationType: 'pdlang', author: { wordpressId: 7 }, github: list } } });
+  const fileCount = () => tree(patchDir()).filter(name => fs.statSync(path.join(patchDir(), name)).isFile()).length;
+
+  it('is not bypassed by emptying github: dropping an entry removes its file', async () => {
+    for (const name of [ 'a.pd', 'lib/b.pd', 'lib/osc/c.pd', 'd.pd' ]) {
+      expect((await put(name, name, { headers: create })).status, name).toBe(201);
+    }
+    expect(fileCount()).toBe(5);
+    const emptied = await savePatch([]);
+    expect(emptied.status, JSON.stringify(emptied.body)).toBe(200);
+    expect(await github()).toEqual([]);
+    expect(tree(patchDir())).toEqual([]);
+    for (const name of [ 'e.pd', 'f.pd', 'g.pd', 'h.pd', 'i.pd' ]) {
+      expect((await put(name, name, { headers: create })).status, name).toBe(201);
+    }
+    const over = await put('j.pd', 'j', { headers: create });
+    expect(over.status).toBe(400);
+    expect(over.body.message).toBe('At most 5 files per patch.');
+    expect(fileCount()).toBe(5);
+  });
+
+  it('removes only the dropped entries\' files, keeps a file listed in another form, and the folders still in use', async () => {
+    for (const name of [ 'lib/a.pd', 'lib/b.pd', 'c.pd' ]) {
+      await put(name, name, { headers: create });
+    }
+    const kept = [ url('Main.pd'), `https://www.rebeltech.org${url('lib/b.pd')}` ];
+    expect((await savePatch(kept)).status).toBe(200);
+    expect(tree(patchDir())).toEqual([ 'Main.pd', 'lib', 'lib/b.pd' ]);
+    expect(await github()).toEqual(kept);
+  });
+
+  it('counts the files on disk, not only the github entries', async () => {
+    for (const name of [ 'w.pd', 'x.pd', 'y.pd', 'z.pd' ]) { // files not listed in github (left by an upload, say)
+      fs.writeFileSync(path.join(patchDir(), name), name);
+    }
+    const over = await put('lib/new.pd', 'new', { headers: create });
+    expect(over.status).toBe(400);
+    expect(over.body.message).toBe('At most 5 files per patch.');
+    expect(fs.existsSync(path.join(patchDir(), 'lib'))).toBe(false);
+    // A multipart upload to the patch is held to the same count; replacing a file there is not a new file.
+    const data = new FormData();
+    data.append('files', new Blob([ 'w2' ]), 'w.pd');
+    data.append('files', new Blob([ 'v' ]), 'v.pd');
+    const up = await api.request('POST', `/patch/${id}/files`, { form: data, cookie: alice });
+    expect(up.body.files.map(f => [ f.name, f.err ])).toEqual([ [ 'w.pd', false ], [ 'v.pd', true ] ]);
+    expect(up.body.files[1].msg).toBe('At most 5 files per patch.');
+    expect(onDisk('w.pd')).toBe('w2');
+    expect(fileCount()).toBe(5);
+    // Replacing a file is not a new one either.
+    expect((await put('Main.pd', 'main 2', { headers: { 'If-Match': tag(MAIN) } })).status).toBe(200);
+  });
+
+  it('bounds the stored-file entries of github to the cap', async () => {
+    const six = [ 'a', 'b', 'c', 'd', 'e', 'f' ].map(name => url(`${name}.pd`));
+    const saved = await savePatch(six);
+    expect(saved.status).toBe(400);
+    expect(saved.body).toMatchObject({ field: 'github', message: 'At most 5 files per patch.' });
+    expect(await github()).toEqual([ url('Main.pd') ]);
+    const created = await api.request('POST', '/patches', { cookie: alice, body: { patch: { name: 'Six', github: six } } });
+    expect(created.status).toBe(400);
+    expect(created.body).toMatchObject({ field: 'github' });
+    // GitHub entries are not stored files and do not count.
+    const gh = [ 'a', 'b', 'c', 'd', 'e', 'f' ].map(name => `https://github.com/o/r/blob/main/${name}.pd`);
+    expect((await savePatch([ url('Main.pd'), ...gh ])).status).toBe(200);
+    expect(onDisk('Main.pd')).toBe(MAIN);
+  });
+});
+
+describe('reading a source for a build (review F3)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('does not follow a symlink swapped in for the file after the lstat checks', async () => {
+    const sources = require('../lib/patch-sources');
+    const target = path.join(patchDir(), 'Main.pd');
+    const realLstat = fs.lstatSync;
+    let fileStat = null;
+    // Every lstat of the file sees the regular file; right after the first one, it is replaced by a symlink.
+    vi.spyOn(fs, 'lstatSync').mockImplementation((file, ...rest) => {
+      if (path.resolve(String(file)) !== target) {
+        return realLstat(file, ...rest);
+      }
+      if (fileStat === null) {
+        fileStat = realLstat(file, ...rest);
+        fs.renameSync(target, `${target}.moved`);
+        fs.symlinkSync(path.join(outside, 'secret.pd'), target);
+      }
+      return fileStat;
+    });
+    const readFile = vi.spyOn(fs, 'readFileSync');
+    await expect(sources.readSources({ github: [ url('Main.pd') ] })).rejects.toThrow(`Download of ${url('Main.pd')} failed.`);
+    expect(fileStat).not.toBeNull();
+    expect(readFile.mock.calls.filter(([ file ]) => typeof file === 'string')).toEqual([]); // by descriptor only
+    outsideUnchanged();
+  });
+
+  it('reads a stored file through a descriptor opened with O_NOFOLLOW', async () => {
+    const sources = require('../lib/patch-sources');
+    const open = vi.spyOn(fs, 'openSync');
+    const readFile = vi.spyOn(fs, 'readFileSync');
+    expect(await sources.readSources({ github: [ url('Main.pd') ] })).toEqual([ { name: 'Main.pd', content: Buffer.from(MAIN) } ]);
+    const target = path.join(patchDir(), 'Main.pd');
+    const opened = open.mock.calls.filter(([ file ]) => file === target);
+    expect(opened).toHaveLength(1);
+    expect(opened[0][1] & fs.constants.O_NOFOLLOW).toBe(fs.constants.O_NOFOLLOW);
+    expect(readFile.mock.calls.filter(([ file ]) => typeof file === 'string')).toEqual([]);
+  });
+});
+
+describe('names that differ only in case (review F4)', () => {
+  it('share one per-file lock', async () => {
+    const events = [];
+    let release;
+    const slow = patchFiles.withFileLock(id, 'Lib/a.pd', () => new Promise(resolve => {
+      events.push('slow start');
+      release = () => {
+        events.push('slow end');
+        resolve();
+      };
+    }));
+    const fast = patchFiles.withFileLock(id, 'lib/a.pd', () => {
+      events.push('fast');
+    });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(events).toEqual([ 'slow start' ]);
+    release();
+    await Promise.all([ slow, fast ]);
+    expect(events).toEqual([ 'slow start', 'slow end', 'fast' ]);
+  });
+
+  it('cannot create a second file whose name equals another\'s but for case, on disk or in github', async () => {
+    expect((await put('lib/voice.pd', VOICE, { headers: create })).status).toBe(201);
+    for (const name of [ 'Lib/voice.pd', 'lib/Voice.pd', 'LIB/VOICE.pd', 'main.pd', 'Lib/other.pd' ]) {
+      const { status, body } = await put(name, 'x', { headers: create });
+      expect(status, name).toBe(409);
+      expect(body.message, name).toBe('A file or folder of that name, in other case, is in the way.');
+    }
+    // Listed in github without a file on disk.
+    await api.collection.update({ _id: id }, { $set: { github: [ url('Main.pd'), url('lib/voice.pd'), url('Gone.pd') ] } });
+    expect((await put('gone.pd', 'x', { headers: create })).status).toBe(409);
+    expect(tree(patchDir())).toEqual([ 'Main.pd', 'lib', 'lib/voice.pd' ]);
+    expect(await github()).toEqual([ url('Main.pd'), url('lib/voice.pd'), url('Gone.pd') ]);
+    // The same name in the same case is still a create or a replace as before.
+    expect((await put('Gone.pd', 'x', { headers: create })).status).toBe(201);
+    expect((await put('lib/voice.pd', 'v2', { headers: { 'If-Match': tag(VOICE) } })).status).toBe(200);
   });
 });

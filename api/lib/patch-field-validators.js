@@ -285,6 +285,14 @@ const patchFieldValidators = {
 
       const validHosts = validRebelTechHosts.concat(validGitHubHosts);
 
+      // The files stored by this API are at most UPLOAD_MAX_FILES per patch (review F2); GitHub entries do not count.
+      const maxFiles = require('./config').uploads.maxFiles;
+      const stored = val.filter(entry => typeof entry === 'string'
+        && (entry.charAt(0) === '/' ? isApiFilePath(entry) : isApiFilePath(urlParser.parse(entry).pathname || '')));
+      if (stored.length > maxFiles) {
+        throw new PatchFieldValidationError('github', `At most ${maxFiles} files per patch.`);
+      }
+
       for (let i = 0, max = val.length; i < max; i++) {
         if (typeof val[i] !== 'string') {
           const err = new PatchFieldValidationError('github', 'Invalid URL (1).');

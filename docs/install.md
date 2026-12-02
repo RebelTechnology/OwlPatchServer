@@ -89,6 +89,27 @@ The full production reference — networks, isolation, nginx routing, security
 headers — is in `deploy/README.md`. Terminating TLS and pointing DNS at the
 stack is deployment-specific and left to the operator.
 
+### Patch files: the API is the only writer (`UPLOAD_PATH`)
+
+`DATA_DIR/patch-files/` is the API's `UPLOAD_PATH` (`/data/patch-files` in the
+container). The API checks every folder and file below it with `lstat` before
+it reads or writes and never follows a symlink there, but a folder can still be
+swapped for a symlink between that check and the use (the final file is opened
+with `O_NOFOLLOW`; its parent folders are not). That is safe only while **the
+API is the only process that writes below `UPLOAD_PATH`**:
+
+- Mount it into the `api` container only (as `deploy/docker-compose.yml` does),
+  and run one API process. No second API worker, uploads sidecar, sync job or
+  network share (NFS, SMB) that others write to.
+- Change files there only with the API stopped: a restore from backup, or
+  `migrate/migrate.js --apply`. Never create a symlink below it.
+- On Linux 5.10 or later you can also mount the directory with
+  `nosymfollow`, so no symlink below it is ever followed whoever wrote it:
+  a bind mount of its own, for example in `/etc/fstab`
+  `/srv/owl/data/patch-files /srv/owl/data/patch-files none bind,nosymfollow 0 0`
+  (use your `DATA_DIR`), then `mount -o remount,bind,nosymfollow <dir>` or a
+  reboot, before `deploy/up.sh`.
+
 ### Installing the in-browser compiler (`pdlang.wasm`)
 
 The Pd editor's Run compiles a patch in the browser with pdlang built for

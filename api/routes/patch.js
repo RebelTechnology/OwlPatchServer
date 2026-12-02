@@ -11,12 +11,12 @@ const patchBuild = require('../lib/patch-build');
 const fileNames = require('../lib/file-names');
 const patchFiles = require('../lib/patch-files');
 const policy = require('../lib/policy');
-const { isValidPatchId, requireValidPatchId } = require('../lib/ids');
+const { canonicalPatchId, isValidPatchId, requireValidPatchId } = require('../lib/ids');
 const { requireUser } = require('../middleware/session');
 
 const currentUser = res => (res.locals.authenticated ? res.locals.userInfo : null);
 
-const tooManyFiles = () => ({ public: true, status: 400, message: `At most ${config.uploads.maxFiles} files per patch.` });
+const tooManyFiles = patchFiles.tooManyFiles;
 
 /**
  * Express tags every JSON answer it sends with a weak ETag of the body. On the file routes an ETag is only ever a
@@ -98,10 +98,10 @@ router.get('/', (req, res) => {
  * GET /patch/{id}/files/{name}, where the name may be `/`-separated (`lib/voice.pd`, lib/file-names.js)
  */
 router.get('/:id/files/*name', fileTagsOnly, (req, res) => {
-  const { id } = req.params;
-  if (!isValidPatchId(id) && !patchFiles.isTmpDir(id)) {
+  if (!isValidPatchId(req.params.id) && !patchFiles.isTmpDir(req.params.id)) {
     return errorResponse({ public: true, status: 400, message: 'Invalid patch ID.' }, res);
   }
+  const id = isValidPatchId(req.params.id) ? canonicalPatchId(req.params.id) : req.params.id;
   const name = fileNames.fromSegments(req.params.name);
   let stored = null;
   try {
@@ -159,6 +159,11 @@ router.put('/:id/files/*name', fileTagsOnly, requireValidPatchId, requireUser('A
         throw { message: 'You are not authorized to edit this patch.', status: 401, public: true };
       }
       return patchFiles.withFileLock(id, name, async () => {
+        // A new name must not equal a listed one but for case, even if that file is gone (review F4).
+        if (precondition.ifNoneMatch !== undefined
+          && [ ...patchFiles.storedNamesOf(id, patch.github) ].some(listed => fileNames.differOnlyInCase(listed, name))) {
+          throw patchFiles.inOtherCase();
+        }
         const written = patchFiles.writeFileIfMatch(id, name, buffer, precondition);
         if (written.created) {
           let added = false;
@@ -217,6 +222,7 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
   const patchModel = new PatchModel(req.db);
   const updatedPatch = new Patch();
   Object.assign(updatedPatch, req.body.patch);
+  let stored = null; // the patch before the update
 
   Promise.resolve()
     .then(() => updatedPatch.generateSeoName()) // throws a validation error if the name is not a valid string
@@ -239,6 +245,7 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
       if (!canEdit(user, patch)) {
         throw { message: 'You are not authorized to edit this patch.', status: 401, public: true };
       }
+      stored = patch;
 
       // The author: see lib/policy.js (author policy).
       const requestedAuthor = updatedPatch.author;
@@ -258,6 +265,14 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
 
         return patchModel.update(updatedPatch._id, updatedPatch);
       });
+    })
+    .then(() => {
+      // Disk and `github` agree: a stored file whose entry the update drops is deleted, under its file lock, so
+      // emptying `github` never makes room for more files than the cap (review F2).
+      const patchId = canonicalPatchId(String(stored._id));
+      const kept = patchFiles.storedNamesOf(patchId, updatedPatch.github);
+      const dropped = [ ...patchFiles.storedNamesOf(patchId, stored.github) ].filter(name => !kept.has(name));
+      return Promise.all(dropped.map(name => patchFiles.withFileLock(patchId, name, () => patchFiles.removeFile(patchId, name))));
     })
     .then(() => {
       return patchModel.getById(updatedPatch._id);

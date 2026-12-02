@@ -21,17 +21,27 @@ const fileNames = require('./file-names');
  * <UPLOAD_PATH>/<patchId>/lib/voice.pd. Every path built from a name is resolved inside the patch's directory and
  * checked to stay there, and no symlink is followed anywhere below the upload root (the API writes every file and
  * folder there itself, so a symlink is never one of its own). Uploads (multipart) stay flat.
+ *
+ * A patch id names its directory in lower case only. A patch's directory holds at most UPLOAD_MAX_FILES files,
+ * counted on disk, and no two names that differ only in case (one file on a case-insensitive volume); their
+ * per-file lock is one. Stored files are read through a descriptor opened with O_NOFOLLOW. The checks assume the
+ * API is the only writer below UPLOAD_PATH (docs/install.md, "Patch files: the API is the only writer").
  */
 
 const ALLOWED_EXTENSIONS = [ 'c', 'h', 'cc', 'cpp', 'hpp', 's', 'pd', 'dsp', 'maxproj', 'maxpat', 'gendsp', 'genexpr', 'soul', 'soulpatch' ];
 const PHP_EXTENSION = /^(php\d?|phtml|phar|pht)$/i;
 const NAME_PATTERN = fileNames.SEGMENT_PATTERN;
 const TMP_DIR_PATTERN = /^tmp-[a-f0-9]{32}$/;
+const PATCH_ID_ANY_CASE = /^[a-f0-9]{24}$/i;
+const PATCH_ID = /^[a-f0-9]{24}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const MAX_NAME_LENGTH = fileNames.MAX_NAME_LENGTH;
 
 const invalidPath = () => ({ public: true, status: 400, message: 'Invalid file path.' });
 const inTheWay = () => ({ public: true, status: 409, message: 'A file or folder of that name is in the way.' });
+const inOtherCase = () => ({ public: true, status: 409, message: 'A file or folder of that name, in other case, is in the way.' });
+const tooManyFilesMessage = () => `At most ${config.uploads.maxFiles} files per patch.`;
+const tooManyFiles = () => ({ public: true, status: 400, message: tooManyFilesMessage() });
 
 const root = () => path.resolve(config.uploads.path);
 
@@ -57,8 +67,14 @@ const sanitizeName = original => {
 
 const { isValidName } = fileNames;
 
-/** The directory of a patch's files (the id is validated by the caller) or of a tmp upload. */
+/**
+ * The directory of a patch's files (the id is validated by the caller) or of a tmp upload. A patch id names its
+ * directory in lower case only (lib/ids.js canonicalPatchId): an id in another case is never a directory.
+ */
 const dirPath = dir => {
+  if (PATCH_ID_ANY_CASE.test(dir) && !PATCH_ID.test(dir)) {
+    throw new Error('Invalid directory.');
+  }
   const full = path.resolve(root(), dir);
   if (path.dirname(full) !== root()) { // never anywhere but directly below the upload root
     throw new Error('Invalid directory.');
@@ -160,6 +176,54 @@ const checkTarget = location => {
     throw inTheWay();
   }
 };
+
+/**
+ * Refuses (409) a name that a file or folder of the patch already has in another case: `Lib/voice.pd` or
+ * `lib/Voice.pd` next to `lib/voice.pd`. On a case-insensitive volume those are one file (review F4).
+ */
+const checkCase = location => {
+  const paths = pathsOf(location);
+  for (let i = 0; i < location.segments.length; i++) {
+    const stat = lstatOrNull(paths[i]);
+    if (stat === null || !stat.isDirectory()) {
+      return;
+    }
+    const segment = location.segments[i];
+    const lower = segment.toLowerCase();
+    const entries = fs.readdirSync(paths[i]);
+    if (entries.some(entry => entry !== segment && entry.toLowerCase() === lower)) {
+      throw inOtherCase();
+    }
+    if (!entries.includes(segment)) {
+      return;
+    }
+  }
+};
+
+/**
+ * The number of files below a directory (anything that is not a folder: also a symlink or a temporary file),
+ * without following a symlink, at most MAX_DEPTH folders deep (nothing deeper is the API's).
+ */
+const countFiles = (folder, depth = 0) => {
+  let entries;
+  try {
+    entries = fs.readdirSync(folder, { withFileTypes: true });
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') {
+      return 0;
+    }
+    throw e;
+  }
+  return entries.reduce((count, entry) => {
+    if (entry.isDirectory()) {
+      return count + (depth + 1 < fileNames.MAX_DEPTH ? countFiles(path.join(folder, entry.name), depth + 1) : 0);
+    }
+    return count + 1;
+  }, 0);
+};
+
+/** Whether a patch's directory has room for one more file: config.uploads.maxFiles files on disk at most (review F2). */
+const hasRoom = location => countFiles(location.base) < config.uploads.maxFiles;
 
 /** The tmp directory name for a user and an upload token. */
 const tmpDirFor = (user, token) =>
@@ -267,6 +331,10 @@ const storeFiles = async (upload, dir) => {
       }
       makeDirs(location);
       checkTarget(location);
+      if (!isTmpDir(dir) && lstatOrNull(location.target) === null && !hasRoom(location)) {
+        results.push({ name, err: true, msg: tooManyFilesMessage() });
+        continue;
+      }
       fs.writeFileSync(location.target, file.buffer, { mode: 0o664 });
       results.push({ name, path: urlPath(dir, name), err: false, msg: 'File uploaded successfully.' });
     } catch (e) {
@@ -298,29 +366,65 @@ const removeDir = dir => {
   fs.rmSync(dirPath(dir), { recursive: true, force: true });
 };
 
+/**
+ * The name of the patch's stored file that a `github` entry points at, or null when it points elsewhere:
+ * `/api/patch/<patchId>/files/<name>` (also with a host) or the WordPress form
+ * `<host>/wp-content/uploads/patch-files/<patchId>/<name>`, both read from UPLOAD_PATH/<patchId>/<name>.
+ *
+ * @param {string} patchId - canonical (lower case)
+ * @param {*} entry
+ * @return {?string}
+ */
+const storedNameOf = (patchId, entry) => {
+  if (typeof entry !== 'string' || !entry) {
+    return null;
+  }
+  let pathname;
+  try {
+    pathname = entry.charAt(0) === '/' ? entry.split(/[?#]/)[0] : new URL(entry).pathname;
+  } catch (e) {
+    return null;
+  }
+  const match = /^\/api\/patch\/([^/]+)\/files\/(.+)$/.exec(pathname) || /^\/wp-content\/uploads\/patch-files\/([^/]+)\/([^/]+)$/.exec(pathname);
+  if (!match || match[1].toLowerCase() !== patchId) {
+    return null;
+  }
+  let name;
+  try {
+    name = decodeURIComponent(match[2]);
+  } catch (e) {
+    return null;
+  }
+  return isValidName(name) ? name : null;
+};
+
+/** The names of the patch's stored files that a `github` list points at (`storedNameOf`). */
+const storedNamesOf = (patchId, github) =>
+  new Set((Array.isArray(github) ? github : []).map(entry => storedNameOf(patchId, entry)).filter(name => name !== null));
+
 /** The strong entity tag of some bytes: their sha256, in hex, quoted. */
 const etagOf = buffer => `"${crypto.createHash('sha256').update(buffer).digest('hex')}"`;
 
 /**
- * The bytes of a stored file and their entity tag, or null when there is no such file (also: not a regular file,
- * or a symlink on the way). The file is opened with O_NOFOLLOW, so a symlink planted after the check is not
- * followed either.
+ * The bytes of a stored file, or null when there is no such file (also: not a regular file, larger than
+ * `maxBytes`, or a symlink on the way). The file is opened with O_NOFOLLOW and read through that descriptor, so a
+ * symlink planted after the check is not followed either.
  *
- * @return {?{buffer: Buffer, etag: string}}
+ * @return {?{name: string, buffer: Buffer}}
  */
-const readWithTag = (dir, name) => {
+const readStoredFile = (dir, name, { maxBytes = Infinity } = {}) => {
   const file = filePath(dir, name);
   if (!file) {
     return null;
   }
-  let buffer;
   let fd;
   try {
     fd = fs.openSync(file.path, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
-    if (!fs.fstatSync(fd).isFile()) {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size > maxBytes) {
       return null;
     }
-    buffer = fs.readFileSync(fd);
+    return { name: file.name, buffer: fs.readFileSync(fd) };
   } catch (e) {
     if (e.code === 'ENOENT' || e.code === 'EISDIR' || e.code === 'ENOTDIR' || e.code === 'ELOOP') {
       return null;
@@ -331,7 +435,16 @@ const readWithTag = (dir, name) => {
       fs.closeSync(fd);
     }
   }
-  return { buffer, etag: etagOf(buffer) };
+};
+
+/**
+ * The bytes of a stored file and their entity tag, or null when there is no such file (`readStoredFile`).
+ *
+ * @return {?{buffer: Buffer, etag: string}}
+ */
+const readWithTag = (dir, name) => {
+  const stored = readStoredFile(dir, name);
+  return stored ? { buffer: stored.buffer, etag: etagOf(stored.buffer) } : null;
 };
 
 /** The entity tag of a stored file (`readWithTag`), or null. */
@@ -370,9 +483,12 @@ const noneMatch = (header, etag) => {
 // request's for the same file. (Several API processes would need a lock file instead.)
 const locks = new Map();
 
-/** Runs `fn` (sync or async) once no other `withFileLock` for the same file is running; resolves to its result. */
+/**
+ * Runs `fn` (sync or async) once no other `withFileLock` for the same file is running; resolves to its result.
+ * Names that differ only in case share a lock: on a case-insensitive volume they are one file (review F4).
+ */
 const withFileLock = (dir, name, fn) => {
-  const key = `${dir}/${name}`;
+  const key = `${dir}/${name}`.toLowerCase();
   const previous = locks.get(key) || Promise.resolve();
   const run = previous.then(() => fn());
   const settled = run.then(() => undefined, () => undefined);
@@ -431,6 +547,12 @@ const writeFileIfMatch = (dir, name, buffer, precondition = {}) => {
   }
   if (ifNoneMatch !== undefined && current !== null) {
     throw failed();
+  }
+  if (current === null) { // a new file: no other in another case, and room for it on disk
+    checkCase(location);
+    if (!hasRoom(location)) {
+      throw tooManyFiles();
+    }
   }
   makeDirs(location);
   checkTarget(location);
@@ -579,7 +701,11 @@ module.exports = {
   storeFiles,
   filePath,
   removeDir,
+  storedNamesOf,
+  inOtherCase,
+  tooManyFiles,
   etagOf,
+  readStoredFile,
   readWithTag,
   fileHash,
   noneMatch,
