@@ -430,7 +430,7 @@ Run would make again. `localStorage["pd-editor-app:module-store"] = "off"` switc
 
 ## Object help (`owlps-pack-7`)
 
-The vendored editor 0.1.8 shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
+The vendored editor (0.1.8 in `owlps-pack-7`, 0.1.9 since `owlps-pack-8`) shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
 the Inspector and beside the autocomplete list, the context menu's "Help", the `?` key on one selected box and
 the palette's "Help for selected box". The help patch opens as a read-only document (`pushDocument(..., {
 readOnly: true })`), so the panel's session never holds it and nothing is saved: no Save, no `PUT`. The panel
@@ -448,6 +448,16 @@ and the host need no change (the editor takes no new prop).
   file, identity for a client without gzip, a missing chunk a 404 and not `index.html`); pd-editor's `owlps-e2e`
   (`?` on a box in the editor route opens "osc~ help" read only with its chunks from the stack's origin, Esc
   goes back, no write request, the stored file unchanged).
+
+
+## Port tooltips and palette summary search (`owlps-pack-8`)
+
+The vendored editor 0.1.9 (model 0.1.1) shows a tooltip with the port's name and type and puts the same text in the
+editor's status line when the pointer rests on, or keyboard focus reaches, a box's inlet or outlet. The palette
+search matches object names and also their help summary (`@pd-editor/pd-help`'s card data, the same lazy
+`reference` chunk as the object card). The panel and the host need no change (no new prop); nothing is written.
+pd-editor's `owlps-e2e` checks both in the editor route (hover on a port of a seed patch's box, a palette search
+for a word of a help summary).
 
 ## New Pd patch (B24 L4)
 
