@@ -5,6 +5,8 @@
 # or toolchain, nginx waits longer than the compiler, deploy/web.Dockerfile copies every local file: package of the SPA
 # (the vendored pd-editor tarballs) before its npm ci, and no env file or secret is committed. With the `pdlang`
 # profile, the pdlang compile service (both compose files) is in the API's network namespace and publishes nothing.
+# nginx serves /pdlang/ (the in-browser compiler) from locations with the security headers, the cache headers and a
+# 404 for anything not found.
 # Needs no docker daemon, only the compose binary (deploy/compose.sh) and node. The stack itself is
 # ci/full.d/90-deploy-stack.sh.
 set -u
@@ -118,6 +120,55 @@ for header in X-Content-Type-Options X-Frame-Options Referrer-Policy Content-Sec
   grep -q "$header" deploy/nginx/security-headers.conf || fail "no $header header"
 done
 echo "nginx config: ok"
+
+# nginx /pdlang/ (docs/pd-editor-run.md 2.2): the three locations, each with the security headers (a location with
+# its own add_header loses the server's) and the right cache header, the files found or 404, the explicit types.
+# nginx -t on the real image is in ci/full.d/76-pdlang-serving.sh (this check needs no docker daemon).
+node - "$conf" <<'EOF' || exit 1
+const fs = require('fs');
+const conf = fs.readFileSync(process.argv[2], 'utf8').replace(/#.*$/gm, '');
+const bad = [];
+// The body of `location <selector> { ... }` (one level of nested braces, for `types { }`).
+const block = sel => {
+  const i = conf.indexOf(`location ${sel} {`);
+  if (i < 0) return null;
+  const open = i + `location ${sel} `.length;
+  let depth = 0;
+  for (let j = open; j < conf.length; j++) {
+    if (conf[j] === '{') depth++;
+    if (conf[j] === '}' && --depth === 0) return conf.slice(open + 1, j);
+  }
+  return null;
+};
+const want = {
+  '= /pdlang/version.json': [ /add_header Cache-Control "no-store" always;/, /try_files \$uri =404;/ ],
+  '~ "^/pdlang/[0-9a-f]{40}/pdlang\\.(wasm|js)$"': [
+    /add_header Cache-Control \$pdlang_cache_control always;/, /try_files \$uri =404;/,
+    /types\s*\{[^}]*application\/wasm wasm;[^}]*text\/javascript js;[^}]*\}/,
+  ],
+  '/pdlang/': [ /add_header Cache-Control "no-store" always;/, /return 404;/ ],
+};
+for (const [ sel, res ] of Object.entries(want)) {
+  const b = block(sel);
+  if (b === null) { bad.push(`no location ${sel}`); continue; }
+  if (!b.includes('include /etc/nginx/owl/security-headers.conf;')) bad.push(`location ${sel} does not include security-headers.conf`);
+  for (const re of res) if (!re.test(b)) bad.push(`location ${sel} lacks ${re}`);
+}
+// A ^~ /pdlang/ prefix would stop nginx from trying the regex location.
+if (/location\s+\^~\s+\/pdlang\//.test(conf)) bad.push('a ^~ /pdlang/ location hides the pdlang file location');
+// The immutable header only on found files: the map gives 404s no-store.
+const map = /map \$status \$pdlang_cache_control \{([^}]*)\}/.exec(conf);
+if (!map) bad.push('no map $status $pdlang_cache_control');
+else {
+  if (!/\b200 "public, max-age=31536000, immutable";/.test(map[1])) bad.push('the pdlang map does not make 200 immutable');
+  if (!/default "no-store";/.test(map[1])) bad.push('the pdlang map default is not no-store');
+}
+if (bad.length) {
+  console.error('51-deploy-lint: ' + bad.join('\n51-deploy-lint: '));
+  process.exit(1);
+}
+console.log('nginx /pdlang/: ok');
+EOF
 
 # The API image: Node only.
 if grep -v '^#' api/Dockerfile | grep -iE 'php|composer|gcc|emsdk|emscripten|faust|hvcc|OwlProgram|python|apt(-get)? install' > "$out/dockerfile.hits"; then

@@ -371,6 +371,8 @@ work; not run), Firefox and Safari, and any production-like nginx.
 Order: P1, P2 first (pd-editor), then L1, L2 (OwlPatchServer), then the rest.
 "Checks" are the gates a task must pass or add.
 
+Done: **L1** (cycle 22): nginx and the front door serve `/pdlang/`; checked by `ci/full.d/76-pdlang-serving.sh` and `ci/quick.d/51-deploy-lint.sh`.
+
 | Task | Repo | Paths | Work | Checks | Size |
 |---|---|---|---|---|---|
 | **P1** run package | pd-editor | new `packages/run` (name open); moves from `packages/app-standalone/src`; `packages/app-standalone` imports it | the React-free `RunController` and the glue of section 1; `compile-paths` helper dependency resolved (`editorAbstractionPath`, `joinPath` into `model` or the package); `index URL` as an option; a clear message for modules with `pdlang_process_in` | `ci/checks/app-standalone.sh` unchanged and green; new Vitest for the controller (fake player, fake compiler); `ci/checks/owlps-pack.sh` | large |

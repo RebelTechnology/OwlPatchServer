@@ -25,6 +25,8 @@ What it does:
   Every container drops all capabilities and sets `no-new-privileges`; web and api have a read-only root file system.
 - nginx: files under `/assets/` are cached for good (hashed names), `index.html` never, any other path that is not a
   file is a route of the SPA and gets `index.html`, missing files under `/assets/`, `/site/` and `/audio/` are 404.
+  `/pdlang/` (the in-browser compiler) never falls back to `index.html`: `version.json` is `no-store`,
+  `<40 hex>/pdlang.{wasm,js}` are immutable with explicit types, anything else is 404 (`docs/install.md`).
   `/api/` goes to the API with the prefix stripped, and every time-out in front of it is 300 s (the compile time-out is
   180 s, the API's client time-out 210 s). `/patch-library/<rest>` redirects, 301, to `/<rest>` with its query.
   Security headers: `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS and a CSP limited to
