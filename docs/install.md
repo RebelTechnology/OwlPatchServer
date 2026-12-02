@@ -118,8 +118,9 @@ writes:
 ```
 /tmp/pdlang-install/version.json                     {"version": "<pdlang commit>"}
 /tmp/pdlang-install/<commit>/pdlang.wasm.gz          gzip -9 of pdlang.wasm (about 10 MB)
+/tmp/pdlang-install/<commit>/pdlang.wasm.br          brotli -q 11 of pdlang.wasm (about 7.2 MB; see "Brotli")
 /tmp/pdlang-install/<commit>/pdlang.js               the loader (69 kB, not compressed)
-/tmp/pdlang-install/<commit>/SHA256SUMS              sha256 of the two files above
+/tmp/pdlang-install/<commit>/SHA256SUMS              sha256 of the three files above
 ```
 
 `version.json` is the manifest: the site reads `/pdlang/version.json` (never
@@ -169,22 +170,96 @@ the patch plays, with no "Run unavailable" note.
 
 nginx (`deploy/nginx/default.conf`) and the preview front door
 (`test/preview-frontdoor.js`, used by `owlps-local` and the demo server's
-local instance) answer the same way:
+local instance) answer the same way, except for brotli, which only the web
+image's nginx serves (see "Brotli" below; the front door answers as an nginx
+without the module):
 
 | Path | Answer |
 |---|---|
 | `/pdlang/version.json` | 200, `application/json`, `Cache-Control: no-store` |
 | `/pdlang/<40 hex commit>/pdlang.wasm`, with `pdlang.wasm.gz` installed | 200, `application/wasm`, `Content-Encoding: gzip` (the `.gz` as is, `gzip_static always`), `Vary: Accept-Encoding`, `Cache-Control: public, max-age=31536000, immutable`; to a client that does not accept gzip, unpacked (`gunzip on`), without `Content-Encoding` |
+| the same, with `pdlang.wasm.br` beside the `.gz`, web image's nginx | to a client that accepts `br`: the `.br` as is, `Content-Encoding: br` (`brotli_static on`), the same `Content-Type`, `Vary` and `Cache-Control`; to any other client the row above |
 | `/pdlang/<40 hex commit>/pdlang.wasm`, uncompressed file only | 200, `application/wasm`, the same immutable header (the demo server installs it this way) |
 | `/pdlang/<40 hex commit>/pdlang.js` | 200, `text/javascript`, the same immutable header |
 | any of those not installed | 404, `no-store` |
-| any other `/pdlang/` path (also the `.gz`'s own URL) | 404, `no-store` (never the SPA's `index.html`) |
+| any other `/pdlang/` path (also the `.gz`'s and `.br`'s own URLs) | 404, `no-store` (never the SPA's `index.html`) |
 
 Every one of these answers carries the security headers of
 `deploy/nginx/security-headers.conf`. `ci/full.d/76-pdlang-serving.sh` checks all
-of it on both layers with a stub dist; `ci/quick.d/51-deploy-lint.sh` lints the
-nginx locations and the `web` mount. Brotli (7.2 MB instead of 10.1) needs an
-nginx with the brotli module and is a later item.
+of it with a stub dist on three layers: the plain nginx base image (no brotli
+module), the web image's `nginx` stage (with the module) and the front door;
+`ci/quick.d/51-deploy-lint.sh` lints the nginx locations, the brotli includes
+and the `web` mount.
+
+#### Brotli
+
+`pdlang.wasm` is 7.2 MB brotli against 10.1 MB gzip (pdlang
+`19c04b2ac4d2…`: 26,206,448 B raw, 10,066,980 B `gzip -9`, 7,234,357 B
+brotli quality 11). Browsers ask for brotli (`Accept-Encoding: gzip, deflate,
+br, zstd`) over HTTPS only, so the saving reaches visitors behind the TLS front
+end; over plain http they get the `.gz`.
+
+**How nginx gets the module.** The web image's nginx is nginx.org's
+(`nginxinc/nginx-unprivileged:1.27-alpine`, nginx 1.27.5 on Alpine 3.21).
+nginx.org publishes no brotli module, and Alpine's `nginx-mod-http-brotli`
+packages are built for Alpine's own nginx package (another version and build),
+which a dynamic module must match. So `deploy/web.Dockerfile` builds the module
+in a stage of its own (`brotli`): the nginx sources of the image's exact
+version (`NGINX_VERSION`, set by the base image) and google/ngx_brotli at a
+pinned commit, both checked by sha256, `./configure --with-compat
+--add-dynamic-module=…/static`, `make modules`. Only the *static* module is
+built: it sends the `.br` the operator installs and needs no brotli library at
+run time; the filter module (on-the-fly compression, `brotli_types`) is not
+used. The `nginx` stage copies `ngx_http_brotli_static_module.so` into the
+base image, puts `load_module` at the top of `nginx.conf` and adds
+`deploy/nginx/pdlang-brotli-location.conf` and `pdlang-brotli-server.conf`.
+The image build therefore downloads two tarballs (nginx.org, codeload.github.com)
+and compiles for about ten seconds. When the base image's nginx changes
+version, the sha256 check stops the build: update `NGINX_SHA256` in
+`deploy/web.Dockerfile` to the new version's tarball.
+
+**How it is served.** For a pdlang file with a `.br` beside it,
+`pdlang-brotli-location.conf` rewrites the request to an internal location
+(`/pdlang-br/`, `pdlang-brotli-server.conf`) that has `brotli_static on` in
+front of the same `gzip_static always` and `gunzip on`. `brotli_static` is not
+set in the main pdlang location on purpose: once a client accepts `br` it marks
+the request as not taking gzip even when there is no `.br`, and `gunzip` would
+then unpack the `.gz` for a browser that does take gzip (26 MB instead of 10;
+`76-pdlang-serving` checks this case).
+
+**Without the module, or without the `.br`.** `default.conf` includes the two
+files with a `*` pattern (`pdlang-brotli-location*.conf`), which nginx skips
+when nothing matches. An nginx with only `default.conf` and
+`security-headers.conf` (the plain base image, or any nginx without the
+module) loads the same config and serves the `.gz` as before, ignoring a `.br`.
+On the web image, a commit directory with no `.br` is served from the `.gz`
+only. The `.gz` is always required; the `.br` is optional.
+
+**Producing and placing the `.br`.** `scripts/pdlang-for-owlps.sh` (step 1)
+writes it next to the `.gz` in the same commit directory and lists it in
+`SHA256SUMS`; `version.json` (the manifest) is unchanged, since it names the
+commit and both files belong to it. The script uses the `brotli` command
+(`brotli -q 11 -w 24`) when there is one, else node's zlib at the same quality
+and window (the host's node, or node in pd-editor's pinned container), and
+checks that the file unpacks to `pdlang.wasm`. By hand, for a commit already
+installed:
+
+```sh
+brotli -q 11 -w 24 -c pdlang.wasm > "$DATA_DIR/pdlang/$c/pdlang.wasm.br"   # or gunzip -c pdlang.wasm.gz | brotli -q 11 -w 24 -c
+chmod a+r "$DATA_DIR/pdlang/$c/pdlang.wasm.br"
+```
+
+The `.br` must be of the same `pdlang.wasm` as the `.gz` (same commit
+directory); install it with the rest of step 2 (copy the commit directory, then
+`version.json`). To check, after `deploy/up.sh` has built the web image with
+the module:
+
+```sh
+curl -sS -o /dev/null -D - -H 'Accept-Encoding: gzip, deflate, br' "http://127.0.0.1:8080/pdlang/$c/pdlang.wasm"
+#   200, Content-Type: application/wasm, Content-Encoding: br, Content-Length: about 7.2 MB, Vary: Accept-Encoding
+curl -sS -o /dev/null -D - -H 'Accept-Encoding: gzip' "http://127.0.0.1:8080/pdlang/$c/pdlang.wasm"
+#   200, Content-Encoding: gzip, Content-Length: about 10 MB
+```
 
 ## The compiler image
 
