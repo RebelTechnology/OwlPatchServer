@@ -354,6 +354,16 @@ shipped yet (L3). Decision: the existing **Compile** button stays (signed-in `pd
 without starting audio, and its diagnostics and Console lines are unchanged.
 Run design and sizes: [pd-editor-run.md](pd-editor-run.md).
 
+- **The Parameters strip (B64, `owlps-pack-5`'s editor 0.1.5).** In Run mode the editor shows a Parameters strip
+  above the canvas for a patch that reads OWL's parameters (`[r Channel-A]` .. `Channel-E` as sliders,
+  `Channel-Push` as a push button): `PdEditorPanel` passes the `RunController`'s snapshot `parameters` and an
+  `onParameter` that calls `setParameter` (the value goes to the patch's receive). The same panel shows it on the
+  editor route and in the Source tab, signed in and out; a patch with none (`Pd_Seed_Delay`) and Edit mode show no
+  strip. Checked by `PdEditorPanel.spec.js` and, with the real pdlang (cycle 28): `Pd_Seed_Kick` signed out shows
+  A..E and Push on the route and in the Source tab; Push triggers the kick (silence before), and Channel-E
+  (its gain) at 1 against 0 doubles the output's mean RMS at the analyser tap (0.95 against 0.45, route; 0.96
+  against 0.44, Source tab; 0.44 again after moving it back).
+
 ### The module store (B63)
 
 `run.js` gives the controller the vendored run package's IndexedDB module store (`createBrowserModuleStore`,
@@ -364,13 +374,25 @@ is none: every Run compiles, as before. Signed in and signed out alike: an entry
 the same compile copy (files, main file, mode, flags) by the same compiler kind and version, so it is the module
 Run would make again. `localStorage["pd-editor-app:module-store"] = "off"` switches it off (the package's switch).
 
-- **The pdlang version check.** The store keys in-browser modules by the version pdlang reported when it compiled
-  (`pdlang version 0.0.1 (<first 12 characters of version.json's "version">)`). Before a lookup `run.js` fetches
-  `/pdlang/version.json` (`no-store`, a few bytes, at most 1 s) and lets a stored in-browser module play only
-  when that build is the one in the store's marker; otherwise (another build, no answer) the Run compiles and
-  the started compiler's new version evicts the old entries; the Console says why. The vendored run 0.1.0
-  (`owlps-pack-4`) does not check this itself, and later run packages do it by waiting for the 26 MB pdlang to
-  start, which this check avoids (backlog issue 7521441a: a cheap check in the package before `owlps-pack-5`).
+- **The pdlang version check (B63, B64).** The store keys in-browser modules by the version pdlang reported when
+  it compiled (`pdlang version 0.0.1 (<first 12 characters of version.json's "version">)`). The vendored run 0.1.1
+  (`owlps-pack-5`) lets a stored in-browser module play only once the store says that version is confirmed
+  (`confirmed('in-browser')`), and otherwise waits for the in-browser engine (the 26 MB pdlang) to start and
+  report its version. It asks right after awaiting the store's `off()`, and again when it picks the kinds to
+  look up. `run.js`'s wrapper (`checkedStore`) confirms the kind from its own check: its `off()` fetches
+  `/pdlang/version.json` (`no-store`, a few bytes, at most 1 s), and `confirmed('in-browser')` is true when that
+  build is the one in the store's marker. So a store hit plays with no pdlang download and no wait. Another
+  build, no answer, a timeout or an error leave the kind unconfirmed: the controller waits for pdlang
+  ("Waiting for pdlang's version before using a stored module"), and its version evicts the old entries if it
+  changed (the Run compiles), or confirms them if it did not. The check runs again on every Run until the engine
+  itself has confirmed its version in this page load, so a page left open across a pdlang update does not play
+  the old build's modules (one small request per Run; a cache per page load would save it but could play a
+  module of a pdlang the site no longer serves). `lookup` keeps its own guard (it reuses the result of the check
+  `off()` started), so an unconfirmed in-browser module never plays whatever order a caller uses. Tests:
+  `run.spec.js` (confirmed after a matching check; not on another build, a failed fetch, a timeout; checked again
+  per Run; lookups as before) and `run.store.spec.js` (the vendored `RunController` and `ModuleStore` with a fake
+  engine that never starts: a matching version.json plays the stored module; another build or no answer waits
+  for the engine).
 - **Nothing warms up.** Opening the editor loads no pdlang: the 26 MB artefact downloads only on a Run that
   compiles (a store miss). The store opens IndexedDB when the panel opens, with no network request. A visitor
   who never presses Run downloads nothing.
@@ -387,6 +409,16 @@ Run would make again. `localStorage["pd-editor-app:module-store"] = "off"` switc
 
   The Console of a hit says `Compiled owl_hypersaw.pd (from the module store: 28857 bytes, ... ms, in-browser
   compiler, pdlang version 0.0.1 (19c04b2ac4d2)); DSP on`. The cycle 25 first Run (2.5 s) was on a quieter host.
+
+  Cycle 28 (`owlps-pack-5`, run 0.1.1 with the wrapper's confirmation; same setup, 5 rounds per run, two runs):
+
+  | Run | Run to sound (median, range) | load average (1 min) | pdlang requests |
+  | --- | --- | --- | --- |
+  | first Run, fresh profile | 2.3 s (1.9 to 2.4 s); 1.8 s (1.65 to 2.3 s) | 12.9 to 15.0; 4.5 to 7.7 | version.json, pdlang.js, pdlang.wasm |
+  | after reopening the profile (store hit) | 0.155 s (0.12 to 0.18 s); 0.12 s (0.11 to 0.18 s) | as above | version.json only, none in the next 3 s |
+
+  Every hit said "from the module store" and none said "Waiting for pdlang"; without the wrapper's
+  confirmation run 0.1.1 would start pdlang (and download it) before each of these hits.
 
 ## New Pd patch (B24 L4)
 

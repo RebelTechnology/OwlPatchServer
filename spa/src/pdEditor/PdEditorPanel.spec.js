@@ -41,6 +41,7 @@ function fakeRunFactory(initial = {}) {
     edit: vi.fn(),
     edited: vi.fn(),
     act: vi.fn(),
+    setParameter: vi.fn(async () => true),
     dispose: vi.fn(),
   };
   const choosers = new Set();
@@ -193,6 +194,63 @@ describe('PdEditorPanel Run (B24 L2)', () => {
     await runBtn(container);
     unmount();
     expect(run.controller.dispose).toHaveBeenCalled();
+  });
+
+  const OWL = [
+    { name: 'Channel-A', label: 'A', kind: 'knob', min: 0, max: 1, default: 0.5, value: 0.5, live: true },
+    { name: 'Channel-B', label: 'B', kind: 'knob', min: 0, max: 1, default: 0.5, value: 0.25, live: true },
+    { name: 'Channel-Push', label: 'Push', kind: 'button', min: 0, max: 1, default: 0, value: 0, live: true },
+  ];
+
+  it("shows the controller's OWL parameters in Run mode, signed in and out, and a move calls setParameter (B64)", async () => {
+    for (const loggedIn of [true, false]) {
+      const run = fakeRunFactory();
+      const { container, unmount } = showRun(run, { loggedIn });
+      fireEvent.click(await runBtn(container));
+      run.set({ state: 'running', parameters: OWL });
+      await waitFor(() => expect(container.querySelector('.pde-params')).not.toBeNull());
+      const names = [...container.querySelectorAll('.pde-params [data-parameter]')].map((e) => e.getAttribute('data-parameter'));
+      expect(names).toEqual(['Channel-A', 'Channel-B', 'Channel-Push']);
+      const slider = container.querySelector('[data-parameter="Channel-A"] input[type="range"]');
+      expect(Number(slider.value)).toBe(0.5);
+      fireEvent.change(slider, { target: { value: '0.75' } });
+      expect(run.controller.setParameter).toHaveBeenCalledWith('Channel-A', 0.75);
+      const push = container.querySelector('button[data-parameter="Channel-Push"]');
+      fireEvent.keyDown(push, { key: ' ' });
+      expect(run.controller.setParameter).toHaveBeenCalledWith('Channel-Push', 1);
+      fireEvent.keyUp(push, { key: ' ' });
+      expect(run.controller.setParameter).toHaveBeenCalledWith('Channel-Push', 0);
+      unmount();
+    }
+  });
+
+  it('hides the strip for a patch with no parameters, and in Edit mode', async () => {
+    const run = fakeRunFactory();
+    const { container } = showRun(run);
+    fireEvent.click(await runBtn(container));
+    run.set({ state: 'running', parameters: [] });
+    expect(container.querySelector('.pde-params')).toBeNull();
+    run.set({ parameters: OWL });
+    await waitFor(() => expect(container.querySelector('.pde-params')).not.toBeNull());
+    fireEvent.click(container.querySelector('.pd-editor-run')); // Stop: back to Edit
+    await waitFor(() => expect(container.querySelector('.pde-params')).toBeNull());
+  });
+
+  it('shows the strip in the Source tab layout too (toolbar elsewhere, no canvas tabs)', async () => {
+    const run = fakeRunFactory();
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    const store = createStore((s) => s, { currentUser: { loggedIn: false }, dialog: { isOpen: false } });
+    const { container } = render(
+      <Provider store={store}>
+        <PdEditorPanel patch={{ _id: 'p1' }} kind="pd" hostFactory={() => fakeHost(false)} runFactory={run.make} toolbarTarget={target} canvasTabs={false} />
+      </Provider>
+    );
+    await waitFor(() => expect(target.querySelector('.pd-editor-run')).not.toBeNull());
+    fireEvent.click(target.querySelector('.pd-editor-run'));
+    run.set({ state: 'running', parameters: OWL });
+    await waitFor(() => expect(container.querySelector('.pde-params')).not.toBeNull());
+    target.remove();
   });
 
   it('keeps the Compile button for signed-in pdlang patches', async () => {
