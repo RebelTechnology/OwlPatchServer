@@ -1,6 +1,6 @@
 # Vendored pd-editor packages
 
-Six `@pd-editor/*` tarballs (`pnpm pack`), the Pd editor the SPA mounts at
+Ten `@pd-editor/*` tarballs (`pnpm pack`), the Pd editor the SPA mounts at
 `/patch/:patchSeoName/editor` (decisions D13 and D32; design in
 `docs/pd-editor-route.md`). **Never edit these files by hand.** They are
 produced by the pd-editor repository's `scripts/pack-for-owlps.sh <tag> <dir>`
@@ -9,12 +9,13 @@ and copied here with the `MANIFEST.json` the script writes (package, version,
 file, sha256, and the pd-editor commit).
 
 - `spa/package.json` pins `@pd-editor/editor` and `@pd-editor/host-owlps` by
-  exact `file:` paths and lists the other four in `overrides`;
+  exact `file:` paths and lists the other ones (compiler-client, model, editor-core, host) in `overrides`; run, run-bridge, runtime and wasm-link are direct entries (compiler-client's optional peer, and the Run mode);
   `package-lock.json` holds the integrity hashes, so installs stay offline and
   reproducible. A new pack is a new set of file names (a package whose content
   changed has a new version), the old files are deleted, and `package.json`,
   `package-lock.json` and `MANIFEST.json` change in the same commit.
-- Current set: pd-editor tag `owlps-pack-3` (editor 0.1.3, editor-core 0.1.0,
-  model 0.1.0, host 1.0.0, compiler-client 0.1.1, host-owlps 0.1.1).
+- Current set: pd-editor tag `owlps-pack-4` (editor 0.1.4, editor-core 0.1.0,
+  model 0.1.0, host 1.0.0, compiler-client 0.3.0, host-owlps 0.1.2, runtime 0.1.0, run-bridge 0.1.0,
+  wasm-link 0.1.0, run 0.1.0).
 - The packages ship TypeScript sources; Vite compiles them. React stays the
   SPA's own (18): the editor's peer range is `^18.3.0 || ^19.0.0`.

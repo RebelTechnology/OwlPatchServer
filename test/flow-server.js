@@ -5,12 +5,14 @@
 // so the page and the API must share an origin). This is the integrated browser flow's front door
 // (test/smoke-flow.sh): the browser only ever talks to this one port.
 //
-//   node test/flow-server.js <listen port> <api port> [--dist DIR]
+//   node test/flow-server.js <listen port> <api port> [--dist DIR] [--pdlang DIR]
 //
 // Unlike test/spa-server.js it does not stub /api (it proxies to a running API, so login, sessions,
 // uploads and so on are real) and unlike test/oidc/site-proxy.js it also serves the SPA's static
 // files and index.html fallback. Binds 127.0.0.1 only. All HTTP methods pass through to the API;
-// static serving is GET/HEAD only.
+// static serving is GET/HEAD only. /pdlang/<path> is served from --pdlang DIR (read at each request, so a
+// check can add its stub artefact later) and is a 404 without the file: never the SPA's index.html, as in
+// deploy/nginx/default.conf (docs/pd-editor-run.md 2.2).
 
 const http = require('http');
 const fs = require('fs');
@@ -25,6 +27,10 @@ const distArg = (() => {
   return i >= 0 && i + 1 < args.length ? args[i + 1] : path.join(__dirname, '../spa/dist');
 })();
 const dist = path.resolve(distArg);
+const pdlangDir = (() => {
+  const i = args.indexOf('--pdlang');
+  return i >= 0 && i + 1 < args.length ? path.resolve(args[i + 1]) : null;
+})();
 
 if (!Number.isInteger(listen) || !Number.isInteger(target)) {
   console.error('usage: node test/flow-server.js <listen port> <api port> [--dist DIR]');
@@ -40,7 +46,7 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.map': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf', '.eot': 'application/vnd.ms-fontobject', '.otf': 'font/otf', '.mp3': 'audio/mpeg',
+  '.ttf': 'font/ttf', '.eot': 'application/vnd.ms-fontobject', '.otf': 'font/otf', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm',
 };
 
 function sendFile(res, file, head) {
@@ -75,6 +81,17 @@ const server = http.createServer((req, res) => {
     });
     req.pipe(upstream);
     return;
+  }
+
+  if (p.startsWith('/pdlang/')) {
+    let sub;
+    try { sub = decodeURIComponent(p.slice('/pdlang/'.length)); } catch (e) { sub = ''; }
+    const f = pdlangDir && sub ? path.resolve(pdlangDir, sub) : null;
+    if (f && f.startsWith(pdlangDir + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) {
+      return sendFile(res, f, req.method === 'HEAD');
+    }
+    res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+    return res.end('not found: ' + p);
   }
 
   // Everything else is the SPA: a static file, or index.html for one of its client-side routes.

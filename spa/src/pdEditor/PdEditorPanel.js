@@ -1,10 +1,33 @@
-import React, { useEffect, useMemo, useState, useCallback, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import { Editor } from '@pd-editor/editor';
 import { createPdEditorHost } from './host';
 import { PdEditorSession } from './session';
 import NavigationGuard from './NavigationGuard';
+import { createRun } from './run';
+
+const noSubscribe = () => () => {};
+const noRunState = { state: 'idle', problems: [], widgetValues: null };
+const noChooser = { unavailable: null };
+
+// The in-browser compiler could not be fetched because the site does not serve the pdlang artefact
+// (artefact.ts: "<url> answered 404", "is not JSON", "names no version").
+const NO_ARTEFACT = /answered 4\d\d|is not JSON|names no version/;
+
+// What the Run button says when Run cannot start or failed, from the compiler's state and the run's
+// problems (docs/pd-editor-run.md, section 3). `null` while there is nothing to say.
+export function runMessage({ failed, chooser, problems, signedIn }) {
+  if (!failed) return null;
+  if (chooser.unavailable !== null) {
+    const why = NO_ARTEFACT.test(chooser.unavailable)
+      ? 'The in-browser compiler is not installed on this server yet, so Run is not available.'
+      : 'The in-browser compiler could not start (' + chooser.unavailable + ').';
+    return signedIn ? why : why + ' Sign in to compile online, or use a browser that can load the compiler.';
+  }
+  const first = problems.find((p) => p.diagnostic.severity === 'error') || problems[0];
+  return first ? 'Run failed: ' + first.diagnostic.message : 'Run failed.';
+}
 
 const errorText = (e) => (e && e.message ? e.message : String(e));
 
@@ -26,6 +49,8 @@ const errorText = (e) => (e && e.message ? e.message : String(e));
 // - `canvasTabs`: show the editor's canvas tabs (default true); false where the host page shows its own
 //   file tabs (the Source tab, D34 (5)). The editor's breadcrumb still goes up.
 // - `frameStyle`: the editor frame's size.
+// - `runFactory`: makes the run controller (run.js); tests pass a fake. Run (the button, and the editor's
+//   own Run mode) compiles in the browser and plays; see run.js.
 export default function PdEditorPanel({
   patch,
   kind,
@@ -37,6 +62,7 @@ export default function PdEditorPanel({
   canvasTabs = true,
   frameStyle = { height: '70vh', minHeight: 480 },
   hostFactory = createPdEditorHost,
+  runFactory = createRun,
 }) {
   const dispatch = useDispatch();
   const reduxStore = useStore();
@@ -53,6 +79,8 @@ export default function PdEditorPanel({
   const [diagnostics, setDiagnostics] = useState([]);
   const [busy, setBusy] = useState(null); // 'save' | 'compile' | null
   const [conflict, setConflict] = useState(false);
+
+  const [runOn, setRunOn] = useState(false); // Run was asked for and not stopped
 
   const addLog = useCallback((level, text) => setLog((l) => [...l, { level, text }]), []);
   const patchId = patch && kind ? patch._id : null;
@@ -114,6 +142,84 @@ export default function PdEditorPanel({
     if (onDirtyChange) onDirtyChange(false);
   }, [onDirtyChange]);
 
+  // Run mode: one controller per opened session, made on the first render with it (nothing heavy loads
+  // until the first Run). The editor's mode and the Run button both drive it; Run needs a click, so a
+  // read-only patch that opens in Run mode stays silent until Run is pressed.
+  const run = useMemo(
+    () => (session
+      ? runFactory({
+        source: session.runSource(),
+        online: host.compiler,
+        signedIn: currentUser.loggedIn === true,
+        say: (level, text) => addLog(level, text),
+        print: (text) => addLog('info', text),
+      })
+      : null),
+    // the factory is per session; a sign-in is passed on below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [session, runFactory, host, addLog]
+  );
+  const controller = run ? run.controller : null;
+  useEffect(() => () => {
+    if (run && run.dispose) run.dispose();
+    else if (run && run.controller.dispose) run.controller.dispose();
+  }, [run]);
+  useEffect(() => {
+    if (run && run.setSignedIn) run.setSignedIn(currentUser.loggedIn === true);
+  }, [run, currentUser.loggedIn]);
+  useEffect(() => (session && controller ? session.subscribe(() => controller.edited && controller.edited()) : undefined), [session, controller]);
+
+  const runSnap = useSyncExternalStore(
+    controller ? controller.subscribe : noSubscribe,
+    controller ? controller.getSnapshot : () => noRunState
+  );
+  const chooser = run && run.chooser ? run.chooser : null;
+  const compilerState = useSyncExternalStore(
+    chooser ? chooser.subscribe : noSubscribe,
+    chooser ? chooser.getState : () => noChooser
+  );
+  const mode = useSyncExternalStore(
+    useCallback((fn) => (session ? session.store.subscribe(fn) : () => {}), [session]),
+    () => (session ? session.store.getSnapshot().mode : 'edit')
+  );
+  // The mode a session opens in (a read-only patch opens in Run) is not a request to run.
+  const lastMode = useRef(null);
+  const lastSession = useRef(null);
+  useEffect(() => {
+    if (lastSession.current !== session) {
+      lastSession.current = session;
+      lastMode.current = mode;
+      return;
+    }
+    if (lastMode.current === mode) return;
+    lastMode.current = mode;
+    if (!controller) return;
+    if (mode === 'run') {
+      setRunOn(true);
+      controller.run(false);
+    } else {
+      setRunOn(false);
+      controller.edit();
+    }
+  }, [mode, controller]);
+
+  const onRun = () => {
+    setRunOn(true);
+    if (session.store.getSnapshot().mode !== 'run') {
+      lastMode.current = 'run';
+      session.store.setMode('run');
+    }
+    controller.run(false);
+  };
+  const onStop = () => {
+    setRunOn(false);
+    controller.edit();
+    if (session.writable && session.store.getSnapshot().mode !== 'edit') {
+      lastMode.current = 'edit';
+      session.store.setMode('edit');
+    }
+  };
+
   const onSave = async () => {
     setBusy('save');
     try {
@@ -162,6 +268,16 @@ export default function PdEditorPanel({
   }
 
   const canCompile = kind === 'pdlang';
+  const compilingRun = runSnap.state === 'compiling';
+  const failed = runSnap.state === 'failed';
+  const playing = runOn && runSnap.state === 'running';
+  const runNote = runMessage({
+    failed,
+    chooser: compilerState,
+    problems: runSnap.problems,
+    signedIn: currentUser.loggedIn === true,
+  });
+  const runDiagnostics = runSnap.problems.map((p) => p.diagnostic);
   let note = null;
   if (!session.writable) {
     note = currentUser.loggedIn ? 'Read only: this is not your patch.' : 'Read only: sign in as the author to edit.';
@@ -176,6 +292,13 @@ export default function PdEditorPanel({
           {busy === 'save' ? 'Saving…' : 'Save'}
         </button>
       )}
+      {compilingRun ? (
+        <button type="button" className="btn-large pd-editor-run" disabled>Compiling…</button>
+      ) : (
+        <button type="button" className="btn-large pd-editor-run" onClick={playing ? onStop : onRun}>
+          {playing ? 'Stop' : 'Run'}
+        </button>
+      )}
       {canCompile && currentUser.loggedIn === true && (
         <button type="button" className="btn-large pd-editor-compile" disabled={busy !== null} onClick={onCompile}>
           {busy === 'compile' ? 'Compiling…' : 'Compile'}
@@ -188,6 +311,9 @@ export default function PdEditorPanel({
         <button type="button" className="btn-large" onClick={() => { setSession(null); setReloads((n) => n + 1); }}>
           Reload the latest version (drops your unsaved edits)
         </button>
+      )}
+      {runNote && (
+        <span className="error-msg pd-editor-run-note" role="alert" style={{ marginRight: 15 }}>{runNote}</span>
       )}
       {note && (
         <span className={session.writable ? 'pd-editor-status' : 'pd-editor-readonly'} style={{ marginRight: 15 }}>{note}</span>
@@ -204,7 +330,11 @@ export default function PdEditorPanel({
         <Editor
           store={session.store}
           console={log}
-          diagnostics={diagnostics}
+          diagnostics={runDiagnostics.length > 0 ? runDiagnostics : diagnostics}
+          running={playing}
+          compiling={compilingRun}
+          onWidgetAction={(ref, action) => controller.act(ref, action)}
+          {...(runSnap.widgetValues ? { widgetValues: runSnap.widgetValues } : {})}
           canvasTabs={canvasTabs}
           onMessage={(m) => addLog(m.level, m.text)}
         />

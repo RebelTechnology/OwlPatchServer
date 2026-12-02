@@ -119,4 +119,20 @@ describe('PdEditorSession', () => {
     expect(changes[0].baseVersion).toBe('"v2"');
     expect(new TextDecoder().decode(changes[0].bytes)).toContain('outlet');
   });
+
+  it('is the run controller\'s source: current bytes, box text, document paths', () => {
+    const s = new PdEditorSession(setOf());
+    const src = s.runSource();
+    expect(src.main).toBe('main.pd');
+    expect(src.files().map((f) => f.name)).toEqual(['main.pd', 'voice.pd']);
+    expect(src.boxText('main.pd', [], 0)).toBe('osc~ 440');
+    expect(src.boxText('main.pd', [], 9)).toBeNull();
+    expect(src.boxText('none.pd', [], 0)).toBeNull();
+    expect(src.pathOfDocument('voice.pd')).toBe('voice.pd');
+    expect(src.pathOfDocument('none.pd')).toBeUndefined();
+    // an unsaved edit is what Run compiles and what its messages read
+    s.store.placeObject(10, 10, 'print edited');
+    expect(src.files().find((f) => f.name === 'main.pd').bytes).toEqual(s.currentFiles()[0].bytes);
+    expect(src.boxText('main.pd', [], 2)).toBe('print edited');
+  });
 });

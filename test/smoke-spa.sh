@@ -227,8 +227,8 @@ visit "patch/$(enc "$SYN_EDITOR_SEO")#Source" "$SYNBASE"
 wait_for "document.querySelectorAll('#github-files .tab-content .pde-editor .pde-boxes .pde-box').length > 0" "the editor's boxes in the Source tab"
 expect_text '#github-files .tab-nav' "$SYN_EDITOR_FILE"
 expect_text '#git-code > .pd-editor-toolbar-slot .pd-editor-toolbar' "Read only"
-[ "$(ab eval "document.querySelectorAll('#git-code .pd-editor-toolbar button').length" 2>&1)" = "0" ] \
-  || fail "the signed-out Source tab editor shows a Save or Compile button"
+[ "$(ab eval "[...document.querySelectorAll('#git-code .pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" 2>&1)" = "\"Run\"" ] \
+  || fail "the signed-out Source tab editor shows a Save or Compile button, or no Run button (docs/pd-editor-run.md, L2)"
 [ "$(ab eval "!!(document.querySelector('#git-code > .pd-editor-toolbar-slot').compareDocumentPosition(document.querySelector('#github-files > .tab-nav')) & Node.DOCUMENT_POSITION_FOLLOWING)" 2>&1)" = "true" ] \
   || fail "the Source tab's editor row is not above the file tabs"
 [ "$(ab eval "document.querySelectorAll('#github-files .pd-editor-toolbar, #github-files .pde-tablist').length" 2>&1)" = "0" ] \
@@ -257,8 +257,8 @@ expect_text '.pd-editor-page .pde-tablist' "${SYN_EDITOR_FILE%.pd}"
 [ "$(ab eval "document.querySelector('.pd-editor-page .pde-tablist [role=tab]').getAttribute('title')" 2>&1)" = "\"$SYN_EDITOR_FILE\"" ] \
   || fail "the route page's canvas tab has not the file name as its tooltip"
 expect_text '.pd-editor-toolbar' "Read only"
-[ "$(ab eval "document.querySelectorAll('.pd-editor-toolbar button').length" 2>&1)" = "0" ] \
-  || fail "the signed-out editor shows a Save or Compile button"
+[ "$(ab eval "[...document.querySelectorAll('.pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" 2>&1)" = "\"Run\"" ] \
+  || fail "the signed-out editor shows a Save or Compile button, or no Run button (docs/pd-editor-run.md, L2)"
 expect_text '.pd-editor-page' "Back to the patch page"
 ab screenshot "$OUT/pd-editor.png" >/dev/null 2>&1
 check_errors
