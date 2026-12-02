@@ -358,7 +358,8 @@ Run design and sizes: [pd-editor-run.md](pd-editor-run.md).
 
 My Patches shows a **New Pd patch** tile next to "Create patch", for signed-in users only
 (`spa/src/pdEditor/NewPdPatch.js`). The tile opens a small dialog with one field, the name. **Create** runs the
-thunk `createNewPdPatch` (`spa/src/pdEditor/newPdPatch.js`):
+thunk `createNewPdPatch` (`spa/src/pdEditor/createNewPdPatch.js`; the name differs from the dialog's `NewPdPatch.js` by more than
+case, so the two files stay apart on case-insensitive file systems):
 
 1. The name is trimmed and must have 1 to 255 characters (a field error otherwise, nothing sent).
 2. `host.storage.create` gets one file, `main.pd`, containing `#N canvas 0 50 450 300 12;\n`. The host does
@@ -374,7 +375,7 @@ failure (the API unavailable, a lost session) is shown in the dialog, which stay
 but its seoName cannot be read, the message says so and points to My Patches. Signed out, the entry is not
 rendered and the thunk refuses without calling the host.
 
-No API, schema or login change. Tests: `newPdPatch.spec.js` (success, taken name, signed out, create failure),
+No API, schema or login change. Tests: `createNewPdPatch.spec.js` (success, taken name, signed out, create failure),
 `NewPdPatch.spec.js` (the dialog) and the `pd-editor-flow` check (creates a patch against the local server and
 opens the editor).
 

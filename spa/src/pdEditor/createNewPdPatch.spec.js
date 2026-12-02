@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createNewPdPatch, checkName, NEW_PD_SOURCE, NEW_PD_FILE } from './newPdPatch';
+import { createNewPdPatch, checkName, NEW_PD_SOURCE, NEW_PD_FILE } from './createNewPdPatch';
 
 // Some actions import `dispatch` from src/index.js, which renders the whole app; not wanted here.
 vi.mock('../index', () => ({ dispatch: () => {} }));
