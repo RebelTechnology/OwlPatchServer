@@ -25,14 +25,17 @@ What it does:
   Every container drops all capabilities and sets `no-new-privileges`; web and api have a read-only root file system.
 - nginx: files under `/assets/` are cached for good (hashed names), `index.html` never, any other path that is not a
   file is a route of the SPA and gets `index.html`, missing files under `/assets/`, `/site/` and `/audio/` are 404.
-  `/pdlang/` (the in-browser compiler) never falls back to `index.html`: `version.json` is `no-store`,
-  `<40 hex>/pdlang.{wasm,js}` are immutable with explicit types, anything else is 404 (`docs/install.md`).
+  `/pdlang/` (the in-browser compiler, installed by hand in `DATA_DIR/pdlang/`, which web mounts read-only; D37,
+  `docs/install.md`, "Installing the in-browser compiler") never falls back to `index.html`: `version.json` is
+  `no-store`, `<40 hex>/pdlang.{wasm,js}` are immutable with explicit types, `pdlang.wasm` is sent from
+  `pdlang.wasm.gz` with `Content-Encoding: gzip` (`gzip_static always`, `gunzip on` for a client without gzip),
+  anything else is 404.
   `/api/` goes to the API with the prefix stripped, and every time-out in front of it is 300 s (the compile time-out is
   180 s, the API's client time-out 210 s). `/patch-library/<rest>` redirects, 301, to `/<rest>` with its query.
   Security headers: `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS and a CSP limited to
   `frame-ancestors`, `base-uri`, `object-src` and `form-action` (a script policy needs a browser check first).
 - Data is in bind mounts under `DATA_DIR` (default `deploy/data`): `mongo/`, `patch-files/` (uploaded sources),
-  `build/`, `build-js/`, `build-c/`. No named volumes. Back that directory up. Mongo has no authentication and is
+  `build/`, `build-js/`, `build-c/`, `pdlang/` (the in-browser compiler, read-only in web). No named volumes. Back that directory up. Mongo has no authentication and is
   reachable only from the API.
 - Secrets live only in `deploy/.env` (mode 600, gitignored). To sign in with WordPress or Google, set the
   `OIDC_*` variables when running `make-env.sh`, or edit the file, then `deploy/up.sh`.

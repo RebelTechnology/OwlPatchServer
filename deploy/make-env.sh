@@ -10,7 +10,8 @@
 #   WEB_BIND [127.0.0.1]             the address web publishes on; 0.0.0.0 only behind a firewall you control
 #   WEB_PORT [8080]
 #   PUBLIC_BASE_URL [http://<WEB_BIND>:<WEB_PORT>]   the site's public origin, e.g. https://www.rebeltech.org
-#   DATA_DIR [deploy/data]           Mongo's data, uploaded sources, builds (created here)
+#   DATA_DIR [deploy/data]           Mongo's data, uploaded sources, builds, and pdlang/ for the in-browser
+#                                    compiler the operator installs (docs/install.md) (created here)
 #   OIDC_WORDPRESS_ISSUER, OIDC_WORDPRESS_CLIENT_ID, OIDC_WORDPRESS_CLIENT_SECRET,
 #   OIDC_GOOGLE_CLIENT_ID, OIDC_GOOGLE_CLIENT_SECRET [empty: the provider is off]
 #   COMPILE_TIMEOUT [180]
@@ -42,7 +43,7 @@ if [ "$uid" = 0 ]; then
   gid=10001
 fi
 
-mkdir -p "$data/mongo" "$data/patch-files" "$data/build" "$data/build-js" "$data/build-c" || exit 2
+mkdir -p "$data/mongo" "$data/patch-files" "$data/build" "$data/build-js" "$data/build-c" "$data/pdlang" || exit 2
 if [ "$(id -u)" = 0 ]; then
   chown -R "$uid:$gid" "$data" || exit 2
 fi

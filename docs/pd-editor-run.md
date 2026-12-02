@@ -165,7 +165,15 @@ not be committed raw: 26 MB per pdlang commit would stay in git forever.
 | C. The image build downloads the artefact from a pinned URL and checks its sha256 | 0 | needs a place to host it, and a build that needs the network; the gate stays offline only if the file is cached |
 | D. nginx with the brotli module and `brotli_static` | 7.2 MB | browser downloads 7.2 MB; needs a different nginx image (the pinned one has none, per pd-editor `docs/pdlang-wasm.md`) |
 
-Recommendation: **A or B, decided by the operator** (listed in section 7): commit one
+**Decided (D37, cycle 32, from the operator's answer to ESC7):** none of the commit options. `pdlang.wasm` is a
+manual install, gzip, one pdlang version (the latest): pd-editor's `scripts/pdlang-for-owlps.sh` writes
+`version.json` and `<commit>/{pdlang.wasm.gz,pdlang.js,SHA256SUMS}`, the operator copies them into
+`DATA_DIR/pdlang/` (mounted read-only by `web`), and nginx sends the `.gz` with `gzip_static always` (`gunzip on` for
+a client without gzip). See [install.md](install.md), "Installing the in-browser compiler". Without the file, Run says
+so (pd-editor-route.md, "Run in the panel"). Brotli is a later item. The rest of this section is the analysis the
+decision was taken from.
+
+Recommendation (before D37): **A or B, decided by the operator** (listed in section 7): commit one
 compressed file, version-named by the pdlang commit, produced by a pd-editor script
 (`scripts/pack-for-owlps.sh` extended, reading `build/pdlang-wasm` from
 `scripts/build-pdlang-wasm.sh --cached-only`) and written into `MANIFEST.json` with its
@@ -388,7 +396,7 @@ Done: **L2** (cycle 23): `owlps-pack-4` vendored (ten tarballs), `PdEditorPanel`
 | **P4** OWL parameters (optional) | pd-editor | `packages/run`, editor widgets | expose `Channel-A..E` as host receivers with sliders | run-bridge and Playwright checks | medium |
 | **L1** serving | OwlPatchServer | `deploy/nginx/default.conf`, `deploy/web.Dockerfile`, `test/preview-frontdoor.js`, `ci/quick.d/51-deploy-lint.sh`, a new `ci/full.d` check | the `/pdlang/` locations and MIME, the front door's `.wasm` type and cache header, an unknown `/pdlang/` path is 404 (not index.html) | deploy lint; a full check that fetches version.json and the wasm and asserts type, cache and status; `docs/install.md` | medium |
 | **L2** Run in the editor | OwlPatchServer | `spa/package.json`, `spa/package-lock.json`, `spa/vendor/pd-editor/`, `spa/vite.config.js` (`worker.format`), `spa/src/pdEditor/PdEditorPanel.js` and its spec, `docs/pd-editor-route.md` | vendor the new set; mount the controller; Run button states; signed-out message; Source tab and route both (one panel); revisit the Compile button | `spa` Vitest; `30-spa-smoke` (the route and Source tab show Run); `82-pd-editor-flow` (Run with a stub pdlang artefact, no real wasm); `31-visual` baseline in its own commit (D27) | medium |
-| **L3** artefact | OwlPatchServer | `spa/vendor/pdlang/` or build step | the compressed artefact, its manifest, and the `version.json` writer | the pack check of P2, a size cap check | small |
+| **L3** artefact (done, cycle 32, D37: a manual install, not committed) | OwlPatchServer | `docs/install.md`, `deploy/nginx`, the `web` mount of `DATA_DIR/pdlang/` | the install procedure, `gzip_static`, the plain "Run unavailable" message | `51-deploy-lint`, `76-pdlang-serving` (the `.gz` with `Content-Encoding: gzip`), the panel and run tests, `test/pd-editor-flow.sh` | small |
 | **L4** New Pd patch | OwlPatchServer (and pd-editor if host-owlps changes) | `spa/src/pdEditor/`, a button in the patch list or `CreateAndEditPatchPage`, `packages/host-owlps/src/host.ts` (seoName) | section 4 | `spa` Vitest; `82-pd-editor-flow` creates and opens | small to medium |
 | **L5** folders in names | OwlPatchServer then pd-editor | `api/lib/patch-files.js`, `api/lib/patch-field-validators.js`, `api/routes/patch.js`, `docs/api.md`, `api/test/*`; then `packages/host-owlps/src/{host,names}.ts` | section 5 | `api` Vitest including traversal cases; a full flow; host conformance with `flatNames: false`; `owlps-roundtrip` and `owlps-e2e` in pd-editor | large |
 | **L6** e2e | pd-editor | `ci/checks/owlps-e2e.sh` | Run on a seed patch through `bin/owlps-local` (this spike as a check, with a fake or fixed AudioContext sink) | `owlps-e2e` | medium |

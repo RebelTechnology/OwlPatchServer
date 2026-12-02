@@ -8,6 +8,11 @@ import { RunController, createBrowserModuleStore, createRunCompiler, loadPlayer 
 // the first Run that compiles (the package imports them lazily, D12); nothing warms pdlang up when a page
 // opens. No React here.
 //
+// A server without the compiler file (D37: pdlang.wasm is installed by hand, docs/install.md): /pdlang/ answers
+// 404, the in-browser compiler cannot start, and the run package would compile online. Signed out it never does
+// (signedInOnly below): the Run fails at once and the panel says Run is unavailable because the compiler file is
+// not installed on this server (PdEditorPanel.js, runMessage).
+//
 // The module store (B63): the package's IndexedDB store of linked modules (database `pd-editor-modules`,
 // in this browser only), one per page load, shared by every panel. A Run of a patch whose compile copy was
 // compiled before by the same compiler version plays the stored module, without pdlang (26 MB) or the
@@ -149,12 +154,42 @@ const thePageModules = () => {
   return pageModules;
 };
 
+// The code of the one error diagnostic a signed-out Run gets when the in-browser compiler cannot start: the
+// run package would then compile online, and an online compile needs a sign-in (D9).
+export const SIGNED_OUT_CODE = 'run-unavailable';
+
+// The online compiler as the run package sees it: the host's compile proxy for a signed-in user; for a signed-out
+// visitor no request at all (D9, D37: signed out, the in-browser compiler only), but a failed compile that says so.
+// `signedIn()` is read on every call, since a sign-in reaches a panel that is open.
+export function signedInOnly(online, signedIn) {
+  const refused = () => ({
+    ok: false,
+    diagnostics: [{
+      severity: 'error',
+      code: SIGNED_OUT_CODE,
+      message: 'Run unavailable: the in-browser compiler could not start, and compiling online needs a sign-in.',
+      notes: [],
+      file: null,
+      line: null,
+      column: null,
+      box: null,
+    }],
+  });
+  return {
+    compile: (request, options) => (signedIn() ? online.compile(request, options) : Promise.resolve(refused())),
+    info: (options) => (signedIn()
+      ? online.info(options)
+      : Promise.reject(new Error('compiling online needs a sign-in'))),
+  };
+}
+
 // `{ source, online, signedIn, say, print, modules? }` -> `{ controller, chooser, setSignedIn(), dispose() }`.
 // `modules`: the module store's owner (createPageModules); default the page's. The panel takes another
 // factory as a prop, so its tests use a fake controller.
 export function createRun({ source, online, signedIn, say, print, modules = thePageModules() }) {
+  let isSignedIn = signedIn === true;
   const compiler = createRunCompiler({
-    online,
+    online: signedInOnly(online, () => isSignedIn),
     indexUrl: PDLANG_INDEX_URL,
     choice: signedIn ? 'auto' : 'in-browser',
     say: (level, text) => say(level, text),
@@ -172,7 +207,10 @@ export function createRun({ source, online, signedIn, say, print, modules = theP
   return {
     controller,
     chooser: compiler,
-    setSignedIn: (value) => compiler.setChoice(value ? 'auto' : 'in-browser'),
+    setSignedIn: (value) => {
+      isSignedIn = value === true;
+      compiler.setChoice(isSignedIn ? 'auto' : 'in-browser');
+    },
     dispose: () => {
       attached.detach();
       controller.dispose();
