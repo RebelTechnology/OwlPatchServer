@@ -84,6 +84,10 @@ export default defineConfig({
   },
   server: { host: '127.0.0.1', port: 5173, proxy: apiProxy },
   preview: { host: '127.0.0.1', port: 4173, proxy: apiProxy },
+  // The in-browser compiler's Worker (@pd-editor/run, `?worker&url`) is a module Worker with imports: the
+  // default worker format (iife) cannot bundle it. The AudioWorklet processor and wasm-link's rt.o are
+  // emitted as assets by their own `?worker&url` and `?url` imports; nothing else is needed (docs/pd-editor-run.md 2.1).
+  worker: { format: 'es' },
   build: {
     outDir: 'dist',
     sourcemap: true,

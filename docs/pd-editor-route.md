@@ -341,6 +341,21 @@ pd-editor's `owlps-e2e` use it), see "The Source tab" below.
 - **pd-fileutils** stays for the `.pd` files the editor does not open; dropping
   it is still a later question.
 
+## Run in the panel (B24 L2)
+
+The one `PdEditorPanel` (the route and the Source tab) has a **Run** button in its row, for `pd` and `pdlang`
+patches, signed in or not, read-only or not. It mounts `@pd-editor/run`'s `RunController` (`spa/src/pdEditor/run.js`)
+over the session's files and compiles in the browser with the pdlang artefact at `/pdlang/version.json`; a
+signed-in user falls back to the compile proxy, a signed-out visitor never does (D9). States: Run, Compiling…
+(disabled), Stop (DSP off), and a message beside the button for a failed compile (the compiler's first error),
+for no artefact on the server ("not installed on this server yet"), and for a compiler that cannot start
+(signed out: "Sign in to compile online, or use a browser that can load the compiler"). A read-only patch opens in
+Run mode but stays silent until Run is pressed (autoplay needs the click). `adc~` patches run with silence only
+once the runtime supports input; until then the controller's own message is shown. The real `pdlang.wasm` is not
+shipped yet (L3). Decision: the existing **Compile** button stays (signed-in `pdlang` patches): it checks a patch
+without starting audio, and its diagnostics and Console lines are unchanged.
+Run design and sizes: [pd-editor-run.md](pd-editor-run.md).
+
 ## 4. DEL7's gates and where each lives
 
 DEL7 (GOALS.md): *OwlPatchServer's SPA implements the host interface and opens

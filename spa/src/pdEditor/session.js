@@ -1,5 +1,5 @@
 import { EditorStore } from '@pd-editor/editor-core';
-import { serializePatchBytes } from '@pd-editor/model';
+import { boxClass, boxText, boxes, parsePatchBytes, serializePatchBytes } from '@pd-editor/model';
 
 const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
@@ -127,6 +127,25 @@ export class PdEditorSession {
   // The plain compile request (pdlang mode); abstractions sit beside the main file in a flat set.
   compileRequest() {
     return { files: this.currentFiles(), main: this.main, mode: 'pdlang' };
+  }
+
+  // The set as the run controller (@pd-editor/run) reads it: the files with their current bytes, the text
+  // of a box (for the problems it reports) and the path of an editor document (names are flat here).
+  runSource() {
+    return {
+      main: this.main,
+      files: () => this.currentFiles(),
+      boxText: (file, canvasPath, index) => {
+        const stored = this.files.has(file) ? (this.dirty.get(file) || this.files.get(file).bytes) : null;
+        if (!stored) return null;
+        let canvas = parsePatchBytes(stored).root;
+        for (const k of canvasPath) canvas = canvas ? boxes(canvas)[k]?.canvas ?? null : null;
+        const b = canvas ? boxes(canvas)[index] : undefined;
+        if (!b) return null;
+        return boxText(b.atoms).replace(/\s+/g, ' ').trim() || boxClass(b) || null;
+      },
+      pathOfDocument: (name) => (this.files.has(name) ? name : undefined),
+    };
   }
 
   // Save every changed file with the version it was opened with (If-Match). Resolves to

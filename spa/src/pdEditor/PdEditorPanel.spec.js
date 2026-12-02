@@ -1,9 +1,9 @@
 import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
-import PdEditorPanel from './PdEditorPanel';
+import PdEditorPanel, { runMessage } from './PdEditorPanel';
 
 // The panel's host-facing layout props (D34 (2), (5)): the button row rendered into a container the
 // host page gives (the Source tab's, above its file tabs), and the editor's canvas tabs turned off.
@@ -13,7 +13,7 @@ afterEach(cleanup);
 
 const MAIN = '#N canvas 0 50 450 300 12;\n#X obj 30 30 osc~ 440;\n#N canvas 0 50 450 300 sub 0;\n#X restore 30 80 pd sub;\n';
 
-function fakeHost() {
+function fakeHost(writable = true) {
   return {
     storage: {
       open: vi.fn(async () => ({
@@ -21,7 +21,7 @@ function fakeHost() {
         name: 'p',
         main: 'main.pd',
         kind: 'pd',
-        writable: true,
+        writable,
         files: [{ name: 'main.pd', bytes: new TextEncoder().encode(MAIN), version: '"v1"' }],
       })),
       save: vi.fn(),
@@ -31,12 +31,40 @@ function fakeHost() {
   };
 }
 
-function show(props) {
-  const store = createStore((s) => s, { currentUser: { loggedIn: true }, dialog: { isOpen: false } });
+// A run controller with the snapshot a test sets: the panel only subscribes to it and calls run, edit and act.
+function fakeRunFactory(initial = {}) {
+  const f = { snap: { state: 'idle', problems: [], widgetValues: null, ...initial }, chooser: { unavailable: null }, listeners: new Set() };
+  f.controller = {
+    subscribe: (fn) => { f.listeners.add(fn); return () => f.listeners.delete(fn); },
+    getSnapshot: () => f.snap,
+    run: vi.fn(async () => {}),
+    edit: vi.fn(),
+    edited: vi.fn(),
+    act: vi.fn(),
+    dispose: vi.fn(),
+  };
+  const choosers = new Set();
+  f.chooserApi = {
+    subscribe: (fn) => { choosers.add(fn); return () => choosers.delete(fn); },
+    getState: () => f.chooser,
+  };
+  f.set = (snap, chooser) => {
+    f.snap = { ...f.snap, ...snap };
+    if (chooser) f.chooser = chooser;
+    act(() => { for (const l of [...f.listeners, ...choosers]) l(); });
+  };
+  f.setSignedIn = vi.fn();
+  f.args = null;
+  f.make = (args) => { f.args = args; return { controller: f.controller, chooser: f.chooserApi, setSignedIn: f.setSignedIn }; };
+  return f;
+}
+
+function show(props, loggedIn = true) {
+  const store = createStore((s) => s, { currentUser: { loggedIn }, dialog: { isOpen: false } });
   const host = fakeHost();
   return render(
     <Provider store={store}>
-      <PdEditorPanel patch={{ _id: 'p1' }} kind="pd" hostFactory={() => host} {...props} />
+      <PdEditorPanel patch={{ _id: 'p1' }} kind="pd" hostFactory={() => host} runFactory={fakeRunFactory().make} {...props} />
     </Provider>
   );
 }
@@ -65,5 +93,111 @@ describe('PdEditorPanel layout props', () => {
     expect(row.contains(save)).toBe(true);
     expect(row.nextElementSibling.className).toBe('pd-editor-frame');
     expect(container.querySelector('.pde-tablist')).not.toBeNull();
+  });
+});
+
+const problem = (message) => ({ diagnostic: { severity: 'error', code: 'x', message, notes: [], file: null, line: null, column: null, box: null } });
+
+function showRun(run, { loggedIn = true, kind = 'pdlang', writable = true } = {}) {
+  const store = createStore((s) => s, { currentUser: { loggedIn }, dialog: { isOpen: false } });
+  return render(
+    <Provider store={store}>
+      <PdEditorPanel patch={{ _id: 'p1' }} kind={kind} hostFactory={() => fakeHost(writable)} runFactory={run.make} />
+    </Provider>
+  );
+}
+
+const runBtn = async (container) => {
+  await waitFor(() => expect(container.querySelector('.pd-editor-run')).not.toBeNull());
+  return container.querySelector('.pd-editor-run');
+};
+
+describe('PdEditorPanel Run (B24 L2)', () => {
+  it('shows Run for pd and pdlang patches, signed in or not, and gives the controller the set', async () => {
+    for (const [kind, loggedIn] of [['pd', true], ['pdlang', false]]) {
+      const run = fakeRunFactory();
+      const { container, unmount } = showRun(run, { kind, loggedIn });
+      expect((await runBtn(container)).textContent).toBe('Run');
+      expect(container.querySelector('.pd-editor-run-note')).toBeNull();
+      expect(run.args.signedIn).toBe(loggedIn);
+      expect(run.args.source.main).toBe('main.pd');
+      expect(run.args.source.files().map((f) => f.name)).toEqual(['main.pd']);
+      unmount();
+    }
+  });
+
+  it('does not run by itself when a read-only patch opens in Run mode', async () => {
+    const run = fakeRunFactory();
+    const { container } = showRun(run, { writable: false });
+    await runBtn(container);
+    expect(run.controller.run).not.toHaveBeenCalled();
+    expect(container.querySelector('.pd-editor-run-note')).toBeNull();
+  });
+
+  it('Run starts the controller from the click, then reads Stop while it plays, and Stop turns DSP off', async () => {
+    const run = fakeRunFactory();
+    const { container } = showRun(run);
+    fireEvent.click(await runBtn(container));
+    expect(run.controller.run).toHaveBeenCalledTimes(1);
+    expect(run.controller.run).toHaveBeenCalledWith(false);
+    run.set({ state: 'compiling' });
+    expect(container.querySelector('.pd-editor-run').textContent).toBe('Compiling…');
+    expect(container.querySelector('.pd-editor-run').disabled).toBe(true);
+    run.set({ state: 'running' });
+    expect(container.querySelector('.pd-editor-run').textContent).toBe('Stop');
+    fireEvent.click(container.querySelector('.pd-editor-run'));
+    expect(run.controller.edit).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.pd-editor-run').textContent).toBe('Run');
+  });
+
+  it('shows the compiler message of a failed Run and keeps the button', async () => {
+    const run = fakeRunFactory();
+    const { container } = showRun(run);
+    fireEvent.click(await runBtn(container));
+    run.set({ state: 'failed', problems: [problem('r Channel-A has no sender')] });
+    await waitFor(() => expect(container.querySelector('.pd-editor-run-note').textContent).toBe('Run failed: r Channel-A has no sender'));
+    expect(container.querySelector('.pd-editor-run').textContent).toBe('Run');
+  });
+
+  it('says the in-browser compiler is not installed when /pdlang/ has no artefact, with the sign-in hint when signed out', async () => {
+    const run = fakeRunFactory();
+    const { container } = showRun(run, { loggedIn: false });
+    fireEvent.click(await runBtn(container));
+    run.set({ state: 'failed', problems: [problem('no compiler')] }, { unavailable: 'http://x/pdlang/version.json answered 404' });
+    const note = () => container.querySelector('.pd-editor-run-note').textContent;
+    await waitFor(() => expect(note()).toContain('not installed on this server'));
+    expect(note()).toContain('Sign in to compile online');
+  });
+
+  it('does not offer the sign-in hint to a signed-in user, and names a start failure', () => {
+    const base = { failed: true, problems: [], signedIn: true };
+    expect(runMessage({ ...base, chooser: { unavailable: 'x answered 404' } })).toBe(
+      'The in-browser compiler is not installed on this server yet, so Run is not available.'
+    );
+    expect(runMessage({ ...base, chooser: { unavailable: 'it crashed' } })).toBe('The in-browser compiler could not start (it crashed).');
+    expect(runMessage({ ...base, signedIn: false, chooser: { unavailable: 'it crashed' } })).toContain('Sign in to compile online');
+    expect(runMessage({ ...base, chooser: { unavailable: null } })).toBe('Run failed.');
+    expect(runMessage({ ...base, failed: false, chooser: { unavailable: 'x' } })).toBeNull();
+  });
+
+  it('passes the sign-in state on to the compiler', async () => {
+    const run = fakeRunFactory();
+    const { container } = showRun(run);
+    await runBtn(container);
+    expect(run.setSignedIn).toHaveBeenCalledWith(true);
+  });
+
+  it('disposes the controller when the panel goes', async () => {
+    const run = fakeRunFactory();
+    const { container, unmount } = showRun(run);
+    await runBtn(container);
+    unmount();
+    expect(run.controller.dispose).toHaveBeenCalled();
+  });
+
+  it('keeps the Compile button for signed-in pdlang patches', async () => {
+    const run = fakeRunFactory();
+    const { findByText } = showRun(run);
+    expect(await findByText('Compile')).toBeTruthy();
   });
 });

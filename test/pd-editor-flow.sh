@@ -18,6 +18,10 @@
 #                (the editor stays mounted), Save writes one more box, and a reload shows it
 #   nav guard    (B37) with an unsaved edit in the Source tab a nav bar link asks first: dismissed, the page and
 #                the edit stay; accepted, it leaves; a clean page never asks
+#   Run          (B24 L2) the Run button is in the editor's row, signed out and signed in, route and Source tab. With no
+#                /pdlang/ artefact (the front door answers 404) Run says the in-browser compiler is not installed and
+#                the button comes back; with a stub artefact (version.json and a few bytes, never the real 26 MB wasm)
+#                Run starts the in-browser compiler, which cannot load the stub: a clear message, no page error
 #   not mine     a seed patch of another user (Pd Seed HeavyTest) opens read-only while signed in
 #   signed out   after logout the route is read-only again and shows the edit
 # Fails on any agent-browser page/console error and on missing expected content. Wiring as test/smoke-flow.sh
@@ -51,7 +55,7 @@ cleanup() {
   ab close >/dev/null 2>&1
   agent-browser container stop >/dev/null 2>&1
   docker rm -f "$name-mongo" >/dev/null 2>&1
-  rm -rf "$OUT/uploads"
+  rm -rf "$OUT/uploads" "$OUT/pdlang"
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
@@ -188,7 +192,8 @@ pids="$pids $!"
 ) > "$OUT/api.log" 2>&1 &
 pids="$pids $!"
 
-node test/flow-server.js "$site_port" "$api_port" > "$OUT/front.log" 2>&1 &
+mkdir -p "$OUT/pdlang"
+node test/flow-server.js "$site_port" "$api_port" --pdlang "$OUT/pdlang" > "$OUT/front.log" 2>&1 &
 pids="$pids $!"
 
 i=0
@@ -224,16 +229,29 @@ wait_editor
 expect_text '.pd-editor-toolbar' "Read only: sign in as the author to edit."
 expect_text '.pd-editor-page .pde-tablist' "${MINE_FILE%.pd}"
 expect_eval "[...document.querySelectorAll('.pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" \
-  "Sign in to compile" "the signed-out toolbar is not just 'Sign in to compile'"
+  "Run|Sign in to compile" "the signed-out toolbar is not just 'Run' and 'Sign in to compile'"
 ab screenshot "$OUT/signed-out.png" >/dev/null 2>&1
 check_errors
+
+# Run without the in-browser compiler's artefact: /pdlang/ answers 404 (the front door serves nothing there yet).
+# 404s of the artefact are logged by the browser as console errors; they are expected here.
+NOART='Failed to load resource'
+step="signed out: Run without a pdlang artefact says so"
+wait_for "[...document.querySelectorAll('.pd-editor-run')].some(b => b.textContent.trim() === 'Run' && !b.disabled)" "the Run button"
+ab click '.pd-editor-run' >/dev/null 2>&1 || fail "could not press Run"
+wait_for "document.querySelector('.pd-editor-run-note') !== null" "the Run message"
+expect_text '.pd-editor-run-note' "not installed on this server"
+expect_text '.pd-editor-run-note' "Sign in to compile online"
+expect_eval "document.querySelector('.pd-editor-run').textContent.trim()" "Run" "the Run button did not come back"
+ab screenshot "$OUT/run-no-artefact.png" >/dev/null 2>&1
+check_errors "$NOART"
 
 step="signed out: the Source tab's editor is read-only"
 visit "patch/$MINE_SEO#Source"
 wait_for "document.querySelectorAll('$SBOXES').length > 0" "the editor's boxes in the Source tab"
 expect_text "$STOOLBAR" "Read only: sign in as the author to edit."
 expect_eval "[...document.querySelectorAll('$STOOLBAR button')].map(b => b.textContent.trim()).join('|')" \
-  "Sign in to compile" "the signed-out Source tab toolbar is not just 'Sign in to compile'"
+  "Run|Sign in to compile" "the signed-out Source tab toolbar is not just 'Run' and 'Sign in to compile'"
 expect_eval "document.querySelectorAll('#github-files .pde-tablist, #github-files .pd-editor-toolbar, #git-code .pd-editor-open-full').length" \
   "0" "the Source tab shows canvas tabs, the row under the file tabs or the full-page link"
 ab screenshot "$OUT/source-signed-out.png" >/dev/null 2>&1
@@ -294,6 +312,25 @@ ab screenshot "$OUT/reloaded.png" >/dev/null 2>&1
 check_errors
 
 SMARK="source-tab-flow"
+step="signed in: Run with a stub pdlang artefact (no real wasm)"
+STUB=0123456789abcdef0123456789abcdef01234567
+mkdir -p "$OUT/pdlang/$STUB" || fail "could not write the stub artefact"
+printf '{"version":"%s"}\n' "$STUB" > "$OUT/pdlang/version.json"
+printf 'export default function pdlang() { throw new Error("stub artefact"); }\n' > "$OUT/pdlang/$STUB/pdlang.js"
+printf '\000asm\001\000\000\000' > "$OUT/pdlang/$STUB/pdlang.wasm"
+visit "$EDITOR"
+wait_editor
+wait_for "[...document.querySelectorAll('.pd-editor-run')].some(b => b.textContent.trim() === 'Run' && !b.disabled)" "the Run button"
+expect_eval "[...document.querySelectorAll('.pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" \
+  "Save|Run|Compile" "the signed-in owner's toolbar"
+ab click '.pd-editor-run' >/dev/null 2>&1 || fail "could not press Run"
+wait_for "document.querySelector('.pd-editor-run-note') !== null" "the Run message"
+expect_text '.pd-editor-run-note' "could not start"
+expect_eval "document.querySelector('.pd-editor-run').textContent.trim()" "Run" "the Run button did not come back"
+ab screenshot "$OUT/run-stub-artefact.png" >/dev/null 2>&1
+# a stub that cannot start is a message, not a page error; the Worker's own failure may reach the console
+check_errors "$NOART"
+
 step="Source tab: edit, keep the edit across tabs, save"
 visit "patch/$MINE_SEO#Source"
 wait_for "document.querySelectorAll('$SBOXES').length > 0" "the editor's boxes in the Source tab"
@@ -388,7 +425,8 @@ step="signed in, another user's patch: read-only"
 visit "patch/$OTHER_SEO/editor"
 wait_editor
 expect_text '.pd-editor-toolbar' "Read only: this is not your patch."
-expect_eval "document.querySelectorAll('.pd-editor-toolbar button').length" "0" "a Save or Compile button on another user's patch"
+expect_eval "[...document.querySelectorAll('.pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" \
+  "Run" "another user's patch shows more than Run"
 check_errors
 
 step="signed out again: read-only with the edit"
