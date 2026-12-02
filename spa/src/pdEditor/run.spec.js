@@ -16,10 +16,11 @@ vi.mock('@pd-editor/run', () => ({
     return c;
   },
   loadPlayer: () => {},
+  inputSources: (options = {}) => ({ sources: true, soundsUrl: options.soundsUrl ?? null }),
   createBrowserModuleStore: vi.fn(() => null),
 }));
 
-import { createRun, createPageModules, checkedStore, sameBuild, signedInOnly, PDLANG_INDEX_URL, SIGNED_OUT_CODE, VERSION_CHECK_MS } from './run';
+import { createRun, createPageModules, checkedStore, sameBuild, signedInOnly, PDLANG_INDEX_URL, SIGNED_OUT_CODE, VERSION_CHECK_MS, SOUNDS_URL } from './run';
 
 const BUILD = '1234567890abcdef1234567890abcdef12345678';
 const MARKER = 'pdlang version 0.0.1 (1234567890ab)';
@@ -70,6 +71,13 @@ describe('createRun', () => {
     expect(out).toBe(inn);
     expect(made.compilers[0].options).toMatchObject({ indexUrl: PDLANG_INDEX_URL, choice: 'in-browser' });
     expect(made.compilers[1].options.choice).toBe('auto');
+  });
+
+  // D38: the select lists the example sounds, served by this site's own origin from spa/public/audio.
+  it('gives the controller the input sources with the example sounds under /audio/', () => {
+    createRun(args(createPageModules({ make: () => null })));
+    expect(made.controllers[0].options.inputSources).toEqual({ sources: true, soundsUrl: SOUNDS_URL });
+    expect(SOUNDS_URL).toBe('/audio/');
   });
 
   it("sends the store's problems to the panel's Console as info, and stops after dispose", () => {
