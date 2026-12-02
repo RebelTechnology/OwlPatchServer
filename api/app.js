@@ -58,8 +58,9 @@ const withDb = (req, res, next) => { // Make our db accessible to our router
 // body parsers, with the cookie and session middleware it needs (routes/compile.js).
 app.use('/compile', cookieParser(), withDb, loadSession, compile);
 // PUT /patch/:id/files/:name takes the file's bytes as the body, whatever the content type, up to the upload limit.
-// Before the JSON parser, so a file sent as application/json stays bytes.
-app.put('/patch/:id/files/:name', express.raw({ type: () => true, limit: config.uploads.maxFileBytes }), (err, req, res, next) => {
+// Before the JSON parser, so a file sent as application/json stays bytes. The name may be `/`-separated
+// (lib/voice.pd), so the route is the catch-all of routes/patch.js.
+app.put('/patch/:id/files/*name', express.raw({ type: () => true, limit: config.uploads.maxFileBytes }), (err, req, res, next) => {
   if (err && err.type === 'entity.too.large') {
     return res.status(413).json({ success: false, status: 413, message: 'File is too large.' });
   }

@@ -8,6 +8,7 @@ const UserModel = require('../models/user');
 const config = require('../lib/config');
 const errorResponse = require('../lib/error-response');
 const patchBuild = require('../lib/patch-build');
+const fileNames = require('../lib/file-names');
 const patchFiles = require('../lib/patch-files');
 const policy = require('../lib/policy');
 const { isValidPatchId, requireValidPatchId } = require('../lib/ids');
@@ -94,16 +95,17 @@ router.get('/', (req, res) => {
  * The file is shown as plain text and never run as anything else. `ETag` is the strong tag of the bytes (their
  * sha256), the one `PUT` takes in `If-Match`; a matching `If-None-Match` answers `304`.
  *
- * GET /patch/{id}/files/{name}
+ * GET /patch/{id}/files/{name}, where the name may be `/`-separated (`lib/voice.pd`, lib/file-names.js)
  */
-router.get('/:id/files/:name', fileTagsOnly, (req, res) => {
-  const { id, name } = req.params;
+router.get('/:id/files/*name', fileTagsOnly, (req, res) => {
+  const { id } = req.params;
   if (!isValidPatchId(id) && !patchFiles.isTmpDir(id)) {
     return errorResponse({ public: true, status: 400, message: 'Invalid patch ID.' }, res);
   }
-  let stored;
+  const name = fileNames.fromSegments(req.params.name);
+  let stored = null;
   try {
-    stored = patchFiles.readWithTag(id, name);
+    stored = name === null ? null : patchFiles.readWithTag(id, name);
   } catch (e) {
     return errorResponse(e, res);
   }
@@ -128,17 +130,21 @@ router.get('/:id/files/:name', fileTagsOnly, (req, res) => {
  * Writes one source file of a patch, with a precondition, so an editor never overwrites a change it has not seen:
  * the owner or an admin. The body is the file's bytes (any content type).
  *
- * PUT /patch/{id}/files/{name}
+ * PUT /patch/{id}/files/{name}, where the name may be `/`-separated (`lib/voice.pd`, lib/file-names.js)
  *
  * `If-Match: "<etag>"` replaces the file if its tag (from GET or the last PUT) is still that; `If-None-Match: *`
  * creates it if it does not exist, and appends its URL path to the patch's `github` list. `200` (replaced) or `201`
  * (created) `{ success, name, path, etag }` with `ETag`; `412` with the current `ETag` when the precondition fails;
  * `428` without one.
  */
-router.put('/:id/files/:name', fileTagsOnly, requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
+router.put('/:id/files/*name', fileTagsOnly, requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
 
   const user = res.locals.userInfo;
-  const { id, name } = req.params;
+  const { id } = req.params;
+  const name = fileNames.fromSegments(req.params.name);
+  if (name === null) {
+    return errorResponse({ public: true, status: 400, message: 'Invalid file name.' }, res);
+  }
   const patchModel = new PatchModel(req.db);
   const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
   const precondition = { ifMatch: req.get('If-Match'), ifNoneMatch: req.get('If-None-Match') };

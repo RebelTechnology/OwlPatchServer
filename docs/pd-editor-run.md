@@ -295,6 +295,9 @@ host-owlps question above. Size: small.
 
 ## 5. "/" in file names and `flatNames: false`
 
+Status: the API half (task L5a) is done: the rule is in `api/lib/file-names.js` and [api.md](api.md) ("File
+names"); host-owlps still has `flatNames: true` until the client half (L5b).
+
 Today, flat names only: `NAME_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/` in
 `api/lib/patch-files.js`, `API_FILE_PATH` in `api/lib/patch-field-validators.js`,
 `storedEntry`'s `ENTRY` regex in host-owlps, and `limits: { flatNames: true }`. A patch

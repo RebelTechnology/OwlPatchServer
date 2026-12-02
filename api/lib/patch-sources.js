@@ -1,7 +1,6 @@
 'use strict';
 
 const fs = require('fs');
-const path = require('path');
 
 const config = require('./config');
 const patchFiles = require('./patch-files');
@@ -40,13 +39,18 @@ const readStored = (dir, name, url) => {
   } catch (e) {
     throw failed(url);
   }
-  const location = patchFiles.filePath(decodedDir, decodedName); // only directly below UPLOAD_PATH/<dir>/
+  // Flat names only: the compiler takes no path in a file name (compiler/src/names.js), and a nested file never
+  // reaches a build (docs/api.md, "File names"). API_PATH already stops a `/`; an encoded one (`%2F`) stops here.
+  if (decodedName.includes('/') || decodedDir.includes('/')) {
+    throw failed(url);
+  }
+  const location = patchFiles.filePath(decodedDir, decodedName); // only directly below UPLOAD_PATH/<dir>/, no symlink
   if (!location) {
     throw failed(url);
   }
-  const file = path.join(location.root, location.name);
+  const file = location.path;
   try {
-    const stat = fs.statSync(file);
+    const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.size > MAX_SOURCE_BYTES) {
       throw new Error('not a readable file');
     }
