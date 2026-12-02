@@ -14,8 +14,11 @@ file, sha256, and the pd-editor commit).
   reproducible. A new pack is a new set of file names (a package whose content
   changed has a new version), the old files are deleted, and `package.json`,
   `package-lock.json` and `MANIFEST.json` change in the same commit.
-- Current set: pd-editor tag `owlps-pack-5` (editor 0.1.5, editor-core 0.1.0,
-  model 0.1.0, host 1.0.0, compiler-client 0.3.0, host-owlps 0.1.2, runtime 0.1.0, run-bridge 0.1.1,
-  wasm-link 0.1.0, run 0.1.1; the other seven tarballs are byte-identical to `owlps-pack-4`'s).
+- Current set: pd-editor tag `owlps-pack-6` (pdlang host ABI 2, D39; editor 0.1.6, editor-core 0.1.0,
+  model 0.1.0, host 1.0.0, compiler-client 0.3.0, host-owlps 0.1.2, runtime 0.2.0, run-bridge 0.2.0,
+  wasm-link 0.1.0, run 0.1.3; the other six tarballs are byte-identical to `owlps-pack-5`'s). The runtime
+  and the run bridge address a patch's receivers by descriptor index (ABI 2), so this set needs the
+  in-browser pdlang of `MANIFEST.json`'s pd-editor commit (its `testdata/precompiled/manifest.json`
+  `pdlang_commit`), not the one owlps-pack-5 was packed against.
 - The packages ship TypeScript sources; Vite compiles them. React stays the
   SPA's own (18): the editor's peer range is `^18.3.0 || ^19.0.0`.

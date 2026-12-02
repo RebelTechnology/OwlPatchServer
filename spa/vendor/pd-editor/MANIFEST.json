@@ -1,6 +1,6 @@
 {
-  "pdEditorCommit": "4be7a720eee958b5ce1f73c5085d157accb85f35",
-  "ref": "owlps-pack-5",
+  "pdEditorCommit": "a33b089d3d9aec40b06c1159f07c0a0e20e6ea5c",
+  "ref": "owlps-pack-6",
   "packages": [
     {
       "package": "@pd-editor/model",
@@ -16,9 +16,9 @@
     },
     {
       "package": "@pd-editor/editor",
-      "version": "0.1.5",
-      "file": "pd-editor-editor-0.1.5.tgz",
-      "sha256": "55c3067a9aedf10763f957678d6f45818f271c03f1e37ff8d13d08586f16a001"
+      "version": "0.1.6",
+      "file": "pd-editor-editor-0.1.6.tgz",
+      "sha256": "090e5ac063c9d56f01bdd90a3980fe672429798146dd3d34aa3e0bac0af5dfee"
     },
     {
       "package": "@pd-editor/host",
@@ -46,21 +46,21 @@
     },
     {
       "package": "@pd-editor/runtime",
-      "version": "0.1.0",
-      "file": "pd-editor-runtime-0.1.0.tgz",
-      "sha256": "ed7291681c99e74f02aefe55eaf7555057a47fd42413db5412b20eff93d8a64f"
+      "version": "0.2.0",
+      "file": "pd-editor-runtime-0.2.0.tgz",
+      "sha256": "921ee504c15a2b7f949b2fef3a5615dbcfd6fadb6b995424a878711bdacad331"
     },
     {
       "package": "@pd-editor/run-bridge",
-      "version": "0.1.1",
-      "file": "pd-editor-run-bridge-0.1.1.tgz",
-      "sha256": "793a565e40533655b5dfa69835975c0540c1b53755022bc58b4cec13e2685b29"
+      "version": "0.2.0",
+      "file": "pd-editor-run-bridge-0.2.0.tgz",
+      "sha256": "e0368be03b5aca5fd6b9618ec023d3ac11a02665ea75535e160996e87ca29fc8"
     },
     {
       "package": "@pd-editor/run",
-      "version": "0.1.1",
-      "file": "pd-editor-run-0.1.1.tgz",
-      "sha256": "89e60bcd1597527f33181883366a06e50f0bdb6277108d8e79b2a680b9f734d3"
+      "version": "0.1.3",
+      "file": "pd-editor-run-0.1.3.tgz",
+      "sha256": "53182d4686e1151f862f61ff35cccb4a4ceeb23f0cf4a55731e20a3b475d75d0"
     }
   ]
 }
