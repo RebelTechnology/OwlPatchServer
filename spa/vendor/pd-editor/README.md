@@ -14,8 +14,8 @@ file, sha256, and the pd-editor commit).
   reproducible. A new pack is a new set of file names (a package whose content
   changed has a new version), the old files are deleted, and `package.json`,
   `package-lock.json` and `MANIFEST.json` change in the same commit.
-- Current set: pd-editor tag `owlps-pack-4` (editor 0.1.4, editor-core 0.1.0,
-  model 0.1.0, host 1.0.0, compiler-client 0.3.0, host-owlps 0.1.2, runtime 0.1.0, run-bridge 0.1.0,
-  wasm-link 0.1.0, run 0.1.0).
+- Current set: pd-editor tag `owlps-pack-5` (editor 0.1.5, editor-core 0.1.0,
+  model 0.1.0, host 1.0.0, compiler-client 0.3.0, host-owlps 0.1.2, runtime 0.1.0, run-bridge 0.1.1,
+  wasm-link 0.1.0, run 0.1.1; the other seven tarballs are byte-identical to `owlps-pack-4`'s).
 - The packages ship TypeScript sources; Vite compiles them. React stays the
   SPA's own (18): the editor's peer range is `^18.3.0 || ^19.0.0`.
