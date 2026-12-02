@@ -7,7 +7,7 @@
 # profile, the pdlang compile service (both compose files) is in the API's network namespace and publishes nothing.
 # nginx serves /pdlang/ (the in-browser compiler, installed by hand in DATA_DIR/pdlang and mounted read-only) from
 # locations with the security headers, the cache headers, pdlang.wasm.gz precompressed (gzip_static) and a 404 for
-# anything not found.
+# anything not found; the optional brotli includes (pdlang-brotli-*.conf, copied and loaded by web.Dockerfile).
 # Needs no docker daemon, only the compose binary (deploy/compose.sh) and node. The stack itself is
 # ci/full.d/90-deploy-stack.sh.
 set -u
@@ -167,6 +167,29 @@ for (const [ sel, res ] of Object.entries(want)) {
 {
   const b = block('~ "^/pdlang/[0-9a-f]{40}/pdlang\\.(wasm|js)$"');
   if (b !== null && /try_files/.test(b)) bad.push('the pdlang file location has try_files, which hides pdlang.wasm.gz');
+}
+// Brotli (docs/install.md, "Brotli"): the pdlang file location and the server include the pdlang-brotli-* files
+// through a `*` pattern (optional: absent on an nginx without the module); the location's include never sets
+// brotli_static (with no .br it makes gunzip unpack the .gz for a browser that takes gzip, ci/full.d/76).
+{
+  const b = block('~ "^/pdlang/[0-9a-f]{40}/pdlang\\.(wasm|js)$"');
+  if (b !== null && !b.includes('include /etc/nginx/owl/pdlang-brotli-location*.conf;')) bad.push('the pdlang file location does not include pdlang-brotli-location*.conf');
+  if (!/^ {4}include \/etc\/nginx\/owl\/pdlang-brotli-server\*\.conf;$/m.test(conf)) bad.push('the server does not include pdlang-brotli-server*.conf');
+  if (/^\s*brotli_/m.test(conf)) bad.push('default.conf sets a brotli directive: it must also load on an nginx without the module');
+  const dir = require('path').dirname(process.argv[2]);
+  const loc = fs.readFileSync(`${dir}/pdlang-brotli-location.conf`, 'utf8').replace(/#.*$/gm, '');
+  const srv = fs.readFileSync(`${dir}/pdlang-brotli-server.conf`, 'utf8').replace(/#.*$/gm, '');
+  if (/brotli_static/.test(loc)) bad.push('pdlang-brotli-location.conf sets brotli_static');
+  if (!/if \(-f \$request_filename\.br\)/.test(loc) || !/rewrite .* \/pdlang-br\/\$1 last;/.test(loc)) bad.push('pdlang-brotli-location.conf does not send a file with a .br to /pdlang-br/');
+  for (const re of [ /location \^~ \/pdlang-br\/ \{/, /internal;/, /alias \/usr\/share\/nginx\/html\/pdlang\/;/, /brotli_static on;/,
+    /gzip_static always;/, /gunzip on;/, /include \/etc\/nginx\/owl\/security-headers\.conf;/,
+    /add_header Cache-Control \$pdlang_cache_control always;/, /types\s*\{[^}]*application\/wasm wasm;[^}]*\}/ ]) {
+    if (!re.test(srv)) bad.push(`pdlang-brotli-server.conf lacks ${re}`);
+  }
+  const df = fs.readFileSync('deploy/web.Dockerfile', 'utf8');
+  if (!/^COPY deploy\/nginx\/pdlang-brotli-location\.conf deploy\/nginx\/pdlang-brotli-server\.conf \/etc\/nginx\/owl\/$/m.test(df)) bad.push('deploy/web.Dockerfile does not copy the pdlang-brotli-*.conf files');
+  if (!/^RUN \{ echo 'load_module modules\/ngx_http_brotli_static_module\.so;'/m.test(df)) bad.push('deploy/web.Dockerfile does not load the brotli static module');
+  if (!/--with-compat --add-dynamic-module=/.test(df)) bad.push('deploy/web.Dockerfile does not build the brotli module with --with-compat');
 }
 // A ^~ /pdlang/ prefix would stop nginx from trying the regex location.
 if (/location\s+\^~\s+\/pdlang\//.test(conf)) bad.push('a ^~ /pdlang/ location hides the pdlang file location');

@@ -170,7 +170,9 @@ manual install, gzip, one pdlang version (the latest): pd-editor's `scripts/pdla
 `version.json` and `<commit>/{pdlang.wasm.gz,pdlang.js,SHA256SUMS}`, the operator copies them into
 `DATA_DIR/pdlang/` (mounted read-only by `web`), and nginx sends the `.gz` with `gzip_static always` (`gunzip on` for
 a client without gzip). See [install.md](install.md), "Installing the in-browser compiler". Without the file, Run says
-so (pd-editor-route.md, "Run in the panel"). Brotli is a later item. The rest of this section is the analysis the
+so (pd-editor-route.md, "Run in the panel"). Brotli (cycle 33, option D without a commit): the web image's nginx
+has ngx_brotli's static module and sends a `pdlang.wasm.br` installed beside the `.gz` to a client that accepts br
+(install.md, "Brotli"). The rest of this section is the analysis the
 decision was taken from.
 
 Recommendation (before D37): **A or B, decided by the operator** (listed in section 7): commit one
@@ -434,4 +436,4 @@ Done: **L2** (cycle 23): `owlps-pack-4` vendored (ten tarballs), `PdEditorPanel`
   the same check in L1's full gate.
 - Real network timing of the 7 to 10 MB download, Firefox and Safari, mobile.
 - Widgets and the bridge in the library (the spike did not click one).
-- The brotli-compressed file's served path (no nginx brotli module was tried).
+- The brotli-compressed file's served path: done in cycle 33 (install.md, "Brotli").
