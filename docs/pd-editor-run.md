@@ -174,7 +174,9 @@ nothing after (immutable, plus Chromium's code cache). The user waits for that o
 pdlang version; the app's own cold-start table shows 516 ms Run to sound for a first visit
 on localhost, so over the network the download dominates (7.2 to 10.1 MB; at 20 Mbit/s
 that is 3 to 4 s). The artefact should start loading when the editor opens (the
-app's idle warm-up), not at the first Run.
+app's idle warm-up), not at the first Run. Decided otherwise for the library in B63: no warm-up (it would
+download 26 MB for every visitor who never presses Run); a Run of a patch compiled before in this browser plays
+from the module store without pdlang (pd-editor-route.md, "The module store").
 
 The pdlang commit must match the one `scripts/precompile.sh` pins, and a
 pdlang pin change means a new artefact directory and a new `version.json`; old
