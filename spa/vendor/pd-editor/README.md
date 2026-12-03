@@ -14,10 +14,10 @@ file, sha256, and the pd-editor commit).
   reproducible. A new pack is a new set of file names (a package whose content
   changed has a new version), the old files are deleted, and `package.json`,
   `package-lock.json` and `MANIFEST.json` change in the same commit.
-- Current set: pd-editor tag `owlps-pack-8` (editor 0.1.9: port tooltips with a status line, palette search over
-  help summaries; model 0.1.1: ports for the classes the help survey found drawn with guessed ports). The other nine
-  have the content of `owlps-pack-7`'s (host-owlps, runtime, wasm-link and compiler-client byte for byte; editor-core, pd-help, host,
-  run-bridge and run differ only in their pinned `@pd-editor/model` dependency, now 0.1.1, which is why their sha256 changed): editor-core 0.1.2, pd-help 0.1.0 (with its `data/`), host-owlps 0.1.3,
+- Current set: pd-editor tag `owlps-pack-9` (editor 0.1.10: the keyboard-connecting announcements, C key and Ctrl+K, add Pd's
+  outlet and inlet lines once the help data has loaded). The other ten are byte for byte those of `owlps-pack-8` (editor 0.1.9
+  there: port tooltips with a status line, palette search over help summaries; model 0.1.1): model 0.1.1, editor-core 0.1.2,
+  pd-help 0.1.0 (with its `data/`), host-owlps 0.1.3,
   host 1.0.0, compiler-client 0.3.0, runtime 0.2.0, run-bridge 0.2.0, wasm-link 0.1.0, run 0.1.3. The set keeps
   pdlang host ABI 2 (`owlps-pack-6`) plus help and folders (`owlps-pack-7`). The runtime
   and the run bridge address a patch's receivers by descriptor index (ABI 2), so this set needs the
