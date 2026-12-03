@@ -35,26 +35,38 @@ function fakeHost({ writable = true, save } = {}) {
   };
 }
 
-const runFactory = () => ({
-  controller: {
-    subscribe: () => () => {},
-    getSnapshot: () => ({ state: 'idle', problems: [], widgetValues: null, inputSources: [], input: { id: 'none', status: 'none', fileName: null, message: null }, inputs: null }),
-    run: vi.fn(async () => {}),
-    edit: vi.fn(),
-    act: vi.fn(),
-  },
-  chooser: { unavailable: null },
-  setSignedIn: vi.fn(),
-});
+const chooserState = { unavailable: null };
+const makeRun = () => {
+  const snap = { state: 'idle', problems: [], widgetValues: null, inputSources: [], input: { id: 'none', status: 'none', fileName: null, message: null }, inputs: null };
+  return {
+    controller: {
+      subscribe: () => () => {},
+      getSnapshot: () => snap,
+      run: vi.fn(async () => {}),
+      edit: vi.fn(),
+      edited: vi.fn(),
+      act: vi.fn(),
+      setParameter: vi.fn(async () => true),
+      setInput: vi.fn(async () => true),
+      dispose: vi.fn(),
+    },
+    chooser: { subscribe: () => () => {}, getState: () => chooserState },
+    setSignedIn: vi.fn(),
+  };
+};
 
 function show(host) {
+  const run = makeRun();
   const store = createStore((s) => s, { currentUser: { loggedIn: true }, dialog: { isOpen: false } });
   return render(
     <Provider store={store}>
-      <PdEditorPanel patch={{ _id: 'p1' }} kind="pd" hostFactory={() => host} runFactory={runFactory} />
+      <PdEditorPanel patch={{ _id: 'p1' }} kind="pd" hostFactory={() => host} runFactory={() => run} />
     </Provider>
   );
 }
+
+// An edit through the session's store, as the editor makes one.
+const edit = () => act(() => { expect(seen.props.store.placeObject(10, 10, 'print').ok).toBe(true); });
 
 afterEach(() => {
   cleanup();
@@ -72,20 +84,39 @@ describe('PdEditorPanel and the editor\'s Save button', () => {
     expect(container.querySelector('.pd-editor-run')).not.toBeNull();
   });
 
-  it('onSave saves the session through the host storage', async () => {
+  it('passes dirty after an edit; onSave saves the session through the host storage and clears it', async () => {
     const host = fakeHost();
     show(host);
     await waitFor(() => expect(seen.props).not.toBeNull());
+    edit();
+    await waitFor(() => expect(seen.props.dirty).toBe(true));
     await act(async () => {
       await seen.props.onSave();
     });
     expect(host.storage.save).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(seen.props.dirty).toBe(false));
+  });
+
+  it('onSave rejects on a conflict and the host toolbar offers the reload', async () => {
+    const save = vi.fn(async () => ({ status: 'conflict', saved: {}, conflicts: [{ name: 'main.pd', currentVersion: '"v9"' }] }));
+    const host = fakeHost({ save });
+    const { findByText } = show(host);
+    await waitFor(() => expect(seen.props).not.toBeNull());
+    edit();
+    let error = null;
+    await act(async () => {
+      await seen.props.onSave().catch((e) => { error = e; });
+    });
+    expect(error && error.message).toContain('main.pd was changed elsewhere');
+    expect(await findByText(/Reload the latest version/)).not.toBeNull();
+    expect(seen.props.dirty).toBe(true);
   });
 
   it('onSave rejects on a storage failure, so the editor shows "Save failed"', async () => {
     const host = fakeHost({ save: vi.fn(async () => { throw new Error('backend down'); }) });
     show(host);
     await waitFor(() => expect(seen.props).not.toBeNull());
+    edit();
     let error = null;
     await act(async () => {
       await seen.props.onSave().catch((e) => { error = e; });
