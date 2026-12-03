@@ -97,8 +97,8 @@ it reads or writes and never follows a symlink there. On Linux it also opens
 the patch's directory and each folder of a file name by descriptor with
 `O_DIRECTORY|O_NOFOLLOW` and reads, creates, renames or deletes the file
 relative to the last one, so a folder swapped for a symlink after the check is
-refused (the folders left empty by a delete are removed by path, and moving the
-files of a new patch in is by path too). Elsewhere only the `lstat` check
+refused. The folders left empty by a delete, and the move of a new patch's files
+into its directory, are walked by descriptor the same way. Elsewhere only the `lstat` check
 applies. Keep it safe by making **the API the only process that writes below
 `UPLOAD_PATH`**:
 
