@@ -5,9 +5,9 @@ const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 describe('createPdEditorHost', () => {
-  it('is a host interface 1.0.0 host with storage, identity, notifications and a compiler', () => {
+  it('is a host interface 1.1.0 host with storage, identity, notifications and a compiler', () => {
     const host = createPdEditorHost({ dispatch: () => {}, fetch: async () => json({}) });
-    expect(host.interfaceVersion).toBe('1.0.0');
+    expect(host.interfaceVersion).toBe('1.1.0');
     expect(host.name).toBe('owlpatchserver');
     expect(host.storage.limits).toEqual({ flatNames: false, maxFileBytes: 256000 });
     expect(host.identity).toBeDefined();

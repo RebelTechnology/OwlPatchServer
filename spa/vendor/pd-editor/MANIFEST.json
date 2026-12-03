@@ -1,72 +1,72 @@
 {
-  "pdEditorCommit": "0e7f15b3786b33fed056623732fe902139c181ec",
-  "ref": "owlps-pack-9",
+  "pdEditorCommit": "a3390a4bdeeaf3987b5c0e60028f279f5c171433",
+  "ref": "HEAD",
   "packages": [
     {
       "package": "@pd-editor/model",
-      "version": "0.1.1",
-      "file": "pd-editor-model-0.1.1.tgz",
-      "sha256": "680588db4d5c0d0311a4659d622a1202e30c2b0d9011d447c570b8eecff40e07"
+      "version": "0.1.2",
+      "file": "pd-editor-model-0.1.2.tgz",
+      "sha256": "e5b4929ee3c359a6b08b5ac157a9016a44be84e5905c329c0c65802f95417aeb"
     },
     {
       "package": "@pd-editor/pd-help",
-      "version": "0.1.0",
-      "file": "pd-editor-pd-help-0.1.0.tgz",
-      "sha256": "91aaf5c398328ae9dd92f74e6c9b5962f54fed17bdc8fe6c6d8a67d8952b1927"
+      "version": "0.1.1",
+      "file": "pd-editor-pd-help-0.1.1.tgz",
+      "sha256": "b6bf884800ec72d4b90ae9e04ec8ee75562e535ebf3966c82df562e285eb338d"
     },
     {
       "package": "@pd-editor/editor-core",
-      "version": "0.1.2",
-      "file": "pd-editor-editor-core-0.1.2.tgz",
-      "sha256": "a04438a095a2b6d48eee5b934de254cb46eef81ec08e5e5958c63d718527b14f"
+      "version": "0.1.3",
+      "file": "pd-editor-editor-core-0.1.3.tgz",
+      "sha256": "1fea42659ad86cfbb4c3a1f7ab2155f4705a8f5ca19a8f84f26af44b216a78f5"
     },
     {
       "package": "@pd-editor/editor",
-      "version": "0.1.10",
-      "file": "pd-editor-editor-0.1.10.tgz",
-      "sha256": "730fdc5f75ea9fc75daddd6052080dfd58fa21bae264af257cee8ae74ea14aa8"
+      "version": "0.1.11",
+      "file": "pd-editor-editor-0.1.11.tgz",
+      "sha256": "fa39eebb37b7dce910752c4f808a05c845256061e347d4a5b33895ed50c3f972"
     },
     {
       "package": "@pd-editor/host",
-      "version": "1.0.0",
-      "file": "pd-editor-host-1.0.0.tgz",
-      "sha256": "dfee278f160d9d652aef05d24059bd3e5fcbc2e771ebb19e0a201a1c18348575"
+      "version": "1.1.0",
+      "file": "pd-editor-host-1.1.0.tgz",
+      "sha256": "4d3eb16efc2bb311cbce1eb8c9a81f87bdab12502b929b97fa7ba1e465aa0fff"
     },
     {
       "package": "@pd-editor/wasm-link",
-      "version": "0.1.0",
-      "file": "pd-editor-wasm-link-0.1.0.tgz",
-      "sha256": "cbc619099435814a266e3d5bc4696195d4e49dfd3dc53f8b1fd0b17d37209741"
+      "version": "0.1.1",
+      "file": "pd-editor-wasm-link-0.1.1.tgz",
+      "sha256": "7ed7d58b96894d8d636765140cd7f092289bc3501560dfb9f41d3645ca10bbc0"
     },
     {
       "package": "@pd-editor/compiler-client",
-      "version": "0.3.0",
-      "file": "pd-editor-compiler-client-0.3.0.tgz",
-      "sha256": "08e2ee5174972c1d8c02a42b0160bfdd66d205d0458c066259399f152943a349"
+      "version": "0.3.1",
+      "file": "pd-editor-compiler-client-0.3.1.tgz",
+      "sha256": "f93a919f729be6da6171cb570e3646ed8281e53f1f0b3455c246cf876754c127"
     },
     {
       "package": "@pd-editor/host-owlps",
-      "version": "0.1.3",
-      "file": "pd-editor-host-owlps-0.1.3.tgz",
-      "sha256": "3b40c02ce8912d23028d88ef7ae17909f164b1709fdb60a7ecc6b5edcfb135af"
+      "version": "0.1.4",
+      "file": "pd-editor-host-owlps-0.1.4.tgz",
+      "sha256": "66bee4f65d540d17b1fa0cdf0639bfa763f8a57705577321e0b6324351374bf1"
     },
     {
       "package": "@pd-editor/runtime",
-      "version": "0.2.0",
-      "file": "pd-editor-runtime-0.2.0.tgz",
-      "sha256": "921ee504c15a2b7f949b2fef3a5615dbcfd6fadb6b995424a878711bdacad331"
+      "version": "0.2.1",
+      "file": "pd-editor-runtime-0.2.1.tgz",
+      "sha256": "0bfec5d5b8c76051658feb079ebc650032b49bc0b0fc73b8c033d44058a9ccac"
     },
     {
       "package": "@pd-editor/run-bridge",
-      "version": "0.2.0",
-      "file": "pd-editor-run-bridge-0.2.0.tgz",
-      "sha256": "0928013f9ce85e9a3ac0bca275007afc6e466cd9ef29d054e2b00702581175bc"
+      "version": "0.2.1",
+      "file": "pd-editor-run-bridge-0.2.1.tgz",
+      "sha256": "6e84a9e83810a67e88f6ae585c246dc3ce02fbf1211916af45dd437d4d53399f"
     },
     {
       "package": "@pd-editor/run",
-      "version": "0.1.3",
-      "file": "pd-editor-run-0.1.3.tgz",
-      "sha256": "bc47801421d636185379bb61538cee85acb0b0399698f49bf0570493c406709d"
+      "version": "0.1.4",
+      "file": "pd-editor-run-0.1.4.tgz",
+      "sha256": "f886d64551b203c37abbde7ebd2412f82636bd0911975f55abe8bcf677c6d987"
     }
   ]
 }
