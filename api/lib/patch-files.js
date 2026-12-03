@@ -26,6 +26,13 @@ const fileNames = require('./file-names');
  * counted on disk, and no two names that differ only in case (one file on a case-insensitive volume); their
  * per-file lock is one. Stored files are read through a descriptor opened with O_NOFOLLOW. The checks assume the
  * API is the only writer below UPLOAD_PATH (docs/install.md, "Patch files: the API is the only writer").
+ *
+ * The lstat checks (`hasSymlink`) leave a window before the use. Where /proc/self/fd exists (Linux), the folders
+ * above a file are therefore also walked by descriptor (`withParent`): the patch's directory, then each folder of
+ * the name, is opened with O_DIRECTORY|O_NOFOLLOW relative to the descriptor of the one above, and the file is
+ * opened, created, renamed or deleted relative to the last descriptor. A folder swapped for a symlink after the
+ * check is then refused (or the operation stays in the folder first opened), and never followed. Elsewhere the
+ * path-based checks alone apply, as before.
  */
 
 const ALLOWED_EXTENSIONS = [ 'c', 'h', 'cc', 'cpp', 'hpp', 's', 'pd', 'dsp', 'maxproj', 'maxpat', 'gendsp', 'genexpr', 'soul', 'soulpatch' ];
@@ -166,9 +173,97 @@ const makeDirs = location => {
   });
 };
 
+const PROC_FD = '/proc/self/fd';
+const hasProcFd = (() => {
+  try {
+    return fs.statSync(PROC_FD).isDirectory();
+  } catch (e) {
+    return false;
+  }
+})();
+
+/**
+ * Opens the folder `segment` of the directory open as `parentFd`, with O_DIRECTORY|O_NOFOLLOW, and returns its
+ * descriptor; null when it is missing. With `create` a missing folder is made first. A symlink there is refused
+ * (400), a file (409).
+ */
+const openFolder = (parentFd, segment, create) => {
+  const folder = `${PROC_FD}/${parentFd}/${segment}`;
+  const flags = fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW;
+  try {
+    return fs.openSync(folder, flags);
+  } catch (e) {
+    if (e.code === 'ENOENT') {
+      if (!create) {
+        return null;
+      }
+      try {
+        fs.mkdirSync(folder, { mode: 0o775 });
+      } catch (made) {
+        if (made.code !== 'EEXIST') {
+          throw made;
+        }
+      }
+      return openFolder(parentFd, segment, false);
+    }
+    if (e.code === 'ELOOP' || e.code === 'ENOTDIR') {
+      const stat = lstatOrNull(folder);
+      if (stat && !stat.isSymbolicLink()) {
+        throw inTheWay();
+      }
+      throw invalidPath();
+    }
+    throw e;
+  }
+};
+
+/**
+ * Calls `fn(parent)` with the folder that holds the file, as a path to build the file's own path from
+ * (`${parent}/${last segment}`). On Linux that path goes through the descriptor of the folder, opened by walking
+ * the patch's directory and the folders of the name with O_NOFOLLOW (see the top of this file); the descriptor is
+ * closed when `fn` returns, so `fn` must be synchronous. With `create` the missing folders are made, one level at
+ * a time. Returns `fn`'s result, or null when a folder is missing (and `create` is not set). Throws 400 for a
+ * symlink on the way and 409 for a file where a folder should be.
+ */
+const withParent = (location, create, fn) => {
+  if (!hasProcFd) {
+    if (create) {
+      makeDirs(location);
+    }
+    return fn(path.dirname(location.target));
+  }
+  if (create) {
+    fs.mkdirSync(root(), { recursive: true, mode: 0o775 }); // the root itself may be a symlink (a deployment's choice)
+  }
+  let fd;
+  try {
+    fd = fs.openSync(root(), fs.constants.O_RDONLY | fs.constants.O_DIRECTORY);
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') {
+      return null;
+    }
+    throw e;
+  }
+  try {
+    for (const segment of [ path.basename(location.base), ...location.segments.slice(0, -1) ]) {
+      const next = openFolder(fd, segment, create);
+      fs.closeSync(fd);
+      fd = next === null ? undefined : next;
+      if (next === null) {
+        return null;
+      }
+    }
+    return fn(`${PROC_FD}/${fd}`);
+  } finally {
+    if (fd !== undefined) {
+      fs.closeSync(fd);
+    }
+  }
+};
+
 /** Checks the file's own path before it is written: not a symlink (400), not a folder (409). */
-const checkTarget = location => {
-  const stat = lstatOrNull(location.target);
+const checkTarget = target => {
+  const stat = lstatOrNull(target);
   if (stat && stat.isSymbolicLink()) {
     throw invalidPath();
   }
@@ -329,14 +424,18 @@ const storeFiles = async (upload, dir) => {
       if (!location || location.segments.length !== 1) { // cannot happen with a sanitised name; never write elsewhere
         throw new Error('Invalid path.');
       }
-      makeDirs(location);
-      checkTarget(location);
-      if (!isTmpDir(dir) && lstatOrNull(location.target) === null && !hasRoom(location)) {
-        results.push({ name, err: true, msg: tooManyFilesMessage() });
-        continue;
-      }
-      fs.writeFileSync(location.target, file.buffer, { mode: 0o664 });
-      results.push({ name, path: urlPath(dir, name), err: false, msg: 'File uploaded successfully.' });
+      const stored = withParent(location, true, parent => {
+        const target = `${parent}/${name}`;
+        checkTarget(target);
+        if (!isTmpDir(dir) && lstatOrNull(target) === null && !hasRoom(location)) {
+          return false;
+        }
+        fs.writeFileSync(target, file.buffer, { mode: 0o664 });
+        return true;
+      });
+      results.push(stored
+        ? { name, path: urlPath(dir, name), err: false, msg: 'File uploaded successfully.' }
+        : { name, err: true, msg: tooManyFilesMessage() });
     } catch (e) {
       process.stderr.write(`upload: could not store ${name} in ${dir}: ${e.message}\n`);
       results.push({ name, err: true, msg: 'Error while uploading file.' });
@@ -407,8 +506,8 @@ const etagOf = buffer => `"${crypto.createHash('sha256').update(buffer).digest('
 
 /**
  * The bytes of a stored file, or null when there is no such file (also: not a regular file, larger than
- * `maxBytes`, or a symlink on the way). The file is opened with O_NOFOLLOW and read through that descriptor, so a
- * symlink planted after the check is not followed either.
+ * `maxBytes`, or a symlink on the way). The folders are opened by descriptor (`withParent`) and the file with
+ * O_NOFOLLOW, and read through that descriptor, so a symlink planted after the check is not followed either.
  *
  * @return {?{name: string, buffer: Buffer}}
  */
@@ -417,23 +516,29 @@ const readStoredFile = (dir, name, { maxBytes = Infinity } = {}) => {
   if (!file) {
     return null;
   }
-  let fd;
+  const location = locate(dir, name);
+  const last = location.segments[location.segments.length - 1];
   try {
-    fd = fs.openSync(file.path, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
-    const stat = fs.fstatSync(fd);
-    if (!stat.isFile() || stat.size > maxBytes) {
-      return null;
-    }
-    return { name: file.name, buffer: fs.readFileSync(fd) };
+    return withParent(location, false, parent => {
+      let fd;
+      try {
+        fd = fs.openSync(`${parent}/${last}`, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+        const stat = fs.fstatSync(fd);
+        if (!stat.isFile() || stat.size > maxBytes) {
+          return null;
+        }
+        return { name: file.name, buffer: fs.readFileSync(fd) };
+      } finally {
+        if (fd !== undefined) {
+          fs.closeSync(fd);
+        }
+      }
+    });
   } catch (e) {
-    if (e.code === 'ENOENT' || e.code === 'EISDIR' || e.code === 'ENOTDIR' || e.code === 'ELOOP') {
-      return null;
+    if (e.public || e.code === 'ENOENT' || e.code === 'EISDIR' || e.code === 'ENOTDIR' || e.code === 'ELOOP') {
+      return null; // also a symlink or a file where a folder should be, found when the folders were opened
     }
     throw e;
-  } finally {
-    if (fd !== undefined) {
-      fs.closeSync(fd);
-    }
   }
 };
 
@@ -554,22 +659,23 @@ const writeFileIfMatch = (dir, name, buffer, precondition = {}) => {
       throw tooManyFiles();
     }
   }
-  makeDirs(location);
-  checkTarget(location);
-  // A dot-file next to the target: never served or adopted (not a valid segment).
-  const folder = path.dirname(location.target);
-  const base = location.segments[location.segments.length - 1];
-  const tmp = path.join(folder, `.${base}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
-  try {
-    fs.writeFileSync(tmp, buffer, { mode: 0o664, flag: 'wx' });
-    fs.renameSync(tmp, location.target);
-  } catch (e) {
-    fs.rmSync(tmp, { force: true });
-    if (e.code === 'EISDIR' || e.code === 'ENOTDIR' || e.code === 'ENOTEMPTY' || e.code === 'EEXIST') {
-      throw inTheWay();
+  const last = location.segments[location.segments.length - 1];
+  withParent(location, true, parent => {
+    const target = `${parent}/${last}`;
+    checkTarget(target);
+    // A dot-file next to the target: never served or adopted (not a valid segment).
+    const tmp = `${parent}/.${last}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+    try {
+      fs.writeFileSync(tmp, buffer, { mode: 0o664, flag: 'wx' });
+      fs.renameSync(tmp, target);
+    } catch (e) {
+      fs.rmSync(tmp, { force: true });
+      if (e.code === 'EISDIR' || e.code === 'ENOTDIR' || e.code === 'ENOTEMPTY' || e.code === 'EEXIST') {
+        throw inTheWay();
+      }
+      throw e;
     }
-    throw e;
-  }
+  });
   return { created: current === null, etag: etagOf(buffer) };
 };
 
@@ -582,11 +688,25 @@ const removeFile = (dir, name) => {
   if (!location || hasSymlink(location)) {
     return;
   }
-  const stat = lstatOrNull(location.target);
-  if (!stat || !stat.isFile()) {
-    return;
+  const last = location.segments[location.segments.length - 1];
+  try {
+    const removed = withParent(location, false, parent => {
+      const stat = lstatOrNull(`${parent}/${last}`);
+      if (!stat || !stat.isFile()) {
+        return false;
+      }
+      fs.rmSync(`${parent}/${last}`, { force: true });
+      return true;
+    });
+    if (!removed) {
+      return;
+    }
+  } catch (e) {
+    if (e.public) {
+      return; // a symlink or a file where a folder should be
+    }
+    throw e;
   }
-  fs.rmSync(location.target, { force: true });
   const folders = pathsOf(location).slice(1, -1).reverse();
   for (const folder of folders) {
     try {

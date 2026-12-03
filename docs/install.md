@@ -93,10 +93,14 @@ stack is deployment-specific and left to the operator.
 
 `DATA_DIR/patch-files/` is the API's `UPLOAD_PATH` (`/data/patch-files` in the
 container). The API checks every folder and file below it with `lstat` before
-it reads or writes and never follows a symlink there, but a folder can still be
-swapped for a symlink between that check and the use (the final file is opened
-with `O_NOFOLLOW`; its parent folders are not). That is safe only while **the
-API is the only process that writes below `UPLOAD_PATH`**:
+it reads or writes and never follows a symlink there. On Linux it also opens
+the patch's directory and each folder of a file name by descriptor with
+`O_DIRECTORY|O_NOFOLLOW` and reads, creates, renames or deletes the file
+relative to the last one, so a folder swapped for a symlink after the check is
+refused (the folders left empty by a delete are removed by path, and moving the
+files of a new patch in is by path too). Elsewhere only the `lstat` check
+applies. Keep it safe by making **the API the only process that writes below
+`UPLOAD_PATH`**:
 
 - Mount it into the `api` container only (as `deploy/docker-compose.yml` does),
   and run one API process. No second API worker, uploads sidecar, sync job or

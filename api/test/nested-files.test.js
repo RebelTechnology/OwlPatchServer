@@ -582,11 +582,73 @@ describe('reading a source for a build (review F3)', () => {
     const open = vi.spyOn(fs, 'openSync');
     const readFile = vi.spyOn(fs, 'readFileSync');
     expect(await sources.readSources({ github: [ url('Main.pd') ] })).toEqual([ { name: 'Main.pd', content: Buffer.from(MAIN) } ]);
-    const target = path.join(patchDir(), 'Main.pd');
-    const opened = open.mock.calls.filter(([ file ]) => file === target);
+    // The file is opened relative to the descriptor of its folder (/proc/self/fd/<n>/Main.pd), with O_NOFOLLOW.
+    const opened = open.mock.calls.filter(([ file ]) => file === path.join(patchDir(), 'Main.pd') || /^\/proc\/self\/fd\/\d+\/Main\.pd$/.test(String(file)));
     expect(opened).toHaveLength(1);
     expect(opened[0][1] & fs.constants.O_NOFOLLOW).toBe(fs.constants.O_NOFOLLOW);
     expect(readFile.mock.calls.filter(([ file ]) => typeof file === 'string')).toEqual([]);
+  });
+});
+
+describe('a folder swapped for a symlink after the lstat checks (review F3, nested names)', () => {
+  const real = () => path.join(patchDir(), 'lib');
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Moves the patch's `lib` folder away and puts a symlink to the outside folder in its place. */
+  const swap = () => {
+    fs.renameSync(real(), `${real()}.real`);
+    fs.symlinkSync(path.join(outside, 'lib'), real());
+  };
+
+  /**
+   * Runs `swap` once, right before the first call of `fs[fn]` whose first argument matches, then calls through. The
+   * spy also records whether it fired.
+   */
+  const swapBefore = (fns, match = () => true) => {
+    const state = { fired: false };
+    for (const fn of [].concat(fns)) {
+      const original = fs[fn];
+      vi.spyOn(fs, fn).mockImplementation((...args) => {
+        if (!state.fired && match(String(args[0]))) {
+          state.fired = true;
+          swap();
+        }
+        return original(...args);
+      });
+    }
+    return state;
+  };
+
+  beforeEach(async () => {
+    expect((await put('lib/voice.pd', VOICE, { headers: create })).status).toBe(201);
+  });
+
+  it('is not read: the first open after the checks finds the symlink', () => {
+    const state = swapBefore('openSync');
+    expect(patchFiles.readStoredFile(id, 'lib/voice.pd')).toBeNull();
+    expect(state.fired).toBe(true);
+    outsideUnchanged();
+  });
+
+  it('is not created in: a new file lands in the folder opened first, or is refused, never outside', async () => {
+    const state = swapBefore([ 'openSync', 'writeFileSync' ], file => file.includes('.tmp'));
+    await put('lib/new.pd', 'x', { headers: create });
+    expect(state.fired).toBe(true);
+    outsideUnchanged();
+  });
+
+  it('is not written through: the temporary file is created relative to the folder opened first', async () => {
+    const state = swapBefore([ 'openSync', 'writeFileSync' ], file => file.includes('.tmp'));
+    await put('lib/voice.pd', 'changed', { headers: { 'If-Match': tag(VOICE) } });
+    expect(state.fired).toBe(true);
+    outsideUnchanged();
+  });
+
+  it('is not renamed into: the rename is relative to the folder opened first', async () => {
+    const state = swapBefore('renameSync');
+    await put('lib/voice.pd', 'changed', { headers: { 'If-Match': tag(VOICE) } });
+    expect(state.fired).toBe(true);
+    outsideUnchanged();
   });
 });
 
