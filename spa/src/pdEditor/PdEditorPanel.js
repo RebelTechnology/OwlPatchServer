@@ -45,7 +45,7 @@ export function runMessage({ failed, chooser, problems, signedIn }) {
 
 const errorText = (e) => (e && e.message ? e.message : String(e));
 
-// The Pd editor on one patch's stored files, with its Save and Compile row: the part the editor route
+// The Pd editor on one patch's stored files, with its Run and Compile row (Save is the editor's own button, Editor 0.2.0): the part the editor route
 // (PdEditorPage) and the patch page's Source tab (PatchCode) share. It opens the set through the editor
 // host; signed-out users and users who are not the owner get it read-only (the host's `writable`),
 // Compile is for `pdlang` patches and signed-in users (D30's proxy), device builds stay on the patch
@@ -92,7 +92,7 @@ export default function PdEditorPanel({
   const [reloads, setReloads] = useState(0);
   const [log, setLog] = useState([]);
   const [diagnostics, setDiagnostics] = useState([]);
-  const [busy, setBusy] = useState(null); // 'save' | 'compile' | null
+  const [busy, setBusy] = useState(null); // 'compile' | null
   const [conflict, setConflict] = useState(false);
 
   const [runOn, setRunOn] = useState(false); // Run was asked for and not stopped
@@ -260,20 +260,24 @@ export default function PdEditorPanel({
     }
   };
 
+  // The editor's own Save button calls this (Editor 0.2.0, onSave): the host decides what saving means. A
+  // rejection shows as the button's "Save failed" state; the host still owns If-Match (a conflict offers the reload).
   const onSave = async () => {
-    setBusy('save');
+    let r;
     try {
-      const r = await session.save(host.storage);
-      if (r.status === 'conflict') {
-        setConflict(true);
-        addLog('error', 'Not saved: ' + r.conflicts.map((c) => c.name).join(', ') + ' was changed elsewhere.');
-      } else if (r.status === 'saved') {
-        addLog('info', 'Saved.');
-      }
+      r = await session.save(host.storage);
     } catch (e) {
       addLog('error', 'Not saved: ' + errorText(e));
-    } finally {
-      setBusy(null);
+      throw e;
+    }
+    if (r.status === 'conflict') {
+      const text = 'Not saved: ' + r.conflicts.map((c) => c.name).join(', ') + ' was changed elsewhere.';
+      setConflict(true);
+      addLog('error', text);
+      throw new Error(text);
+    }
+    if (r.status === 'saved') {
+      addLog('info', 'Saved.');
     }
   };
 
@@ -327,11 +331,6 @@ export default function PdEditorPanel({
 
   const row = (
     <div className="patchcode-toolbar pd-editor-toolbar" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline' }}>
-      {session.writable && (
-        <button type="button" className="btn-large pd-editor-save" disabled={!dirty || busy !== null} onClick={onSave}>
-          {busy === 'save' ? 'Saving…' : 'Save'}
-        </button>
-      )}
       {compilingRun ? (
         <button type="button" className="btn-large pd-editor-run" disabled>Compiling…</button>
       ) : (
@@ -369,6 +368,7 @@ export default function PdEditorPanel({
       <div className="pd-editor-frame" style={frameStyle}>
         <Editor
           store={session.store}
+          {...(session.writable ? { onSave, dirty } : {})}
           console={log}
           diagnostics={runDiagnostics.length > 0 ? runDiagnostics : diagnostics}
           running={playing}

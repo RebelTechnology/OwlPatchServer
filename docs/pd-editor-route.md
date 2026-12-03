@@ -430,7 +430,7 @@ Run would make again. `localStorage["pd-editor-app:module-store"] = "off"` switc
 
 ## Object help (`owlps-pack-7`)
 
-The vendored editor (0.1.8 in `owlps-pack-7`, 0.1.9 in `owlps-pack-8`, 0.1.10 in `owlps-pack-9`, 0.1.11 since `owlps-pack-10`) shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
+The vendored editor (0.1.8 in `owlps-pack-7`, 0.1.9 in `owlps-pack-8`, 0.1.10 in `owlps-pack-9`, 0.1.11 in `owlps-pack-10`, 0.2.0 since `owlps-pack-11`) shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
 the Inspector and beside the autocomplete list, the context menu's "Help", the `?` key on one selected box and
 the palette's "Help for selected box". The help patch opens as a read-only document (`pushDocument(..., {
 readOnly: true })`), so the panel's session never holds it and nothing is saved: no Save, no `PUT`. The panel
@@ -471,6 +471,14 @@ data (the same `reference` chunk) has loaded. The panel and the host need no cha
 The vendored set moved to host interface 1.1.0 (additive: `CompileFlags.hostGui`), with the runtime's GUI box table, and
 was packed against the pinned in-browser pdlang cb03d63ed. The panel and the host need no change (the SPA's host
 spec expects interface version 1.1.0); no schema or login change (D14).
+
+## The Save button (`owlps-pack-11`)
+
+Editor 0.2.0 has optional `onSave` and `dirty` props that add a Save button to the editor's Mode group, next to Edit and
+Run. `PdEditorPanel` passes `onSave` (calls `session.save(host.storage)`, rejecting on a conflict or a storage error so the
+button shows "Save failed") and `dirty` (`session.isDirty()`), for a writable session only. The host toolbar's own Save
+button is gone; Run, Compile, "Sign in to compile" and the conflict's "Reload the latest version" button stay there. The
+host still owns If-Match: a conflict sets the reload button and logs the file names. No schema or login change (D14).
 
 ## New Pd patch (B24 L4)
 

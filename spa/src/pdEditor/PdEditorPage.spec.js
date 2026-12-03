@@ -97,14 +97,17 @@ describe('PdEditorPage', () => {
     expect(queryByText(/Device builds/)).not.toBeNull();
   });
 
-  it('puts Save and Compile in one row of the site\'s compact buttons, with the status note', async () => {
+  it('puts Run and Compile in one row of the site\'s compact buttons; Save is the editor\'s own, in its Mode group', async () => {
     const host = fakeHost();
     const { findByText, container } = show({ patch: { compilationType: 'pdlang' }, loggedIn: true, host });
     const save = await findByText('Save');
     const row = container.querySelector('.patchcode-toolbar.pd-editor-toolbar');
     expect(row).not.toBeNull();
-    expect(save.closest('.pd-editor-toolbar')).toBe(row);
-    expect(save.className).toContain('btn-large');
+    expect(save.closest('.pd-editor-toolbar')).toBeNull();
+    expect(save.closest('.pde-editor')).not.toBeNull();
+    expect(save.disabled).toBe(true);
+    expect(row.querySelector('.pd-editor-save')).toBeNull();
+    expect(row.querySelector('.pd-editor-run').className).toContain('btn-large');
     expect(row.querySelector('.pd-editor-compile').className).toContain('btn-large');
     expect(container.querySelector('.patch-preview-buttons')).toBeNull();
   });

@@ -76,8 +76,9 @@ describe('PdEditorPanel layout props', () => {
     const target = document.createElement('div');
     document.body.appendChild(target);
     const { findByText, container } = show({ toolbarTarget: target, canvasTabs: false });
-    const save = await findByText('Save');
-    expect(target.contains(save)).toBe(true);
+    await findByText('Save');
+    expect(target.querySelector('.pd-editor-run')).not.toBeNull();
+    expect(target.querySelector('.pd-editor-save')).toBeNull();
     expect(target.querySelector('.patchcode-toolbar.pd-editor-toolbar')).not.toBeNull();
     expect(container.querySelector('.pd-editor-toolbar')).toBeNull();
     expect(container.querySelector('.pde-editor')).not.toBeNull();
@@ -89,10 +90,10 @@ describe('PdEditorPanel layout props', () => {
 
   it('keeps the row above the editor and the canvas tabs by default (the route page)', async () => {
     const { findByText, container } = show({});
-    const save = await findByText('Save');
+    await findByText('Save');
     const row = container.querySelector('.pd-editor-panel > .pd-editor-toolbar');
     expect(row).not.toBeNull();
-    expect(row.contains(save)).toBe(true);
+    expect(row.querySelector('.pd-editor-run')).not.toBeNull();
     expect(row.nextElementSibling.className).toBe('pd-editor-frame');
     expect(container.querySelector('.pde-tablist')).not.toBeNull();
   });
