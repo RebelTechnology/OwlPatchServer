@@ -14,7 +14,7 @@
 #   reload       a fresh load of the route shows the box; the rest of the file is unchanged
 #   Source tab   the patch page's Source tab shows the same editor (D33 (1)): read-only signed out, its button
 #                row above the file tabs and no canvas tabs (D34 (2), (5)); signed in,
-#                its Save and Compile are site buttons in one row (B32), an edit survives a page tab change
+#                its Run and Compile are site buttons in one row (B32; Save is the editor's own button), an edit survives a page tab change
 #                (the editor stays mounted), Save writes one more box, and a reload shows it
 #   nav guard    (B37) with an unsaved edit in the Source tab a nav bar link asks first: dismissed, the page and
 #                the edit stay; accepted, it leaves; a clean page never asks
@@ -273,8 +273,8 @@ wait_editor
 check_errors
 
 step="open: writable, nothing to save"
-wait_for "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => b.textContent.trim() === 'Save')" "the Save button"
-expect_eval "[...document.querySelectorAll('.pd-editor-toolbar button')].find(b => b.textContent.trim() === 'Save').disabled" \
+wait_for "document.querySelector('.pd-editor-page .pde-save') !== null" "the Save button"
+expect_eval "document.querySelector('.pd-editor-page .pde-save').disabled" \
   "true" "Save is enabled before any edit"
 expect_no_text '.pd-editor-toolbar' "Read only"
 expect_no_text "$CANVAS" "$MARK"
@@ -295,13 +295,13 @@ ab keyboard type "print $MARK" >/dev/null 2>&1 || fail "could not type the box t
 ab press Enter >/dev/null 2>&1
 wait_for "document.querySelectorAll('$BOXES').length === $boxes_before + 1" "one more box"
 expect_text "$CANVAS" "print $MARK"
-wait_for "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => b.textContent.trim() === 'Save' && !b.disabled)" "Save to be enabled"
+wait_for "(b => b !== null && !b.disabled)(document.querySelector('.pd-editor-page .pde-save'))" "Save to be enabled"
 check_errors
 
 step="save"
-ab click '.pd-editor-toolbar button' >/dev/null 2>&1 || fail "could not press Save"
+ab click '.pd-editor-page .pde-save' >/dev/null 2>&1 || fail "could not press Save"
 wait_for "document.querySelector('.pd-editor-page').textContent.includes('Saved.')" "the editor to report Saved."
-wait_for "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => b.textContent.trim() === 'Save' && b.disabled)" "Save to be disabled again"
+wait_for "(b => b !== null && b.disabled)(document.querySelector('.pd-editor-page .pde-save'))" "Save to be disabled again"
 curl -fsS -m 5 -o "$OUT/after.pd" "$FILE_URL" || fail "cannot read $FILE_URL after the save"
 grep -q "^#X obj [0-9-]* [0-9-]* print $MARK;\$" "$OUT/after.pd" || fail "the saved file has no [print $MARK] line"
 # The edit adds exactly one line: every line of the seed file is still there, in order.
@@ -314,7 +314,7 @@ visit "$EDITOR"
 wait_editor
 expect_text "$CANVAS" "print $MARK"
 expect_eval "document.querySelectorAll('$BOXES').length" "$((boxes_before + 1))" "the reloaded box count"
-wait_for "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => b.textContent.trim() === 'Save' && b.disabled)" "a disabled Save after the reload"
+wait_for "(b => b !== null && b.disabled)(document.querySelector('.pd-editor-page .pde-save'))" "a disabled Save after the reload"
 ab screenshot "$OUT/reloaded.png" >/dev/null 2>&1
 check_errors
 
@@ -329,7 +329,7 @@ visit "$EDITOR"
 wait_editor
 wait_for "[...document.querySelectorAll('.pd-editor-run')].some(b => b.textContent.trim() === 'Run' && !b.disabled)" "the Run button"
 expect_eval "[...document.querySelectorAll('.pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" \
-  "Save|Run|Compile" "the signed-in owner's toolbar"
+  "Run|Compile" "the signed-in owner's toolbar (Save is the editor's own button, Editor 0.2.0)"
 ab click '.pd-editor-run' >/dev/null 2>&1 || fail "could not press Run"
 wait_for "document.querySelector('.pd-editor-run-note') !== null" "the Run message"
 expect_text '.pd-editor-run-note' "could not start"
@@ -342,7 +342,7 @@ step="Source tab: edit, keep the edit across tabs, save"
 visit "patch/$MINE_SEO#Source"
 wait_for "document.querySelectorAll('$SBOXES').length > 0" "the editor's boxes in the Source tab"
 expect_text "$SCANVAS" "print $MARK"
-wait_for "[...document.querySelectorAll('$STOOLBAR button')].some(b => b.textContent.trim() === 'Save' && b.disabled)" "a disabled Save in the Source tab"
+wait_for "(b => b !== null && b.disabled)(document.querySelector('#github-files .pde-save'))" "a disabled Save in the Source tab"
 expect_eval "[...document.querySelectorAll('$STOOLBAR button')].every(b => b.classList.contains('btn-large'))" "true" \
   "the Source tab's editor buttons do not use the site's button class"
 expect_eval "new Set([...document.querySelectorAll('$STOOLBAR button')].map(b => Math.round(b.getBoundingClientRect().top))).size" "1" \
@@ -367,7 +367,7 @@ wait_for "getComputedStyle(document.querySelector('.patch-source-tab')).display 
 ab click "$PAGETAB:nth-child(4)" >/dev/null 2>&1 || fail "no Source tab"
 wait_for "document.querySelectorAll('$SBOXES').length === $sboxes_before + 1" "the unsaved box after a tab change"
 expect_text "$SCANVAS" "print $SMARK"
-wait_for "[...document.querySelectorAll('$STOOLBAR button')].some(b => b.textContent.trim() === 'Save' && !b.disabled)" "Save to be enabled in the Source tab"
+wait_for "(b => b !== null && !b.disabled)(document.querySelector('#github-files .pde-save'))" "Save to be enabled in the Source tab"
 ab screenshot "$OUT/source-signed-in.png" >/dev/null 2>&1
 # The sidebar starts collapsed (editor 0.1.2, D33): open it through its toggle, then collapse it again.
 ab click "#github-files .pde-side-toggle" >/dev/null 2>&1 || fail "no sidebar toggle in the Source tab"
@@ -375,9 +375,9 @@ wait_for "document.querySelector('#github-files .pde-sidebar') !== null && !docu
 ab screenshot "$OUT/source-signed-in-sidebar.png" >/dev/null 2>&1
 ab click "#github-files .pde-side-toggle" >/dev/null 2>&1 || fail "no sidebar toggle in the Source tab"
 wait_for "document.querySelector('#github-files .pde-sidebar').hidden" "the Source tab sidebar to collapse"
-ab click "$STOOLBAR .pd-editor-save" >/dev/null 2>&1 || fail "could not press Save in the Source tab"
+ab click "#github-files .pde-save" >/dev/null 2>&1 || fail "could not press Save in the Source tab"
 wait_for "document.querySelector('#github-files').textContent.includes('Saved.')" "the Source tab editor to report Saved."
-wait_for "[...document.querySelectorAll('$STOOLBAR button')].some(b => b.textContent.trim() === 'Save' && b.disabled)" "Save to be disabled again in the Source tab"
+wait_for "(b => b !== null && b.disabled)(document.querySelector('#github-files .pde-save'))" "Save to be disabled again in the Source tab"
 curl -fsS -m 5 -o "$OUT/after-source.pd" "$FILE_URL" || fail "cannot read $FILE_URL after the Source tab save"
 grep -q "^#X obj [0-9-]* [0-9-]* print $SMARK;\$" "$OUT/after-source.pd" || fail "the saved file has no [print $SMARK] line"
 grep -v "print $SMARK;\$" "$OUT/after-source.pd" | cmp -s - "$OUT/after.pd" || fail "the Source tab save changed more than the new box"
@@ -443,7 +443,7 @@ wait_for "document.querySelector('.new-pd-patch-field-error') !== null" "the fie
 ab fill '#new-pd-patch-name' "$NEWNAME" >/dev/null 2>&1 || fail "could not type the patch name"
 ab click '.new-pd-patch-dialog button[type=submit]' >/dev/null 2>&1 || fail "could not press Create"
 ab wait --url "**/patch/$NEWSEO/editor" >/dev/null 2>&1 || fail "Create did not open /patch/$NEWSEO/editor"
-wait_for "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => b.textContent.trim() === 'Save')" "the new patch's editor"
+wait_for "document.querySelector('.pd-editor-page .pde-save') !== null" "the new patch's editor"
 expect_no_text '.pd-editor-toolbar' "Read only"
 expect_eval "document.querySelectorAll('$BOXES').length" "0" "the new patch's canvas is not empty"
 ab screenshot "$OUT/new-pd-patch-editor.png" >/dev/null 2>&1
@@ -486,7 +486,7 @@ visit "$EDITOR"
 wait_editor
 expect_text '.pd-editor-toolbar' "Read only: sign in as the author to edit."
 expect_text "$CANVAS" "print $MARK"
-expect_eval "[...document.querySelectorAll('.pd-editor-toolbar button')].some(b => b.textContent.trim() === 'Save')" "false" "Save shown after logout"
+expect_eval "document.querySelector('.pde-save') !== null" "false" "Save shown after logout"
 # Without a session the API refuses a write, whatever the page shows.
 put_status=$(curl -s -m 5 -o /dev/null -w '%{http_code}' -X PUT -H 'X-Requested-With: XMLHttpRequest' -H 'If-Match: *' \
   --data-binary @"$OUT/before.pd" "$FILE_URL")
