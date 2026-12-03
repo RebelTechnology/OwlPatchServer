@@ -430,7 +430,7 @@ Run would make again. `localStorage["pd-editor-app:module-store"] = "off"` switc
 
 ## Object help (`owlps-pack-7`)
 
-The vendored editor (0.1.8 in `owlps-pack-7`, 0.1.9 since `owlps-pack-8`) shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
+The vendored editor (0.1.8 in `owlps-pack-7`, 0.1.9 in `owlps-pack-8`, 0.1.10 since `owlps-pack-9`) shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
 the Inspector and beside the autocomplete list, the context menu's "Help", the `?` key on one selected box and
 the palette's "Help for selected box". The help patch opens as a read-only document (`pushDocument(..., {
 readOnly: true })`), so the panel's session never holds it and nothing is saved: no Save, no `PUT`. The panel
@@ -458,6 +458,13 @@ search matches object names and also their help summary (`@pd-editor/pd-help`'s 
 `reference` chunk as the object card). The panel and the host need no change (no new prop); nothing is written.
 pd-editor's `owlps-e2e` checks both in the editor route (hover on a port of a seed patch's box, a palette search
 for a word of a help summary).
+
+## Keyboard connection announcements with Pd's lines (`owlps-pack-9`)
+
+The vendored editor 0.1.10 adds Pd's own wording to the announcements of keyboard connecting: the C key (and Ctrl+K)
+announce a connection with `. Pd outlet line: ...` and `. Pd inlet line: ...` from the object help, once the lazy help
+data (the same `reference` chunk) has loaded. The panel and the host need no change; nothing is written. pd-editor's
+`owlps-e2e` checks the line in the editor route (a box with a connection, the C key).
 
 ## New Pd patch (B24 L4)
 
