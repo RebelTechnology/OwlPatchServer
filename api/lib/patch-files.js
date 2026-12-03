@@ -30,7 +30,8 @@ const fileNames = require('./file-names');
  * The lstat checks (`hasSymlink`) leave a window before the use. Where /proc/self/fd exists (Linux), the folders
  * above a file are therefore also walked by descriptor (`withParent`): the patch's directory, then each folder of
  * the name, is opened with O_DIRECTORY|O_NOFOLLOW relative to the descriptor of the one above, and the file is
- * opened, created, renamed or deleted relative to the last descriptor. A folder swapped for a symlink after the
+ * opened, created, renamed or deleted relative to the last descriptor, and so are the folders removed when they
+ * are left empty and the two trees of the move at POST /patches (`moveTreeFd`). A folder swapped for a symlink after the
  * check is then refused (or the operation stays in the folder first opened), and never followed. Elsewhere the
  * path-based checks alone apply, as before.
  */
@@ -225,12 +226,19 @@ const openFolder = (parentFd, segment, create) => {
  * a time. Returns `fn`'s result, or null when a folder is missing (and `create` is not set). Throws 400 for a
  * symlink on the way and 409 for a file where a folder should be.
  */
-const withParent = (location, create, fn) => {
+const withParent = (location, create, fn) => withFolder(location, location.segments.slice(0, -1), create, fn);
+
+/**
+ * Like `withParent`, for the folder reached by the first `segments` of the location's name (none: the patch's own
+ * directory): calls `fn(folder)` with a path through the folder's descriptor. Without /proc/self/fd, `fn` gets the
+ * plain path of the folder.
+ */
+const withFolder = (location, segments, create, fn) => {
   if (!hasProcFd) {
     if (create) {
       makeDirs(location);
     }
-    return fn(path.dirname(location.target));
+    return fn(path.join(location.base, ...segments));
   }
   if (create) {
     fs.mkdirSync(root(), { recursive: true, mode: 0o775 }); // the root itself may be a symlink (a deployment's choice)
@@ -245,7 +253,7 @@ const withParent = (location, create, fn) => {
     throw e;
   }
   try {
-    for (const segment of [ path.basename(location.base), ...location.segments.slice(0, -1) ]) {
+    for (const segment of [ path.basename(location.base), ...segments ]) {
       const next = openFolder(fd, segment, create);
       fs.closeSync(fd);
       fd = next === null ? undefined : next;
@@ -707,12 +715,14 @@ const removeFile = (dir, name) => {
     }
     throw e;
   }
-  const folders = pathsOf(location).slice(1, -1).reverse();
-  for (const folder of folders) {
+  // The emptied folders, deepest first. Each is removed relative to the descriptor of the folder above it.
+  for (let depth = location.segments.length - 1; depth >= 1; depth--) {
     try {
-      fs.rmdirSync(folder); // only when empty
+      withFolder(location, location.segments.slice(0, depth - 1), false, parent => {
+        fs.rmdirSync(`${parent}/${location.segments[depth - 1]}`); // only when empty
+      });
     } catch (e) {
-      break;
+      break; // not empty, gone, or a symlink on the way
     }
   }
 };
@@ -721,8 +731,10 @@ const removeFile = (dir, name) => {
  * Moves the files and folders below `from` into `to`, recursively, at most MAX_DEPTH segments deep. Only valid
  * names move (so no dot-file, such as a temporary name); a symlink is never followed or moved, and nothing in `to`
  * is replaced by something of another kind.
+ *
+ * `from` and `to` are paths: either plain, or through a descriptor (`/proc/self/fd/<n>`, see `moveTreeFd`).
  */
-const moveTree = (from, to, prefix = '') => {
+const moveTree = (from, to, prefix = '', walk = null) => {
   fs.readdirSync(from, { withFileTypes: true }).forEach(entry => {
     const name = prefix + entry.name;
     if (!fileNames.isValidSegment(entry.name) || !isValidName(name)) {
@@ -740,7 +752,11 @@ const moveTree = (from, to, prefix = '') => {
       } else if (existing.isSymbolicLink() || !existing.isDirectory()) {
         return;
       }
-      moveTree(source, target, name + '/');
+      if (walk) {
+        walk(source, target, name + '/');
+      } else {
+        moveTree(source, target, name + '/');
+      }
       if (existing === null) {
         try {
           fs.rmdirSync(target); // only when nothing moved into it
@@ -750,6 +766,70 @@ const moveTree = (from, to, prefix = '') => {
       fs.renameSync(source, target);
     }
   });
+};
+
+/**
+ * `moveTree` for two open folders: each subfolder is opened with O_DIRECTORY|O_NOFOLLOW relative to the descriptor
+ * of the folder above, on both sides, before anything moves in or out of it. A folder swapped for a symlink after
+ * the checks is refused (skipped), never followed. The caller owns `fromFd` and `toFd`.
+ */
+const moveTreeFd = (fromFd, toFd, prefix = '') => {
+  const walk = (source, target, subPrefix) => {
+    const segment = path.basename(source); // `source` and `target` end in the same segment
+    const sub = [];
+    try {
+      for (const fd of [ fromFd, toFd ]) {
+        const opened = openFolder(fd, segment, false);
+        if (opened === null) {
+          return;
+        }
+        sub.push(opened);
+      }
+      moveTreeFd(sub[0], sub[1], subPrefix);
+    } catch (e) {
+      if (!e.public) {
+        throw e;
+      } // a symlink (or a file) where a folder should be: skip it
+    } finally {
+      sub.forEach(fd => fs.closeSync(fd));
+    }
+  };
+  moveTree(`${PROC_FD}/${fromFd}`, `${PROC_FD}/${toFd}`, prefix, walk);
+};
+
+/**
+ * Moves the tree of the tmp directory into the patch's directory, both opened by descriptor from the upload root
+ * (O_DIRECTORY|O_NOFOLLOW), so that neither can be swapped for a symlink after the lstat checks. A tmp directory
+ * that has become a symlink moves nothing; a patch directory that has, is an error, as a symlink there always was.
+ */
+const moveFolders = (tmpDir, patchId) => {
+  const fds = [];
+  try {
+    fds.push(fs.openSync(root(), fs.constants.O_RDONLY | fs.constants.O_DIRECTORY));
+    let from;
+    try {
+      from = openFolder(fds[0], tmpDir, false);
+    } catch (e) {
+      if (e.public) {
+        return; // swapped for a symlink or a file: nothing to move (the caller removes it)
+      }
+      throw e;
+    }
+    if (from === null) {
+      return;
+    }
+    fds.push(from);
+    let to;
+    try {
+      to = openFolder(fds[0], patchId, true);
+    } catch (e) {
+      throw e.public ? new Error('Invalid directory.') : e;
+    }
+    fds.push(to);
+    moveTreeFd(from, to);
+  } finally {
+    fds.forEach(fd => fs.closeSync(fd));
+  }
 };
 
 /**
@@ -780,7 +860,11 @@ const adoptTmp = (tmpDir, patchId, github) => {
         if (targetStat.isSymbolicLink() || !targetStat.isDirectory()) {
           throw new Error('Invalid directory.');
         }
-        moveTree(source, target);
+        if (hasProcFd) {
+          moveFolders(tmpDir, patchId);
+        } else {
+          moveTree(source, target);
+        }
       }
       fs.rmSync(source, { recursive: true, force: true }); // a symlink is removed, not followed
     },

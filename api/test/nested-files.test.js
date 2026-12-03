@@ -652,6 +652,71 @@ describe('a folder swapped for a symlink after the lstat checks (review F3, nest
   });
 });
 
+describe('the remaining paths swapped for a symlink after the checks (review F3, part 3)', () => {
+  const tmpDir = `tmp-${'a'.repeat(32)}`;
+  const newId = 'b'.repeat(24);
+  const tmp = () => path.join(api.uploadsDir, tmpDir);
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Runs `swap` once, right before the first call of `fs[fn]`, then calls through. */
+  const before = (fn, swap) => {
+    const state = { fired: false };
+    const original = fs[fn];
+    vi.spyOn(fs, fn).mockImplementation((...args) => {
+      if (!state.fired) {
+        state.fired = true;
+        swap();
+      }
+      return original(...args);
+    });
+    return state;
+  };
+
+  /** Moves `folder` away and puts a symlink to `to` in its place. */
+  const replaceWithLink = (folder, to) => () => {
+    fs.renameSync(folder, `${folder}.real`);
+    fs.symlinkSync(to, folder);
+  };
+
+  it('does not remove an emptied folder through a parent swapped for a symlink', async () => {
+    expect((await put('lib/osc/x.pd', 'x', { headers: create })).status).toBe(201);
+    fs.mkdirSync(path.join(outside, 'lib', 'osc'));
+    const state = before('rmdirSync', replaceWithLink(path.join(patchDir(), 'lib'), path.join(outside, 'lib')));
+    patchFiles.removeFile(id, 'lib/osc/x.pd');
+    expect(state.fired).toBe(true);
+    expect(fs.existsSync(path.join(outside, 'lib', 'osc'))).toBe(true);
+  });
+
+  it('moves into the folder opened first when a target folder is swapped for a symlink', () => {
+    fs.mkdirSync(path.join(tmp(), 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(tmp(), 'lib', 'voice.pd'), VOICE);
+    fs.mkdirSync(path.join(api.uploadsDir, newId, 'lib'), { recursive: true });
+    const state = before('renameSync', replaceWithLink(path.join(api.uploadsDir, newId, 'lib'), path.join(outside, 'lib')));
+    patchFiles.adoptTmp(tmpDir, newId, []).move();
+    expect(state.fired).toBe(true);
+    outsideUnchanged();
+  });
+
+  it('moves from the folder opened first when a source folder is swapped for a symlink', () => {
+    fs.mkdirSync(path.join(tmp(), 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(tmp(), 'lib', 'voice.pd'), VOICE);
+    const state = before('renameSync', replaceWithLink(path.join(tmp(), 'lib'), path.join(outside, 'lib')));
+    patchFiles.adoptTmp(tmpDir, newId, []).move();
+    expect(state.fired).toBe(true);
+    outsideUnchanged();
+  });
+
+  it('moves into the patch directory opened first when it is swapped for a symlink', () => {
+    fs.mkdirSync(tmp(), { recursive: true });
+    fs.writeFileSync(path.join(tmp(), 'voice.pd'), VOICE);
+    fs.mkdirSync(path.join(api.uploadsDir, newId));
+    const state = before('renameSync', replaceWithLink(path.join(api.uploadsDir, newId), outside));
+    patchFiles.adoptTmp(tmpDir, newId, []).move();
+    expect(state.fired).toBe(true);
+    outsideUnchanged();
+  });
+});
+
 describe('names that differ only in case (review F4)', () => {
   it('share one per-file lock', async () => {
     const events = [];
