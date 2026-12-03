@@ -430,7 +430,7 @@ Run would make again. `localStorage["pd-editor-app:module-store"] = "off"` switc
 
 ## Object help (`owlps-pack-7`)
 
-The vendored editor (0.1.8 in `owlps-pack-7`, 0.1.9 in `owlps-pack-8`, 0.1.10 since `owlps-pack-9`) shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
+The vendored editor (0.1.8 in `owlps-pack-7`, 0.1.9 in `owlps-pack-8`, 0.1.10 in `owlps-pack-9`, 0.1.11 since `owlps-pack-10`) shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
 the Inspector and beside the autocomplete list, the context menu's "Help", the `?` key on one selected box and
 the palette's "Help for selected box". The help patch opens as a read-only document (`pushDocument(..., {
 readOnly: true })`), so the panel's session never holds it and nothing is saved: no Save, no `PUT`. The panel
@@ -465,6 +465,12 @@ The vendored editor 0.1.10 adds Pd's own wording to the announcements of keyboar
 announce a connection with `. Pd outlet line: ...` and `. Pd inlet line: ...` from the object help, once the lazy help
 data (the same `reference` chunk) has loaded. The panel and the host need no change; nothing is written. pd-editor's
 `owlps-e2e` checks the line in the editor route (a box with a connection, the C key).
+
+## The set of `owlps-pack-10`
+
+The vendored set moved to host interface 1.1.0 (additive: `CompileFlags.hostGui`), with the runtime's GUI box table, and
+was packed against the pinned in-browser pdlang cb03d63ed. The panel and the host need no change (the SPA's host
+spec expects interface version 1.1.0); no schema or login change (D14).
 
 ## New Pd patch (B24 L4)
 
