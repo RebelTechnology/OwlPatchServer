@@ -1,4 +1,4 @@
-import { getScript } from 'utils';
+import { webAudio } from 'lib';
 
 import {
   API_END_POINT,
@@ -11,8 +11,14 @@ const fetchPatchJavaScriptFile = (patch) => {
     dispatch({
       type: 'REQUEST_PATCH_JAVASCRIPT'
     });
-    return getScript(API_END_POINT + '/builds/'+ patch._id +'?format=js&download=0&cachebust='+ new Date().getTime())
-      .then(()=>{
+    // The build is fetched as text and run inside an AudioWorklet (lib/webAudio), not loaded as a script.
+    return fetch(API_END_POINT + '/builds/'+ patch._id +'?format=js&download=0&cachebust='+ new Date().getTime())
+      .then(res => {
+        if(!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      })
+      .then(source => {
+        webAudio.setPatchSource(source);
         dispatch({
           type: 'LOADED_PATCH_JAVASCRIPT',
           isFetching: false,
