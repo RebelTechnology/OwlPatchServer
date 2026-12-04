@@ -122,7 +122,7 @@ describe('the compiler client', () => {
 
   it('keeps a compile error as success:false with the compiler output', async () => {
     stub.reply = () => ({ status: 200, body: { success: false, message: 'Compilation failed.', stdout: 'make', stderr: 'GainPatch.hpp:3:5: error: x', outputs: {} } });
-    expect(await client.compile({})).toEqual({ success: false, message: 'Compilation failed.', stdout: 'make', stderr: 'GainPatch.hpp:3:5: error: x', outputs: {} });
+    expect(await client.compile({})).toEqual({ success: false, message: 'Compilation failed.', stdout: 'make', stderr: 'GainPatch.hpp:3:5: error: x', outputs: {}, compiler: null });
   });
 
   it('maps 503 (busy) to a public 503 with a "try again" message and Retry-After', async () => {
@@ -134,7 +134,7 @@ describe('the compiler client', () => {
   it('reports a request the compiler refuses (400, 413, 501) as a failed compile with its reason', async () => {
     for (const status of [ 400, 413, 501 ]) {
       stub.reply = () => ({ status, body: { success: false, message: `refused ${status}` } });
-      expect(await client.compile({})).toEqual({ success: false, message: 'Compilation failed.', stdout: '', stderr: `refused ${status}\n`, outputs: {} });
+      expect(await client.compile({})).toEqual({ success: false, message: 'Compilation failed.', stdout: '', stderr: `refused ${status}\n`, outputs: {}, compiler: null });
     }
   });
 
@@ -207,6 +207,7 @@ describe('PUT /builds/:id', () => {
       parameters: [ { id: 0, name: 'Gain', io: 'input', type: 'float' } ],
       files: [ { name: 'GainPatch.hpp', content: b64('class GainPatch {};') }, { name: 'GainCurve.h', content: b64('// curve') } ],
       targets: [ 'sysex', 'web' ],
+      platform: 'OWL2',
     });
   });
 

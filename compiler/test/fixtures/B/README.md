@@ -78,6 +78,17 @@ change that makes one build shows up as a failure to update the table.
 | `B-cpp-shortconvolution` | Needs `ShortPatch.h`, which the current SDK no longer has. It is the largest patch found (161 kB, `impulse-response.h`); the largest that builds is `B-cpp-drumsynth` (38.6 kB, `DrumSynthVoice.h`). Matrix C checks the 256 kB limit itself. |
 | `B-pd-kaosseq` | Compiles, with a valid `.syx`, but the web build aborts on its first block: `hv.vline`'s `[pipe 0]` queues more delayed messages than Heavy's limit of 8 (`HvControlDelay.c` assertion). |
 
+## Failing on the pinned image: `imageBug`
+
+A patch that builds with a working toolchain but not with the pinned OwlProgram image carries
+`imageBug` (`{ error, reason }`, like `exclude`): it is compiled on every run and must fail with that
+error, so pinning a fixed image shows up as a failure to drop the entry. The matrix prints these as
+`IMAGE BUG`.
+
+| Cases | Why |
+|---|---|
+| `B-pd-flanger`, `B-heavy-hypersaw`, `B-pd-kaosseq`, `B-heavy-kick` | OwlProgram v24.1 (both `v24.1-owl2` and `v24.1-owl3`) runs hvcc 0.17.3, whose OWL generator (c2owl) gives a classic `[r Channel-A]` parameter no default and then computes `(defvalue-minvalue)/(maxvalue-minvalue)` in its templates: hvcc stops with `c2owl: unsupported operand type(s) for -: 'NoneType' and 'int'`. The image pinned before v24.1 used OwlProgram's own templates, which skipped the default when there was none. OwlProgram commit `a402cef` (branch `patch-library`, `Tools/fix-hvcc-owl-defaults.py`) restores that guard; on an image derived from `v24.1-owl2` with it, all four build and pass as before (`B-pd-kaosseq` then fails in the web build as recorded above). Every Pd patch that names its parameters `Channel-X` without `@owl` attributes is hit, which is most Pd patches in the library. |
+
 No real Maximilian patch was found in any public repository (Maximilian's own examples use
 `play(double*)`, OwlProgram's wrapper `play(float*)`); matrix A's `Maximilian` fixture is the only
 one. Tried and left out: `MyPatches/Clarinet.dsp` builds, but stays silent in the Node check for

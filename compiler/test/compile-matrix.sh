@@ -9,6 +9,7 @@
 # failure. About 3 minutes for A and C (the time-out case waits the service's 80 s floor, alongside
 # the rest), about 2 minutes for B. Outputs go to build/compile-matrix/ (B: build/compile-matrix-B/).
 # Usage: compiler/test/compile-matrix.sh [A|B|C|AC|...] [CASE-ID ...]   (default: A and C, every case)
+# OPL_PLATFORM=OWL3 runs it on the OWL3 compiler (outputs in build/compile-matrix[-B]-OWL3/).
 # Needs docker and node 20+. Run from anywhere.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
@@ -20,8 +21,10 @@ if [ $# -gt 0 ]; then part=$1; shift; fi
 case "$part" in
   *[!ABC]*|'') echo "unknown matrix part: $part (A, B, C or a combination)"; exit 2 ;;
 esac
+platform=${OPL_PLATFORM:-OWL2}
 out=build/compile-matrix
 [ "$part" = B ] && out=build/compile-matrix-B
+[ "$platform" = OWL2 ] || out="$out-$platform"
 name="${OPL_SESSION:-local}-compiler-matrix"
 mkdir -p "$out" || exit 2
 rm -rf "$out/req" "$out/out"
@@ -34,9 +37,9 @@ trap 'teardown' EXIT
 trap 'exit 130' INT TERM
 
 echo "== image"
-image=$(compiler/build.sh 2> "$out/build.log" | tail -n 1)
+image=$(compiler/build.sh "$platform" 2> "$out/build.log" | tail -n 1)
 [ -n "$image" ] || { tail -n 30 "$out/build.log"; echo "compiler image build failed"; exit 1; }
-echo "$image on $(sed -n 's/^OWLPROGRAM_IMAGE=//p' compiler/image.conf)"
+echo "$image on $(sed -n "s/^OWLPROGRAM_IMAGE_$platform=//p" compiler/image.conf)"
 
 echo "== start $name"
 docker rm -f "$name" >/dev/null 2>&1

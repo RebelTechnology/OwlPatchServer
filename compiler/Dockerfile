@@ -3,11 +3,18 @@
 # Never build OwlProgram's own Dockerfile here: it takes hours and tens of GB.
 ARG OWLPROGRAM_IMAGE
 FROM ${OWLPROGRAM_IMAGE}
+# The platform of the image's libraries, and what it is built on: the service reports all three.
+ARG OWL_PLATFORM=OWL2
+ARG OWLPROGRAM_IMAGE
+ARG OWLPROGRAM_COMMIT=
 
 # A user of its own. The toolchain in /owl and /opt stays root-owned and read-only to it; the
 # only things it writes are the job directories and emscripten's cache, which emcc locks on every
 # run (the cache is already filled in the image, so nothing is downloaded).
+# v24.1 installs hvcc with pipx under /root/.local (on PATH); /root is 0700, so `owl` gets search
+# permission on it (o+x, no listing) to run it. Everything under it stays root-owned.
 RUN groupadd --gid 10001 owl \
+ && chmod o+x /root \
  && useradd --uid 10001 --gid owl --home-dir /jobs --no-create-home --shell /usr/sbin/nologin owl \
  && mkdir -p /jobs /srv/compiler \
  && chown owl:owl /jobs \
@@ -15,7 +22,10 @@ RUN groupadd --gid 10001 owl \
 
 COPY src/ /srv/compiler/src/
 
-ENV EM_CONFIG=/opt/emsdk/.emscripten \
+ENV OWL_PLATFORM=${OWL_PLATFORM} \
+    OWLPROGRAM_IMAGE=${OWLPROGRAM_IMAGE} \
+    OWLPROGRAM_COMMIT=${OWLPROGRAM_COMMIT} \
+    EM_CONFIG=/opt/emsdk/.emscripten \
     EM_CACHE=/opt/emsdk/upstream/emscripten/cache \
     OWL_DIR=/owl \
     COMPILER_JOBS_DIR=/jobs \

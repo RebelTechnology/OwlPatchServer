@@ -5,7 +5,9 @@
 // (`parameters`, `buttons`: floats from id 0, buttons from id 80), the parameter names the web build
 // must register (`webParams`), how to make it sound (`web`, see webjs.js) and, for a patch that
 // cannot build for a reason of its own, `exclude`: { reason, error (a regular expression the
-// failure must match), stage ("web" when it compiles but its web build fails; default the compile) }.
+// failure must match), stage ("web" when it compiles but its web build fails; default the compile) };
+// for one that fails only because of a bug in the pinned image, `imageBug`: { reason, error } (the
+// compile must fail that way until a fixed image is pinned; README.md lists them).
 
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +27,7 @@ function loadB() {
     const sizes = p.files.map(n => fs.statSync(path.join(BDIR, p.dir, n)).size);
     return {
       id: p.id, dir: p.dir, name: p.name, type: p.type, targets: p.targets, paramNames: p.webParams || [],
-      web: p.web, exclude: p.exclude, source: p.source, paths: p.paths, req,
+      web: p.web, exclude: p.exclude, imageBug: p.imageBug, source: p.source, paths: p.paths, req,
       bytes: sizes.reduce((s, n) => s + n, 0), largest: Math.max.apply(null, sizes),
     };
   });

@@ -5,6 +5,7 @@ const router = require('express').Router();
 const Patch = require('../lib/patch');
 const PatchModel = require('../models/patch');
 const UserModel = require('../models/user');
+const BuildModel = require('../models/build');
 const errorResponse = require('../lib/error-response');
 const patchBuild = require('../lib/patch-build');
 const patchFiles = require('../lib/patch-files');
@@ -26,6 +27,7 @@ const currentUser = res => (res.locals.authenticated ? res.locals.userInfo : nul
  * @return {function(Object): Promise<Patch>}
  */
 const processPatch = (db, user) => result => {
+  // `canEdit` is defined below; it is only called when a request is served.
 
   if (!result) {
     throw { message: 'Patch not found.', status: 404, public: true };
@@ -44,9 +46,13 @@ const processPatch = (db, user) => result => {
         patch.author.name = author.displayName;
         Object.assign(patch.author, publicProfile(author));
       }
-      // Get available builds
+      // Get available builds: the files, and per platform the last good build with its compiler. Only the
+      // patch's author (or an admin) is told about a failed compile and its log.
       Object.assign(patch, patchBuild.getInfo(patch));
-      return patch;
+      return new BuildModel(db).getForPatch(patch._id).then(records => {
+        Object.assign(patch, patchBuild.describeBuilds(patch, records, !!user && canEdit(user, patch)));
+        return patch;
+      });
     });
 };
 
@@ -213,6 +219,7 @@ router.delete('/:id', requireValidPatchId, requireUser('Access denied (1).'), (r
 
       return patchModel.delete(id); // Actually delete patch
     })
+    .then(() => new BuildModel(req.db).removeForPatch(id))
     .then(() => {
       patchFiles.removeDir(id);
       return res.status(200).json({ success: true, message: 'Patch deleted successfully.' });

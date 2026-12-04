@@ -22,7 +22,8 @@ function load(src) {
       onAbort: what => reject(new Error('aborted: ' + what)),
     };
     // A page-like context: `window` makes emscripten pick its web environment.
-    const ctx = { Module, console, setTimeout, clearTimeout, Math, Date };
+    // TextDecoder and TextEncoder: a browser has them, and the v24.1 web builds read strings with them and time with performance.
+    const ctx = { Module, console, setTimeout, clearTimeout, Math, Date, TextDecoder, TextEncoder, performance };
     ctx.window = ctx;
     ctx.self = ctx;
     ctx.location = { href: 'http://localhost/patch.min.js' };
@@ -69,11 +70,14 @@ async function check(src, patchName, paramNames, opts) {
   const outs = M._malloc(CHANNELS * 4);
   const inBufs = [];
   const outBufs = [];
+  // Pointers go in HEAP32 (as spa/public/audio-worklet/patch-processor.js writes them): the v24.1 builds
+  // export HEAP32 and HEAPF32 but not HEAPU32.
+  const ptrs = M.HEAP32 || M.HEAPU32;
   for (let ch = 0; ch < CHANNELS; ch++) {
     inBufs.push(M._malloc(BLOCK * F));
     outBufs.push(M._malloc(BLOCK * F));
-    M.HEAPU32[(ins >> 2) + ch] = inBufs[ch];
-    M.HEAPU32[(outs >> 2) + ch] = outBufs[ch];
+    ptrs[(ins >> 2) + ch] = inBufs[ch];
+    ptrs[(outs >> 2) + ch] = outBufs[ch];
   }
   const processBlock = M.cwrap('WEB_processBlock', null, ['number', 'number']);
   let peak = 0;

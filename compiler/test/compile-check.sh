@@ -31,9 +31,10 @@ fi
 grep -E "^. (tests|pass|fail) " "$out/unit.log"
 
 echo "== image"
-image=$(compiler/build.sh 2> "$out/build.log" | tail -n 1)
+platform=${OPL_PLATFORM:-OWL2}
+image=$(compiler/build.sh "$platform" 2> "$out/build.log" | tail -n 1)
 [ -n "$image" ] || { tail -n 30 "$out/build.log"; echo "compiler image build failed"; exit 1; }
-echo "$image on $(sed -n 's/^OWLPROGRAM_IMAGE=//p' compiler/image.conf)"
+echo "$image on $(sed -n "s/^OWLPROGRAM_IMAGE_$platform=//p" compiler/image.conf)"
 
 echo "== requests"
 node -e '

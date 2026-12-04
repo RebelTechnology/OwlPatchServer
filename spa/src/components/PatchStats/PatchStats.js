@@ -24,6 +24,12 @@ class PatchStats extends Component {
     }
   }
 
+  // " with OwlProgram v24.1": the compiler of the last good build on a platform (from the API's `builds`).
+  compilerLabel(platform){
+    const build = this.props.patch.builds && this.props.patch.builds[platform];
+    return build && build.compiler ? ' with ' + build.compiler : '';
+  }
+
   render(){
     const {
       patch,
@@ -64,10 +70,34 @@ class PatchStats extends Component {
               <span className="parameter-label">SysEx</span>
               <span className="parameter-value">
                 <a className="sysExDownloadLink" href={'/api/builds/'+ patch._id +'?format=sysex&amp;download=1'}>Download</a>
-                {patch.sysExLastUpdated && ' (built on ' + this.isoDateToLocaleString(patch.sysExLastUpdated) + ' )'}
+                {patch.sysExLastUpdated && ' (built on ' + this.isoDateToLocaleString(patch.sysExLastUpdated) + this.compilerLabel('OWL2') + ' )'}
               </span>
           </div>
           )
+        }
+        { patch.builds && patch.builds.OWL3 && (
+          <div className="patch-stats-row">
+              <span className="parameter-label">SysEx (OWL3)</span>
+              <span className="parameter-value">
+                <a className="sysExOwl3DownloadLink" href={'/api/builds/'+ patch._id +'?format=sysex&platform=OWL3&download=1'}>Download</a>
+                {patch.builds.OWL3.compiledAt && ' (built on ' + this.isoDateToLocaleString(patch.builds.OWL3.compiledAt) + this.compilerLabel('OWL3') + ' )'}
+              </span>
+          </div>
+          )
+        }
+        { patch.buildFailures && Object.keys(patch.buildFailures).map(platform => (
+          <div className="patch-stats-row build-failure" key={platform}>
+            <span className="parameter-label">Compile failed</span>
+            <span className="parameter-value">
+              { 'The latest ' + platform + ' compile failed on ' + this.isoDateToLocaleString(patch.buildFailures[platform].failedAt) + '. ' +
+                (patch.builds && patch.builds[platform] ? 'The build above is the last good one.' : 'There is no build yet.') }
+              <details>
+                <summary>Compiler log</summary>
+                <pre className="build-failure-log">{patch.buildFailures[platform].log}</pre>
+              </details>
+            </span>
+          </div>
+          ))
         }
         { patch.jsAvailable && (
           <div className="patch-stats-row">

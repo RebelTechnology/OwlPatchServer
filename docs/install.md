@@ -90,6 +90,8 @@ stack is deployment-specific and left to the operator.
 
 ## The compiler image
 
-`compiler/build.sh` pulls the pinned OwlProgram image (`compiler/image.conf`, by
-digest) if it is missing and builds `opl-compiler` on top. Never build
-OwlProgram's own Dockerfile. `deploy/up.sh` builds it as part of the stack.
+`compiler/build.sh OWL2|OWL3` pulls that platform's pinned OwlProgram image
+(`compiler/image.conf`, by digest) if it is missing and builds
+`opl-compiler:<version>-owl2|-owl3` on top. Never build OwlProgram's own
+Dockerfile. `deploy/up.sh` builds both as part of the stack (services `compiler`
+and `compiler-owl3`).

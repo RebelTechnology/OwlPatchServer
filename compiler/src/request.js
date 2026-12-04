@@ -68,6 +68,11 @@ function files(list, type, cfg) {
 // body: { name, compilationType, inputs, outputs, parameters, files: [{name, content}], main, targets }
 function parse(body, cfg) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw bad('the body must be a JSON object');
+  // A request may name the platform it is for; a service built for another one refuses it rather than
+  // build for the wrong device.
+  if (body.platform !== undefined && body.platform !== cfg.platform) {
+    throw bad('this compiler builds for ' + cfg.platform + ', not ' + JSON.stringify(body.platform));
+  }
   const typeName = body.compilationType === undefined ? 'cpp' : body.compilationType;
   if (typeof typeName !== 'string' || !Object.prototype.hasOwnProperty.call(types, typeName)) {
     throw bad('compilationType must be one of ' + Object.keys(types).join(', '));
@@ -123,6 +128,7 @@ function parse(body, cfg) {
 function makeArgs(job, dirs, cfg) {
   const type = types[job.compilationType];
   let args = [
+    'PLATFORM=' + cfg.platform, // the libraries in the image are built for this platform
     'BUILD=' + dirs.build,
     'PATCHSOURCE=' + dirs.src,
     'PATCHNAME=' + names.makeName(job.name),

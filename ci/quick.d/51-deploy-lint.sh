@@ -29,7 +29,7 @@ const stack = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const bad = [];
 const s = stack.services;
 const names = Object.keys(s).sort().join(',');
-if (names !== 'api,compiler,mongo,web') bad.push(`services are ${names}`);
+if (names !== 'api,compiler,compiler-owl3,mongo,web') bad.push(`services are ${names}`);
 for (const [ name, svc ] of Object.entries(s)) {
   const ports = svc.ports || [];
   if (name === 'web') {
@@ -42,20 +42,25 @@ for (const [ name, svc ] of Object.entries(s)) {
   if ((svc.volumes || []).some(v => v.type === 'volume')) bad.push(`${name} has a named volume`);
   if (!(svc.cap_drop || []).includes('ALL')) bad.push(`${name} keeps its capabilities`);
 }
+const env_ = s.api.environment;
 const nets = name => Object.keys(s[name].networks || {}).sort().join(',');
 if (nets('mongo') !== 'backend') bad.push(`mongo is on ${nets('mongo')}`);
-if (nets('compiler') !== 'backend') bad.push(`compiler is on ${nets('compiler')}`);
+for (const c of [ 'compiler', 'compiler-owl3' ]) {
+  if (nets(c) !== 'backend') bad.push(`${c} is on ${nets(c)}`);
+  if (s[c].init !== true) bad.push(`${c} has no init`);
+  if (!/^10001(:|$)/.test(String(s[c].user))) bad.push(`${c} runs as ${s[c].user}`);
+  if (!s[c].tmpfs || !s[c].tmpfs.some(t => String(t).startsWith('/jobs'))) bad.push(`${c} has no tmpfs /jobs`);
+  if (Number(env_.COMPILE_TIMEOUT) !== Number(s[c].environment.COMPILE_TIMEOUT)) bad.push(`API and ${c} time-outs differ`);
+}
+if (s.compiler.build.args.OWL_PLATFORM !== 'OWL2' || s['compiler-owl3'].build.args.OWL_PLATFORM !== 'OWL3') bad.push('the compilers are not built for OWL2 and OWL3');
 if (nets('api') !== 'backend,frontend') bad.push(`api is on ${nets('api')}`);
 if (nets('web') !== 'frontend') bad.push(`web is on ${nets('web')}`);
 if (!stack.networks.backend || stack.networks.backend.internal !== true) bad.push('the backend network is not internal');
-if (s.compiler.init !== true) bad.push('the compiler has no init');
-if (!/^10001(:|$)/.test(String(s.compiler.user))) bad.push(`the compiler runs as ${s.compiler.user}`);
-if (!s.compiler.tmpfs || !s.compiler.tmpfs.some(t => String(t).startsWith('/jobs'))) bad.push('the compiler has no tmpfs /jobs');
 if (!/^\d+:\d+$/.test(String(s.api.user)) || /^0:/.test(String(s.api.user))) bad.push(`the API runs as ${s.api.user}`);
 if (!/^\d+:\d+$/.test(String(s.mongo.user)) || /^0:/.test(String(s.mongo.user))) bad.push(`mongo runs as ${s.mongo.user}`);
 const env = s.api.environment;
-if (Number(env.COMPILE_TIMEOUT) !== Number(s.compiler.environment.COMPILE_TIMEOUT)) bad.push('API and compiler time-outs differ');
 if (env.COMPILER_URL !== 'http://compiler:8080') bad.push(`COMPILER_URL is ${env.COMPILER_URL}`);
+if (env.COMPILER_URL_OWL3 !== 'http://compiler-owl3:8080') bad.push(`COMPILER_URL_OWL3 is ${env.COMPILER_URL_OWL3}`);
 if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) bad.push('no generated SESSION_SECRET');
 if (bad.length) {
   console.error('51-deploy-lint: ' + bad.join('\n51-deploy-lint: '));

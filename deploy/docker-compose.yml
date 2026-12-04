@@ -47,6 +47,8 @@ services:
         condition: service_healthy
       compiler:
         condition: service_healthy
+      compiler-owl3:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       API_PORT: "3000"
@@ -67,6 +69,7 @@ services:
       C_PATH: /data/build-c
       # Must equal the compiler's; the API waits COMPILE_TIMEOUT + 30 s and nginx waits 300 s.
       COMPILER_URL: http://compiler:8080
+      COMPILER_URL_OWL3: http://compiler-owl3:8080
       COMPILE_TIMEOUT: ${COMPILE_TIMEOUT:-180}
     volumes:
       - ${DATA_DIR:?set DATA_DIR}/patch-files:/data/patch-files
@@ -90,9 +93,39 @@ services:
     build:
       context: ../compiler
       args:
-        OWLPROGRAM_IMAGE: ${OWLPROGRAM_IMAGE:?set OWLPROGRAM_IMAGE (compiler/image.conf)}
-    image: ${COMPILER_IMAGE:?set COMPILER_IMAGE (compiler/image.conf)}
+        OWLPROGRAM_IMAGE: ${OWLPROGRAM_IMAGE_OWL2:?set OWLPROGRAM_IMAGE_OWL2 (compiler/image.conf)}
+        OWLPROGRAM_COMMIT: ${OWLPROGRAM_COMMIT_OWL2:?set OWLPROGRAM_COMMIT_OWL2 (compiler/image.conf)}
+        OWL_PLATFORM: OWL2
+    image: ${COMPILER_IMAGE_OWL2:?set COMPILER_IMAGE_OWL2 (compiler/image.conf)}
     container_name: ${COMPOSE_PROJECT_NAME}-compiler
+    init: true  # a time-out kills make's process group; the orphans need a process that reaps them
+    restart: unless-stopped
+    user: "10001:10001"  # the image's own user `owl`
+    environment:
+      COMPILE_TIMEOUT: ${COMPILE_TIMEOUT:-180}
+    networks: [backend]
+    tmpfs:
+      - /jobs:uid=10001,gid=10001,mode=0700,size=512m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8080/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+
+  compiler-owl3:
+    build:
+      context: ../compiler
+      args:
+        OWLPROGRAM_IMAGE: ${OWLPROGRAM_IMAGE_OWL3:?set OWLPROGRAM_IMAGE_OWL3 (compiler/image.conf)}
+        OWLPROGRAM_COMMIT: ${OWLPROGRAM_COMMIT_OWL3:?set OWLPROGRAM_COMMIT_OWL3 (compiler/image.conf)}
+        OWL_PLATFORM: OWL3
+    image: ${COMPILER_IMAGE_OWL3:?set COMPILER_IMAGE_OWL3 (compiler/image.conf)}
+    container_name: ${COMPOSE_PROJECT_NAME}-compiler-owl3
     init: true  # a time-out kills make's process group; the orphans need a process that reaps them
     restart: unless-stopped
     user: "10001:10001"  # the image's own user `owl`

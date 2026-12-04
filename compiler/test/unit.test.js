@@ -68,9 +68,20 @@ test('request: a C++ job, its make arguments and defaults', () => {
   assert.strictEqual(job.main, 'GainPatch.hpp');
   const args = makeArgs(job, { build: '/jobs/1/build', src: '/jobs/1/src' }, cfg0);
   assert.deepStrictEqual(args, [
-    'BUILD=/jobs/1/build', 'PATCHSOURCE=/jobs/1/src', 'PATCHNAME=My__Gain_', 'PATCHIN=2', 'PATCHOUT=2',
+    'PLATFORM=OWL2', 'BUILD=/jobs/1/build', 'PATCHSOURCE=/jobs/1/src', 'PATCHNAME=My__Gain_', 'PATCHIN=2', 'PATCHOUT=2',
     'PATCHFILE=GainPatch.hpp', 'PATCHCLASS=GainPatch', 'UGLIFYJS=' + cfg0.minifier, 'sysex', 'minify',
   ]);
+});
+
+test('config and request: the service builds for one platform and passes it to make', () => {
+  assert.strictEqual(cfg0.platform, 'OWL2');
+  const owl3 = config.load({ OWL_PLATFORM: 'OWL3', OWLPROGRAM_IMAGE: 'img@sha256:1', OWLPROGRAM_COMMIT: 'abc' });
+  assert.deepStrictEqual([owl3.platform, owl3.image, owl3.commit], ['OWL3', 'img@sha256:1', 'abc']);
+  assert.throws(() => config.load({ OWL_PLATFORM: 'OWL9' }), /OWL_PLATFORM must be one of OWL2, OWL3/);
+  const job = parse(body({ platform: 'OWL3' }), owl3);
+  assert.ok(makeArgs(job, { build: '/b', src: '/s' }, owl3).includes('PLATFORM=OWL3'));
+  assert.throws(() => parse(body({ platform: 'OWL3' }), cfg0), /builds for OWL2, not "OWL3"/);
+  assert.doesNotThrow(() => parse(body({ platform: 'OWL2' }), cfg0));
 });
 
 test('request: the main file may be named, and must be one of the files', () => {
@@ -83,7 +94,7 @@ test('request: the main file may be named, and must be one of the files', () => 
 test('request: each compilation type gives its make variables', () => {
   const job = (compilationType, name, extra) => parse({ name: 'P', compilationType, files:
     [name].concat(extra || []).map(n => ({ name: n, content: '' })) }, cfg0);
-  const vars = j => makeArgs(j, { build: '/b', src: '/s' }, cfg0).filter(a => !/^(BUILD|PATCHSOURCE|PATCHNAME|PATCHIN|PATCHOUT|UGLIFYJS)=/.test(a));
+  const vars = j => makeArgs(j, { build: '/b', src: '/s' }, cfg0).filter(a => !/^(PLATFORM|BUILD|PATCHSOURCE|PATCHNAME|PATCHIN|PATCHOUT|UGLIFYJS)=/.test(a));
   assert.deepStrictEqual(vars(job('faust', 'My-Test.dsp', ['extra.lib'])), ['FAUST=My-Test', 'sysex', 'minify']);
   assert.deepStrictEqual(vars(job('pd', 'HeavyTest.pd', ['abs.pd'])), ['HEAVY=HeavyTest', 'sysex', 'minify']);
   assert.deepStrictEqual(job('heavy', 'a.pd').targets, ['sysex', 'web', 'heavy']);
@@ -286,6 +297,7 @@ test('server: compiles, reports failures with 200, refuses a third concurrent co
   assert.strictEqual(ok.body.success, true, JSON.stringify(ok.body));
   assert.strictEqual(Buffer.from(ok.body.outputs.sysex.content, 'base64').toString(), 'syx');
   assert.strictEqual(ok.body.outputs.web.name, 'patch.min.js');
+  assert.deepStrictEqual(ok.body.compiler, { platform: 'OWL2', image: cfg0.image, commit: cfg0.commit });
   const job = fs.readdirSync(jobsDir)[0];
   assert.match(fs.readFileSync(path.join(jobsDir, job, 'build', 'Source', 'metadata.h'), 'utf8'), /name = "Gain";/);
 

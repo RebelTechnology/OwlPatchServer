@@ -117,7 +117,17 @@ Responses for a single patch add, computed on read (not stored):
 - `author.name`: the `displayName` of the user whose `wpUserId` is `author.wordpressId`, when there is one (read from the `users` collection; nothing external is called).
 - `author.blurb`, `author.website`, `author.soundcloud`, `author.bandcamp`, `author.avatarUrl`: the author's profile (see "Author profile"), those that are set. Never stored in the patch; a `PUT` drops them.
 - `sysExAvailable`, `jsAvailable`, `cAvailable` (booleans) and, when true, `sysExLastUpdated`, `jsLastUpdated`,
-  `cLastUpdated` (dates): which builds exist on disk.
+  `cLastUpdated` (dates): which builds exist on disk (`sysEx*` is the OWL2 build).
+- `builds`: per platform (`OWL2`, `OWL3`) that has a SysEx build on disk, the last good build with its compiler:
+  `{ compiledAt, compilerImage, compilerCommit, compiler }`, where `compilerImage` is the pinned OwlProgram image
+  (`ghcr.io/rebeltechnology/owlprogram:v24.1-owl2@sha256:…`), `compilerCommit` the OwlProgram commit it was built from
+  and `compiler` a label for it (`"OwlProgram v24.1"`, or `"OwlProgram <commit>"` for an image without a version
+  tag). An `OWL2` build with no build record (every build made before the platforms existed) is shown as made with
+  the old pinned image (`compiler/image.conf`, `LEGACY_OWL2_*`), `compiledAt` the file's time, plus `legacy: true`;
+  nothing is written for it. Anyone sees `builds`.
+- `buildFailures`: **only for the patch's author or an admin** (anyone else never gets the field). Per platform whose
+  latest compile failed after its last good build: `{ failedAt, compilerImage, log, compiler }`, `log` the
+  compiler's stdout and stderr (the last 64 kB). `{}` when nothing failed.
 
 A **summary** (list entries) has only `_id, name, author.name, author.url, author.wordpressId, tags, seoName,
 creationTimeUtc, published, description, downloadCount, starList`. In a list `author.name` is the stored name, so
@@ -311,24 +321,30 @@ Query `onlyForPublicPatches`: default true; `0` or `false` includes unpublished 
 
 Anonymous. Downloads a build of a patch. Query:
 - `format`: `sysex` (default, alias `syx`), `js` or `c`. Anything else is `500 "Invalid format."`.
+- `platform`: `OWL2` (default) or `OWL3`, for `sysex` (case-insensitive); anything else is `400 "Invalid platform."`.
+  The OWL3 file is `<seoName>.owl3.syx` (a seoName never has a dot, so it cannot be another patch's).
 - `download`: unless it is `0` or `false`, the file is sent as an attachment
   (`Content-Disposition: attachment; filename=<seoName>.syx|.min.js|.js|.zip`). `download=0` serves it inline;
   the SPA loads the JS build that way as a script, with `cachebust=<ms>`, and loads SysEx into a device with
   `format=sysex&download=1`.
 - Content types: SysEx `application/octet-stream`, JS `text/javascript`, C `application/zip`.
 - A SysEx download that is an attachment increments `downloadCount`.
-- `400 "Invalid patch ID."`, `404 "Patch not found."`, `404 "Build file not available for this patch (in <format> format)."`.
+- `400 "Invalid patch ID."`, `404 "Patch not found."`, `404 "Build file not available for this patch (in <format> format)."`
+  (`(in sysex format, OWL3)` for a SysEx download).
 
-Files come from `SYSEX_PATH/<seoName>.syx`, `JS_PATH/<seoName>[.min].js` (`.min` unless `JS_BUILD_TYPE=js`) and
+Files come from `SYSEX_PATH/<seoName>.syx` (OWL2), `SYSEX_PATH/<seoName>.owl3.syx` (OWL3), `JS_PATH/<seoName>[.min].js` (`.min` unless `JS_BUILD_TYPE=js`) and
 `C_PATH/<patchId>/<seoName>.zip`, where `PUT /builds/:id` stores them (the PHP builder's layout, so older builds keep
 working).
 
 ### `PUT /builds/:id`
 
-Compile the patch. Optional body `{ format: 'sysex'|'js'|'c' }`. The owner or an admin; otherwise
-`401 "You are not authorized to compile this patch."`. Anonymous `401 "Access denied."`. `400 "Invalid patch ID."`, `404 "Patch not found."`, `500 "Invalid format."`.
+Compile the patch. Optional body `{ format: 'sysex'|'js'|'c', platform: 'OWL2'|'OWL3' }` (`platform` defaults to
+`OWL2`, the build the SPA asks for when a patch is created or edited). The owner or an admin; otherwise
+`401 "You are not authorized to compile this patch."`. Anonymous `401 "Access denied."`. `400 "Invalid patch ID."`,
+`400 "Invalid platform."`, `404 "Patch not found."`, `500 "Invalid format."`.
 
-The API sends the patch to the compiler service (`compiler/README.md`, `POST <COMPILER_URL>/compile`;
+The API sends the patch to the compiler service of the platform (`compiler/README.md`, `POST <COMPILER_URL>/compile`
+for OWL2, `<COMPILER_URL_OWL3>/compile` for OWL3, with `platform` in the request;
 `api/lib/compiler-client.js`, `api/lib/patch-build.js`) and stores what comes back. No toolchain, PHP or child process
 runs in the API.
 
@@ -343,10 +359,20 @@ runs in the API.
   is; otherwise the main file's extension decides, as in `patch-builder.php` (`.dsp` `faust`, `.pd` `pd`,
   `.soul`/`.soulpatch` `soul`, anything else `cpp`). `targets`: `["web"]` for `format: js`, else `["sysex", "web"]`
   (`patch-builder.php` built both by default, only the web build with `--web`); for `heavy` the compiler's default.
+  An OWL3 compile asks for `["sysex"]` only (the web preview and the Heavy C export are OWL2's); an OWL3 `js` or `c`
+  build, or a `heavy` patch, is `200 success: false` without calling the compiler.
 - **Outputs** of a successful compile are written (to a temporary name, then renamed) to `SYSEX_PATH/<seoName>.syx`
   (`sysex`), `JS_PATH/<seoName>.min.js` (`web`) and, for any output named `*.zip`, `C_PATH/<patchId>/<seoName>.zip`.
   A wanted output that is missing turns the answer into a failure (`"The compiler returned no <target> build.\n"`
-  appended to `stderr`). A failed compile leaves the previous builds alone.
+  appended to `stderr`), and nothing of that answer is written. OWL3 writes only `SYSEX_PATH/<seoName>.owl3.syx`.
+  A failed compile never overwrites or removes the last good build.
+- **Build records** (collection `builds`, one document per patch and platform, `{ patchId, platform, build,
+  failures }`): a successful compile that stored a SysEx build or a Heavy C export sets
+  `build: { compiledAt, compilerImage, compilerCommit }` from the compiler's answer (`compiler: { platform, image,
+  commit }`); a failed one (a compile error, a time-out, a refused request, an unreadable source, a missing output)
+  appends `{ failedAt, compilerImage, log }` to `failures` (the last five are kept) and leaves `build` and the files
+  alone. A busy or unreachable compiler (`502`, `503`, `504`) records nothing. Deleting the patch deletes its records.
+  `GET /patch/:id` shows them as `builds` and, to the author, `buildFailures`.
 - **The answer** is what the SPA reads:
   `200 { success: <bool>, message: "Compilation succeeded."|"Compilation failed.", stdout, stderr, status: 200 }`,
   without the outputs. A compile error or a compile time-out is still HTTP 200 with `success: false` and the
@@ -451,7 +477,9 @@ Environment variables (`api/example.env` has the full list and comments).
 | `UPLOAD_PATH` | Where source files are stored. |
 | `UPLOAD_MAX_FILE_BYTES`, `UPLOAD_MAX_FILES`, `UPLOAD_TMP_MAX_AGE_SECONDS` | 256000, 20, 86400. |
 | `NODE_ENV`, `API_PORT`, `MONGO_CONNECTION_STRING`, `MONGO_COLLECTION` | As before. |
-| `COMPILER_URL` | The compiler service (default `http://compiler:8080`). |
+| `COMPILER_URL` | The OWL2 compiler service (default `http://compiler:8080`). |
+| `COMPILER_URL_OWL3` | The OWL3 compiler service (default `http://compiler-owl3:8080`). |
+| `LEGACY_COMPILER_IMAGE`, `LEGACY_COMPILER_COMMIT` | What an OWL2 build without a build record was made with (default: the image pinned before v24.1, `compiler/image.conf` `LEGACY_OWL2_*`). |
 | `COMPILE_TIMEOUT`, `COMPILER_CLIENT_TIMEOUT` | The compiler's time-out (180 s, set it to the service's) and the API's (default + 30 s; must be longer). |
 | `SYSEX_PATH`, `JS_PATH`, `C_PATH`, `JS_BUILD_TYPE` | Where builds are stored (`JS_BUILD_TYPE` `min`, the default, or `js`). |
 | `GITHUB_API_URL` | GitHub's API, for GitHub-hosted sources (default `https://api.github.com`; tests point it at a stub). |
@@ -459,5 +487,5 @@ Environment variables (`api/example.env` has the full list and comments).
 Removed: `WORDPRESS_*`, `PATCH_UPLOAD_SECRET`, `JWT_SECRET`, `API_KEY`, `PATCH_SOURCE_URL_FRAGMENT`,
 `PATCH_FILES_SOURCE_PATH`, `PATCH_BUILDER_PATH`, `HEAVY_BUILD_SCRIPT_PATH`, `BUILD_SOURCE_PATH`, `BUILD_TEMP_PATH`.
 
-Collections: patches (`MONGO_COLLECTION`), `users`, `sessions` (unique `sidHash`, TTL on `lastSeen`), `loginstates`
+Collections: patches (`MONGO_COLLECTION`), `builds` (build records), `users`, `sessions` (unique `sidHash`, TTL on `lastSeen`), `loginstates`
 (TTL ten minutes). The API creates their indexes at start (`wpUserId` is unique).
