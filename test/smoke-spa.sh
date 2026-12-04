@@ -205,6 +205,25 @@ expect_text '.white-box2' "Enable MIDI"
 wait_for "[...document.querySelectorAll('.play-buttons button')].map(b => b.textContent.trim()).join('|') === 'Enable sound|Enable MIDI|Connect to Device'" "the three Play buttons, sound and MIDI off"
 check_errors
 
+ab eval "String(document.querySelectorAll('.my-devices').length)" 2>&1 | grep -qF 0 || fail "My devices shown to an anonymous user"
+
+# A signed-in user (the mock's cookie) sees their recent devices on the Play tab. Headless Chrome has no
+# MIDI ports, so a stub of Web MIDI reports one port, OWL-MIDI-2: only that device can be connected.
+step="patch $ABOUT_SEO, Play, my devices"
+ab cookies set mock_user 1 >/dev/null 2>&1 || ab eval "document.cookie = 'mock_user=1; path=/'" >/dev/null 2>&1
+visit "patch/$(enc "$ABOUT_SEO")"
+wait_for "document.querySelectorAll('$TAB').length === 3" "the three patch tabs"
+ab eval "navigator.requestMIDIAccess = () => Promise.resolve({ inputs: new Map([['p2', { name: 'OWL-MIDI-2', state: 'connected' }]]), outputs: new Map(), onstatechange: null }); 1" >/dev/null 2>&1 || fail "could not stub Web MIDI"
+ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
+wait_for "document.querySelectorAll('.my-device').length === 2" "the two devices of the user"
+wait_for "[...document.querySelectorAll('.my-device')].map(li => li.querySelector('.my-device-name').textContent + ':' + li.querySelector('.my-device-connect').disabled).join('|') === 'OWL-MIDI-1:true|OWL-MIDI-2:false'" "Connect disabled for the device that is not detected only"
+ab screenshot "$OUT/play-my-devices.png" >/dev/null 2>&1
+ab click '.my-device:nth-child(1) .my-device-forget' >/dev/null 2>&1 || fail "no Forget button"
+wait_for "document.querySelectorAll('.my-device').length === 1" "the forgotten device to go"
+ab eval "fetch('/api/me/devices',{credentials:'include'}).then(r=>r.json()).then(j=>j.result.map(d=>d.name).join())" 2>&1 | grep -qF 'OWL-MIDI-2' || fail "the device was not deleted on the server"
+check_errors
+ab cookies clear >/dev/null 2>&1 || ab eval "document.cookie = 'mock_user=; path=/; max-age=0'" >/dev/null 2>&1
+
 step="patch $SYN_WEB_SEO, Play (synthetic)"
 visit "patch/$(enc "$SYN_WEB_SEO")" "$SYNBASE"
 wait_for "document.querySelectorAll('$TAB').length === 3" "the three patch tabs"
