@@ -16,6 +16,8 @@ const mapMeToCurrentUser = (me) => {
     isAdmin: !!me.isAdmin,
     blurb: me.blurb || '',
     website: me.website || '',
+    soundcloud: me.soundcloud || '',
+    bandcamp: me.bandcamp || '',
     avatarUrl: me.avatarUrl || null
   };
 };

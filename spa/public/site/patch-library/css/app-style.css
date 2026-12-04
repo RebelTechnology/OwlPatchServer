@@ -1510,7 +1510,9 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
-#author-website a {
+#author-website a,
+#author-soundcloud a,
+#author-bandcamp a {
     overflow-wrap: anywhere;
 }
 #author-patches h3 {

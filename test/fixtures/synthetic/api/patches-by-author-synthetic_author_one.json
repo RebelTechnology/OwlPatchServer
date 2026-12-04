@@ -6,7 +6,9 @@
    "name": "Synthetic Faust Tremolo",
    "author": {
     "name": "Synthetic Author One",
-    "wordpressId": 9001
+    "wordpressId": 9001,
+    "soundcloud": "https://soundcloud.com/synthetic-author-one",
+    "bandcamp": "https://synthetic-author-one.bandcamp.com"
    },
    "tags": [
     "Synthetic",
@@ -29,7 +31,9 @@
    "name": "Synthetic Gain",
    "author": {
     "name": "Synthetic Author One",
-    "wordpressId": 9001
+    "wordpressId": 9001,
+    "soundcloud": "https://soundcloud.com/synthetic-author-one",
+    "bandcamp": "https://synthetic-author-one.bandcamp.com"
    },
    "tags": [
     "Synthetic",
@@ -60,7 +64,9 @@
    "name": "Synthetic Maximilian Saw",
    "author": {
     "name": "Synthetic Author One",
-    "wordpressId": 9001
+    "wordpressId": 9001,
+    "soundcloud": "https://soundcloud.com/synthetic-author-one",
+    "bandcamp": "https://synthetic-author-one.bandcamp.com"
    },
    "tags": [
     "Synthetic",
@@ -78,7 +84,9 @@
    "name": "Synthetic Private Draft",
    "author": {
     "name": "Synthetic Author One",
-    "wordpressId": 9001
+    "wordpressId": 9001,
+    "soundcloud": "https://soundcloud.com/synthetic-author-one",
+    "bandcamp": "https://synthetic-author-one.bandcamp.com"
    },
    "tags": [
     "Synthetic",

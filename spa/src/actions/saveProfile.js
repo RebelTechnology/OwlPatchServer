@@ -1,6 +1,6 @@
 import { apiRequest } from 'utils';
 
-// The author profile on My Patches: blurb and website (PUT /users/:id/profile), avatar (POST or DELETE
+// The author profile on My Patches: blurb, website, SoundCloud and Bandcamp links (PUT /users/:id/profile), avatar (POST or DELETE
 // /users/:id/avatar). Each resolves to { ok: true } or { ok: false, message }, and on success puts the
 // profile the API answered in `currentUser`.
 const MAX_AVATAR_BYTES = 200000;
@@ -15,18 +15,20 @@ const request = (dispatch, path, options) => {
       const result = json.result || {};
       dispatch({
         type: 'RECEIVE_CURRENT_USER',
-        user: { blurb: result.blurb || '', website: result.website || '', avatarUrl: result.avatarUrl || null }
+        user: {
+          blurb: result.blurb || '', website: result.website || '',
+          soundcloud: result.soundcloud || '', bandcamp: result.bandcamp || '', avatarUrl: result.avatarUrl || null }
       });
       return { ok: true };
     }))
     .catch(() => ({ ok: false, message: 'The profile could not be saved.' }));
 };
 
-export const saveProfile = (wpUserId, { blurb, website }) => dispatch =>
+export const saveProfile = (wpUserId, { blurb, website, soundcloud, bandcamp }) => dispatch =>
   request(dispatch, `/users/${wpUserId}/profile`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ blurb, website })
+    body: JSON.stringify({ blurb, website, soundcloud, bandcamp })
   });
 
 export const uploadAvatar = (wpUserId, file) => dispatch => {

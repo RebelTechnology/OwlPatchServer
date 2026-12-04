@@ -21,7 +21,22 @@ export const safeWebsiteUrl = value => {
   }
 };
 
-// /patches/authors/<name>: the author's profile (blurb, avatar, website: all optional, shown as text)
+// The address to link for a SoundCloud or Bandcamp profile: the URL when it is https on the right host, else null.
+const hostLink = (value, hostOk) => {
+  if(typeof value !== 'string' || !value){
+    return null;
+  }
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' && !url.username && !url.password && hostOk(url.hostname)) ? url.href : null;
+  } catch(e) {
+    return null;
+  }
+};
+export const safeSoundcloudUrl = value => hostLink(value, host => host === 'soundcloud.com' || host === 'www.soundcloud.com');
+export const safeBandcampUrl = value => hostLink(value, host => host === 'bandcamp.com' || host.endsWith('.bandcamp.com'));
+
+// /patches/authors/<name>: the author's profile (blurb, avatar, website, SoundCloud and Bandcamp links: all optional, shown as text)
 // and their published patches, with a link to the community forum for contact.
 export class AuthorPage extends Component {
   constructor(props){
@@ -47,6 +62,8 @@ export class AuthorPage extends Component {
     const profile = (authors || []).find(author => author.name === authorName) || {};
     const published = (patches || []).filter(patch => patch.published && patch.author && patch.author.name === authorName);
     const website = safeWebsiteUrl(profile.website);
+    const soundcloud = safeSoundcloudUrl(profile.soundcloud);
+    const bandcamp = safeBandcampUrl(profile.bandcamp);
     const known = !!profile.name || published.length > 0;
 
     return (
@@ -60,6 +77,16 @@ export class AuthorPage extends Component {
               { website && (
                 <p id="author-website">
                   <a href={website} rel="noopener noreferrer" target="_blank">{website}</a>
+                </p>
+              )}
+              { soundcloud && (
+                <p id="author-soundcloud">
+                  <a href={soundcloud} rel="noopener noreferrer" target="_blank">SoundCloud: {soundcloud}</a>
+                </p>
+              )}
+              { bandcamp && (
+                <p id="author-bandcamp">
+                  <a href={bandcamp} rel="noopener noreferrer" target="_blank">Bandcamp: {bandcamp}</a>
                 </p>
               )}
               <p id="author-contact">

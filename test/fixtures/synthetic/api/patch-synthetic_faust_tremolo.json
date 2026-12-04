@@ -6,7 +6,9 @@
   "seoName": "Synthetic_Faust_Tremolo",
   "author": {
    "name": "Synthetic Author One",
-   "wordpressId": 9001
+   "wordpressId": 9001,
+   "soundcloud": "https://soundcloud.com/synthetic-author-one",
+   "bandcamp": "https://synthetic-author-one.bandcamp.com"
   },
   "description": "Synthetic fixture: a Faust tremolo.",
   "instructions": "A sets the rate, B the depth.",
