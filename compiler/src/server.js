@@ -1,7 +1,7 @@
 'use strict';
 // The compiler's HTTP service. Internal only: the API calls it over the compose network.
 //
-//   GET  /health   {"ok": true, "running": n, "maxConcurrent": n, "timeoutS": n}
+//   GET  /health   {"ok": true, "running": n, "maxConcurrent": n, "timeoutS": n, "platform", "image", "commit"}
 //   POST /compile  JSON in (request.js), JSON out (compile.js); 200 also for a failed compile,
 //                  400/413 for a bad request, 501 for a compilation type not wired yet,
 //                  503 when maxConcurrent compiles are already running.
@@ -47,7 +47,8 @@ function createServer(cfg) {
     try {
       if (url === '/health') {
         if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'GET only');
-        return send(res, 200, { ok: true, running, maxConcurrent: cfg.maxConcurrent, timeoutS: cfg.timeoutS });
+        return send(res, 200, { ok: true, running, maxConcurrent: cfg.maxConcurrent, timeoutS: cfg.timeoutS,
+          platform: cfg.platform, image: cfg.image, commit: cfg.commit });
       }
       if (url !== '/compile') return fail(res, 404, 'not found');
       if (req.method !== 'POST') return fail(res, 405, 'POST only');
