@@ -5,6 +5,7 @@ import { PatchParameters, OwlControl, MidiKeyboard, PlayDisplays } from 'contain
 import { webAudio } from 'lib';
 import * as webMidi from 'lib/webMidiInput';
 import PlayButtons from './PlayButtons';
+import MyDevices from './MyDevices';
 import classNames from 'classnames';
 import { AUDIO_FILE_INPUTS, audioFileInput } from './audioInputs';
 import {
@@ -298,6 +299,8 @@ class PatchPreview extends Component {
           onEnableMidi={() => this.handleEnableMidi()}
           onConnectDevice={() => this.handleConnectDevice()}
         />
+
+        <MyDevices />
 
         <PatchParameters
           stopAudio={_ => this.stopPatchAudio()}

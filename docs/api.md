@@ -297,6 +297,31 @@ Body `{ blurb?, website?, soundcloud?, bandcamp? }`. Only the fields present cha
 Anonymous. The image, with the type found from its bytes, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`
 and `Content-Security-Policy: default-src 'none'; sandbox`. `404 "Avatar not found."`.
 
+### My devices: `/me/devices`
+
+The OWL devices a signed-in user has connected, shown on the Play tab. Owner only: anonymous gets `401 "Access denied."`,
+and a user only ever sees and deletes their own devices. A `devices` collection, one record per user and key.
+
+- `GET /me/devices`: `200 { success, result: [ device ] }`, most recently connected first.
+- `POST /me/devices` `{ name, uid?, model?, firmware? }`: records a connection. `201` when the device is new, `200` when
+  it was known (its `lastConnectedAt` and fields are updated). `name` is the MIDI port name (required, at most 100
+  characters); `uid`, `model`, `firmware` are optional. All are single-line text of at most 100 characters; anything
+  else is `400 { type: "not_valid", field }`. At 20 devices a new one is `409`; the user removes one first.
+- `DELETE /me/devices/:id`: `200 { success: true }`; `404` when the user has no such device (including another user's);
+  `400` for a malformed id.
+
+A device is `{ id, key, name, uid?, model?, firmware?, createdAt, lastConnectedAt }`.
+
+**Device identity.** The OpenWare firmware answers the sysex request `SYSEX_DEVICE_ID` (0x21) with a string, which the SPA
+shows as "Device UUID" and sends as `uid`. (The OwlProgram sources in this loop define only the command number, not the
+reply, so the format is taken from the firmware's behaviour, not checked here.) The `key` is `uid:<uid>` when a UID is
+known, else `port:<name>`: the port name stands in for the model, as the browser exposes nothing else. A device recorded
+by port name and later seen with a UID is the same record (it adopts the UID). The SPA records a device when the user
+connects, once the UID arrives or after 3 seconds without one.
+
+On the Play tab, a device counts as detected when the browser lists a MIDI input port with its `name`. Connect is disabled
+otherwise. Connect uses the first `OWL-*` port, as the Connect to Device button does.
+
 ### `GET /authors`, `GET /tags`
 
 Anonymous. `200 { success: true, count, result }`.
