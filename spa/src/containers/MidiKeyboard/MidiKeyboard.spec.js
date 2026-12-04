@@ -76,3 +76,72 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     expect(queryByLabelText('Modulation')).not.toBeNull();
   });
 });
+
+describe('MidiKeyboard modes', () => {
+  let processMidi, tone, createTone, instance;
+
+  const setup = (isConnected = true) => {
+    instance = { processMidi, audioContext: { ctx: 1 }, inputTarget: { node: 1 } };
+    const store = configureStore([])({
+      owlState: { isConnected },
+      webAudioPatch: { instance },
+    });
+    return render(
+      <Provider store={store}><MidiKeyboard createTone={createTone} /></Provider>
+    );
+  };
+
+  // The first white key of the first octave is note 24.
+  const firstKey = container => container.querySelector('svg rect');
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    processMidi = vi.fn();
+    tone = { noteOn: vi.fn(), noteOff: vi.fn(), allOff: vi.fn(), waveform: 'sine' };
+    createTone = vi.fn((ctx, target, waveform) => { tone.waveform = waveform; return tone; });
+  });
+
+  it('defaults to MIDI and sends notes to the patch and the device, no tone', () => {
+    const { container, getByLabelText } = setup();
+    expect(getByLabelText('MIDI').checked).toBe(true);
+    fireEvent.mouseDown(firstKey(container));
+    expect(owl.sendNoteOn).toHaveBeenCalledWith(24, 100);
+    expect(processMidi).toHaveBeenCalledWith(0x90, 24, 100);
+    fireEvent.mouseUp(firstKey(container));
+    expect(owl.sendNoteOff).toHaveBeenCalledWith(24, 100);
+    expect(processMidi).toHaveBeenCalledWith(0x80, 24, 100);
+    expect(createTone).not.toHaveBeenCalled();
+  });
+
+  it('switches between the three modes', () => {
+    const { getByLabelText } = setup();
+    fireEvent.click(getByLabelText('Sine'));
+    expect(getByLabelText('Sine').checked).toBe(true);
+    expect(getByLabelText('MIDI').checked).toBe(false);
+    fireEvent.click(getByLabelText('Saw'));
+    expect(getByLabelText('Saw').checked).toBe(true);
+    fireEvent.click(getByLabelText('MIDI'));
+    expect(getByLabelText('MIDI').checked).toBe(true);
+  });
+
+  it.each([['Sine', 'sine'], ['Saw', 'sawtooth']])('%s mode plays a tone on the patch input and sends no MIDI', (label, waveform) => {
+    const { container, getByLabelText } = setup();
+    fireEvent.click(getByLabelText(label));
+    fireEvent.mouseDown(firstKey(container));
+    expect(createTone).toHaveBeenCalledWith(instance.audioContext, instance.inputTarget, waveform);
+    expect(tone.noteOn).toHaveBeenCalledWith(24);
+    fireEvent.mouseUp(firstKey(container));
+    expect(tone.noteOff).toHaveBeenCalledWith(24);
+    expect(owl.sendNoteOn).not.toHaveBeenCalled();
+    expect(owl.sendNoteOff).not.toHaveBeenCalled();
+    expect(processMidi).not.toHaveBeenCalled();
+  });
+
+  it('releases held tones when the mode changes', () => {
+    const { container, getByLabelText } = setup();
+    fireEvent.click(getByLabelText('Sine'));
+    fireEvent.mouseDown(firstKey(container));
+    fireEvent.click(getByLabelText('MIDI'));
+    expect(tone.allOff).toHaveBeenCalled();
+  });
+});
