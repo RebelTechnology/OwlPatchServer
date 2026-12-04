@@ -430,7 +430,7 @@ Run would make again. `localStorage["pd-editor-app:module-store"] = "off"` switc
 
 ## Object help (`owlps-pack-7`)
 
-The vendored editor (0.1.8 in `owlps-pack-7`, 0.1.9 in `owlps-pack-8`, 0.1.10 in `owlps-pack-9`, 0.1.11 in `owlps-pack-10`, 0.2.0 in `owlps-pack-11`, 0.3.0 since `owlps-pack-12`) shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
+The vendored editor (0.1.8 in `owlps-pack-7`, 0.1.9 in `owlps-pack-8`, 0.1.10 in `owlps-pack-9`, 0.1.11 in `owlps-pack-10`, 0.2.0 in `owlps-pack-11`, 0.3.0 in `owlps-pack-12`, 0.3.1 since `owlps-pack-13`) shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
 the Inspector and beside the autocomplete list, the context menu's "Help", the `?` key on one selected box and
 the palette's "Help for selected box". The help patch opens as a read-only document (`pushDocument(..., {
 readOnly: true })`), so the panel's session never holds it and nothing is saved: no Save, no `PUT`. The panel
