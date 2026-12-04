@@ -7,10 +7,10 @@ builds the images, starts everything and waits until every service is healthy). 
 
 | File | What |
 |---|---|
-| `docker-compose.yml` | The stack: `web`, `api`, `compiler`, `mongo`. |
+| `docker-compose.yml` | The stack: `web`, `api`, `compiler` (OWL2), `compiler-owl3`, `mongo`. |
 | `web.Dockerfile`, `nginx/` | `web`: the SPA built with Vite, served by nginx-unprivileged (build context: the repo root, see `.dockerignore`). `nginx/default.conf` is the site; `nginx/security-headers.conf` is included in each location. |
 | `../api/Dockerfile` | `api`: Node 26 only, no PHP or toolchain, runs as the uid that owns the data directory. |
-| `../compiler/Dockerfile` | `compiler`: built on the pinned OwlProgram image (`compiler/image.conf`; `make-env.sh` copies the names into the env file). |
+| `../compiler/Dockerfile` | `compiler` and `compiler-owl3`: one per platform, each built on its pinned OwlProgram image (`compiler/image.conf`; `make-env.sh` copies the names into the env file). |
 | `make-env.sh` | Writes the gitignored `deploy/.env`: fresh `SESSION_SECRET`, data directory, uid and gid, port, public URL, OIDC settings. Refuses to overwrite. Its header lists the settings it reads from the environment. |
 | `up.sh` | The one command. |
 | `docker-compose.oidc-mock.yml` | Test override: adds the mock OIDC provider, inside the API's network namespace. Used by `ci/full.d/90-deploy-stack.sh`, never in production. |
@@ -20,8 +20,8 @@ What it does:
 - Only `web` publishes a port: `${WEB_BIND}:${WEB_PORT}`, `127.0.0.1:8080` by default. TLS is terminated in front of it.
   Redirects are relative and `X-Forwarded-Proto` is passed on, so the front end may use any host and scheme.
 - `frontend` network: web and api (the API reaches the OIDC providers and GitHub through it). `backend` network: api,
-  mongo and compiler, `internal` (no route in or out). Mongo and the compiler are on `backend` alone.
-- The compiler runs with `init: true`, as uid 10001, with no capabilities, 2 GB, 512 processes and a tmpfs for `/jobs`.
+  mongo and compiler, `internal` (no route in or out). Mongo and the compilers are on `backend` alone.
+- The compilers run with `init: true`, as uid 10001, with no capabilities, 2 GB, 512 processes and a tmpfs for `/jobs`.
   Every container drops all capabilities and sets `no-new-privileges`; web and api have a read-only root file system.
 - nginx: files under `/assets/` are cached for good (hashed names), `index.html` never, any other path that is not a
   file is a route of the SPA and gets `index.html`, missing files under `/assets/`, `/site/` and `/audio/` are 404.
