@@ -117,3 +117,7 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   plugin. Found at the cutover bring-up; fixed in c3db949 "Use client_secret_post for the OIDC token request".
   The gate missed it because its local WordPress ran over plain HTTP on 127.0.0.1, where application-password
   auth is off; see the following test commits for the checks that now catch it.
+- `sendNoteOn` sent MIDI status `0x80` (note off) and `sendNoteOff` sent `0x90` (note on), so notes played from the
+  on-screen keyboard to a connected device were inverted. The live site's `owlCmd.js` has the same swap, so this is
+  a fix over it, not parity. They now send `0x90` and `0x80`; `spa/test/owlCmdNotes.test.js` proves the bytes.
+  Fixed in COMMIT_HASH.

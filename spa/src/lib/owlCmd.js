@@ -637,11 +637,11 @@ export function loadAndRunPatchOnDevice(patchId) {
 };
 
 export function sendNoteOff(note, velocity) {
-	midi([0x90, note, velocity], ['sending Note On:', note, 'velocity:', velocity]);
+	midi([0x80, note, velocity], ['sending Note Off:', note, 'velocity:', velocity]);
 };
 
 export function sendNoteOn(note, velocity) {
-	midi([0x80, note, velocity], ['sending Note Off:', note, 'velocity:', velocity]);
+	midi([0x90, note, velocity], ['sending Note On:', note, 'velocity:', velocity]);
 };
 
 // value: 14-bit pitch bend, 0..16383, centre 8192.
