@@ -14,13 +14,13 @@ file, sha256, and the pd-editor commit).
   reproducible. A new pack is a new set of file names (a package whose content
   changed has a new version), the old files are deleted, and `package.json`,
   `package-lock.json` and `MANIFEST.json` change in the same commit.
-- Current set: pd-editor tag `owlps-pack-13` (packed against the pinned pdlang 2fd8de492, `-fhost-gui` G3a-c): editor 0.3.1
+- Current set: pd-editor tag `owlps-pack-14` (packed against the pinned pdlang 1a11eb3ab, `-fhost-gui` G3a-c): editor 0.3.1
   (Arrange as graph, number box edit, Console fixes; symbolatom, listbox and vu are Run-mode widgets), run 0.2.0 and run-bridge 0.3.0 (Run mode drives widgets by the
   `-fhost-gui` box table), runtime 0.2.2, model 0.1.3, host 1.1.0 (the pack check accepts any host 1.x, D25),
-  compiler-client 0.3.2, host-owlps 0.1.5, editor-core 0.1.5, pd-help 0.1.2 (with its `data/`) and wasm-link 0.1.2 (the
+  compiler-client 0.3.2 (its content changed since `owlps-pack-13`, the version line names the pdlang commit once, but the version did not bump), host-owlps 0.1.5, editor-core 0.1.5, pd-help 0.1.2 (with its `data/`) and wasm-link 0.1.2 (the
   last six with no source change: every tarball pins its `@pd-editor` dependencies exactly). The set keeps pdlang host ABI 2
   (`owlps-pack-6`) plus help and folders (`owlps-pack-7`). The runtime and the run bridge address a patch's widgets by box
   index (the box table), so this set needs the in-browser pdlang of `MANIFEST.json`'s pd-editor commit (its
-  `testdata/precompiled/manifest.json` `pdlang_commit`, 2fd8de492 since `owlps-pack-12`).
+  `testdata/precompiled/manifest.json` `pdlang_commit`, 1a11eb3ab since `owlps-pack-14`).
 - The packages ship TypeScript sources; Vite compiles them. React stays the
   SPA's own (18): the editor's peer range is `^18.3.0 || ^19.0.0`.
