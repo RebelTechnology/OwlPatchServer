@@ -430,7 +430,7 @@ Run would make again. `localStorage["pd-editor-app:module-store"] = "off"` switc
 
 ## Object help (`owlps-pack-7`)
 
-The vendored editor (0.1.8 in `owlps-pack-7`, 0.1.9 in `owlps-pack-8`, 0.1.10 in `owlps-pack-9`, 0.1.11 in `owlps-pack-10`, 0.2.0 since `owlps-pack-11`) shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
+The vendored editor (0.1.8 in `owlps-pack-7`, 0.1.9 in `owlps-pack-8`, 0.1.10 in `owlps-pack-9`, 0.1.11 in `owlps-pack-10`, 0.2.0 in `owlps-pack-11`, 0.3.0 since `owlps-pack-12`) shows Pd's object help (`@pd-editor/pd-help` 0.1.0, vendored with it): the object card in
 the Inspector and beside the autocomplete list, the context menu's "Help", the `?` key on one selected box and
 the palette's "Help for selected box". The help patch opens as a read-only document (`pushDocument(..., {
 readOnly: true })`), so the panel's session never holds it and nothing is saved: no Save, no `PUT`. The panel
@@ -479,6 +479,12 @@ Run. `PdEditorPanel` passes `onSave` (calls `session.save(host.storage)`, reject
 button shows "Save failed") and `dirty` (`session.isDirty()`), for a writable session only. The host toolbar's own Save
 button is gone; Run, Compile, "Sign in to compile" and the conflict's "Reload the latest version" button stay there. The
 host still owns If-Match: a conflict sets the reload button and logs the file names. No schema or login change (D14).
+
+## The set of `owlps-pack-12`
+
+The vendored set was repacked against the pinned in-browser pdlang 2fd8de492 (`-fhost-gui` G3a-c): Run mode drives the
+widgets by the box table (run-bridge 0.3.0, run 0.2.0, runtime 0.2.2, editor 0.3.0). The host interface stays 1.1.0. The panel and the host need no change; no schema or login change (D14). The in-browser pdlang on the
+box must be the one named in `MANIFEST.json`'s pd-editor commit (`docs/install.md`).
 
 ## New Pd patch (B24 L4)
 
