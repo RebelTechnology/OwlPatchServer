@@ -80,9 +80,12 @@ function run(store, compiler) {
   const player = {
     play: async (wasm) => {
       loads.push(wasm);
-      return { receivers: [] };
+      return { receivers: [], boxes: [] };
     },
     sendMessage: async () => true,
+    guiInput: async () => true,
+    boxClick: async () => true,
+    readDisplay: () => {},
     setDsp: async () => {},
     get running() { return loads.length > 0; },
     dispose: () => {},
