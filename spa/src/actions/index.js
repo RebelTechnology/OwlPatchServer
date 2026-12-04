@@ -63,3 +63,4 @@ export { default as togglePatchListSubFilter } from './togglePatchListSubFilter'
 export { default as updateCompilationType } from './updateCompilationType';
 export { default as updatePatchSourceCodeFile } from './updatePatchSourceCodeFile';
 export { default as updatePatchName } from './updatePatchName';
+export { saveProfile, uploadAvatar, removeAvatar } from './saveProfile';

@@ -43,7 +43,7 @@ cookie. A request without a valid session is anonymous.
   of last use; a session unused for `SESSION_IDLE_SECONDS` (7 days) ends (and Mongo's TTL index removes it). Using the
   session renews it. Every login makes a new session id; one that came with the login request is ended.
 - **Users** (`users` collection): `{ _id, wpUserId, displayName, isAdmin, identities: [{ provider, subject }],
-  createdAt }`. `wpUserId` is the number that `author.wordpressId` and `starList.userId` hold.
+  createdAt, blurb?, website?, avatar? }`. `wpUserId` is the number that `author.wordpressId` and `starList.userId` hold.
   - A **WordPress** login matches the user whose `wpUserId` is the `wp_user_id` claim (the migrated users have
     `identities: []`; the identity is added at the first login), or creates one with that id. A user that exists
     through another provider or another WordPress subject is not matched: the login fails.
@@ -82,8 +82,8 @@ Ends the session and clears the cookie: `204`, also when there was none. Needs `
 
 #### `GET /api/me`
 
-`200 { loggedIn: false }`, or `200 { loggedIn: true, id, wpUserId, displayName, isAdmin }` (`id` is the user's `_id`
-as a string). Never cached (`Cache-Control: no-store`). It replaces `admin-ajax.php?action=owl-get-current-user-info`: the
+`200 { loggedIn: false }`, or `200 { loggedIn: true, id, wpUserId, displayName, isAdmin, blurb?, website?, avatarUrl? }`
+(`id` is the user's `_id` as a string; the last three are the author profile, present when set). Never cached (`Cache-Control: no-store`). It replaces `admin-ajax.php?action=owl-get-current-user-info`: the
 SPA's `currentUser.ID` is `wpUserId` (the author id and the star `userId`), `display_name` is `displayName`, `isAdmin`
 and `loggedIn` keep their meaning.
 
@@ -115,6 +115,7 @@ Stored fields (anything else is dropped on create and update, see `api/lib/patch
 Responses for a single patch add, computed on read (not stored):
 
 - `author.name`: the `displayName` of the user whose `wpUserId` is `author.wordpressId`, when there is one (read from the `users` collection; nothing external is called).
+- `author.blurb`, `author.website`, `author.avatarUrl`: the author's profile (see "Author profile"), those that are set. Never stored in the patch; a `PUT` drops them.
 - `sysExAvailable`, `jsAvailable`, `cAvailable` (booleans) and, when true, `sysExLastUpdated`, `jsLastUpdated`,
   `cLastUpdated` (dates): which builds exist on disk.
 
@@ -255,13 +256,48 @@ Anonymous. Serves a stored source file (`:id` is a patch id or a `tmp-<32 hex>` 
 unknown file or a name that is not `[A-Za-z0-9._-]` (no dot-files, no path); `400 "Invalid patch ID."`. This replaces
 `/wp-content/uploads/patch-files/<dir>/<file>`; the SPA fetches it to show the code.
 
+### Author profile: `/users/:wpUserId`
+
+A user may add an optional **blurb**, **website** and **avatar** to their own profile (the SPA's My Patches page has the form).
+They are stored on the user and returned with the author: by `GET /me`, `GET /authors`, the `author` of `GET /patch/...`
+and `GET /users/:wpUserId`. Only those that are set are returned. `:wpUserId` is a positive integer (`400 "Invalid user ID."`
+otherwise). A write is for **the user themselves only**: `401 "Access denied."` anonymous, `401 "You are not authorized to
+edit this profile."` for anybody else, administrators included. Writes need `X-Requested-With`.
+
+- Blurb: plain text (never interpreted as markup), trimmed, at most 500 characters, no control characters other than
+  newlines. Website: an `http://` or `https://` URL, at most 255 characters, no user name or password, no spaces or
+  `<>"'\`. A bad value is `400 { type: "not_valid", field: "blurb"|"website"|"avatar", message }`.
+- Avatar: a PNG, JPEG, GIF or WebP image of at most 200000 bytes (`UPLOAD_MAX_AVATAR_BYTES`), recognised by its first
+  bytes, not by its name or the type the client sends (so no SVG or HTML). Stored as `UPLOAD_PATH/avatars/<wpUserId>-<hex>.<ext>`;
+  a new avatar replaces the old file. `avatarUrl` is `/api/users/<wpUserId>/avatar?v=<version>`.
+
+#### `GET /users/:wpUserId`
+
+Anonymous. `200 { success: true, result: { wpUserId, name, blurb?, website?, avatarUrl? } }`; `404 "User not found."`.
+
+#### `PUT /users/:wpUserId/profile`
+
+Body `{ blurb?, website? }`. Only the fields present change; an empty string or `null` clears one. Other fields are ignored
+(a user cannot set `displayName` or `isAdmin` here). `200 { success: true, result: <as GET /users/:wpUserId> }`.
+
+#### `POST /users/:wpUserId/avatar`, `DELETE /users/:wpUserId/avatar`
+
+`POST`: `multipart/form-data` with one file part named `avatar`. `200 { success: true, result }` with the new `avatarUrl`;
+`400 "No avatar uploaded."`, `400 "Expected a multipart/form-data request."`, or the `avatar` validation error above.
+`DELETE`: removes the avatar and its file, `200 { success: true, result }`.
+
+#### `GET /users/:wpUserId/avatar`
+
+Anonymous. The image, with the type found from its bytes, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`
+and `Content-Security-Policy: default-src 'none'; sandbox`. `404 "Avatar not found."`.
+
 ### `GET /authors`, `GET /tags`
 
 Anonymous. `200 { success: true, count, result }`.
 Query `onlyForPublicPatches`: default true; `0` or `false` includes unpublished patches.
 
-- `/authors`: `[{ name, wordpressId? }]`, sorted by `name` ignoring case. Authors with a `wordpressId` get their
-  `displayName` from `users` (an author with no user is left out, as one WordPress did not know was); the others are
+- `/authors`: `[{ name, wordpressId?, blurb?, website?, avatarUrl? }]`, sorted by `name` ignoring case. Authors with a `wordpressId` get their
+  `displayName` and their profile (see "Author profile") from `users` (an author with no user is left out, as one WordPress did not know was); the others are
   listed by their stored name.
 - `/tags`: `[string]`, each tag once, sorted ignoring case.
 

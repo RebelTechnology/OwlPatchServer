@@ -36,6 +36,7 @@ const tags = require('./routes/tags');
 const builds = require('./routes/builds');
 const authRoutes = require('./routes/auth');
 const uploads = require('./routes/uploads');
+const users = require('./routes/users');
 
 const app = express();
 
@@ -72,6 +73,7 @@ app.use('/tags', tags);
 app.use('/authors', authors);
 app.use('/builds', builds);
 app.use('/uploads', uploads);
+app.use('/users', users);
 app.use('/', authRoutes); // /login, /login/callback, /logout, /me
 
 // catch 404 and forward to error handler

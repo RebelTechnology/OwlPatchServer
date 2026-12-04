@@ -9,6 +9,7 @@ const errorResponse = require('../lib/error-response');
 const patchBuild = require('../lib/patch-build');
 const patchFiles = require('../lib/patch-files');
 const policy = require('../lib/policy');
+const { publicProfile } = require('../lib/profile');
 const { isValidPatchId, requireValidPatchId } = require('../lib/ids');
 const { requireUser } = require('../middleware/session');
 
@@ -41,6 +42,7 @@ const processPatch = (db, user) => result => {
     .then(author => {
       if (author && author.displayName) {
         patch.author.name = author.displayName;
+        Object.assign(patch.author, publicProfile(author));
       }
       // Get available builds
       Object.assign(patch, patchBuild.getInfo(patch));
