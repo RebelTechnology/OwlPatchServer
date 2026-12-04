@@ -1477,3 +1477,44 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     margin-left: 10px;
     color: #b00020;
 }
+
+/* The author page: /patches/authors/<name> */
+#author-profile {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    margin: 20px 0;
+}
+#author-profile .author-avatar {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #eee;
+}
+#author-profile h2 {
+    margin: 0 0 10px 0;
+}
+#author-blurb {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+#author-website a {
+    overflow-wrap: anywhere;
+}
+#author-patches h3 {
+    margin: 20px 0 10px 0;
+}
+#author-page {
+    padding: 0 15px;
+    box-sizing: border-box;
+}
+#author-profile h2#author-name {
+    color: #222;
+    font-size: 28px;
+    text-transform: none;
+}
+#author-profile a {
+    color: #0b5fa5;
+    text-decoration: underline;
+}

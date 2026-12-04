@@ -137,8 +137,18 @@ ab set viewport 1280 900 >/dev/null 2>&1 || { echo "agent-browser did not start"
 # --- lists -------------------------------------------------------------------------------
 list_check "patches/latest" "$PUBLIC_COUNT" "$AUTHOR_TOTAL" "$LATEST_FIRST"
 list_check "patches/popular" "$PUBLIC_COUNT" "$AUTHOR_TOTAL" "$POPULAR_FIRST"
-list_check "patches/authors/$(enc "$AUTHOR")" "$AUTHOR_COUNT" "$AUTHOR_AUTHORS"
+list_check "patches/authors" "$PUBLIC_COUNT" "$AUTHOR_TOTAL"
 expect_text '#filter-bar' "$AUTHOR"
+
+# The old /patches/authors/<name> link resolves, now to the author page: the name, the
+# contact link, and that author's public patches.
+step="author page $AUTHOR"
+visit "patches/authors/$(enc "$AUTHOR")"
+wait_for "document.querySelectorAll('#author-patches .patch-tile').length === $AUTHOR_COUNT" "$AUTHOR_COUNT patch tiles on the author page"
+expect_text '#author-name' "$AUTHOR"
+expect_text '#author-contact' "community"
+[ -n "$PRIVATE_NAME" ] && expect_no_text '#author-page' "$PRIVATE_NAME"
+check_errors
 list_check "patches/tags/$(enc "$TAG")" "$TAG_COUNT" "$TAG_AUTHORS"
 expect_text '#filter-bar' "$TAG"
 
