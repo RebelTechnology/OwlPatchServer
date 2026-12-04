@@ -230,6 +230,10 @@ owl.initPatchAudio = function () {
     that.scriptNode = owl.audioContext.createScriptProcessor(that.vectorsize, that.numIn, that.numOut);
     that.scriptNode.onaudioprocess = that.compute;
 
+    // For the keyboard's Sine and Saw modes (lib/keyTone): context and node to play into
+    that.audioContext = owl.audioContext;
+    that.inputTarget = that.scriptNode;
+
     // TODO the below calls to malloc are not yet being freed, potential memory leak
     // allocate memory for input / output arrays
     that.ins = Module._malloc(that.ptrsize * that.numIn);

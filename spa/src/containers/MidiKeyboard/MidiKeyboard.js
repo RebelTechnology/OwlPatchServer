@@ -2,11 +2,17 @@ import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import Note from './Note/Note';
 import * as owl from 'lib/owlCmd';
+import { createKeyTone, TONE_WAVEFORMS } from 'lib/keyTone';
 import { connect } from 'react-redux';
 
 export const PITCH_BEND_CENTRE = 8192;
 export const PITCH_BEND_MAX = 16383;
 export const MOD_WHEEL_CC = 1;
+export const KEY_MODES = [
+  { id: 'midi', label: 'MIDI' },
+  { id: 'sine', label: 'Sine' },
+  { id: 'saw', label: 'Saw' },
+];
 
 class MidiKeyboard extends Component {
 
@@ -14,6 +20,7 @@ class MidiKeyboard extends Component {
     super(props);
 
     this.state = {
+      mode: 'midi',
       mouseIsDown: false,
       notesDown: [],
       octaveShift: 0,
@@ -57,6 +64,28 @@ class MidiKeyboard extends Component {
     });
   }
 
+  // The tone for the current mode, created on first use for the patch instance.
+  getTone(){
+    const { mode } = this.state;
+    const instance = this.props.webAudioPatch.instance;
+    if(!TONE_WAVEFORMS[mode] || !instance || !instance.audioContext || !instance.inputTarget){
+      return null;
+    }
+    if(!this.tone || this.tone.waveform !== TONE_WAVEFORMS[mode] || this.toneInstance !== instance){
+      this.tone && this.tone.allOff();
+      const create = this.props.createTone || createKeyTone;
+      this.tone = create(instance.audioContext, instance.inputTarget, TONE_WAVEFORMS[mode]);
+      this.toneInstance = instance;
+    }
+    return this.tone;
+  }
+
+  setMode(mode){
+    this.tone && this.tone.allOff();
+    this.tone = null;
+    this.setState({ mode });
+  }
+
   handleNoteOn(note){
     const {
       owlState: {
@@ -64,6 +93,12 @@ class MidiKeyboard extends Component {
       },
       webAudioPatch
     } = this.props;
+
+    if(this.state.mode !== 'midi'){
+      const tone = this.getTone();
+      tone && tone.noteOn(note);
+      return;
+    }
 
     isConnected && owl.sendNoteOn(note, 100);
     webAudioPatch.instance && webAudioPatch.instance.processMidi(0x90, note, 100);
@@ -76,6 +111,11 @@ class MidiKeyboard extends Component {
       },
       webAudioPatch
     } = this.props;
+
+    if(this.state.mode !== 'midi'){
+      this.tone && this.tone.noteOff(note);
+      return;
+    }
 
     isConnected && owl.sendNoteOff(note, 100);
     webAudioPatch.instance && webAudioPatch.instance.processMidi(0x80, note, 100);
@@ -342,6 +382,7 @@ class MidiKeyboard extends Component {
   render(){
     const {
       expanded,
+      mode,
       pitchBend,
       modulation
     } = this.state;
@@ -357,6 +398,20 @@ class MidiKeyboard extends Component {
           onClick={() => this.toggleExpanded()}>
           {expanded ? 'Hide keyboard' : 'Show keyboard'}
         </button>
+        <span role="radiogroup" aria-label="Keyboard mode" className="midi-keyboard-mode" style={{marginLeft: 10}}>
+          {KEY_MODES.map(m => (
+            <label key={m.id} style={{marginRight: 8}}>
+              <input
+                type="radio"
+                name="midi-keyboard-mode"
+                value={m.id}
+                checked={mode === m.id}
+                onChange={() => this.setMode(m.id)}
+              />
+              {m.label}
+            </label>
+          ))}
+        </span>
         { expanded &&
           <div className="midi-keyboard-body" style={{display: 'flex', alignItems: 'stretch'}}>
             <div className="midi-keyboard-controls" style={{display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 10px', minWidth: 130}}>
@@ -408,6 +463,7 @@ class MidiKeyboard extends Component {
   }
 
   componentWillUnmount(){
+    this.tone && this.tone.allOff();
     this.stopListengingToKeyboardEvents();
   }
 }
