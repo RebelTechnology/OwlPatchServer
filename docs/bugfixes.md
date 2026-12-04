@@ -120,4 +120,4 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - `sendNoteOn` sent MIDI status `0x80` (note off) and `sendNoteOff` sent `0x90` (note on), so notes played from the
   on-screen keyboard to a connected device were inverted. The live site's `owlCmd.js` has the same swap, so this is
   a fix over it, not parity. They now send `0x90` and `0x80`; `spa/test/owlCmdNotes.test.js` proves the bytes.
-  Fixed in COMMIT_HASH.
+  Fixed in b7e1c43 "owlCmd: send note on as 0x90 and note off as 0x80".
