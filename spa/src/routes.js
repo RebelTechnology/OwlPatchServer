@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import { App, PatchListPage, PatchDetailsPage, CreateAndEditPatchPage, PatchNotFoundPage, DevicePage, LoginPage } from 'containers';
+import { App, PatchListPage, AuthorPage, PatchDetailsPage, CreateAndEditPatchPage, PatchNotFoundPage, DevicePage, LoginPage } from 'containers';
 
 // react-router 6 route objects, equivalent to the old JSX <Route> tree. The optional
 // params that react-router 2 wrote as `patches(/:topFilter)(/:subFilter)` and
@@ -14,6 +14,7 @@ export default [
     element: <App />,
     children: [
       { index: true, element: <Navigate to="patches/latest" replace /> },
+      { path: 'patches/authors/:authorName', element: <AuthorPage /> },
       { path: 'patches/:topFilter?/:subFilter?', element: <PatchListPage /> },
       { path: 'patch/:patchSeoName?', element: <PatchDetailsPage /> },
       { path: 'patch-not-found', element: <PatchNotFoundPage /> },

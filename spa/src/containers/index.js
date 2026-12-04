@@ -1,3 +1,4 @@
+export { default as AuthorPage } from './AuthorPage/AuthorPage';
 export { default as App } from './App/App';
 export { default as CreateAndEditPatchPage } from './CreateAndEditPatchPage/CreateAndEditPatchPage';
 export { default as DevicePage } from './DevicePage/DevicePage';
