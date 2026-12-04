@@ -1,7 +1,7 @@
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
-import { PatchParameters, OwlControl, MidiKeyboard } from 'containers';
+import { PatchParameters, OwlControl, MidiKeyboard, PlayDisplays } from 'containers';
 import { webAudio } from 'lib';
 import classNames from 'classnames';
 import {
@@ -217,6 +217,10 @@ class PatchPreview extends Component {
             onClick={() => this.togglePatchAudio()} >
             { webAudioPatch.isPlaying ? 'Stop Audio' : 'Start Audio' }
           </button>
+        )}
+
+        { webAudioPatch.isReady && webAudioPatch.instance && (
+          <PlayDisplays instance={webAudioPatch.instance} />
         )}
 
         { webAudioPatch.isPlaying && (

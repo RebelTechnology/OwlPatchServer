@@ -344,6 +344,17 @@ span.parameter-label {
     border-bottom: 2px solid #999;
 }
 
+.play-display {
+    margin-bottom: 10px;
+}
+.patch-preview-buttons .play-display-toggle {
+    width: 165px;
+    margin: 0 0 4px 0;
+    padding: 6px 20px;
+    line-height: normal;
+    display: block;
+}
+
 .patch-compile-button.isCompiling {
     padding-right: 36px;
 }
