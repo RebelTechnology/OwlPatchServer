@@ -124,3 +124,13 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - Navigating to a path that carried a query string (`/patches/x?ref=y#Play`) put the `?` inside the location pathname,
   which react-router rejects, so the query string was lost or the navigation failed. `customHistory` now splits the
   search from the pathname and keeps it. Fixed in ecf55a4 "Keep the query string when navigating to a path with ? and #".
+- A compile whose answer lacked one of the wanted outputs (say the web build) still wrote the ones it had (the
+  `.syx`) and then reported a failure, so a failed compile could replace the last good device build.
+  `storeOutputs` now writes nothing unless every wanted output is there. Fixed in "API: build records per patch
+  and platform; a failed compile keeps the last good build" (`api/test/build-records.test.js`, "an answer that lacks
+  an output").
+- OwlProgram v24.1 (hvcc 0.17.3) cannot build a Pd patch whose parameters are classic `[r Channel-A]` receivers:
+  hvcc's OWL templates compute a default the generator never sets (`c2owl: unsupported operand type(s) for -:
+  'NoneType' and 'int'`). OwlProgram's own templates, before v24.1, skipped it. Fixed in OwlProgram a402cef
+  "Docker: let hvcc's OWL generator build [r Channel-A] parameters" (branch `patch-library`, for the operator to
+  publish); compile matrix B records the four patches it hits as `imageBug` until a published image has it.

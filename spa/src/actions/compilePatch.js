@@ -36,6 +36,8 @@ const compilePatch = (patch) => {
             type: 'PATCH_COMPILATION_FAILED',
             patchSeoName: patch.seoName
           });
+          // The author's patch page shows the failure and its log (the API records it).
+          dispatch(fetchPatchDetails(patch.seoName));
         }
 
         dispatch(newDialog({

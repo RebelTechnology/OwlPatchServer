@@ -119,9 +119,21 @@ const config = {
   // answered by the service (HTTP 200, success: false) and not cut off by the API.
   compiler: {
     url: (process.env.COMPILER_URL || 'http://compiler:8080').replace(/\/+$/, ''),
+    // One compiler service per platform, each on its own pinned OwlProgram image (compiler/image.conf).
+    // `url` is OWL2's.
+    urls: {
+      OWL2: (process.env.COMPILER_URL || 'http://compiler:8080').replace(/\/+$/, ''),
+      OWL3: (process.env.COMPILER_URL_OWL3 || 'http://compiler-owl3:8080').replace(/\/+$/, ''),
+    },
     timeoutSeconds: compileTimeout,
     clientTimeoutSeconds: int('COMPILER_CLIENT_TIMEOUT', compileTimeout + 30),
     maxResponseBytes: int('COMPILER_MAX_RESPONSE', 64 * 1024 * 1024),
+  },
+  // What a build with no build record was made with: every <seoName>.syx from before the platforms existed
+  // counts as an OWL2 build with this image (compiler/image.conf, LEGACY_OWL2_*).
+  legacyBuild: {
+    compilerImage: process.env.LEGACY_COMPILER_IMAGE || 'ghcr.io/rebeltechnology/owlprogram:owl2@sha256:1feb17cd1283b4219f9b525025edb5824d4512971199e7fb00f8f1bdc285cd2d',
+    compilerCommit: process.env.LEGACY_COMPILER_COMMIT || 'e7f70b5083b2c39b8bb5c32046d2cce0623050e9',
   },
   // Sources of a patch kept on GitHub are read through its contents API (overridable for tests).
   github: {
@@ -180,9 +192,17 @@ const configSchema = joi.object().keys({
   }).required(),
   compiler: joi.object().keys({
     url: joi.string().uri({ scheme: [ 'http', 'https' ] }).required(),
+    urls: joi.object().keys({
+      OWL2: joi.string().uri({ scheme: [ 'http', 'https' ] }).required(),
+      OWL3: joi.string().uri({ scheme: [ 'http', 'https' ] }).required(),
+    }).required(),
     timeoutSeconds: joi.number().integer().min(1).required(),
     clientTimeoutSeconds: joi.number().integer().min(1).required(),
     maxResponseBytes: joi.number().integer().min(1024).required(),
+  }).required(),
+  legacyBuild: joi.object().keys({
+    compilerImage: joi.string().required(),
+    compilerCommit: joi.string().required(),
   }).required(),
   github: joi.object().keys({
     apiUrl: joi.string().uri({ scheme: [ 'http', 'https' ] }).required(),

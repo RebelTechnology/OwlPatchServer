@@ -9,7 +9,7 @@ const config = require('./config');
  * The client of the compiler service (compiler/README.md: `POST /compile`, `GET /health`).
  *
  * `compile()` resolves to the service's answer for a compile that ran, successful or not:
- * `{ success, message, stdout, stderr, outputs }`. A request the service refuses because of the patch (400, 413,
+ * `{ success, message, stdout, stderr, outputs, compiler }`. A request the service refuses because of the patch (400, 413,
  * 501: a file name or extension it does not take, a file too large, a compilation type not wired yet) is a failed
  * compile too, with the service's reason in `stderr`. Anything that means "try later" is thrown as a public error
  * for lib/error-response.js: the service is busy (503, with `retryAfter`), cannot be reached, or did not answer
@@ -45,7 +45,7 @@ const toInt = value => {
  * @param {{compilationType: string, targets?: Array<string>, main?: string}} options
  * @return {Object}
  */
-const toRequest = (patch, files, { compilationType, targets, main } = {}) => {
+const toRequest = (patch, files, { compilationType, targets, main, platform } = {}) => {
   const body = {
     name: patch.name,
     compilationType,
@@ -57,6 +57,9 @@ const toRequest = (patch, files, { compilationType, targets, main } = {}) => {
       body[key] = toInt(patch[key]);
     }
   });
+  if (platform !== undefined) {
+    body.platform = platform;
+  }
   if (main !== undefined) {
     body.main = main;
   }
@@ -129,8 +132,10 @@ const send = (method, path, body, { url = config.compiler.url, timeoutMs = confi
  * @param {Object} [options] - { url, timeoutMs }, for tests
  * @return {Promise<{success: boolean, message: string, stdout: string, stderr: string, outputs: Object}>}
  */
-const compile = async (request, options) => {
-  const { status, headers, body } = await send('POST', '/compile', request, options);
+const compile = async (request, options = {}) => {
+  // The service of the request's platform (OWL2 when it names none).
+  const url = options.url || config.compiler.urls[request.platform || 'OWL2'] || config.compiler.url;
+  const { status, headers, body } = await send('POST', '/compile', request, Object.assign({}, options, { url }));
   if (status === 200 && body && typeof body.success === 'boolean') {
     return {
       success: body.success,
@@ -138,6 +143,8 @@ const compile = async (request, options) => {
       stdout: body.stdout || '',
       stderr: body.stderr || '',
       outputs: (body.success && body.outputs) || {},
+      // The platform, pinned image and OwlProgram commit the service reports (null from an older service).
+      compiler: body.compiler && typeof body.compiler === 'object' ? body.compiler : null,
     };
   }
   if (status === 503) {
@@ -145,7 +152,7 @@ const compile = async (request, options) => {
     throw unavailable(503, BUSY_MESSAGE, retryAfter ? { retryAfter } : {});
   }
   if ((status === 400 || status === 413 || status === 501) && body && body.message) {
-    return { success: false, message: 'Compilation failed.', stdout: '', stderr: String(body.message) + '\n', outputs: {} };
+    return { success: false, message: 'Compilation failed.', stdout: '', stderr: String(body.message) + '\n', outputs: {}, compiler: null };
   }
   throw unavailable(502, UNAVAILABLE_MESSAGE, { reason: `compiler answered HTTP ${status}` });
 };
