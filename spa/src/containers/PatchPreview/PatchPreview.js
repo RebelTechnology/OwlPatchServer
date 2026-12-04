@@ -4,6 +4,7 @@ import { connect } from 'react-redux';
 import { PatchParameters, OwlControl, MidiKeyboard, PlayDisplays } from 'containers';
 import { webAudio } from 'lib';
 import classNames from 'classnames';
+import { AUDIO_FILE_INPUTS, audioFileInput } from './audioInputs';
 import {
   fetchPatchJavaScriptFile,
   setWebAudioPatch,
@@ -199,7 +200,7 @@ class PatchPreview extends Component {
       audioSelectValue,
     } = this.state;
 
-    const playAudioFile = audioSelectValue !== 'none' && audioSelectValue !== 'mic';
+    const playAudioFile = !!audioFileInput(audioSelectValue);
     const audioSampleBasePath = import.meta.env.BASE_URL + 'audio/';
 
     return (
@@ -233,10 +234,7 @@ class PatchPreview extends Component {
               <option value="none">No Input</option>
               <option value="mic">Microphone</option>
               <option disabled>──────────</option>
-              <option value="gtr-jazz">Jazz Guitar</option>
-              <option value="rock-beat">Rock Beat</option>
-              <option value="synth">Synth</option>
-              <option value="white-noise">White Noise</option>
+              { AUDIO_FILE_INPUTS.map(i => <option key={i.value} value={i.value}>{i.label}</option>) }
             </select>
 
             <audio
@@ -245,7 +243,7 @@ class PatchPreview extends Component {
               loop
               preload="auto"
               ref={(node) => this.initAudioDomNode(node)}>
-              { playAudioFile && <source src={audioSampleBasePath + audioSelectValue + '.mp3'} type="audio/mpeg" /> }
+              { playAudioFile && <source src={audioSampleBasePath + audioSelectValue + '.' + audioFileInput(audioSelectValue).ext} type={audioFileInput(audioSelectValue).type} /> }
             </audio>
           </div>
         )}
