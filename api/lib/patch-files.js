@@ -86,7 +86,7 @@ const checkFile = (name, buffer, truncated) => {
  * Resolves to { files: [{ originalName, buffer, truncated }], fields }. Files over the limit are cut off and
  * flagged, so each file is reported on its own.
  */
-const parseMultipart = req => new Promise((resolve, reject) => {
+const parseMultipart = (req, { field: wanted = 'files', maxFileBytes = config.uploads.maxFileBytes, maxFiles = config.uploads.maxFiles } = {}) => new Promise((resolve, reject) => {
   const type = req.headers['content-type'] || '';
   if (!/^multipart\/form-data/i.test(type)) {
     return reject({ public: true, status: 400, message: 'Expected a multipart/form-data request.' });
@@ -96,7 +96,7 @@ const parseMultipart = req => new Promise((resolve, reject) => {
     parser = busboy({
       headers: req.headers,
       defParamCharset: 'utf8',
-      limits: { fileSize: config.uploads.maxFileBytes + 1, files: config.uploads.maxFiles + 1, fields: 5, fieldSize: 1024, parts: config.uploads.maxFiles + 6 },
+      limits: { fileSize: maxFileBytes + 1, files: maxFiles + 1, fields: 5, fieldSize: 1024, parts: maxFiles + 6 },
     });
   } catch (e) {
     return reject({ public: true, status: 400, message: 'Malformed multipart request.' });
@@ -116,7 +116,7 @@ const parseMultipart = req => new Promise((resolve, reject) => {
     });
     stream.on('end', () => {
       entry.buffer = Buffer.concat(chunks);
-      if (field === 'files' && info.filename !== undefined && info.filename !== '') {
+      if (field === wanted && info.filename !== undefined && info.filename !== '') {
         files.push(entry);
       }
     });
@@ -126,8 +126,8 @@ const parseMultipart = req => new Promise((resolve, reject) => {
   });
   parser.on('error', () => reject({ public: true, status: 400, message: 'Malformed multipart request.' }));
   parser.on('close', () => {
-    if (tooMany || files.length > config.uploads.maxFiles) {
-      return reject({ public: true, status: 400, message: `At most ${config.uploads.maxFiles} files per request.` });
+    if (tooMany || files.length > maxFiles) {
+      return reject({ public: true, status: 400, message: `At most ${maxFiles} files per request.` });
     }
     resolve({ files, fields });
   });

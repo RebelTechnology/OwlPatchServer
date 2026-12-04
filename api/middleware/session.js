@@ -4,6 +4,7 @@ const config = require('../lib/config');
 const errorResponse = require('../lib/error-response');
 const SessionStore = require('../models/session');
 const UserModel = require('../models/user');
+const { publicProfile } = require('../lib/profile');
 
 /**
  * Attributes of the session cookie. HttpOnly keeps it from scripts, SameSite=Lax keeps it off
@@ -52,6 +53,7 @@ const loadSession = (req, res, next) => {
         wpUserId: found.user.wpUserId,
         displayName: found.user.displayName,
         isAdmin: !!found.user.isAdmin,
+        profile: publicProfile(found.user),
       };
       if (found.session.refreshed) {
         setSessionCookie(res, sid);

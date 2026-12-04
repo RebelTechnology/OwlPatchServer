@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import customHistory from '../../customHistory';
 import { setPatchListTopFilter, fetchPatchesAuthorsTags, deletePatch, setPatchListSearchTerm } from 'actions';
-import { PatchTile , SubFilter, SearchInput } from 'containers';
+import { PatchTile , SubFilter, SearchInput, ProfileForm } from 'containers';
 import { PatchCounter, CreatePatchTile } from 'components';
 import { getFilteredSortedPatches } from './selectors';
 import withRouter from '../../lib/withRouter';
@@ -58,6 +58,7 @@ class PatchListPage extends Component {
         <div className="wrapper flexbox" style={{minHeight: 'calc(100vh - 137px)'}}>
           <div className="content-container">
             { topFilter === 'search' && <SearchInput /> }
+            { topFilter === 'my-patches' && currentUser.loggedIn && <ProfileForm key={currentUser.ID} /> }
             <PatchCounter patches={filteredSortedPatches} myPatches={topFilter === 'my-patches'} />
             { topFilter === 'my-patches' && <CreatePatchTile /> }
             { patchesToBeRendered }

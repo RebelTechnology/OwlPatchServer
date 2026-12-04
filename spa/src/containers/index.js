@@ -13,5 +13,6 @@ export { default as PatchNotFoundPage } from './PatchNotFoundPage/PatchNotFoundP
 export { default as PatchPreview } from './PatchPreview/PatchPreview';
 export { default as PatchCode } from './PatchCode/PatchCode';
 export { default as PatchParameters } from './PatchParameters/PatchParameters';
+export { default as ProfileForm } from './ProfileForm/ProfileForm';
 export { default as SearchInput } from './SearchInput/SearchInput';
 export { default as SubFilter } from './SubFilter/SubFilter';

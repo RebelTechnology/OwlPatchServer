@@ -200,6 +200,13 @@ const applyUpdate = (doc, update) => {
         setPath(out, path, list.filter(item => !matches(item, arg)));
       } else if (op === '$set') {
         setPath(out, path, clone(arg));
+      } else if (op === '$unset') {
+        const parts = path.split('.');
+        const last = parts.pop();
+        const parent = parts.length ? getPath(out, parts.join('.')) : out;
+        if (parent && typeof parent === 'object') {
+          delete parent[last];
+        }
       } else if (op === '$inc') {
         setPath(out, path, (current || 0) + arg);
       } else {

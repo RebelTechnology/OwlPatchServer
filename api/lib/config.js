@@ -104,6 +104,7 @@ const config = {
     path: process.env.UPLOAD_PATH,
     maxFileBytes: int('UPLOAD_MAX_FILE_BYTES', 256000),
     maxFiles: int('UPLOAD_MAX_FILES', 20),
+    maxAvatarBytes: int('UPLOAD_MAX_AVATAR_BYTES', 200000),
     tmpMaxAgeSeconds: int('UPLOAD_TMP_MAX_AGE_SECONDS', 24 * 3600),
   },
   // Where builds are stored and served from (lib/patch-build.js): the same layout as the PHP builder's.
@@ -168,6 +169,7 @@ const configSchema = joi.object().keys({
     path: joi.string().required(),
     maxFileBytes: joi.number().integer().min(1).required(),
     maxFiles: joi.number().integer().min(1).required(),
+    maxAvatarBytes: joi.number().integer().min(1).required(),
     tmpMaxAgeSeconds: joi.number().integer().min(60).required(),
   }).required(),
   builds: joi.object().keys({
