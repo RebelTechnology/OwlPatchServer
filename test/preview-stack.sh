@@ -2,7 +2,7 @@
 # Shared stack for the two preview checks (test/hw-sample.sh, ci/full.d/73-preview.sh): the
 # real compiler, Mongo, the API and a single-origin front door, all on 127.0.0.1, with six patches
 # (one per compilation type, test/preview/patches.js) seeded and compiled at startup so each patch
-# page has a .syx (the device Load/Run control) and a .min.js web build (the Emulate preview).
+# page has a .syx (the device Load/Run control) and a .min.js web build (the Play-tab preview).
 #
 # Sourced, not run. The caller sets (optionally) PREVIEW_NAME (a docker-safe prefix) and
 # PREVIEW_OUT (a scratch directory under build/), then calls, in order:
@@ -23,7 +23,7 @@
 # from one origin; it is the only thing a caller exposes.
 #
 # Login note: the seeded patches are published, so the operator (or the browser check) views every
-# patch page, the Emulate preview and the device Load/Run control anonymously, which is all the
+# patch page, the Play-tab preview and the device Load/Run control anonymously, which is all the
 # hardware sample needs. The mock provider (test/preview/oidc-wrapper.js) is wired behind the front
 # door with PUBLIC_BASE_URL = SITE (the local origin), so the login chooser and the server-side
 # OIDC calls work when SITE is opened directly; signing in through the HTTPS tunnel is not needed

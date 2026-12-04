@@ -3,12 +3,15 @@ import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import { PatchParameters, OwlControl, MidiKeyboard, PlayDisplays } from 'containers';
 import { webAudio } from 'lib';
+import * as webMidi from 'lib/webMidiInput';
+import PlayButtons from './PlayButtons';
 import classNames from 'classnames';
 import {
   fetchPatchJavaScriptFile,
   setWebAudioPatch,
   setPatchPlaying,
   resetWebAudioPatch,
+  connectToOwl,
 } from 'actions';
 
 class PatchPreview extends Component {
@@ -17,13 +20,16 @@ class PatchPreview extends Component {
     this.state = {
       audioSelectValue: 'none',
       pushButtonLedColour: '#ececec',
-      showMidiKeyboard: false
+      showMidiKeyboard: false,
+      soundRequested: false,
+      midiEnabled: false
     };
   }
 
   handleTestPatchButtonClick(){
     const { patch, patch: {jsAvailable}, fetchPatchJavaScriptFile } = this.props;
     if(webAudio.webAudioApiIsAvailable() && jsAvailable){
+      this.setState({ soundRequested: true });
       fetchPatchJavaScriptFile(patch);
     }
   }
@@ -55,7 +61,7 @@ class PatchPreview extends Component {
       detailsState,
     } = this.props;
 
-    if (!detailsState.showingEmulate) return;
+    if (!detailsState.showingPlay) return;
 
     const patchInstance = webAudio.initPatchAudio();
 
@@ -204,14 +210,6 @@ class PatchPreview extends Component {
 
     return (
       <div className="patch-preview-buttons">
-        { !webAudioPatch.isReady && (
-          <button
-            disabled={!patch.jsAvailable || !webAudio.webAudioApiIsAvailable()}
-            onClick={() => this.handleTestPatchButtonClick()} >
-            Play
-          </button>
-        )}
-
         { webAudioPatch.isReady && (
           <button
             onClick={() => this.togglePatchAudio()} >
@@ -255,45 +253,54 @@ class PatchPreview extends Component {
 
   }
 
-  renderEmulateTab() {
-    const {
-      webAudioPatch,
-      editMode,
-      isSaving,
-      parameters
-    } = this.props;
-
-    return (
-      <div>
-        <PatchParameters
-          stopAudio={_ => this.stopPatchAudio()}
-          patchIsActive={webAudioPatch.isPlaying}
-          editMode={editMode}
-          onChangeParameters={params => this.props.onChangeParameters(params)}
-          isSaving={isSaving}
-          parameters={parameters}
-        />
-
-        <MidiKeyboard />
-
-        { this.renderPlaySection() }
-      </div>
-    )
+  handleEnableMidi(){
+    webMidi.enableMidi(() => this.props.webAudioPatch.instance).then(midi => {
+      if(this.unmounted){
+        midi.close();
+        return;
+      }
+      this.midi = midi;
+      this.setState({ midiEnabled: true });
+    }, err => {
+      console.error(err);
+      window.alert('Web MIDI could not be enabled: ' + (err && err.message ? err.message : err));
+    });
   }
 
-  renderDeviceTab() {
+  handleConnectDevice(){
+    if(navigator.requestMIDIAccess){
+      this.props.connectToOwl();
+    } else {
+      window.alert('Please use a Web MIDI enabled browser (e.g. Chrome) to connect to your OWL');
+    }
+  }
+
+  renderPlayTab() {
     const {
       patch,
       webAudioPatch,
-      deviceIsConnected,
       editMode,
       isSaving,
       parameters,
       owlState,
     } = this.props;
+    const { soundRequested, midiEnabled } = this.state;
 
     return (
       <div>
+        <PlayButtons
+          soundEnabled={webAudioPatch.isReady}
+          soundLoading={soundRequested && !webAudioPatch.isReady}
+          soundDisabled={!patch.jsAvailable || !webAudio.webAudioApiIsAvailable()}
+          midiEnabled={midiEnabled}
+          midiDisabled={!webMidi.midiIsAvailable()}
+          deviceConnected={!!owlState.isConnected}
+          deviceConnecting={!!owlState.isConnecting}
+          onEnableSound={() => this.handleTestPatchButtonClick()}
+          onEnableMidi={() => this.handleEnableMidi()}
+          onConnectDevice={() => this.handleConnectDevice()}
+        />
+
         <PatchParameters
           stopAudio={_ => this.stopPatchAudio()}
           patchIsActive={webAudioPatch.isPlaying}
@@ -306,7 +313,9 @@ class PatchPreview extends Component {
 
         <MidiKeyboard />
 
-        <OwlControl patch={patch} storeButton loadButton />
+        { this.renderPlaySection() }
+
+        <OwlControl patch={patch} storeButton loadButton connectButton={false} />
       </div>
     )
   }
@@ -343,13 +352,8 @@ class PatchPreview extends Component {
         }
 
         {
-          detailsState.showingEmulate &&
-            this.renderEmulateTab()
-        }
-
-        {
-          detailsState.showingDevice &&
-            this.renderDeviceTab()
+          detailsState.showingPlay &&
+            this.renderPlayTab()
         }
 
         { !webAudio.webAudioApiIsAvailable() &&
@@ -366,6 +370,8 @@ class PatchPreview extends Component {
   }
 
   componentWillUnmount(){
+    this.unmounted = true;
+    if(this.midi) this.midi.close();
     this.stopPatchAudio();
     const { instance } = this.props.webAudioPatch;
     if(instance && instance.close){
@@ -402,5 +408,6 @@ export default connect(mapStateToProps, {
   fetchPatchJavaScriptFile,
   setWebAudioPatch,
   setPatchPlaying,
-  resetWebAudioPatch
+  resetWebAudioPatch,
+  connectToOwl
 })(PatchPreview);

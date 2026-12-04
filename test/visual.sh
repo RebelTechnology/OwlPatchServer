@@ -12,9 +12,8 @@
 # a free port; the browser is headless, in its own agent-browser session/container named after
 # $OPL_SESSION, closed on exit. Routes/views captured:
 #   latest         /patches/latest                 (the patch list)
-#   patch-source   a patch page, Source tab        (the ace source editor)
-#   patch-preview  a patch page, Emulate tab        (the web-audio preview, before Play)
-#   patch-device   a patch page, Device tab         (the device panel)
+#   patch-source   a patch page, Code tab          (the ace source editor)
+#   patch-preview  a patch page, Play tab          (the web-audio preview, before sound is enabled)
 #   device         /device                          (the device page)
 # The web patch's seoName comes from the fixtures (test/smoke-spa-expect.js), so this follows
 # the fixtures like the smoke does. Reduced-motion is requested and the preview is captured
@@ -33,7 +32,7 @@ CMP="$ROOT/test/visual-compare.py"
 SCALE=4
 TOLERANCE=16
 MAX_RATIO=0.02
-VIEWS="latest patch-source patch-preview patch-device device"
+VIEWS="latest patch-source patch-preview device"
 
 mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT"/*.port "$OUT"/*.log
@@ -120,27 +119,21 @@ wait_for "document.querySelectorAll('.patch-tile').length === 8" latest "the pat
 settle
 shot latest
 
-# --- a patch page: Source, Emulate (preview) and Device tabs -----------------------------
-ab open "$BASE/patch/$enc#Source" >/dev/null 2>&1 || fail patch-source "could not open"
-wait_for "document.querySelectorAll('$TAB').length === 4" patch-source "the four tabs"
+# --- a patch page: Code and Play (preview) tabs -----------------------------
+ab open "$BASE/patch/$enc#Code" >/dev/null 2>&1 || fail patch-source "could not open"
+wait_for "document.querySelectorAll('$TAB').length === 3" patch-source "the three tabs"
 wait_for "document.querySelectorAll('#github-files .ace_line').length > 3" patch-source "the source editor"
 # Blur the editor so its cursor is not drawn (the blink would be non-deterministic).
 ab eval "if (document.activeElement) document.activeElement.blur()" >/dev/null 2>&1 || true
 settle
 shot patch-source
 
-ab click "$TAB:nth-child(3)" >/dev/null 2>&1 || fail patch-preview "no Emulate tab"
+ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail patch-preview "no Play tab"
 # The preview panel before any audio: an enabled Play button, nothing animating yet.
-wait_for "[...document.querySelectorAll('.patch-preview-buttons button')].some(b => b.textContent.trim() === 'Play' && !b.disabled)" \
-  patch-preview "the Play button"
+wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'Enable sound' && !b.disabled)" \
+  patch-preview "the Enable sound button"
 settle
 shot patch-preview
-
-ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail patch-device "no Device tab"
-wait_for "[...document.querySelectorAll('.white-box2')].some(e => /connect to device/i.test(e.textContent))" \
-  patch-device "the device panel"
-settle
-shot patch-device
 
 # --- the device page ---------------------------------------------------------------------
 ab open "$BASE/device" >/dev/null 2>&1 || fail device "could not open"

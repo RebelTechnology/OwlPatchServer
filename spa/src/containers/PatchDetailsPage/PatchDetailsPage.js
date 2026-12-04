@@ -14,8 +14,7 @@ import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchDetailsTile } fr
 import { PatchPreview, PatchCode } from 'containers';
 import customHistory from '../../customHistory';
 import withRouter from '../../lib/withRouter';
-
-const TABS = ['About', 'Device', 'Emulate', 'Source'];
+import { TABS, tabFromHash, isLegacyTabHash } from '../../lib/patchTabs';
 
 class PatchDetailsPage extends Component {
 
@@ -214,26 +213,22 @@ class PatchDetailsPage extends Component {
     });
   }
 
-  handleChangeTab(_,activeTab,name){
-    let showingAbout, showingSource, showingEdit, showingDevice, showingEmulate = false;
+  handleChangeTab(_,activeTab,name,replace){
+    let showingAbout, showingCode, showingEdit, showingPlay = false;
 
-    const { routeParams: { patchSeoName } } = this.props;
+    const { routeParams: { patchSeoName }, location } = this.props;
 
     switch (name) {
-    case 'Source':
-      showingSource = true;
+    case 'Code':
+      showingCode = true;
       break;
 
     case 'Edit':
       showingEdit = true;
       break;
 
-    case 'Emulate':
-      showingEmulate = true;
-      break;
-
-    case 'Device':
-      showingDevice = true;
+    case 'Play':
+      showingPlay = true;
       break;
 
     default:
@@ -244,20 +239,35 @@ class PatchDetailsPage extends Component {
 
     this.setState({
       showingAbout,
-      showingSource,
-      showingEmulate,
-      showingDevice,
+      showingCode,
+      showingPlay,
       showingEdit,
       activeTab,
     });
 
-    customHistory.push('/patch/'+ patchSeoName + '#' + name);
+    // The query string stays with the page.
+    const search = (location && location.search) || '';
+    const path = '/patch/' + patchSeoName + search + '#' + name;
+    if(replace){
+      customHistory.replace(path);
+    } else {
+      customHistory.push(path);
+    }
   }
 
   handleChangeTags(tags){
     this.setState({
       tags
     });
+  }
+
+  componentDidUpdate(prevProps){
+    const hash = this.props.location && this.props.location.hash;
+    const prevHash = prevProps.location && prevProps.location.hash;
+    // Back and forward buttons, and links to old tab names, change only the hash.
+    if(hash !== prevHash && tabFromHash(hash) && tabFromHash(hash) !== TABS[this.state.activeTab]){
+      this.openTabFromHash(hash);
+    }
   }
 
   UNSAFE_componentWillReceiveProps(nextProps){
@@ -344,9 +354,7 @@ class PatchDetailsPage extends Component {
       parameters,
       tags,
       showingAbout,
-      showingSource,
-      showingEmulate,
-      showingDevice,
+      showingCode,
       showingEdit,
     } = this.state;
 
@@ -440,7 +448,7 @@ class PatchDetailsPage extends Component {
                 </div>
               )}
 
-              {showingSource && (
+              {showingCode && (
                 <PatchCode
                   onCompileClick={(e) => this.handleCompileClick(e,patch)}
                   canEdit={canEdit}
@@ -454,11 +462,16 @@ class PatchDetailsPage extends Component {
     );
   }
 
-  componentDidMount(){
-    const ti = TABS.indexOf(location.hash.replace('#', ''));
+  // Opens the tab named by the location hash. A link to an old tab name (Device, Emulate, Source)
+  // is replaced by the current one, keeping the query string.
+  openTabFromHash(hash, replace){
+    const name = tabFromHash(hash);
+    if(!name) return;
+    this.handleChangeTab(null, TABS.indexOf(name), name, replace || isLegacyTabHash(hash));
+  }
 
-    if (ti > -1)
-      this.handleChangeTab(null, ti, TABS[ti]);
+  componentDidMount(){
+    this.openTabFromHash(this.props.location ? this.props.location.hash : window.location.hash, true);
 
     const { fetchPatchDetails, routeParams: {patchSeoName}, availableTags } = this.props;
     if(patchSeoName && !this.patchIsCached(patchSeoName)){
