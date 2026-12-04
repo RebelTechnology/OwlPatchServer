@@ -1,7 +1,7 @@
 'use strict';
 // Seeds the preview patches (test/preview/patches.js) into the running API and compiles each one
 // through the real compiler, so every patch page has a .syx (the device Load/Run control) and a
-// .min.js web build (the Emulate preview). Used by test/hw-sample.sh and ci/full.d/73-preview.sh,
+// .min.js web build (the Play-tab preview). Used by test/hw-sample.sh and ci/full.d/73-preview.sh,
 // which bring up Mongo, the compiler (no network, reached through api/test/int/exec-bridge.js) and
 // the API first. Follows the same create+build path as api/test/int/compile-int.js: a user and a
 // session straight in Mongo, then POST /uploads, POST /patches and PUT /builds/:id over HTTP.

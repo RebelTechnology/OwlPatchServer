@@ -1,6 +1,6 @@
 # Browser support: the Play tab
 
-The Emulate (Play) tab runs the compiled web patch in an AudioWorklet
+The Play tab runs the compiled web patch in an AudioWorklet
 (`spa/public/audio-worklet/patch-processor.js`, loaded by `spa/src/lib/webAudio.js` with
 `audioContext.audioWorklet.addModule`). It replaced a ScriptProcessorNode, which ran on the main
 thread and dropped audio when the page was busy. No ScriptProcessorNode is left in `spa/src`; the

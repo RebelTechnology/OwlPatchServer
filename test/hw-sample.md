@@ -32,13 +32,13 @@ without signing in.
 2. Open the `LINK:` URL the script prints. You land on the patch list; the script also prints a
    direct Device-tab URL for each patch.
 3. For each of the six patches:
-   - Open the patch page and select the **Device** tab.
+   - Open the patch page and select the **Play** tab.
    - Click **Connect to Device** and pick the OWL2 when the browser asks.
    - Click **Load** (this loads and runs the patch in RAM; it does not overwrite stored slots).
    - Listen and watch the device: the patch should run. For `faust`, press button A on the device
      (or the on-screen control); for `soul`, play a note on a MIDI keyboard or the on-screen
      keyboard.
-   - Optional: the **Emulate** tab plays the web build in the browser (press Play), a quick check
+   - Optional: the **Play** tab plays the web build in the browser (press Enable sound), a quick check
      that the same build is sound before you load it to hardware.
 
 ## What to record

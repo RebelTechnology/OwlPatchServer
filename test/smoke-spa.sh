@@ -182,33 +182,38 @@ expect_text '#patch-counter' "$SEARCH_COUNT public patch"
 check_errors
 
 # --- a patch page, every tab ---------------------------------------------------------------
-# About and Device render from the patch detail alone, so they run against the main server
-# (the real snapshot when present). The Emulate (web-audio preview) and Source tabs need the
+# About and Play (before sound is enabled) render from the patch detail alone, so they run against the main server
+# (the real snapshot when present). Enabling sound (the web-audio preview) and the Code tab need the
 # uploaded sources and a web build, which only the synthetic set has, so they run against the
 # synthetic server ($SYNBASE), driven by the SYN_* expectations.
 TAB='.patch-library > ul.tab-nav > li'
 step="patch $ABOUT_SEO, About"
 visit "patch/$(enc "$ABOUT_SEO")"
-wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
+wait_for "document.querySelectorAll('$TAB').length === 3" "the three patch tabs"
 expect_text '.patch-library' "$ABOUT_NAME"
 expect_text "$TAB:nth-child(1)" "About"
 for p in $(echo "$ABOUT_PARAMS" | tr ' |' '_ '); do expect_text '.white-box2' "$(echo "$p" | tr '_' ' ')"; done
 [ -n "$ABOUT_SYSEX" ] && expect_text '.white-box2' "SysEx"
 check_errors
 
-step="patch $ABOUT_SEO, Device"
-ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Device tab"
+step="patch $ABOUT_SEO, Play"
+ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
 expect_text '.white-box2' "Connect to device"
+expect_text '.white-box2' "Enable sound"
+expect_text '.white-box2' "Enable MIDI"
+# Sound and MIDI stay off until clicked.
+wait_for "[...document.querySelectorAll('.play-buttons button')].map(b => b.textContent.trim()).join('|') === 'Enable sound|Enable MIDI|Connect to Device'" "the three Play buttons, sound and MIDI off"
 check_errors
 
-step="patch $SYN_WEB_SEO, Emulate (synthetic)"
+step="patch $SYN_WEB_SEO, Play (synthetic)"
 visit "patch/$(enc "$SYN_WEB_SEO")" "$SYNBASE"
-wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
+wait_for "document.querySelectorAll('$TAB').length === 3" "the three patch tabs"
 expect_text '.patch-library' "$SYN_WEB_NAME"
-ab click "$TAB:nth-child(3)" >/dev/null 2>&1 || fail "no Emulate tab"
-wait_for "[...document.querySelectorAll('.patch-preview-buttons button')].some(b => b.textContent.trim() === 'Play' && !b.disabled)" "an enabled Play button"
-ab find role button click --name Play >/dev/null 2>&1 || fail "could not press Play"
+ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
+wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'Enable sound' && !b.disabled)" "an enabled Enable sound button"
+ab find role button click --name "Enable sound" >/dev/null 2>&1 || fail "could not press Enable sound"
 wait_for "window.__owlPatchAudio && window.__owlPatchAudio.stats.blocks > 3" "the preview to process audio"
+expect_text '.play-buttons' "Sound enabled"
 expect_text '.patch-preview-buttons' "Stop Audio"
 ab select '#patch-test-source' synth >/dev/null 2>&1 || fail "no audio input selector"
 wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the Synth sample to play"
@@ -240,14 +245,14 @@ ab find role button click --name "Stop Audio" >/dev/null 2>&1 || fail "could not
 expect_text '.patch-preview-buttons' "Start Audio"
 check_errors
 
-step="patch $SYN_WEB_SEO, Source (synthetic)"
-ab click "$TAB:nth-child(4)" >/dev/null 2>&1 || fail "no Source tab"
+step="patch $SYN_WEB_SEO, Code (synthetic)"
+ab click "$TAB:nth-child(3)" >/dev/null 2>&1 || fail "no Code tab"
 wait_for "document.querySelectorAll('#github-files .ace_line').length > 3" "the source in the editor"
 expect_text '#github-files .tab-nav' "$SYN_WEB_FILE"
 check_errors
 
-step="patch $SYN_MULTI_SEO, Source (#Source in the URL, synthetic)"
-visit "patch/$(enc "$SYN_MULTI_SEO")#Source" "$SYNBASE"
+step="patch $SYN_MULTI_SEO, Source (#Code in the URL, synthetic)"
+visit "patch/$(enc "$SYN_MULTI_SEO")#Code" "$SYNBASE"
 wait_for "document.querySelectorAll('#github-files .tab-nav li').length === $(echo "$SYN_MULTI_FILES" | tr '|' '\n' | wc -l)" "a tab per source file"
 expect_text '.patch-library' "$SYN_MULTI_NAME"
 for f in $(echo "$SYN_MULTI_FILES" | tr '|' ' '); do expect_text '#github-files .tab-nav' "$f"; done
@@ -258,8 +263,19 @@ check_errors
 
 for seo in "$SYN_PD_SEO" "$SYN_GEN_SEO"; do
   step="patch $seo, Source (synthetic)"
-  visit "patch/$(enc "$seo")#Source" "$SYNBASE"
+  visit "patch/$(enc "$seo")#Code" "$SYNBASE"
   wait_for "document.querySelectorAll('#github-files .tab-content svg').length > 0" "the patch drawing"
+  check_errors
+done
+
+# Links to the old tab names go to the new tabs, keeping the query string.
+for old in Device:Play:2 Emulate:Play:2 Source:Code:3; do
+  oldname=${old%%:*}; rest=${old#*:}; newname=${rest%%:*}; nth=${rest#*:}
+  step="patch $SYN_WEB_SEO, #$oldname redirects to #$newname"
+  visit "patch/$(enc "$SYN_WEB_SEO")?ref=old#$oldname" "$SYNBASE"
+  wait_for "document.querySelectorAll('$TAB').length === 3" "the three patch tabs"
+  wait_for "document.querySelector('$TAB:nth-child($nth)').classList.contains('active')" "the $newname tab to be active"
+  wait_for "location.hash === '#$newname' && location.search === '?ref=old'" "the URL to become ?ref=old#$newname"
   check_errors
 done
 
@@ -382,7 +398,7 @@ else
   ab open "http://127.0.0.1:$DEV_PORT/patches/latest" >/dev/null 2>&1 || fail "could not open the dev server"
   wait_for "document.querySelectorAll('.patch-tile').length === $PUBLIC_COUNT" "$PUBLIC_COUNT patch tiles from the dev server"
   ab open "http://127.0.0.1:$DEV_PORT/patch/$(enc "$ABOUT_SEO")" >/dev/null 2>&1
-  wait_for "document.querySelectorAll('$TAB').length === 4" "the patch page from the dev server"
+  wait_for "document.querySelectorAll('$TAB').length === 3" "the patch page from the dev server"
   check_errors
 fi
 

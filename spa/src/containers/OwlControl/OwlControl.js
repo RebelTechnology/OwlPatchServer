@@ -47,7 +47,7 @@ class OwlControl extends Component {
   }
 
   render(){
-    const { owlState, storeButton, loadButton, style } = this.props;
+    const { owlState, storeButton, loadButton, connectButton, style } = this.props;
 
     const {
       firmWareVersion,
@@ -88,7 +88,7 @@ class OwlControl extends Component {
           </button>
         )}
 
-        { !isConnected && (
+        { connectButton && !isConnected && (
           <button
             onClick={() => this.connectToOwl()}
             disabled={isConnecting}>
@@ -120,7 +120,12 @@ class OwlControl extends Component {
   }
 }
 
+OwlControl.defaultProps = {
+  connectButton: true
+};
+
 OwlControl.propTypes = {
+  connectButton: PropTypes.bool,
   patch: PropTypes.object,
   storeButton: PropTypes.bool,
   loadButton: PropTypes.bool,

@@ -4,7 +4,8 @@
 // the router and registers it here with setRouter; this module keeps the small `.push(path)` /
 // `.replace(path)` surface the actions already use, so they did not have to change.
 //
-// A hash in the path (e.g. '/patch/foo#Source') is split out and passed through as location.hash,
+// A query string and a hash in the path (e.g. '/patch/foo?a=1#Code') are split out and passed through as
+// location.search and location.hash,
 // the way the old history did, because the patch page reads location.hash to pick the active tab.
 let router = null;
 
@@ -14,8 +15,15 @@ export function setRouter(r) {
 
 function toLocation(path) {
   const hashAt = path.indexOf('#');
-  if (hashAt === -1) return path;
-  return { pathname: path.slice(0, hashAt), hash: path.slice(hashAt) };
+  const hash = hashAt === -1 ? '' : path.slice(hashAt);
+  const rest = hashAt === -1 ? path : path.slice(0, hashAt);
+  const searchAt = rest.indexOf('?');
+  if (searchAt === -1 && !hash) return path;
+  return {
+    pathname: searchAt === -1 ? rest : rest.slice(0, searchAt),
+    search: searchAt === -1 ? '' : rest.slice(searchAt),
+    hash
+  };
 }
 
 const customHistory = {
