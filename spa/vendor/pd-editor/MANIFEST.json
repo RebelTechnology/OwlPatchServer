@@ -1,6 +1,6 @@
 {
-  "pdEditorCommit": "17c69b30e90afc12449ba24ea3bc764ca72f7c05",
-  "ref": "owlps-pack-12",
+  "pdEditorCommit": "aef2f27308a07cfa0b0813e4604735f1c1d20f68",
+  "ref": "owlps-pack-13",
   "packages": [
     {
       "package": "@pd-editor/model",
@@ -16,15 +16,15 @@
     },
     {
       "package": "@pd-editor/editor-core",
-      "version": "0.1.4",
-      "file": "pd-editor-editor-core-0.1.4.tgz",
-      "sha256": "4fe049d4acf132c9f848bae3f6366303dc36941ed4a52dddf81d620266056f78"
+      "version": "0.1.5",
+      "file": "pd-editor-editor-core-0.1.5.tgz",
+      "sha256": "a222ab4990ff22816accb1797175beae5ca19897546dcf17a64cf26dea630957"
     },
     {
       "package": "@pd-editor/editor",
-      "version": "0.3.0",
-      "file": "pd-editor-editor-0.3.0.tgz",
-      "sha256": "697ce795f4e741fe1b5f315b0bf285f8933001bab455a1e26c3af59de5b3624f"
+      "version": "0.3.1",
+      "file": "pd-editor-editor-0.3.1.tgz",
+      "sha256": "c31144914f023e0ce20a0e746629152a543732d4dc0a24a47ef299709104d884"
     },
     {
       "package": "@pd-editor/host",
