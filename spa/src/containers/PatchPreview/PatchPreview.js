@@ -59,9 +59,15 @@ class PatchPreview extends Component {
 
     const patchInstance = webAudio.initPatchAudio();
 
-    this.props.setWebAudioPatch({
-      instance: patchInstance,
-      isReady: true
+    // The patch runs in an AudioWorklet: it is ready once the worklet has loaded it.
+    patchInstance.ready.then(() => {
+      this.props.setWebAudioPatch({
+        instance: patchInstance,
+        isReady: true
+      });
+    }, err => {
+      console.error(err);
+      this.props.resetWebAudioPatch();
     });
   }
 
@@ -357,6 +363,10 @@ class PatchPreview extends Component {
 
   componentWillUnmount(){
     this.stopPatchAudio();
+    const { instance } = this.props.webAudioPatch;
+    if(instance && instance.close){
+      instance.close();
+    }
     this.props.resetWebAudioPatch();
   }
 }
