@@ -4,7 +4,7 @@ import { render, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import { AuthorPage, safeWebsiteUrl } from './AuthorPage';
+import { AuthorPage, safeWebsiteUrl, safeSoundcloudUrl, safeBandcampUrl } from './AuthorPage';
 import routes from '../../routes';
 
 vi.mock('../../index', () => ({ dispatch: () => {} }));
@@ -53,6 +53,41 @@ describe('AuthorPage', () => {
     expect(container.querySelector('.author-avatar')).toBeNull();
     expect(container.querySelector('#author-contact a')).not.toBeNull();
     expect(container.querySelectorAll('.patch-tile').length).toBe(1);
+  });
+
+  it('shows the SoundCloud and Bandcamp links only when set', () => {
+    const both = setup('Alice', [ { name: 'Alice', soundcloud: 'https://soundcloud.com/alice', bandcamp: 'https://alice.bandcamp.com/' } ]);
+    const sc = both.container.querySelector('#author-soundcloud a');
+    const bc = both.container.querySelector('#author-bandcamp a');
+    expect(sc.getAttribute('href')).toBe('https://soundcloud.com/alice');
+    expect(bc.getAttribute('href')).toBe('https://alice.bandcamp.com/');
+    [ sc, bc ].forEach(a => {
+      expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(a.getAttribute('target')).toBe('_blank');
+    });
+    cleanup();
+    const one = setup('Alice', [ { name: 'Alice', soundcloud: 'https://soundcloud.com/alice' } ]);
+    expect(one.container.querySelector('#author-soundcloud a')).not.toBeNull();
+    expect(one.container.querySelector('#author-bandcamp')).toBeNull();
+    cleanup();
+    const none = setup('Alice', [ { name: 'Alice' } ]);
+    expect(none.container.querySelector('#author-soundcloud')).toBeNull();
+    expect(none.container.querySelector('#author-bandcamp')).toBeNull();
+  });
+
+  it('never links a SoundCloud or Bandcamp value that is not https on the right host', () => {
+    const { container } = setup('Alice', [ { name: 'Alice', soundcloud: 'javascript:alert(1)', bandcamp: 'https://evil.org/x.bandcamp.com' } ]);
+    expect(container.querySelector('#author-soundcloud')).toBeNull();
+    expect(container.querySelector('#author-bandcamp')).toBeNull();
+    expect(container.querySelector('a[href^="javascript"]')).toBeNull();
+    for (const bad of [ 'http://soundcloud.com/a', 'https://evilsoundcloud.com/a', 'https://soundcloud.com.evil.org/', 'https://soundcloud.com@evil.org/', 'data:text/html,x', '', undefined, 5 ]) {
+      expect(safeSoundcloudUrl(bad), String(bad)).toBeNull();
+    }
+    for (const bad of [ 'http://a.bandcamp.com', 'https://evilbandcamp.com', 'https://a.bandcamp.com.evil.org', 'https://u:p@a.bandcamp.com', 'javascript:alert(1)', '', null ]) {
+      expect(safeBandcampUrl(bad), String(bad)).toBeNull();
+    }
+    expect(safeSoundcloudUrl('https://www.soundcloud.com/a')).toBe('https://www.soundcloud.com/a');
+    expect(safeBandcampUrl('https://bandcamp.com/a')).toBe('https://bandcamp.com/a');
   });
 
   it('does not link a website that is not http(s)', () => {

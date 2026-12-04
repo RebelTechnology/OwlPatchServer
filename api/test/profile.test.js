@@ -32,7 +32,7 @@ afterAll(() => api.close());
 beforeEach(async () => {
   fs.rmSync(api.uploadsDir, { recursive: true, force: true });
   await api.collection.remove({});
-  await api.users.docs.forEach(u => { delete u.blurb; delete u.website; delete u.avatar; });
+  await api.users.docs.forEach(u => { delete u.blurb; delete u.website; delete u.soundcloud; delete u.bandcamp; delete u.avatar; });
 });
 
 describe('PUT /users/:id/profile', () => {
@@ -66,6 +66,52 @@ describe('PUT /users/:id/profile', () => {
       expect([ status, body.field ], String(website)).toEqual([ 400, 'website' ]);
     }
     expect((await putProfile(7, { website: 'HTTPS://Example.com/a?b=c#d' }, alice)).status).toBe(200);
+  });
+
+  it('stores the SoundCloud and Bandcamp links, returns them, and clears them when empty', async () => {
+    const links = { soundcloud: 'https://soundcloud.com/alice', bandcamp: 'https://alice.bandcamp.com/album/x' };
+    const { status, body } = await putProfile(7, links, alice);
+    expect(status).toBe(200);
+    expect(body.result).toEqual({ wpUserId: 7, name: 'Alice', ...links });
+    expect((await api.request('GET', '/users/7')).body.result).toMatchObject(links);
+    expect((await api.request('GET', '/me', { cookie: alice })).body).toMatchObject(links);
+    expect((await putProfile(7, { blurb: 'x' }, alice)).body.result).toMatchObject(links); // untouched
+    const cleared = await putProfile(7, { soundcloud: '  ', bandcamp: null }, alice);
+    expect(cleared.body.result).toEqual({ wpUserId: 7, name: 'Alice', blurb: 'x' });
+  });
+
+  it('accepts SoundCloud links only on soundcloud.com over https', async () => {
+    for (const soundcloud of [ 'https://soundcloud.com/a', 'https://www.soundcloud.com/a/sets/b?x=1', 'https://SoundCloud.com/a' ]) {
+      expect((await putProfile(7, { soundcloud }, alice)).status, soundcloud).toBe(200);
+    }
+    for (const soundcloud of [ 'http://soundcloud.com/a', 'soundcloud.com/a', 'HTTPS://soundcloud.com/a', 'https://evilsoundcloud.com/a',
+      'https://soundcloud.com.evil.org/a', 'https://evil.org/soundcloud.com', 'https://m.soundcloud.com/a', 'https://bandcamp.com/a',
+      'https://soundcloud.com@evil.org/a', 'https://user:pw@soundcloud.com/a', 'https://evil.org\\@soundcloud.com/a',
+      'https://soundcloud.com:8443/a', 'https://soundcloud.com./a', 'javascript:alert(1)', 'https://soundcloud.com/"x', 'https://soundcloud.com/a b',
+      'https://soundcloud.com/' + 'a'.repeat(300), 5, {}, [] ]) {
+      const { status, body } = await putProfile(7, { soundcloud }, alice);
+      expect([ status, body.field ], String(soundcloud)).toEqual([ 400, 'soundcloud' ]);
+    }
+  });
+
+  it('accepts Bandcamp links only on bandcamp.com or a subdomain over https', async () => {
+    for (const bandcamp of [ 'https://bandcamp.com/alice', 'https://alice.bandcamp.com', 'https://a-b.c.bandcamp.com/track/x' ]) {
+      expect((await putProfile(7, { bandcamp }, alice)).status, bandcamp).toBe(200);
+    }
+    for (const bandcamp of [ 'http://alice.bandcamp.com', 'https://evilbandcamp.com', 'https://alice.bandcamp.com.evil.org', 'https://bandcamp.com.evil.org',
+      'https://evil.org/bandcamp.com', 'https://.bandcamp.com', 'https://alice.bandcamp.com@evil.org', 'https://u@alice.bandcamp.com',
+      'https://soundcloud.com/a', 'ftp://alice.bandcamp.com', 'https://alice.bandcamp.com/' + 'a'.repeat(300), 7 ]) {
+      const { status, body } = await putProfile(7, { bandcamp }, alice);
+      expect([ status, body.field ], String(bandcamp)).toEqual([ 400, 'bandcamp' ]);
+    }
+  });
+
+  it('only the owner can write the links: 401 anonymous, 401 for another user and an administrator', async () => {
+    const body = { soundcloud: 'https://soundcloud.com/alice', bandcamp: 'https://alice.bandcamp.com' };
+    expect((await putProfile(7, body)).status).toBe(401);
+    expect((await putProfile(7, body, bob)).status).toBe(401);
+    expect((await putProfile(7, body, admin)).status).toBe(401);
+    expect((await api.request('GET', '/users/7')).body.result).toEqual({ wpUserId: 7, name: 'Alice' });
   });
 
   it('keeps the blurb as text: nothing is interpreted', async () => {

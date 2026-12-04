@@ -16,7 +16,7 @@ const DIR = __dirname;
 const DATE = '2026-11-18';
 const UPLOADS = 'https://www.rebeltech.org/wp-content/uploads/patch-files/';
 
-const ONE = { name: 'Synthetic Author One', wordpressId: 9001 };
+const ONE = { name: 'Synthetic Author One', wordpressId: 9001, soundcloud: 'https://soundcloud.com/synthetic-author-one', bandcamp: 'https://synthetic-author-one.bandcamp.com' };
 const TWO = { name: 'Synthetic Author Two' };              // a non-WordPress author (name only)
 const THREE = { name: 'Synthétique Trois', wordpressId: 9003 };
 
