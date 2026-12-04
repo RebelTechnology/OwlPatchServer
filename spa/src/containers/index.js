@@ -11,6 +11,7 @@ export { default as PatchTile } from './PatchTile/PatchTile';
 export { default as PatchListPage } from './PatchListPage/PatchListPage';
 export { default as PatchDetailsPage } from './PatchDetailsPage/PatchDetailsPage';
 export { default as PatchNotFoundPage } from './PatchNotFoundPage/PatchNotFoundPage';
+export { default as PlayDisplays } from './PlayDisplays/PlayDisplays';
 export { default as PatchPreview } from './PatchPreview/PatchPreview';
 export { default as PatchCode } from './PatchCode/PatchCode';
 export { default as PatchParameters } from './PatchParameters/PatchParameters';

@@ -1,0 +1,199 @@
+import React, { useState, useEffect, useRef } from 'react';
+import PropTypes from 'prop-types';
+import { fftMagnitudes } from 'lib/fft';
+
+// The Play tab's displays: VU meter, audio scope and frequency graph. Each can be shown or hidden
+// by clicking its header or the display. A hidden display renders no canvas, draws nothing, has no
+// requestAnimationFrame pending, and has dropped its worklet subscription (the worklet only sends
+// meter and scope data while something is subscribed).
+//
+// Each canvas counts its draws in data-draws and records the strongest value it drew in
+// data-signal, for the browser checks.
+
+export const WIDTH = 300;
+export const HEIGHT = 100;
+const ORANGE = '#ed7800';
+const LIGHT = '#e19758';
+const GREY = '#676565';
+const BACKGROUND = '#231f20';
+const GRID = '#444';
+
+const dbToFraction = db => Math.max(0, Math.min(1, (db + 60) / 60)); // -60 dB .. 0 dB
+
+export const drawMeter = (ctx, meter) => {
+  const w = WIDTH;
+  const h = HEIGHT;
+  ctx.fillStyle = BACKGROUND;
+  ctx.fillRect(0, 0, w, h);
+  const rows = [
+    ['in', 0], ['in', 1], ['out', 0], ['out', 1],
+  ];
+  const rowH = h / rows.length;
+  let strongest = 0;
+  rows.forEach(([io, ch], i) => {
+    const peak = (meter.peak[io] || [])[ch] || 0;
+    const rms = (meter.rms[io] || [])[ch] || 0;
+    strongest = Math.max(strongest, peak);
+    const y = i * rowH + 3;
+    const bh = rowH - 6;
+    const peakW = dbToFraction(20 * Math.log10(peak || 1e-6)) * w;
+    const rmsW = dbToFraction(20 * Math.log10(rms || 1e-6)) * w;
+    ctx.fillStyle = GREY;
+    ctx.fillRect(0, y, peakW, bh);
+    ctx.fillStyle = peak >= 0.99 ? '#c00' : (io === 'out' ? ORANGE : LIGHT);
+    ctx.fillRect(0, y, rmsW, bh);
+  });
+  return strongest;
+};
+
+export const drawScope = (ctx, scope) => {
+  const w = WIDTH;
+  const h = HEIGHT;
+  ctx.fillStyle = BACKGROUND;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = GRID;
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  ctx.lineTo(w, h / 2);
+  ctx.stroke();
+  let strongest = 0;
+  (scope.samples || []).forEach((block, c) => {
+    ctx.strokeStyle = c === 0 ? ORANGE : LIGHT;
+    ctx.beginPath();
+    const n = block.length;
+    for(let x = 0; x < w; x++){
+      const v = block[Math.floor(x * n / w)] || 0;
+      strongest = Math.max(strongest, Math.abs(v));
+      const y = h / 2 - v * h / 2;
+      if(x === 0){
+        ctx.moveTo(x, y);
+      }else{
+        ctx.lineTo(x, y);
+      }
+    }
+    ctx.stroke();
+  });
+  return strongest;
+};
+
+// Left and right averaged, magnitudes in dB on a log frequency axis, 20 Hz to Nyquist.
+export const drawSpectrum = (ctx, scope) => {
+  const w = WIDTH;
+  const h = HEIGHT;
+  ctx.fillStyle = BACKGROUND;
+  ctx.fillRect(0, 0, w, h);
+  const blocks = scope.samples || [];
+  if(!blocks.length){
+    return 0;
+  }
+  const n = blocks[0].length;
+  const mono = new Float32Array(n);
+  blocks.forEach(b => { for(let i = 0; i < n; i++){ mono[i] += b[i] / blocks.length; } });
+  const mags = fftMagnitudes(mono);
+  const binHz = scope.sampleRate / n;
+  const fMin = 20;
+  const fMax = scope.sampleRate / 2;
+  ctx.fillStyle = ORANGE;
+  let strongest = 0;
+  for(let x = 0; x < w; x++){
+    const f0 = fMin * Math.pow(fMax / fMin, x / w);
+    const f1 = fMin * Math.pow(fMax / fMin, (x + 1) / w);
+    const k0 = Math.max(1, Math.floor(f0 / binHz));
+    const k1 = Math.min(mags.length - 1, Math.max(k0, Math.floor(f1 / binHz)));
+    let m = 0;
+    for(let k = k0; k <= k1; k++){
+      m = Math.max(m, mags[k]);
+    }
+    strongest = Math.max(strongest, m);
+    const bh = dbToFraction(20 * Math.log10(m || 1e-6)) * h;
+    ctx.fillRect(x, h - bh, 1, bh);
+  }
+  return strongest;
+};
+
+// One collapsible display. subscribe(cb) returns an unsubscribe function; draw(ctx, data) returns
+// the strongest value drawn.
+export const Display = ({ id, title, instance, subscribe, draw, initiallyShown = true }) => {
+  const [shown, setShown] = useState(initiallyShown);
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    if(!shown || !instance){
+      return undefined;
+    }
+    let latest = null;
+    let frame = null;
+    const paint = () => {
+      frame = null;
+      const canvas = canvasRef.current;
+      const ctx = canvas && canvas.getContext && canvas.getContext('2d');
+      if(!ctx || !latest){
+        return;
+      }
+      const strongest = draw(ctx, latest);
+      canvas.dataset.draws = String((Number(canvas.dataset.draws) || 0) + 1);
+      canvas.dataset.signal = String(Math.max(Number(canvas.dataset.signal) || 0, strongest));
+    };
+    // One frame at most per data message; no loop while nothing arrives.
+    const unsubscribe = subscribe(instance, data => {
+      latest = data;
+      if(frame === null){
+        frame = window.requestAnimationFrame(paint);
+      }
+    });
+    return () => {
+      unsubscribe();
+      if(frame !== null){
+        window.cancelAnimationFrame(frame);
+      }
+    };
+  }, [shown, instance, subscribe, draw]);
+
+  const toggle = () => setShown(s => !s);
+  return (
+    <div className="play-display" id={id}>
+      <button
+        type="button"
+        className="play-display-toggle"
+        aria-expanded={shown}
+        aria-controls={id + '-canvas'}
+        onClick={toggle}>
+        {title}
+      </button>
+      { shown &&
+        <canvas
+          id={id + '-canvas'}
+          ref={canvasRef}
+          width={WIDTH}
+          height={HEIGHT}
+          aria-label={title}
+          onClick={toggle}
+          style={{display: 'block', cursor: 'pointer', maxWidth: '100%'}} />
+      }
+    </div>
+  );
+};
+
+Display.propTypes = {
+  id: PropTypes.string.isRequired,
+  title: PropTypes.string.isRequired,
+  instance: PropTypes.object,
+  subscribe: PropTypes.func.isRequired,
+  draw: PropTypes.func.isRequired,
+  initiallyShown: PropTypes.bool,
+};
+
+const subscribeMeter = (instance, cb) => instance.onMeter(cb);
+const subscribeScope = (instance, cb) => instance.onScope(cb);
+
+const PlayDisplays = ({ instance }) => (
+  <div className="play-displays" style={{marginBottom: 15}}>
+    <Display id="play-meter" title="VU meter" instance={instance} subscribe={subscribeMeter} draw={drawMeter} />
+    <Display id="play-scope" title="Scope" instance={instance} subscribe={subscribeScope} draw={drawScope} />
+    <Display id="play-spectrum" title="Frequency" instance={instance} subscribe={subscribeScope} draw={drawSpectrum} />
+  </div>
+);
+
+PlayDisplays.propTypes = { instance: PropTypes.object };
+
+export default PlayDisplays;
