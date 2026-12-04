@@ -129,19 +129,18 @@ while [ "$i" -lt "$count" ]; do
   ab select '#patch-test-source' synth >/dev/null 2>&1 || fail "no audio input selector for $seo"
   wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the input sample to play for $seo"
 
-  # Apply the per-type stimulus (a button or a MIDI note). The web build exports its WEB_* functions
-  # on the global Module (spa/src/lib/webAudio.js uses the same), so drive them directly as
-  # compiler/test/webjs.js does, from the per-type opts in the manifest (test/preview/patches.js).
+  # Apply the per-type stimulus (a button or a MIDI note). The patch runs in an AudioWorklet, so drive it
+  # through the page's patch instance (window.__owlPatchAudio, spa/src/lib/webAudio.js), from the per-type opts in the manifest (test/preview/patches.js).
   stim=$(node -e '
     const a=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
     const w=(a[+process.argv[2]].web)||{};
     const js=[];
-    (w.buttons||[]).forEach(b=>js.push("M.cwrap(\"WEB_setButton\",null,[\"number\",\"number\"])("+(+b)+",1)"));
-    (w.midi||[]).forEach(m=>js.push("M.cwrap(\"WEB_processMidi\",\"number\",[\"number\",\"number\",\"number\",\"number\"])(0,"+(+m[0])+","+(+m[1])+","+(+m[2])+")"));
+    (w.buttons||[]).forEach(b=>js.push("M.setButton("+(+b)+",1)"));
+    (w.midi||[]).forEach(m=>js.push("M.processMidi("+(+m[0])+","+(+m[1])+","+(+m[2])+")"));
     process.stdout.write(js.join(";"));
   ' "$PATCHES" "$i")
   if [ -n "$stim" ]; then
-    ab eval "(function(){var M=window.Module; if(!M||!M.cwrap){return 'no-module';} try{$stim;}catch(e){return 'stim-error: '+e.message;} return 'ok';})()" > "$OUT/$key-stim.out" 2>&1 \
+    ab eval "(function(){var M=window.__owlPatchAudio; if(!M||!M.setButton){return 'no-module';} try{$stim;}catch(e){return 'stim-error: '+e.message;} return 'ok';})()" > "$OUT/$key-stim.out" 2>&1 \
       || fail "could not apply the stimulus"
     grep -q 'no-module\|stim-error' "$OUT/$key-stim.out" && fail "stimulus problem: $(cat "$OUT/$key-stim.out")"
   fi
