@@ -1,0 +1,78 @@
+import React from 'react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, fireEvent, cleanup } from '@testing-library/react';
+import configureStore from 'redux-mock-store';
+import { Provider } from 'react-redux';
+import * as owl from 'lib/owlCmd';
+import MidiKeyboard from './MidiKeyboard';
+
+vi.mock('lib/owlCmd', () => ({
+  sendNoteOn: vi.fn(),
+  sendNoteOff: vi.fn(),
+  sendPitchBend: vi.fn(),
+  sendControlChange: vi.fn(),
+}));
+
+afterEach(cleanup);
+
+describe('MidiKeyboard pitch bend, modulation and collapse', () => {
+  let processMidi;
+
+  const setup = (isConnected = true) => {
+    const store = configureStore([])({
+      owlState: { isConnected },
+      webAudioPatch: { instance: { processMidi } },
+    });
+    return render(<Provider store={store}><MidiKeyboard /></Provider>);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    processMidi = vi.fn();
+  });
+
+  it('sends 14-bit pitch bend to the emulator and the device', () => {
+    const { getByLabelText } = setup();
+    fireEvent.change(getByLabelText('Pitch bend'), { target: { value: '12345' } });
+    // 12345 = 0x3039: LSB 0x39, MSB 0x60
+    expect(processMidi).toHaveBeenCalledWith(0xE0, 0x39, 0x60);
+    expect(owl.sendPitchBend).toHaveBeenCalledWith(12345);
+  });
+
+  it('springs pitch bend back to centre (8192) on release', () => {
+    const { getByLabelText } = setup();
+    const bend = getByLabelText('Pitch bend');
+    fireEvent.change(bend, { target: { value: '16383' } });
+    fireEvent.pointerUp(bend);
+    expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x00, 0x40);
+    expect(owl.sendPitchBend).toHaveBeenLastCalledWith(8192);
+    expect(bend.value).toBe('8192');
+  });
+
+  it('sends modulation as CC1 to the emulator and the device', () => {
+    const { getByLabelText } = setup();
+    fireEvent.change(getByLabelText('Modulation'), { target: { value: '64' } });
+    expect(processMidi).toHaveBeenCalledWith(0xB0, 1, 64);
+    expect(owl.sendControlChange).toHaveBeenCalledWith(1, 64);
+  });
+
+  it('does not send to the device when none is connected', () => {
+    const { getByLabelText } = setup(false);
+    fireEvent.change(getByLabelText('Modulation'), { target: { value: '10' } });
+    expect(processMidi).toHaveBeenCalledWith(0xB0, 1, 10);
+    expect(owl.sendControlChange).not.toHaveBeenCalled();
+  });
+
+  it('collapses and expands the keyboard with its controls', () => {
+    const { container, getByRole, queryByLabelText } = setup();
+    expect(container.querySelector('svg')).not.toBeNull();
+    expect(queryByLabelText('Pitch bend')).not.toBeNull();
+    fireEvent.click(getByRole('button'));
+    expect(container.querySelector('svg')).toBeNull();
+    expect(queryByLabelText('Pitch bend')).toBeNull();
+    expect(queryByLabelText('Modulation')).toBeNull();
+    fireEvent.click(getByRole('button'));
+    expect(container.querySelector('svg')).not.toBeNull();
+    expect(queryByLabelText('Modulation')).not.toBeNull();
+  });
+});

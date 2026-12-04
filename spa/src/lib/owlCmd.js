@@ -644,6 +644,16 @@ export function sendNoteOn(note, velocity) {
 	midi([0x80, note, velocity], ['sending Note Off:', note, 'velocity:', velocity]);
 };
 
+// value: 14-bit pitch bend, 0..16383, centre 8192.
+export function sendPitchBend(value) {
+	const v = Math.max(0, Math.min(16383, Math.round(value)));
+	midi([0xE0, v & 0x7F, v >> 7], ['sending Pitch Bend:', v]);
+};
+
+export function sendControlChange(cc, value) {
+	midi([0xB0, cc & 0x7F, value & 0x7F], ['sending CC:', cc, '/', value]);
+};
+
 export function selectMidiInput() {
 	midiClient.selectInput(...arguments);
 };

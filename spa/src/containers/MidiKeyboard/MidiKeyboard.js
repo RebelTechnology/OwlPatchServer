@@ -4,6 +4,10 @@ import Note from './Note/Note';
 import * as owl from 'lib/owlCmd';
 import { connect } from 'react-redux';
 
+export const PITCH_BEND_CENTRE = 8192;
+export const PITCH_BEND_MAX = 16383;
+export const MOD_WHEEL_CC = 1;
+
 class MidiKeyboard extends Component {
 
   constructor(props){
@@ -13,6 +17,9 @@ class MidiKeyboard extends Component {
       mouseIsDown: false,
       notesDown: [],
       octaveShift: 0,
+      expanded: true,
+      pitchBend: PITCH_BEND_CENTRE,
+      modulation: 0,
       whiteKeyList: [
         {x: 0, note: 24},
         {x: 80, note: 26},
@@ -72,6 +79,41 @@ class MidiKeyboard extends Component {
 
     isConnected && owl.sendNoteOff(note, 100);
     webAudioPatch.instance && webAudioPatch.instance.processMidi(0x80, note, 100);
+  }
+
+  sendMidi(status, d1, d2, sendToDevice){
+    const {
+      owlState: {
+        isConnected
+      },
+      webAudioPatch
+    } = this.props;
+
+    isConnected && sendToDevice();
+    webAudioPatch.instance && webAudioPatch.instance.processMidi(status, d1, d2);
+  }
+
+  handlePitchBend(value){
+    const v = Math.max(0, Math.min(PITCH_BEND_MAX, Math.round(Number(value))));
+    this.setState({ pitchBend: v });
+    this.sendMidi(0xE0, v & 0x7F, v >> 7, () => owl.sendPitchBend(v));
+  }
+
+  // The pitch bend control springs back to centre when released.
+  releasePitchBend(){
+    if(this.state.pitchBend !== PITCH_BEND_CENTRE){
+      this.handlePitchBend(PITCH_BEND_CENTRE);
+    }
+  }
+
+  handleModulation(value){
+    const v = Math.max(0, Math.min(127, Math.round(Number(value))));
+    this.setState({ modulation: v });
+    this.sendMidi(0xB0, MOD_WHEEL_CC, v, () => owl.sendControlChange(MOD_WHEEL_CC, v));
+  }
+
+  toggleExpanded(){
+    this.setState({ expanded: !this.state.expanded });
   }
 
   addNoteDown(note){
@@ -298,19 +340,69 @@ class MidiKeyboard extends Component {
   }
 
   render(){
+    const {
+      expanded,
+      pitchBend,
+      modulation
+    } = this.state;
+
+    const release = () => this.releasePitchBend();
+
     return (
-      <div>
-        <svg
-          style={{cursor: 'pointer', width: '100%'}}
-          viewBox="0 0 2800 400"
-          height="140"
-          onMouseDown={e => this.handleMidiKeyboardMouseDown(e)}
-          onMouseUp={() => this.handleMidiKeyboardMouseUp()}>
-          <defs></defs>
+      <div className="midi-keyboard">
+        <button
+          type="button"
+          className="midi-keyboard-toggle"
+          aria-expanded={expanded}
+          onClick={() => this.toggleExpanded()}>
+          {expanded ? 'Hide keyboard' : 'Show keyboard'}
+        </button>
+        { expanded &&
+          <div className="midi-keyboard-body" style={{display: 'flex', alignItems: 'stretch'}}>
+            <div className="midi-keyboard-controls" style={{display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 10px', minWidth: 130}}>
+              <label style={{display: 'block'}}>
+                Pitch
+                <input
+                  type="range"
+                  aria-label="Pitch bend"
+                  min={0}
+                  max={PITCH_BEND_MAX}
+                  value={pitchBend}
+                  style={{width: '100%'}}
+                  onChange={e => this.handlePitchBend(e.target.value)}
+                  onMouseUp={release}
+                  onTouchEnd={release}
+                  onKeyUp={release}
+                  onBlur={release}
+                  onPointerUp={release}
+                />
+              </label>
+              <label style={{display: 'block'}}>
+                Mod
+                <input
+                  type="range"
+                  aria-label="Modulation"
+                  min={0}
+                  max={127}
+                  value={modulation}
+                  style={{width: '100%'}}
+                  onChange={e => this.handleModulation(e.target.value)}
+                />
+              </label>
+            </div>
+            <svg
+              style={{cursor: 'pointer', width: '100%', flex: 1}}
+              viewBox="0 0 2800 400"
+              height="140"
+              onMouseDown={e => this.handleMidiKeyboardMouseDown(e)}
+              onMouseUp={() => this.handleMidiKeyboardMouseUp()}>
+              <defs></defs>
 
-            {[0,1,2,3,4].map((octave) => this.renderOctave(octave))}
+                {[0,1,2,3,4].map((octave) => this.renderOctave(octave))}
 
-        </svg>
+            </svg>
+          </div>
+        }
       </div>
     );
   }
