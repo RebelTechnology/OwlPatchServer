@@ -153,15 +153,15 @@ check_errors
 # them, with rel noopener noreferrer; absent on the one that has none (name only).
 step="author links"
 visit "patches/authors/$(enc 'Synthetic Author One')" "$SYNBASE"
-wait_for "document.querySelector('#author-soundcloud a')" "the SoundCloud link"
-wait_for "document.querySelector('#author-bandcamp a')" "the Bandcamp link"
+wait_for "!!document.querySelector('#author-soundcloud a')" "the SoundCloud link"
+wait_for "!!document.querySelector('#author-bandcamp a')" "the Bandcamp link"
 ab eval "document.querySelector('#author-soundcloud a').href + ' ' + document.querySelector('#author-bandcamp a').href + ' ' + document.querySelector('#author-soundcloud a').rel + ' ' + document.querySelector('#author-bandcamp a').rel" 2>&1 \
   | grep -qF 'https://soundcloud.com/synthetic-author-one https://synthetic-author-one.bandcamp.com/ noopener noreferrer noopener noreferrer' \
   || fail "the author links or their rel are wrong"
 ab screenshot "$OUT/author-links.png" >/dev/null 2>&1
 check_errors
 visit "patches/authors/$(enc 'Synthetic Author Two')" "$SYNBASE"
-wait_for "document.querySelector('#author-name')" "the author page"
+wait_for "!!document.querySelector('#author-name')" "the author page"
 ab eval "String(!!document.querySelector('#author-soundcloud, #author-bandcamp'))" 2>&1 | grep -qF false || fail "links shown for an author that has none"
 check_errors
 
