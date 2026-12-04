@@ -14,7 +14,6 @@ import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchDetailsTile } fr
 import { PatchPreview, PatchCode } from 'containers';
 import customHistory from '../../customHistory';
 import withRouter from '../../lib/withRouter';
-import OpenInEditorButton from '../../pdEditor/OpenInEditorButton';
 
 const TABS = ['About', 'Device', 'Emulate', 'Source'];
 
@@ -354,7 +353,6 @@ class PatchDetailsPage extends Component {
       showingDevice,
       showingEdit,
       sourceVisited,
-      sourceUnsaved,
     } = this.state;
 
     const patch = patchDetails.patches[patchSeoName];
@@ -420,8 +418,6 @@ class PatchDetailsPage extends Component {
 
               {showingAbout && (
                 <div>
-                  <OpenInEditorButton patch={patch} unsaved={sourceUnsaved} />
-
                   <PatchSoundcloud
                     soundcloud={soundcloud}
                     editMode={editMode}

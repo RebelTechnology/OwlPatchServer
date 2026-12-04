@@ -219,8 +219,8 @@ done
 # A Pd patch whose files the API stores (/api/patch/<id>/files/<name>, with an ETag), over the synthetic set:
 # its Source tab opens the stored file in the Pd editor (D33 (1)), read-only for a signed-out user, laid out
 # as the C++ view (D34 (2)): the button row above the file tabs, the editor in the tab content, without the
-# editor's canvas tabs (D34 (5)) or a link to the full page (D34 (4)); the patch page's "Open in editor"
-# goes to /patch/<seoName>/editor, and that page mounts the editor on the file, read-only too, with its
+# editor's canvas tabs (D34 (5)) or a link to the full page (D34 (4)); the About tab has no "Open in editor";
+# /patch/<seoName>/editor mounts the editor on the file, read-only too, with its
 # canvas tabs (short titles, D34 (1)), with no page or console errors.
 step="patch $SYN_EDITOR_SEO, Source of a stored file in the editor (synthetic)"
 visit "patch/$(enc "$SYN_EDITOR_SEO")#Source" "$SYNBASE"
@@ -241,12 +241,11 @@ expect_text '#github-files .pde-crumbs' "${SYN_EDITOR_FILE%.pd}"
 ab screenshot "$OUT/source-tab-editor.png" >/dev/null 2>&1
 check_errors
 
-step="patch $SYN_EDITOR_SEO, Open in editor (synthetic)"
+step="patch $SYN_EDITOR_SEO, no Open in editor on the About tab (synthetic)"
 visit "patch/$(enc "$SYN_EDITOR_SEO")" "$SYNBASE"
-wait_for "[...document.querySelectorAll('.open-in-editor button')].some(b => b.textContent.trim() === 'Open in editor')" "the Open in editor button"
-ab click '.open-in-editor button' >/dev/null 2>&1 || fail "could not press Open in editor"
-ab wait --url "**/patch/$SYN_EDITOR_SEO/editor" >/dev/null 2>&1 || fail "Open in editor did not go to the editor route"
-wait_for "document.querySelectorAll('.pd-editor-page .pde-editor .pde-boxes .pde-box').length > 0" "the editor's boxes"
+wait_for "document.querySelectorAll('.white-box2').length > 0" "the patch page"
+[ "$(ab eval "document.querySelectorAll('.open-in-editor').length" 2>&1)" = "0" ] \
+  || fail "the About tab still shows Open in editor"
 check_errors
 
 step="editor route $SYN_EDITOR_SEO (synthetic)"
