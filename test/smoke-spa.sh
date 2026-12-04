@@ -215,8 +215,8 @@ ab find role button click --name "Enable sound" >/dev/null 2>&1 || fail "could n
 wait_for "window.__owlPatchAudio && window.__owlPatchAudio.stats.blocks > 3" "the preview to process audio"
 expect_text '.play-buttons' "Sound enabled"
 expect_text '.patch-preview-buttons' "Stop Audio"
-ab select '#patch-test-source' synth >/dev/null 2>&1 || fail "no audio input selector"
-wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the Synth sample to play"
+ab select '#patch-test-source' synth-lead >/dev/null 2>&1 || fail "no audio input selector"
+wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the Synth Lead sample to play"
 wait_for "window.__owlPatchAudio.stats.blocks > 10 && window.__owlPatchAudio.stats.finite && window.__owlPatchAudio.stats.peak > 0" "finite, non-silent output"
 # The patch runs in an AudioWorklet: meter data, a parameter, a button and MIDI cross to it and back.
 ab eval "window.__meterSeen = null; window.__owlPatchAudio.onMeter(m => { window.__meterSeen = m; }); window.__owlPatchAudio.update(0, 1); window.__owlPatchAudio.update(80, 1); window.__owlPatchAudio.processMidi(0x90, 60, 100); 1" >/dev/null 2>&1 || fail "could not drive the worklet patch"

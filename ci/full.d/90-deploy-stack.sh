@@ -85,9 +85,9 @@ case "$(header cache-control)" in *immutable*) echo "ok: built files are cached 
 echo "== theme and audio files"
 expect "theme css" "$(get /site/shopkeeper/css/styles.css)" 200
 case "$(header content-type)" in text/css*) ;; *) fail "theme css has type $(header content-type)";; esac
-expect "audio" "$(get /audio/synth.mp3)" 200
-expect "audio type" "$(header content-type)" "audio/mpeg"
-expect "audio Range request" "$(get /audio/synth.mp3 -H 'Range: bytes=0-99')" 206
+expect "audio" "$(get /audio/synth-lead.wav)" 200
+case "$(header content-type)" in audio/x-wav*|audio/wav*) ;; *) fail "audio has type $(header content-type)";; esac
+expect "audio Range request" "$(get /audio/synth-lead.wav -H 'Range: bytes=0-99')" 206
 expect "the logo" "$(get /site/logo.png)" 200
 
 echo "== /api"
@@ -110,7 +110,7 @@ redirect "/patch-library/patches/popular?x=1&y=2" "/patches/popular?x=1&y=2"
 redirect /patch-library/create-patch /create-patch
 
 echo "== security headers"
-for p in / /api/patches /assets/nothing-here.js /patch-library/x /audio/synth.mp3; do
+for p in / /api/patches /assets/nothing-here.js /patch-library/x /audio/synth-lead.wav; do
   get "$p" > /dev/null
   for want in "x-content-type-options:nosniff" "x-frame-options:SAMEORIGIN" "referrer-policy:strict-origin-when-cross-origin"; do
     got=$(header "${want%%:*}")

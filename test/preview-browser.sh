@@ -126,7 +126,7 @@ while [ "$i" -lt "$count" ]; do
   # test/smoke-spa.sh does; synths (faust with button A, soul with a MIDI note) also get their
   # stimulus below. Reset the measured peak so the non-silent check reflects audio after the input
   # and stimulus are applied.
-  ab select '#patch-test-source' synth >/dev/null 2>&1 || fail "no audio input selector for $seo"
+  ab select '#patch-test-source' synth-lead >/dev/null 2>&1 || fail "no audio input selector for $seo"
   wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the input sample to play for $seo"
 
   # Apply the per-type stimulus (a button or a MIDI note). The patch runs in an AudioWorklet, so drive it
