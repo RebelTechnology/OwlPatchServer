@@ -1,0 +1,7 @@
+[
+  {"_id": "aaaaaaaaaaaaaaaaaaaaaaa1", "name": "Spdx", "description": "Tagged.", "github": ["https://www.rebeltech.org/api/patch/aaaaaaaaaaaaaaaaaaaaaaa1/files/Spdx.hpp"]},
+  {"_id": "aaaaaaaaaaaaaaaaaaaaaaa2", "name": "Conflict", "description": "Two licences.", "github": ["https://www.rebeltech.org/api/patch/aaaaaaaaaaaaaaaaaaaaaaa2/files/A.cpp", "https://www.rebeltech.org/api/patch/aaaaaaaaaaaaaaaaaaaaaaa2/files/B.h"]},
+  {"_id": "aaaaaaaaaaaaaaaaaaaaaaa3", "name": "Described", "description": "Shared under the licence CC BY-SA 4.0.", "github": []},
+  {"_id": "aaaaaaaaaaaaaaaaaaaaaaa4", "name": "Github", "description": "From a repo.", "github": ["https://github.com/someone/repo/blob/main/x.cpp"]},
+  {"_id": "aaaaaaaaaaaaaaaaaaaaaaa5", "name": "Nothing", "description": "No licence here.", "github": []}
+]
