@@ -215,7 +215,7 @@ so a `.pd` main file is a Pd patch). Rule for the SPA:
 
 | Patch | The patch page | The editor route |
 |---|---|---|
-| `pdlang` | "Open in editor" button; no device build (`PUT /builds/:id` answers 501, `hasDeviceBuild` is false) | opens; **Compile** (D30) is enabled |
+| `pdlang` | no "Open in editor" button on the About tab; no device build (`PUT /builds/:id` answers 501, `hasDeviceBuild` is false) | opens; **Compile** (D30) is enabled |
 | `pd` (hvcc, a `.pd` main file) | button; device build as today (D16) | opens and saves; Compile is not offered, because the pdlang compile of a Heavy-style patch (`@hv_param`, hv objects) would only list diagnostics. The editor draws unknown objects as broken boxes and keeps them verbatim (D6) |
 | `heavy` | as `pd` | as `pd` |
 | anything else | no button | redirect to the patch page |
@@ -238,7 +238,7 @@ A patch with a `.pd` main file and a `cpp` type is treated as `pd`, as
   is the host contract's: reload the set and offer the user the merge;
   never retry blindly (the API answers `428` without a precondition).
 - **Create:** the existing create flow (`create-patch`, upload of a `.pd`, type `pdlang` or
-  `pd`) stays, and its saved patch gets the "Open in editor" button. "New Pd patch" is the second
+  `pd`) stays, and its saved patch opens in the editor from the file list and the Source tab. "New Pd patch" is the second
   entry (section "New Pd patch (B24 L4)" below).
 - **Limits:** 256000 bytes per file and 20 files per patch. Since `owlps-pack-7` (host-owlps 0.1.3, L5b) file
   names may have folders (`limits.flatNames: false`): one to three `/`-separated segments (docs/api.md, "File
@@ -298,7 +298,7 @@ pd-editor's `owlps-e2e` use it), see "The Source tab" below.
   cannot hold two diverging copies of the same abstraction.
 - **Unsaved edits.** The editor stays mounted (hidden) on non-Pd file tabs and,
   once the Source tab has been shown, on the other page tabs, so a tab change
-  keeps its edits. Links that leave the patch page ("Open in editor", the
+  keeps its edits. Links that leave the patch page (the
   file-list edit icon) ask first when there are unsaved edits,
   and the browser asks before a reload or close.
 - **Shared code.** `PdEditorPanel` (host, session, Save, Compile, the conflict
@@ -331,7 +331,7 @@ pd-editor's `owlps-e2e` use it), see "The Source tab" below.
   tabs show; the editor's breadcrumb, whose ancestor crumbs are buttons, goes
   up from a subpatch or an abstraction), and has no "Open the full-page
   editor" link. The route page keeps its row above its editor, the canvas
-  tabs and "Back to the patch page"; the About tab's "Open in editor" stays.
+  tabs and "Back to the patch page"; the About tab has no "Open in editor".
   The editor shows short titles (`kaos.seq_noarray`, `foo` for `pd foo`) and
   has no Up button.
 - **Checks.** Unit: `sourceTab.spec.js`, `PatchCode.spec.js`, `session.spec.js`
