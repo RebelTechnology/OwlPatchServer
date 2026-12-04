@@ -398,7 +398,7 @@ else
   ab open "http://127.0.0.1:$DEV_PORT/patches/latest" >/dev/null 2>&1 || fail "could not open the dev server"
   wait_for "document.querySelectorAll('.patch-tile').length === $PUBLIC_COUNT" "$PUBLIC_COUNT patch tiles from the dev server"
   ab open "http://127.0.0.1:$DEV_PORT/patch/$(enc "$ABOUT_SEO")" >/dev/null 2>&1
-  wait_for "document.querySelectorAll('$TAB').length === 4" "the patch page from the dev server"
+  wait_for "document.querySelectorAll('$TAB').length === 3" "the patch page from the dev server"
   check_errors
 fi
 
