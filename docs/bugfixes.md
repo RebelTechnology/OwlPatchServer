@@ -121,3 +121,6 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   on-screen keyboard to a connected device were inverted. The live site's `owlCmd.js` has the same swap, so this is
   a fix over it, not parity. They now send `0x90` and `0x80`; `spa/test/owlCmdNotes.test.js` proves the bytes.
   Fixed in b7e1c43 "owlCmd: send note on as 0x90 and note off as 0x80".
+- Navigating to a path that carried a query string (`/patches/x?ref=y#Play`) put the `?` inside the location pathname,
+  which react-router rejects, so the query string was lost or the navigation failed. `customHistory` now splits the
+  search from the pathname and keeps it. Fixed in ecf55a4 "Keep the query string when navigating to a path with ? and #".
