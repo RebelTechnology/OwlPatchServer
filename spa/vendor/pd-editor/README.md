@@ -22,5 +22,11 @@ file, sha256, and the pd-editor commit).
   (`owlps-pack-6`) plus help and folders (`owlps-pack-7`). The runtime and the run bridge address a patch's widgets by box
   index (the box table), so this set needs the in-browser pdlang of `MANIFEST.json`'s pd-editor commit (its
   `testdata/precompiled/manifest.json` `pdlang_commit`, 1a11eb3ab since `owlps-pack-14`).
+- **Updating the set:** `scripts/update-pd-editor.sh <pack-dir>` (the directory `pack-for-owlps.sh` wrote). It
+  checks every tarball against the pack's `MANIFEST.json` sha256 (refusing a mismatch, a missing file or a
+  different set of packages, and changing nothing), replaces the files here, rewrites the `file:` paths in
+  `spa/package.json` and the pd-editor entries of `spa/package-lock.json`, and prints the old and new pd-editor
+  commit and each package version that changed. Then run `cd spa && npm ci --prefer-offline`, update "Current
+  set" above and commit it all together. `ci/quick.d/17-update-pd-editor.sh` tests it on fixture packs in a temp copy.
 - The packages ship TypeScript sources; Vite compiles them. React stays the
   SPA's own (18): the editor's peer range is `^18.3.0 || ^19.0.0`.
