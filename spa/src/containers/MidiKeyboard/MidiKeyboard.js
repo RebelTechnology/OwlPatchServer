@@ -23,6 +23,10 @@ export const MIN_OCTAVES = 2;
 export const MAX_OCTAVES = 7;
 export const TOTAL_OCTAVES = 8;
 export const DEFAULT_OCTAVES = 5;
+// The octave transpose range, in octaves either way.
+export const MAX_OCTAVE_SHIFT = 3;
+
+const transposeStyle = { width: 28, height: 22, padding: 0, fontSize: 10, cursor: 'pointer' };
 
 export const octavesForWidth = width => (
   width > 0
@@ -64,6 +68,24 @@ const ModeIcon = ({ mode }) => (
   </svg>
 );
 
+// Minimise (a chevron pointing down, the keyboard folds away) and restore (pointing up).
+const FoldIcon = ({ up }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"
+    fill="none" stroke="#333" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+    <path d={up ? 'M4 13 L10 7 L16 13' : 'M4 7 L10 13 L16 7'} />
+    <path d="M4 17 L16 17" />
+  </svg>
+);
+
+// A sustain pedal.
+const PedalIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"
+    fill="none" stroke="#333" strokeWidth="1.6" strokeLinejoin="round">
+    <path d="M3 17 L17 17 L15 9 L5 9 Z" fill="#ddd" />
+    <path d="M10 9 L10 4 M6 4 L14 4" />
+  </svg>
+);
+
 class MidiKeyboard extends Component {
 
   constructor(props){
@@ -74,6 +96,7 @@ class MidiKeyboard extends Component {
       mouseIsDown: false,
       notesDown: [],
       heldNotes: [],
+      sustain: false,
       octaveShift: 0,
       octaves: DEFAULT_OCTAVES,
       expanded: true,
@@ -100,6 +123,7 @@ class MidiKeyboard extends Component {
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.handleKeyUp = this.handleKeyUp.bind(this);
     this.measure = this.measure.bind(this);
+    this.ignoredKeys = new Set();
 
   }
 
@@ -155,6 +179,24 @@ class MidiKeyboard extends Component {
     heldNotes.forEach(note => this.handleNoteOff(note));
   }
 
+  // The sustain pedal is enabled while any note is sustained. Clicking it when it is not enabled
+  // sustains every note played (and those sounding now) until it is clicked again.
+  isSustaining(){
+    return this.state.sustain || this.state.heldNotes.length > 0;
+  }
+
+  toggleSustain(){
+    if(this.isSustaining()){
+      this.setState({ sustain: false });
+      this.releaseAllHeldNotes();
+      return;
+    }
+    this.setState(({ notesDown, heldNotes }) => ({
+      sustain: true,
+      heldNotes: [...heldNotes, ...notesDown.filter(n => heldNotes.indexOf(n) === -1)]
+    }));
+  }
+
   setMode(mode){
     // held notes are released in the mode they were played in
     this.releaseAllHeldNotes();
@@ -198,7 +240,11 @@ class MidiKeyboard extends Component {
     webAudioPatch.instance && webAudioPatch.instance.processMidi(0x80, note, 100);
   }
 
+  // Only MIDI mode sends MIDI: Sine and Saw play their own tone and send nothing.
   sendMidi(status, d1, d2, sendToDevice){
+    if(this.state.mode !== 'midi'){
+      return;
+    }
     const {
       owlState: {
         isConnected
@@ -233,13 +279,31 @@ class MidiKeyboard extends Component {
     this.setState({ expanded: !this.state.expanded });
   }
 
-  addNoteDown(note){
+  // A computer key plays its note while it is down. With Shift it holds the note, like a shift-click.
+  // Pressing a held note's key without Shift releases it, like a click on the held key.
+  addNoteDown(note, hold, code){
+    hold = hold || this.state.sustain;
     const {
       notesDown,
+      heldNotes,
       octaveShift
     } = this.state;
 
     const noteToAdd = note + (octaveShift * 12);
+
+    if(code && this.ignoredKeys.has(code)){
+      return;
+    }
+
+    if(!hold && heldNotes.indexOf(noteToAdd) > -1){
+      code && this.ignoredKeys.add(code);
+      this.releaseHeldNote(noteToAdd);
+      return;
+    }
+
+    if(hold){
+      this.holdNote(noteToAdd);
+    }
 
     if(notesDown.indexOf(noteToAdd) === -1){
       this.setState({
@@ -269,11 +333,11 @@ class MidiKeyboard extends Component {
       octaveShift
     } = this.state;
 
-    if(octaveShift === -3 && (amount < 0)){
+    if(octaveShift === -MAX_OCTAVE_SHIFT && (amount < 0)){
       return;
     }
 
-    if(octaveShift === 3 && (amount > 0)){
+    if(octaveShift === MAX_OCTAVE_SHIFT && (amount > 0)){
       return;
     }
 
@@ -287,50 +351,50 @@ class MidiKeyboard extends Component {
     switch(e.code){
       //white keys
       case 'KeyA':
-        this.addNoteDown(48);
+        this.addNoteDown(48, e.shiftKey, e.code);
         return;
       case 'KeyS':
-        this.addNoteDown(50);
+        this.addNoteDown(50, e.shiftKey, e.code);
         return;
       case 'KeyD':
-        this.addNoteDown(52);
+        this.addNoteDown(52, e.shiftKey, e.code);
         return;
       case 'KeyF':
-        this.addNoteDown(53);
+        this.addNoteDown(53, e.shiftKey, e.code);
         return;
       case 'KeyG':
-        this.addNoteDown(55);
+        this.addNoteDown(55, e.shiftKey, e.code);
         return;
       case 'KeyH':
-        this.addNoteDown(57);
+        this.addNoteDown(57, e.shiftKey, e.code);
         return;
       case 'KeyJ':
-        this.addNoteDown(59);
+        this.addNoteDown(59, e.shiftKey, e.code);
         return;
       case 'KeyK':
-        this.addNoteDown(60);
+        this.addNoteDown(60, e.shiftKey, e.code);
         return;
       case 'KeyL':
-        this.addNoteDown(62);
+        this.addNoteDown(62, e.shiftKey, e.code);
         return;
       //black keys
       case 'KeyW':
-        this.addNoteDown(49);
+        this.addNoteDown(49, e.shiftKey, e.code);
         return;
       case 'KeyE':
-        this.addNoteDown(51);
+        this.addNoteDown(51, e.shiftKey, e.code);
         return;
       case 'KeyT':
-        this.addNoteDown(54);
+        this.addNoteDown(54, e.shiftKey, e.code);
         return;
       case 'KeyY':
-        this.addNoteDown(56);
+        this.addNoteDown(56, e.shiftKey, e.code);
         return;
       case 'KeyU':
-        this.addNoteDown(58);
+        this.addNoteDown(58, e.shiftKey, e.code);
         return;
       case 'KeyO':
-        this.addNoteDown(61);
+        this.addNoteDown(61, e.shiftKey, e.code);
         return;
       default:
         return;
@@ -338,6 +402,7 @@ class MidiKeyboard extends Component {
   }
 
   handleKeyUp(e) {
+    this.ignoredKeys.delete(e.code);
     switch(e.code){
       case 'KeyA':
         this.removeNoteDown(48);
@@ -455,6 +520,7 @@ class MidiKeyboard extends Component {
       mouseIsDown,
       notesDown,
       heldNotes,
+      sustain,
       octaves,
       octaveShift
     } = this.state;
@@ -472,6 +538,7 @@ class MidiKeyboard extends Component {
               noteIsDown={noteIsDown}
               mouseIsDown={mouseIsDown}
               held={heldNotes.indexOf(note) > -1}
+              sustain={sustain}
               onHold={() => this.holdNote(note)}
               onRelease={() => this.releaseHeldNote(note)}
               isWhiteKey
@@ -490,6 +557,7 @@ class MidiKeyboard extends Component {
               noteIsDown={noteIsDown}
               mouseIsDown={mouseIsDown}
               held={heldNotes.indexOf(note) > -1}
+              sustain={sustain}
               onHold={() => this.holdNote(note)}
               onRelease={() => this.releaseHeldNote(note)}
               onNoteOn={() => this.handleNoteOn(note)}
@@ -508,31 +576,57 @@ class MidiKeyboard extends Component {
       mode,
       pitchBend,
       modulation,
+      octaveShift,
+      sustain,
       heldNotes,
       octaves
     } = this.state;
+    const sustaining = sustain || heldNotes.length > 0;
 
     return (
       <div className="midi-keyboard">
-        <button
-          type="button"
-          className="midi-keyboard-toggle"
-          aria-expanded={expanded}
-          onClick={() => this.toggleExpanded()}>
-          {expanded ? 'Hide keyboard' : 'Show keyboard'}
-        </button>
-        <button
-          type="button"
-          className="midi-keyboard-release"
-          style={{marginLeft: 10}}
-          disabled={heldNotes.length === 0}
-          title="Release the held notes (shift-click a key to hold it)"
-          onClick={() => this.releaseAllHeldNotes()}>
-          Release
-        </button>
+        { !expanded &&
+          <div className="midi-keyboard-collapsed" style={{display: 'flex', justifyContent: 'flex-end'}}>
+            <button
+              type="button"
+              className="midi-keyboard-restore"
+              aria-label="Restore keyboard"
+              aria-expanded={false}
+              title="Restore keyboard"
+              style={modeIconStyle(false)}
+              onClick={() => this.toggleExpanded()}>
+              <FoldIcon up />
+            </button>
+          </div>
+        }
         { expanded &&
           <div className="midi-keyboard-body" style={{display: 'flex', alignItems: 'stretch'}}>
-            <div className="midi-keyboard-controls" style={{display: 'flex', alignItems: 'center', padding: '0 6px'}}>
+            <div className="midi-keyboard-controls" style={{display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 6px'}}>
+              <div role="group" aria-label="Octave transpose" className="midi-keyboard-transpose"
+                style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 4}}>
+                <button
+                  type="button"
+                  aria-label="Octave down"
+                  title="Transpose down an octave (Z)"
+                  disabled={octaveShift <= -MAX_OCTAVE_SHIFT}
+                  style={transposeStyle}
+                  onClick={() => this.shiftOctave(-1)}>
+                  &#9664;
+                </button>
+                <span className="midi-keyboard-transpose-value" aria-live="polite" title="Octave transpose" style={{fontSize: 11, minWidth: 24, textAlign: 'center'}}>
+                  {octaveShift > 0 ? '+' : ''}{octaveShift}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Octave up"
+                  title="Transpose up an octave (X)"
+                  disabled={octaveShift >= MAX_OCTAVE_SHIFT}
+                  style={transposeStyle}
+                  onClick={() => this.shiftOctave(1)}>
+                  &#9654;
+                </button>
+              </div>
+              <div style={{display: 'flex', alignItems: 'center'}}>
               <Wheel
                 label="Pitch bend"
                 caption="Pitch"
@@ -550,6 +644,7 @@ class MidiKeyboard extends Component {
                 value={modulation}
                 onChange={v => this.handleModulation(v)}
               />
+              </div>
             </div>
             <div ref={el => this.setKeysEl(el)} className="midi-keyboard-keys" style={{flex: 1, minWidth: 0}}>
               <svg
@@ -564,6 +659,16 @@ class MidiKeyboard extends Component {
               </svg>
             </div>
             <div role="group" aria-label="Keyboard mode" className="midi-keyboard-mode" style={{display: 'flex', flexDirection: 'column', justifyContent: 'space-between', marginLeft: 6}}>
+              <button
+                type="button"
+                className="midi-keyboard-minimise"
+                aria-label="Minimise keyboard"
+                aria-expanded={true}
+                title="Minimise keyboard"
+                style={{...modeIconStyle(false), marginBottom: 12}}
+                onClick={() => this.toggleExpanded()}>
+                <FoldIcon />
+              </button>
               {KEY_MODES.map(m => (
                 <button
                   key={m.id}
@@ -577,6 +682,16 @@ class MidiKeyboard extends Component {
                   <ModeIcon mode={m.id} />
                 </button>
               ))}
+              <button
+                type="button"
+                className={'midi-keyboard-sustain' + (sustaining ? ' selected' : '')}
+                aria-label="Sustain"
+                aria-pressed={sustaining}
+                title={sustaining ? 'Release the sustained notes' : 'Sustain all notes (shift-click a key to hold just that note)'}
+                style={{...modeIconStyle(sustaining), marginTop: 12}}
+                onClick={() => this.toggleSustain()}>
+                <PedalIcon />
+              </button>
             </div>
           </div>
         }

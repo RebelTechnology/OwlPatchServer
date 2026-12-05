@@ -54,14 +54,15 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     const spy = rectSpy();
     const { getByRole } = setup();
     const bend = getByRole('slider', { name: 'Pitch bend' });
-    drag(bend, 100);
+    drag(bend, 150);
+    fireEvent.pointerMove(bend, { clientY: 0, pointerId: 1 });
     expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x7F, 0x7F);
     expect(owl.sendPitchBend).toHaveBeenLastCalledWith(16383);
-    fireEvent.pointerMove(bend, { clientY: 200, pointerId: 1 });
+    fireEvent.pointerMove(bend, { clientY: 300, pointerId: 1 });
     expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x00, 0x00);
     expect(owl.sendPitchBend).toHaveBeenLastCalledWith(0);
     fireEvent.pointerMove(bend, { clientY: 150, pointerId: 1 });
-    // halfway: 8192 (0x2000): LSB 0, MSB 0x40
+    // back at the start of the drag: 8192 (0x2000): LSB 0, MSB 0x40
     expect(owl.sendPitchBend).toHaveBeenLastCalledWith(8192);
     expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x00, 0x40);
     spy.mockRestore();
@@ -72,13 +73,54 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     const { getByRole } = setup();
     const bend = getByRole('slider', { name: 'Pitch bend' });
     ['mouse', 'touch'].forEach(type => {
-      drag(bend, 100, type);
+      drag(bend, 150, type);
+      fireEvent.pointerMove(bend, { clientY: 100, pointerId: 1, pointerType: type });
       expect(bend.getAttribute('aria-valuenow')).toBe('16383');
       fireEvent.pointerUp(bend, { pointerId: 1, pointerType: type });
       expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x00, 0x40);
       expect(owl.sendPitchBend).toHaveBeenLastCalledWith(8192);
       expect(bend.getAttribute('aria-valuenow')).toBe('8192');
     });
+    spy.mockRestore();
+  });
+
+  it.each(['mouse', 'touch'])('a %s click on a wheel without movement leaves the value unchanged', type => {
+    const spy = rectSpy();
+    const { getByRole } = setup();
+    const bend = getByRole('slider', { name: 'Pitch bend' });
+    const mod = getByRole('slider', { name: 'Modulation' });
+    [[bend, '8192'], [mod, '0']].forEach(([el, value]) => {
+      drag(el, 100, type);
+      fireEvent.pointerUp(el, { pointerId: 1, pointerType: type });
+      drag(el, 190, type);
+      fireEvent.pointerUp(el, { pointerId: 1, pointerType: type });
+      expect(el.getAttribute('aria-valuenow')).toBe(value);
+    });
+    expect(owl.sendPitchBend).not.toHaveBeenCalled();
+    expect(owl.sendControlChange).not.toHaveBeenCalled();
+    expect(processMidi).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it.each(['mouse', 'touch'])('a %s drag moves the modulation wheel relative to where it started', type => {
+    const spy = rectSpy();
+    const { getByRole } = setup();
+    const mod = getByRole('slider', { name: 'Modulation' });
+    // from the bottom (value 0) a drag of a quarter of the height up is a quarter of the range
+    drag(mod, 190, type);
+    fireEvent.pointerMove(mod, { clientY: 165, pointerId: 1, pointerType: type });
+    expect(mod.getAttribute('aria-valuenow')).toBe(String(Math.round(127 / 4)));
+    fireEvent.pointerUp(mod, { pointerId: 1, pointerType: type });
+    // a second drag starts from the value the wheel was left at, wherever it is grabbed
+    drag(mod, 120, type);
+    fireEvent.pointerMove(mod, { clientY: 145, pointerId: 1, pointerType: type });
+    expect(mod.getAttribute('aria-valuenow')).toBe('0');
+    fireEvent.pointerUp(mod, { pointerId: 1, pointerType: type });
+    // the drag is clamped to the range
+    drag(mod, 190, type);
+    fireEvent.pointerMove(mod, { clientY: -500, pointerId: 1, pointerType: type });
+    expect(mod.getAttribute('aria-valuenow')).toBe('127');
+    fireEvent.pointerUp(mod, { pointerId: 1, pointerType: type });
     spy.mockRestore();
   });
 
@@ -95,13 +137,15 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     const spy = rectSpy();
     const { getByRole } = setup();
     const mod = getByRole('slider', { name: 'Modulation' });
-    drag(mod, 100 + 100 * (1 - 64 / 127), 'touch');
+    drag(mod, 200, 'touch');
+    fireEvent.pointerMove(mod, { clientY: 200 - 100 * 64 / 127, pointerId: 1, pointerType: 'touch' });
     expect(processMidi).toHaveBeenLastCalledWith(0xB0, 1, 64);
     expect(owl.sendControlChange).toHaveBeenLastCalledWith(1, 64);
     fireEvent.pointerUp(mod, { pointerId: 1, pointerType: 'touch' });
     expect(mod.getAttribute('aria-valuenow')).toBe('64');
     expect(owl.sendControlChange).toHaveBeenCalledTimes(1);
-    drag(mod, 100);
+    drag(mod, 150);
+    fireEvent.pointerMove(mod, { clientY: 0, pointerId: 1 });
     expect(owl.sendControlChange).toHaveBeenLastCalledWith(1, 127);
     fireEvent.pointerMove(mod, { clientY: 500, pointerId: 1 });
     expect(owl.sendControlChange).toHaveBeenLastCalledWith(1, 0);
@@ -124,7 +168,9 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
   it('does not send to the device when none is connected', () => {
     const spy = rectSpy();
     const { getByRole } = setup(false);
-    drag(getByRole('slider', { name: 'Modulation' }), 100);
+    const mod = getByRole('slider', { name: 'Modulation' });
+    drag(mod, 200);
+    fireEvent.pointerMove(mod, { clientY: 0, pointerId: 1 });
     expect(processMidi).toHaveBeenCalledWith(0xB0, 1, 127);
     expect(owl.sendControlChange).not.toHaveBeenCalled();
     spy.mockRestore();
@@ -132,14 +178,20 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
 
   it('collapses and expands the keyboard with its controls', () => {
     const { container, getByRole, queryByRole } = setup();
-    expect(container.querySelector('svg')).not.toBeNull();
+    expect(container.querySelector('svg[viewBox$=" 400"]')).not.toBeNull();
     expect(queryByRole('slider', { name: 'Pitch bend' })).not.toBeNull();
-    fireEvent.click(getByRole('button', { name: /keyboard/i }));
-    expect(container.querySelector('svg')).toBeNull();
+    expect(queryByRole('button', { name: /hide keyboard|show keyboard/i })).toBeNull();
+    const order = ['Minimise keyboard', 'MIDI', 'Sine', 'Saw', 'Sustain'].map(n => (
+      container.querySelector(`[aria-label="${n}"]`)));
+    order.forEach((el, i) => i && expect(order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+    fireEvent.click(getByRole('button', { name: 'Minimise keyboard' }));
+    expect(queryByRole('button', { name: 'Minimise keyboard' })).toBeNull();
+    expect(container.querySelector('svg[viewBox$=" 400"]')).toBeNull();
     expect(queryByRole('slider', { name: 'Pitch bend' })).toBeNull();
     expect(queryByRole('slider', { name: 'Modulation' })).toBeNull();
-    fireEvent.click(getByRole('button', { name: /keyboard/i }));
-    expect(container.querySelector('svg')).not.toBeNull();
+    fireEvent.click(getByRole('button', { name: 'Restore keyboard' }));
+    expect(queryByRole('button', { name: 'Restore keyboard' })).toBeNull();
+    expect(container.querySelector('svg[viewBox$=" 400"]')).not.toBeNull();
     expect(queryByRole('slider', { name: 'Modulation' })).not.toBeNull();
   });
 });
@@ -220,6 +272,41 @@ describe('MidiKeyboard modes', () => {
     expect(processMidi).not.toHaveBeenCalled();
   });
 
+  it.each(['Sine', 'Saw'])('%s mode sends no MIDI for the wheels either, MIDI mode still does', label => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => (
+      { top: 100, bottom: 200, height: 100, left: 0, right: 30, width: 30, x: 0, y: 100 }
+    ));
+    const { container, getByLabelText, getByRole } = setup();
+    const bend = getByRole('slider', { name: 'Pitch bend' });
+    const mod = getByRole('slider', { name: 'Modulation' });
+    const wheels = () => {
+      [bend, mod].forEach(w => {
+        fireEvent.pointerDown(w, { clientY: 200, pointerId: 1 });
+        fireEvent.pointerMove(w, { clientY: 100, pointerId: 1 });
+        fireEvent.pointerUp(w, { pointerId: 1 });
+      });
+    };
+    const noMidi = () => {
+      expect(processMidi).not.toHaveBeenCalled();
+      [owl.sendNoteOn, owl.sendNoteOff, owl.sendPitchBend, owl.sendControlChange]
+        .forEach(f => expect(f).not.toHaveBeenCalled());
+    };
+    fireEvent.click(getByLabelText(label));
+    wheels();
+    fireEvent.mouseDown(firstKey(container));
+    fireEvent.mouseUp(firstKey(container));
+    fireEvent.keyDown(bend, { key: 'ArrowUp' });
+    fireEvent.keyUp(bend, { key: 'ArrowUp' });
+    noMidi();
+    expect(mod.getAttribute('aria-valuenow')).toBe('127');
+    fireEvent.click(getByLabelText('MIDI'));
+    wheels();
+    expect(owl.sendPitchBend).toHaveBeenCalled();
+    expect(owl.sendControlChange).toHaveBeenCalledWith(1, 127);
+    expect(processMidi).toHaveBeenCalledWith(0xB0, 1, 127);
+    spy.mockRestore();
+  });
+
   it('releases held tones when the mode changes', () => {
     const { container, getByLabelText } = setup();
     fireEvent.click(getByLabelText('Sine'));
@@ -298,22 +385,133 @@ describe('MidiKeyboard shift-click hold', () => {
       expect(firstKey(container).getAttribute('fill')).not.toBe('#e19758');
     });
 
-    it('the Release control releases all held notes', () => {
-      const { container, getByLabelText, getByRole } = setup();
+    const enabled = el => el.getAttribute('aria-pressed') === 'true';
+
+    it('the sustain pedal shows enabled with held notes and clicking it releases them all', () => {
+      const { container, getByLabelText, getByRole, queryByRole } = setup();
       fireEvent.click(getByLabelText(label));
-      const release = getByRole('button', { name: 'Release' });
-      expect(release.disabled).toBe(true);
+      expect(queryByRole('button', { name: 'Release' })).toBeNull();
+      const pedal = getByLabelText('Sustain');
+      expect(enabled(pedal)).toBe(false);
       const keys = container.querySelectorAll('svg rect');
       fireEvent.mouseDown(keys[0], { shiftKey: true });
       fireEvent.mouseUp(keys[0]);
       fireEvent.mouseDown(keys[1], { shiftKey: true });
       fireEvent.mouseUp(keys[1]);
-      expect(release.disabled).toBe(false);
+      expect(enabled(pedal)).toBe(true);
       expect(m.offCount()).toBe(0);
-      fireEvent.click(release);
+      fireEvent.click(pedal);
       expect(m.offCount()).toBe(2);
-      expect(release.disabled).toBe(true);
+      expect(enabled(pedal)).toBe(false);
       expect(keys[0].getAttribute('fill')).not.toBe('#e19758');
+    });
+
+    it('the sustain pedal, clicked when not enabled, sustains every note until it is clicked again', () => {
+      const { container, getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      const pedal = getByLabelText('Sustain');
+      const keys = container.querySelectorAll('svg rect');
+      fireEvent.click(pedal);
+      expect(enabled(pedal)).toBe(true);
+      fireEvent.mouseDown(keys[0]);
+      fireEvent.mouseUp(keys[0]);
+      fireEvent.mouseDown(keys[1]);
+      fireEvent.mouseUp(keys[1]);
+      expect(m.onCount()).toBe(2);
+      expect(m.offCount()).toBe(0);
+      expect(keys[0].getAttribute('fill')).toBe('#e19758');
+      fireEvent.click(pedal);
+      expect(m.offCount()).toBe(2);
+      expect(enabled(pedal)).toBe(false);
+      // sustain is off again: a plain click ends with the mouse button
+      fireEvent.mouseDown(keys[0]);
+      fireEvent.mouseUp(keys[0]);
+      expect(m.offCount()).toBe(3);
+    });
+
+    it('the sustain pedal enabled with nothing played releases when clicked again', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      const pedal = getByLabelText('Sustain');
+      fireEvent.click(pedal);
+      fireEvent.click(pedal);
+      expect(enabled(pedal)).toBe(false);
+      expect(m.onCount()).toBe(0);
+      expect(m.offCount()).toBe(0);
+    });
+
+    it('the sustain pedal sustains computer-key notes, including one sounding when it is clicked', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      const pedal = getByLabelText('Sustain');
+      fireEvent.keyDown(document, { code: 'KeyA' });
+      fireEvent.click(pedal);
+      fireEvent.keyUp(document, { code: 'KeyA' });
+      fireEvent.keyDown(document, { code: 'KeyS' });
+      fireEvent.keyUp(document, { code: 'KeyS' });
+      expect(m.onCount()).toBe(2);
+      expect(m.offCount()).toBe(0);
+      fireEvent.click(pedal);
+      expect(m.offCount()).toBe(2);
+    });
+  });
+
+  // the computer key A plays note 48 (the first octave shown is octave 0 at an unknown width)
+  const m48 = {
+    MIDI: {
+      on: () => owl.sendNoteOn.mock.calls.filter(c => c[0] === 48).length,
+      off: () => owl.sendNoteOff.mock.calls.filter(c => c[0] === 48).length,
+    },
+    Sine: { on: () => tone.noteOn.mock.calls.length, off: () => tone.noteOff.mock.calls.length },
+    Saw: { on: () => tone.noteOn.mock.calls.length, off: () => tone.noteOff.mock.calls.length },
+  };
+
+  describe.each(Object.keys(m48))('%s mode computer keys', label => {
+    const c = m48[label];
+    const key = (type, init) => fireEvent[type](document, { code: 'KeyA', ...init });
+
+    it('Shift and a note key holds the note after the key is let go', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      key('keyDown', { shiftKey: true });
+      expect(c.on()).toBe(1);
+      key('keyUp');
+      expect(c.on()).toBe(1);
+      expect(c.off()).toBe(0);
+      expect(getByLabelText('Sustain').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('the next press of the key releases the held note, and nothing else is played', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      key('keyDown', { shiftKey: true });
+      key('keyUp');
+      key('keyDown');
+      expect(c.off()).toBe(1);
+      key('keyDown', { repeat: true });
+      key('keyUp');
+      expect(c.on()).toBe(1);
+      expect(c.off()).toBe(1);
+    });
+
+    it('a key without Shift plays the note only while it is down', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      key('keyDown');
+      expect(c.on()).toBe(1);
+      expect(c.off()).toBe(0);
+      key('keyUp');
+      expect(c.off()).toBe(1);
+    });
+
+    it('Shift pressed while the key is down holds it', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      key('keyDown');
+      key('keyDown', { shiftKey: true, repeat: true });
+      key('keyUp');
+      expect(c.on()).toBe(1);
+      expect(c.off()).toBe(0);
     });
   });
 
@@ -325,10 +523,10 @@ describe('MidiKeyboard shift-click hold', () => {
   });
 
   it('sends the held MIDI note off to the patch and the device on release', () => {
-    const { container, getByRole } = setup();
+    const { container, getByLabelText } = setup();
     fireEvent.mouseDown(firstKey(container), { shiftKey: true });
     fireEvent.mouseUp(firstKey(container));
-    fireEvent.click(getByRole('button', { name: 'Release' }));
+    fireEvent.click(getByLabelText('Sustain'));
     expect(owl.sendNoteOff).toHaveBeenCalledWith(24, 100);
     expect(processMidi).toHaveBeenCalledWith(0x80, 24, 100);
   });
@@ -413,5 +611,79 @@ describe('MidiKeyboard octaves by width', () => {
     fireEvent.keyDown(document, { code: 'KeyA' });
     expect(processMidi).toHaveBeenCalledWith(0x90, 60, 100);
     expect(container.querySelector('svg g[id="octave-3"]')).not.toBeNull();
+  });
+});
+
+describe('MidiKeyboard octave transpose', () => {
+  let processMidi;
+
+  const setup = () => {
+    const store = configureStore([])({
+      owlState: { isConnected: true },
+      webAudioPatch: { instance: { processMidi } },
+    });
+    return render(<Provider store={store}><MidiKeyboard /></Provider>);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    processMidi = vi.fn();
+  });
+
+  const shown = container => container.querySelector('.midi-keyboard-transpose-value').textContent;
+
+  it('sits above the wheels, down on the left and up on the right', () => {
+    const { container, getByLabelText, queryByText } = setup();
+    const controls = container.querySelector('.midi-keyboard-controls');
+    const transpose = container.querySelector('.midi-keyboard-transpose');
+    const wheels = controls.querySelectorAll('.midi-keyboard-wheel');
+    expect(wheels.length).toBe(2);
+    expect(controls.firstElementChild).toBe(transpose);
+    const down = getByLabelText('Octave down');
+    const up = getByLabelText('Octave up');
+    expect(down.compareDocumentPosition(up) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(transpose.contains(down) && transpose.contains(up)).toBe(true);
+    expect(transpose.compareDocumentPosition(wheels[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(queryByText(/octave shift/i)).toBeNull();
+  });
+
+  it('transposes by octaves within plus and minus three', () => {
+    const { container, getByLabelText } = setup();
+    const down = getByLabelText('Octave down');
+    const up = getByLabelText('Octave up');
+    expect(shown(container)).toBe('0');
+    for(let i = 0; i < 5; i++){ fireEvent.click(up); }
+    expect(shown(container)).toBe('+3');
+    expect(up.disabled).toBe(true);
+    for(let i = 0; i < 8; i++){ fireEvent.click(down); }
+    expect(shown(container)).toBe('-3');
+    expect(down.disabled).toBe(true);
+    expect(up.disabled).toBe(false);
+  });
+
+  it('plays the computer keys and the shown keys in the transposed octave', () => {
+    const { container, getByLabelText } = setup();
+    fireEvent.keyDown(document, { code: 'KeyA' });
+    fireEvent.keyUp(document, { code: 'KeyA' });
+    expect(processMidi).toHaveBeenLastCalledWith(0x80, 48, 100);
+    fireEvent.click(getByLabelText('Octave up'));
+    fireEvent.keyDown(document, { code: 'KeyA' });
+    expect(processMidi).toHaveBeenLastCalledWith(0x90, 60, 100);
+    fireEvent.keyUp(document, { code: 'KeyA' });
+    fireEvent.click(getByLabelText('Octave down'));
+    fireEvent.click(getByLabelText('Octave down'));
+    fireEvent.keyDown(document, { code: 'KeyA' });
+    expect(processMidi).toHaveBeenLastCalledWith(0x90, 36, 100);
+    fireEvent.keyUp(document, { code: 'KeyA' });
+    expect(shown(container)).toBe('-1');
+  });
+
+  it('keeps the Z and X keys as shortcuts for the same control', () => {
+    const { container } = setup();
+    fireEvent.keyUp(document, { code: 'KeyX' });
+    fireEvent.keyUp(document, { code: 'KeyX' });
+    expect(shown(container)).toBe('+2');
+    fireEvent.keyUp(document, { code: 'KeyZ' });
+    expect(shown(container)).toBe('+1');
   });
 });
