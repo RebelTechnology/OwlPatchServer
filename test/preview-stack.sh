@@ -16,6 +16,8 @@
 #                            and write the manifest to $PREVIEW_OUT/patches.json.
 #   preview_stack_cleanup    stop everything and remove the containers (idempotent).
 #
+# PREVIEW_WEB_PORT (optional) fixes the front door's port instead of a free one.
+#
 # The caller arranges to call preview_stack_cleanup on exit and, for a foreground server, on
 # SIGTERM. The compiler has no network; the API reaches it through api/test/int/exec-bridge.js
 # (127.0.0.1 -> docker exec), so no compiler port is published. The front door (test/preview-
@@ -86,6 +88,8 @@ print(*[x.getsockname()[1] for x in s])
   # shellcheck disable=SC2086
   set -- $_preview_ports
   _preview_mongo_port=$1 _preview_api_port=$2 _preview_bridge_port=$3 WEB_PORT=$4
+  # A fixed web port (bin/testserver), when the caller sets one; the others stay free ports.
+  [ -n "${PREVIEW_WEB_PORT:-}" ] && WEB_PORT=$PREVIEW_WEB_PORT
   SITE="http://127.0.0.1:$WEB_PORT"
 
   # The mock OIDC provider: a free port, behind the front door at /oidc.
