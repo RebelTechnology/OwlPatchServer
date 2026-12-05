@@ -161,6 +161,13 @@ const config = {
       retryDays: int('BACKGROUND_BUILD_RETRY_DAYS', 30), // a patch whose OWL3 build failed is left alone this long
     },
   },
+  // Device runs (routes/runs.js): POST /runs is limited per user (lib/runs-rate-limit.js); 0 turns it off.
+  runs: {
+    rateLimit: {
+      limit: int('RUNS_RATE_LIMIT', 60),
+      windowSeconds: int('RUNS_RATE_WINDOW_SECONDS', 3600),
+    },
+  },
   // What a build with no build record was made with: every <seoName>.syx from before the platforms existed
   // counts as an OWL2 build with this image (compiler/image.conf, LEGACY_OWL2_*).
   legacyBuild: {
@@ -248,6 +255,12 @@ const configSchema = joi.object().keys({
       idleMinutes: joi.number().integer().min(0).required(),
       tickSeconds: joi.number().integer().min(1).required(),
       retryDays: joi.number().integer().min(0).required(),
+    }).required(),
+  }).required(),
+  runs: joi.object().keys({
+    rateLimit: joi.object().keys({
+      limit: joi.number().integer().min(0).required(),
+      windowSeconds: joi.number().integer().min(1).required(),
     }).required(),
   }).required(),
   legacyBuild: joi.object().keys({
