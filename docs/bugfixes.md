@@ -157,3 +157,7 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   (stopped Players started to sound, playing ones played on), because the worklet only silenced such inputs while a
   Player was in the row. A rack that has had a Player now keeps them silent after it is removed; the patch page, which
   has no Player, still hears the source. Fixed with issue84 (`test/rack-worklet.mjs`, both cases, in the quick gate).
+- Rack: the Play button read Play, and stayed black (dark text on the accent) while it said Stop. It now reads Sound
+  while stopped and Stop while running, as the patch page's button does, in the page's normal button colours in both
+  states. Fixed with issue82 (`spa/src/containers/RackPage/playButton.spec.js`: both labels, the colours in both states,
+  and no rule for a running look).

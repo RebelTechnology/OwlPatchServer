@@ -62,7 +62,6 @@ button:hover, .rack-head button:hover, .add-box .add-menu button:hover, button.r
 button:disabled, button:disabled:hover, .rack-head button[disabled] { color: #fff; background: var(--lib-button-off);
   opacity: 1; cursor: default; }
 button.rack-play { min-width: 90px; font-weight: 400; }
-button.rack-play.on { background: var(--lib-button-hover); border-bottom-color: var(--text); }
 .rack-head button { padding: 0 6px; height: 22px; line-height: 20px; }
 /* the cables' Colour and Remove fit their fixed columns (D174) */
 table.cables button { padding: 0 6px; text-transform: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

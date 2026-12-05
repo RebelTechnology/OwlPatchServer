@@ -106,7 +106,7 @@ export function refKey(ref) {
 // web/rack.html) each also gets that name as its id, the ids rack.html had, for its tests and its style sheet
 const PARTS_HTML = `
 <div class="bar" data-part="bar">
-  <button data-part="play" class="rack-play" type="button">Play</button>
+  <button data-part="play" class="rack-play" type="button">Sound</button>
   <span class="add-box">
     <button data-part="addDevice" type="button" data-act="add" aria-label="Add a device to the row" aria-expanded="false">+ Add device</button>
     <span data-part="addMenu" class="add-menu" role="group" aria-label="Add to the row" hidden></span>
@@ -114,7 +114,7 @@ const PARTS_HTML = `
   </span>
   <span data-part="tools" class="rack-tools"></span>
   <span data-part="rackCpu" class="rack-cpu" title="the rack's share of the audio thread (the sum of its devices'), and its limit; a device that would take it past the limit is refused">CPU - of 70%</span>
-  <span data-part="status" class="status">press Play to start the audio</span>
+  <span data-part="status" class="status">press Sound to start the audio</span>
 </div>
 <p data-part="rackNote" class="note live rack-note" role="status" aria-live="polite"></p>
 <div class="rack-main">
@@ -2355,11 +2355,10 @@ async function start() {
   }
 }
 
-/** The Play button shows whether the rack runs (Play or Stop); the player's symbol whether the player is heard. */
+/** The Play button shows whether the rack runs (Sound when stopped, Stop when running; issue82), in the normal button colours both ways; the player's symbol whether the player is heard. */
 function showPlaying() {
   const on = !!rack.playing;
-  $("play").textContent = on ? "Stop" : "Play";
-  $("play").classList.toggle("on", on);
+  $("play").textContent = on ? "Stop" : "Sound";
   for (const s of rack.row) if (s.playSym) showPlaySym(s);
 }
 

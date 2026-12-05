@@ -4,8 +4,8 @@
 .rack-main { display: block; max-width: 1240px; margin: 0 auto; padding: 22px 20px 30px; }
 /* the page's own bar entries (rack.js: Copy link, the file tools) go in the component's bar as its own children */
 .bar .rack-tools { display: contents; }
-button.rack-play { min-width: 76px; border-color: var(--accent); color: var(--accent); cursor: pointer; font-weight: 600; }
-button.rack-play.on { background: var(--accent); color: #04121c; }
+/* the Sound / Stop button: the normal button colours in both states (issue82) */
+button.rack-play { min-width: 76px; cursor: pointer; }
 .rack-master-val { font-family: var(--mono); min-width: 56px; }
 .rack-note { max-width: 1240px; margin: 8px auto 0; padding: 0 20px; box-sizing: border-box; }
 .rack-view { overflow-x: auto; padding-bottom: 8px; border-radius: 6px; }
