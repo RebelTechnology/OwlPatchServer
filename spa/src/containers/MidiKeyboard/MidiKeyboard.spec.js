@@ -67,11 +67,11 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     const { container, getByRole, queryByLabelText } = setup();
     expect(container.querySelector('svg')).not.toBeNull();
     expect(queryByLabelText('Pitch bend')).not.toBeNull();
-    fireEvent.click(getByRole('button'));
+    fireEvent.click(getByRole('button', { name: /keyboard/i }));
     expect(container.querySelector('svg')).toBeNull();
     expect(queryByLabelText('Pitch bend')).toBeNull();
     expect(queryByLabelText('Modulation')).toBeNull();
-    fireEvent.click(getByRole('button'));
+    fireEvent.click(getByRole('button', { name: /keyboard/i }));
     expect(container.querySelector('svg')).not.toBeNull();
     expect(queryByLabelText('Modulation')).not.toBeNull();
   });
@@ -103,7 +103,7 @@ describe('MidiKeyboard modes', () => {
 
   it('defaults to MIDI and sends notes to the patch and the device, no tone', () => {
     const { container, getByLabelText } = setup();
-    expect(getByLabelText('MIDI').checked).toBe(true);
+    expect(getByLabelText('MIDI').getAttribute('aria-pressed')).toBe('true');
     fireEvent.mouseDown(firstKey(container));
     expect(owl.sendNoteOn).toHaveBeenCalledWith(24, 100);
     expect(processMidi).toHaveBeenCalledWith(0x90, 24, 100);
@@ -113,15 +113,31 @@ describe('MidiKeyboard modes', () => {
     expect(createTone).not.toHaveBeenCalled();
   });
 
-  it('switches between the three modes', () => {
+  const pressed = (getByLabelText, label) => getByLabelText(label).getAttribute('aria-pressed') === 'true';
+
+  it('switches between the three modes with the icons', () => {
     const { getByLabelText } = setup();
     fireEvent.click(getByLabelText('Sine'));
-    expect(getByLabelText('Sine').checked).toBe(true);
-    expect(getByLabelText('MIDI').checked).toBe(false);
+    expect(pressed(getByLabelText, 'Sine')).toBe(true);
+    expect(pressed(getByLabelText, 'MIDI')).toBe(false);
+    expect(pressed(getByLabelText, 'Saw')).toBe(false);
     fireEvent.click(getByLabelText('Saw'));
-    expect(getByLabelText('Saw').checked).toBe(true);
+    expect(pressed(getByLabelText, 'Saw')).toBe(true);
+    expect(pressed(getByLabelText, 'Sine')).toBe(false);
     fireEvent.click(getByLabelText('MIDI'));
-    expect(getByLabelText('MIDI').checked).toBe(true);
+    expect(pressed(getByLabelText, 'MIDI')).toBe(true);
+    expect(pressed(getByLabelText, 'Saw')).toBe(false);
+  });
+
+  it('has a tooltip on each mode icon and no radio buttons', () => {
+    const { container, getByLabelText } = setup();
+    ['MIDI', 'Sine', 'Saw'].forEach(label => {
+      const icon = getByLabelText(label);
+      expect(icon.tagName).toBe('BUTTON');
+      expect(icon.getAttribute('title')).toBe(label);
+    });
+    expect(container.querySelectorAll('input[type="radio"]').length).toBe(0);
+    expect(container.querySelectorAll('[role="radio"]').length).toBe(0);
   });
 
   it.each([['Sine', 'sine'], ['Saw', 'sawtooth']])('%s mode plays a tone on the patch input and sends no MIDI', (label, waveform) => {

@@ -14,6 +14,36 @@ export const KEY_MODES = [
   { id: 'saw', label: 'Saw' },
 ];
 
+const modeIconStyle = selected => ({
+  width: 28,
+  height: 28,
+  padding: 2,
+  lineHeight: 0,
+  cursor: 'pointer',
+  borderRadius: 4,
+  border: selected ? '2px solid #e19758' : '1px solid #999',
+  background: selected ? '#fbe9d9' : '#fff',
+});
+
+// Small icons for the keyboard modes: a MIDI connector, a sine wave and a sawtooth wave.
+const ModeIcon = ({ mode }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"
+    fill="none" stroke="#333" strokeWidth="1.6" strokeLinejoin="round">
+    {mode === 'midi' && (
+      <g>
+        <circle cx="10" cy="10" r="8" />
+        <circle cx="5.5" cy="9" r="1" fill="#333" stroke="none" />
+        <circle cx="14.5" cy="9" r="1" fill="#333" stroke="none" />
+        <circle cx="7" cy="5.5" r="1" fill="#333" stroke="none" />
+        <circle cx="13" cy="5.5" r="1" fill="#333" stroke="none" />
+        <circle cx="10" cy="4.5" r="1" fill="#333" stroke="none" />
+      </g>
+    )}
+    {mode === 'sine' && <path d="M1 10 C4 0 7 0 10 10 S16 20 19 10" />}
+    {mode === 'saw' && <path d="M1 15 L10 5 L10 15 L19 5" />}
+  </svg>
+);
+
 class MidiKeyboard extends Component {
 
   constructor(props){
@@ -398,20 +428,6 @@ class MidiKeyboard extends Component {
           onClick={() => this.toggleExpanded()}>
           {expanded ? 'Hide keyboard' : 'Show keyboard'}
         </button>
-        <span role="radiogroup" aria-label="Keyboard mode" className="midi-keyboard-mode" style={{marginLeft: 10}}>
-          {KEY_MODES.map(m => (
-            <label key={m.id} style={{marginRight: 8}}>
-              <input
-                type="radio"
-                name="midi-keyboard-mode"
-                value={m.id}
-                checked={mode === m.id}
-                onChange={() => this.setMode(m.id)}
-              />
-              {m.label}
-            </label>
-          ))}
-        </span>
         { expanded &&
           <div className="midi-keyboard-body" style={{display: 'flex', alignItems: 'stretch'}}>
             <div className="midi-keyboard-controls" style={{display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 10px', minWidth: 130}}>
@@ -456,6 +472,21 @@ class MidiKeyboard extends Component {
                 {[0,1,2,3,4].map((octave) => this.renderOctave(octave))}
 
             </svg>
+            <div role="group" aria-label="Keyboard mode" className="midi-keyboard-mode" style={{display: 'flex', flexDirection: 'column', justifyContent: 'space-between', marginLeft: 6}}>
+              {KEY_MODES.map(m => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={'midi-keyboard-mode-icon' + (mode === m.id ? ' selected' : '')}
+                  aria-label={m.label}
+                  aria-pressed={mode === m.id}
+                  title={m.label}
+                  style={modeIconStyle(mode === m.id)}
+                  onClick={() => this.setMode(m.id)}>
+                  <ModeIcon mode={m.id} />
+                </button>
+              ))}
+            </div>
           </div>
         }
       </div>
