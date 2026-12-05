@@ -10,7 +10,7 @@ vi.mock('../../index', () => ({ dispatch: () => {} }));
 
 afterEach(cleanup);
 
-const user = (extra = {}) => ({ loggedIn: true, ID: 7, display_name: 'Alice', blurb: '', website: '', soundcloud: '', bandcamp: '', avatarUrl: null, ...extra });
+const user = (extra = {}) => ({ loggedIn: true, ID: 7, display_name: 'Alice', blurb: '', website: '', soundcloud: '', bandcamp: '', github: '', avatarUrl: null, ...extra });
 const setup = (currentUser = user(), props = {}) => {
   const actions = {
     saveProfile: vi.fn(() => Promise.resolve({ ok: true })),
@@ -42,21 +42,29 @@ describe('ProfileForm', () => {
     fireEvent.change(container.querySelector('#profile-blurb'), { target: { value: 'I make delays' } });
     fireEvent.change(container.querySelector('#profile-website'), { target: { value: 'https://example.com/me' } });
     fireEvent.click(container.querySelector('#profile-save'));
-    expect(saveProfile).toHaveBeenCalledWith(7, { blurb: 'I make delays', website: 'https://example.com/me', soundcloud: '', bandcamp: '' });
+    expect(saveProfile).toHaveBeenCalledWith(7, { blurb: 'I make delays', website: 'https://example.com/me', soundcloud: '', bandcamp: '', github: '' });
     expect((await findByRole('status')).textContent).toBe('Profile saved.');
+  });
+
+  it('has a GitHub input, prefilled, that saves the link', async () => {
+    const { container, saveProfile } = setup(user({ github: 'https://github.com/alice' }));
+    expect(container.querySelector('#profile-github').value).toBe('https://github.com/alice');
+    fireEvent.change(container.querySelector('#profile-github'), { target: { value: 'https://github.com/alice/delays' } });
+    fireEvent.click(container.querySelector('#profile-save'));
+    expect(saveProfile).toHaveBeenCalledWith(7, expect.objectContaining({ github: 'https://github.com/alice/delays' }));
   });
 
   it('has SoundCloud and Bandcamp inputs beside the website, prefilled, and saves them', async () => {
     const { container, saveProfile, findByRole } = setup(user({ soundcloud: 'https://soundcloud.com/alice' }));
     const ids = [ ...container.querySelectorAll('input[type=url]') ].map(i => i.id);
-    expect(ids).toEqual([ 'profile-website', 'profile-soundcloud', 'profile-bandcamp' ]);
+    expect(ids).toEqual([ 'profile-website', 'profile-soundcloud', 'profile-bandcamp', 'profile-github' ]);
     expect(container.querySelector('#profile-soundcloud').value).toBe('https://soundcloud.com/alice');
     expect(container.querySelector('#profile-bandcamp').value).toBe('');
     expect(container.querySelector('#profile-bandcamp').getAttribute('maxlength')).toBe('255');
     fireEvent.change(container.querySelector('#profile-bandcamp'), { target: { value: 'https://alice.bandcamp.com' } });
     fireEvent.change(container.querySelector('#profile-soundcloud'), { target: { value: '' } });
     fireEvent.click(container.querySelector('#profile-save'));
-    expect(saveProfile).toHaveBeenCalledWith(7, { blurb: '', website: '', soundcloud: '', bandcamp: 'https://alice.bandcamp.com' });
+    expect(saveProfile).toHaveBeenCalledWith(7, { blurb: '', website: '', soundcloud: '', bandcamp: 'https://alice.bandcamp.com', github: '' });
     expect((await findByRole('status')).textContent).toBe('Profile saved.');
   });
 

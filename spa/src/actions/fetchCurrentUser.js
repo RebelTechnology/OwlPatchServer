@@ -19,6 +19,7 @@ const mapMeToCurrentUser = (me) => {
     website: me.website || '',
     soundcloud: me.soundcloud || '',
     bandcamp: me.bandcamp || '',
+    github: me.github || '',
     avatarUrl: me.avatarUrl || null
   };
 };

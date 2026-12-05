@@ -50,9 +50,9 @@ router.get('/:wpUserId', (req, res) => {
 });
 
 /**
- * Sets the blurb, the website, the SoundCloud link and the Bandcamp link. Only the fields in the body change; an empty string or null clears one.
+ * Sets the blurb, the website, the SoundCloud, Bandcamp and GitHub links. Only the fields in the body change; an empty string or null clears one.
  *
- * PUT /users/:wpUserId/profile   { blurb?, website?, soundcloud?, bandcamp? }
+ * PUT /users/:wpUserId/profile   { blurb?, website?, soundcloud?, bandcamp?, github? }
  */
 router.put('/:wpUserId/profile', requireOwner, (req, res) => {
   const users = new UserModel(req.db);
@@ -62,7 +62,8 @@ router.put('/:wpUserId/profile', requireOwner, (req, res) => {
       const set = {};
       const unset = {};
       [ [ 'blurb', profile.cleanBlurb ], [ 'website', profile.cleanWebsite ],
-        [ 'soundcloud', profile.cleanSoundcloud ], [ 'bandcamp', profile.cleanBandcamp ] ].forEach(([ field, clean ]) => {
+        [ 'soundcloud', profile.cleanSoundcloud ], [ 'bandcamp', profile.cleanBandcamp ],
+        [ 'github', profile.cleanGithub ] ].forEach(([ field, clean ]) => {
         if (Object.prototype.hasOwnProperty.call(body, field)) {
           const value = clean(body[field]);
           if (value === null) {

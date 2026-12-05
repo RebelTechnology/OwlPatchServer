@@ -4,6 +4,7 @@ import { connect } from 'react-redux';
 import { fetchPatchesAuthorsTags } from 'actions';
 import PatchTile from '../PatchTile/PatchTile';
 import withRouter from '../../lib/withRouter';
+import { safeGithubUrl } from '../../lib/githubUrl';
 
 export const CONTACT_URL = 'https://community.rebeltech.org/';
 
@@ -36,7 +37,7 @@ const hostLink = (value, hostOk) => {
 export const safeSoundcloudUrl = value => hostLink(value, host => host === 'soundcloud.com' || host === 'www.soundcloud.com');
 export const safeBandcampUrl = value => hostLink(value, host => host === 'bandcamp.com' || host.endsWith('.bandcamp.com'));
 
-// /patches/authors/<name>: the author's profile (blurb, avatar, website, SoundCloud and Bandcamp links: all optional, shown as text)
+// /patches/authors/<name>: the author's profile (blurb, avatar, website, SoundCloud, Bandcamp and GitHub links: all optional, shown as text)
 // and their published patches, with a link to the community forum for contact.
 export class AuthorPage extends Component {
   constructor(props){
@@ -64,6 +65,7 @@ export class AuthorPage extends Component {
     const website = safeWebsiteUrl(profile.website);
     const soundcloud = safeSoundcloudUrl(profile.soundcloud);
     const bandcamp = safeBandcampUrl(profile.bandcamp);
+    const github = safeGithubUrl(profile.github);
     const known = !!profile.name || published.length > 0;
 
     return (
@@ -87,6 +89,11 @@ export class AuthorPage extends Component {
               { bandcamp && (
                 <p id="author-bandcamp">
                   <a href={bandcamp} rel="noopener noreferrer" target="_blank">Bandcamp: {bandcamp}</a>
+                </p>
+              )}
+              { github && (
+                <p id="author-github">
+                  <a href={github} rel="noopener noreferrer" target="_blank">GitHub: {github}</a>
                 </p>
               )}
               <p id="author-contact">

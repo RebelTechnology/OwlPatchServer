@@ -4,6 +4,7 @@ import { render, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
+import { safeGithubUrl } from '../../lib/githubUrl';
 import { AuthorPage, safeWebsiteUrl, safeSoundcloudUrl, safeBandcampUrl } from './AuthorPage';
 import routes from '../../routes';
 
@@ -88,6 +89,22 @@ describe('AuthorPage', () => {
     }
     expect(safeSoundcloudUrl('https://www.soundcloud.com/a')).toBe('https://www.soundcloud.com/a');
     expect(safeBandcampUrl('https://bandcamp.com/a')).toBe('https://bandcamp.com/a');
+  });
+
+  it('shows the GitHub link only when set, and only for https on github.com', () => {
+    const set = setup('Alice', [ { name: 'Alice', github: 'https://github.com/alice' } ]);
+    const a = set.container.querySelector('#author-github a');
+    expect(a.getAttribute('href')).toBe('https://github.com/alice');
+    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(a.getAttribute('target')).toBe('_blank');
+    cleanup();
+    expect(setup('Alice', [ { name: 'Alice' } ]).container.querySelector('#author-github')).toBeNull();
+    cleanup();
+    expect(setup('Alice', [ { name: 'Alice', github: 'javascript:alert(1)' } ]).container.querySelector('#author-github')).toBeNull();
+    for (const bad of [ 'http://github.com/a', 'https://evilgithub.com/a', 'https://github.com.evil.org/', 'https://github.com@evil.org/', 'https://u:p@github.com/a', '', undefined, 5 ]) {
+      expect(safeGithubUrl(bad), String(bad)).toBeNull();
+    }
+    expect(safeGithubUrl('https://www.github.com/a/b/issues/1')).toBe('https://www.github.com/a/b/issues/1');
   });
 
   it('does not link a website that is not http(s)', () => {
