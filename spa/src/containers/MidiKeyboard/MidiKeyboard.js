@@ -68,6 +68,15 @@ const ModeIcon = ({ mode }) => (
   </svg>
 );
 
+// Minimise (a chevron pointing down, the keyboard folds away) and restore (pointing up).
+const FoldIcon = ({ up }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"
+    fill="none" stroke="#333" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+    <path d={up ? 'M4 13 L10 7 L16 13' : 'M4 7 L10 13 L16 7'} />
+    <path d="M4 17 L16 17" />
+  </svg>
+);
+
 // A sustain pedal.
 const PedalIcon = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"
@@ -576,13 +585,20 @@ class MidiKeyboard extends Component {
 
     return (
       <div className="midi-keyboard">
-        <button
-          type="button"
-          className="midi-keyboard-toggle"
-          aria-expanded={expanded}
-          onClick={() => this.toggleExpanded()}>
-          {expanded ? 'Hide keyboard' : 'Show keyboard'}
-        </button>
+        { !expanded &&
+          <div className="midi-keyboard-collapsed" style={{display: 'flex', justifyContent: 'flex-end'}}>
+            <button
+              type="button"
+              className="midi-keyboard-restore"
+              aria-label="Restore keyboard"
+              aria-expanded={false}
+              title="Restore keyboard"
+              style={modeIconStyle(false)}
+              onClick={() => this.toggleExpanded()}>
+              <FoldIcon up />
+            </button>
+          </div>
+        }
         { expanded &&
           <div className="midi-keyboard-body" style={{display: 'flex', alignItems: 'stretch'}}>
             <div className="midi-keyboard-controls" style={{display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 6px'}}>
@@ -643,6 +659,16 @@ class MidiKeyboard extends Component {
               </svg>
             </div>
             <div role="group" aria-label="Keyboard mode" className="midi-keyboard-mode" style={{display: 'flex', flexDirection: 'column', justifyContent: 'space-between', marginLeft: 6}}>
+              <button
+                type="button"
+                className="midi-keyboard-minimise"
+                aria-label="Minimise keyboard"
+                aria-expanded={true}
+                title="Minimise keyboard"
+                style={{...modeIconStyle(false), marginBottom: 12}}
+                onClick={() => this.toggleExpanded()}>
+                <FoldIcon />
+              </button>
               {KEY_MODES.map(m => (
                 <button
                   key={m.id}

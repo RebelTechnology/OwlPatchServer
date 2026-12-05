@@ -178,14 +178,20 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
 
   it('collapses and expands the keyboard with its controls', () => {
     const { container, getByRole, queryByRole } = setup();
-    expect(container.querySelector('svg')).not.toBeNull();
+    expect(container.querySelector('svg[viewBox$=" 400"]')).not.toBeNull();
     expect(queryByRole('slider', { name: 'Pitch bend' })).not.toBeNull();
-    fireEvent.click(getByRole('button', { name: /keyboard/i }));
-    expect(container.querySelector('svg')).toBeNull();
+    expect(queryByRole('button', { name: /hide keyboard|show keyboard/i })).toBeNull();
+    const order = ['Minimise keyboard', 'MIDI', 'Sine', 'Saw', 'Sustain'].map(n => (
+      container.querySelector(`[aria-label="${n}"]`)));
+    order.forEach((el, i) => i && expect(order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+    fireEvent.click(getByRole('button', { name: 'Minimise keyboard' }));
+    expect(queryByRole('button', { name: 'Minimise keyboard' })).toBeNull();
+    expect(container.querySelector('svg[viewBox$=" 400"]')).toBeNull();
     expect(queryByRole('slider', { name: 'Pitch bend' })).toBeNull();
     expect(queryByRole('slider', { name: 'Modulation' })).toBeNull();
-    fireEvent.click(getByRole('button', { name: /keyboard/i }));
-    expect(container.querySelector('svg')).not.toBeNull();
+    fireEvent.click(getByRole('button', { name: 'Restore keyboard' }));
+    expect(queryByRole('button', { name: 'Restore keyboard' })).toBeNull();
+    expect(container.querySelector('svg[viewBox$=" 400"]')).not.toBeNull();
     expect(queryByRole('slider', { name: 'Modulation' })).not.toBeNull();
   });
 });
