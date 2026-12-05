@@ -39,10 +39,31 @@ const mount = (webAudioPatch = base.webAudioPatch) => {
 afterEach(() => { cleanup(); initPatchAudio.mockReset(); });
 
 describe('the Play tab message box', () => {
-  it('is empty when nothing failed', () => {
+  // issue73: the box is the last item of the row, at the far right after SHARE
+  it('is the last item of the row of buttons, after SHARE', () => {
+    const { container, box } = mount();
+    const row = container.querySelector('.play-buttons');
+    expect(row.lastElementChild).toBe(box());
+    expect(box().previousElementSibling.className).toBe('share-button');
+    expect(box().previousElementSibling.textContent).toBe('SHARE');
+  });
+
+  it('says Press SOUND to play before SOUND is on, and is empty once the sound is on', () => {
     const { box } = mount();
     expect(box()).not.toBeNull();
-    expect(box().textContent).toBe('');
+    expect(box().textContent).toBe('Press SOUND to play');
+    expect(box().classList.contains('error')).toBe(false);
+    cleanup();
+    const playing = mount({ isReady: true, isPlaying: true, instance: { disconnectFromOutput() {}, getParameter: () => 0, close() {}, createRecordingStream: () => ({}) } });
+    expect(playing.box().textContent).toBe('');
+  });
+
+  it('is replaced by an error, which is marked as one', () => {
+    const { store, box } = mount();
+    act(() => { store.dispatch({ type: 'FAILED_PATCH_JAVASCRIPT', message: 'The patch failed to load: the server answered 404.' }); });
+    expect(box().textContent).toBe('The patch failed to load: the server answered 404.');
+    expect(box().classList.contains('error')).toBe(true);
+    expect(box().textContent).not.toContain('Press SOUND');
   });
 
   it('says the patch failed to load, with the reason, and SOUND stops waiting', () => {
@@ -52,7 +73,7 @@ describe('the Play tab message box', () => {
     expect(box().textContent).toBe('The patch failed to load: the server answered 404 (it has no web build).');
     expect(container.querySelector('.toggle-sound').disabled).toBe(false);
     act(() => { store.dispatch({ type: 'REQUEST_PATCH_JAVASCRIPT' }); });
-    expect(box().textContent).toBe('');
+    expect(box().textContent).toBe('Press SOUND to play');
   });
 
   it('words a network failure and a server error', () => {
@@ -82,6 +103,6 @@ describe('the Play tab message box', () => {
     expect(box().textContent).toBe('The sound could not be started: context closed.');
     instance.connectToOutput = vi.fn();
     fireEvent.click(container.querySelector('.toggle-sound'));
-    expect(box().textContent).toBe('');
+    expect(box().textContent).toBe('Press SOUND to play');
   });
 });

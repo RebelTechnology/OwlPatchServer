@@ -307,9 +307,11 @@ wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
 expect_text '.patch-library' "$SYN_WEB_NAME"
 ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
 wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" "an enabled SOUND button"
+expect_text '.play-buttons .play-message' "Press SOUND to play"
 ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND"
 wait_for "window.__owlPatchAudio && window.__owlPatchAudio.stats.blocks > 3" "the preview to process audio"
 wait_for "document.querySelector('.toggle-sound').getAttribute('aria-pressed') === 'true'" "SOUND to show it is on"
+wait_for "document.querySelector('.toggle-sound').textContent.trim() === 'STOP'" "SOUND to read STOP while playing"
 # The mini player: next steps No input, Jazz Guitar, Rock Beat, Synth Lead; play starts the input.
 for _ in 1 2 3; do ab click '.mini-player-next' >/dev/null 2>&1 || fail "no mini player"; done
 wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-lead'" "the mini player on Synth Lead"
@@ -334,9 +336,15 @@ for d in scope spectrum; do
 done
 ab click ".play-displays canvas" >/dev/null 2>&1
 wait_for "document.getElementById('play-meter-canvas') !== null && document.getElementById('play-spectrum-canvas') === null" "the click after the frequency graph to return to the VU meter"
+# One minus, to the right of the meter above the selector, collapses and restores the audio player and the meter.
+[ "$(ab eval "[...document.querySelector('.play-display-side').children].map(e => e.className).join()" 2>&1)" = '"play-display-minimise,play-display-toggle"' ] || fail "the minus is not above the selector"
+ab click ".play-display-minimise" >/dev/null 2>&1 || fail "no minus beside the meter"
+wait_for "!document.querySelector('.mini-player') && !document.querySelector('.play-display canvas')" "the audio player and the meter to collapse"
+ab click ".play-display-minimise" >/dev/null 2>&1 || fail "no minus to restore the meter"
+wait_for "document.querySelector('.mini-player') && document.getElementById('play-meter-canvas')" "the audio player and the meter to come back"
 ab eval "navigator.userAgent" 2>/dev/null | sed 's/^/browser: /'
 ab click '.toggle-sound' >/dev/null 2>&1 || fail "could not press SOUND to stop the audio"
-wait_for "document.querySelector('.toggle-sound').getAttribute('aria-pressed') === 'false'" "SOUND to show it is off"
+wait_for "document.querySelector('.toggle-sound').getAttribute('aria-pressed') === 'false' && document.querySelector('.toggle-sound').textContent.trim() === 'SOUND'" "SOUND to show it is off"
 check_errors
 
 step="patch $SYN_WEB_SEO, Code (synthetic)"

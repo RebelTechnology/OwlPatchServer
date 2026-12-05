@@ -24,6 +24,8 @@ import {
   connectToOwl,
 } from 'actions';
 
+export const PRESS_SOUND = 'Press SOUND to play';
+
 class PatchPreview extends Component {
   constructor(props){
     super(props);
@@ -48,6 +50,7 @@ class PatchPreview extends Component {
       shareMessage: '',
       pushButtonLedColour: '#ececec',
       showMidiKeyboard: false,
+      playerCollapsed: false,
       soundRequested: false,
       playError: '',
       midiEnabled: false
@@ -380,8 +383,9 @@ class PatchPreview extends Component {
     return !!compare && compare.status === 'active';
   }
 
-  // The audio input of the emulator: a mini player, shown while the sound is on, on the Play and Compare tabs.
-  renderAudioInput(){
+  // The audio input of the emulator: a mini player, shown while the sound is on, on the Play and Compare tabs. On the Play
+  // tab the minus beside the meter hides it (collapsed): the input goes on playing, and stops with its own controls.
+  renderAudioInput(collapsed){
     const { webAudioPatch } = this.props;
     const { audioSelectValue, inputPlaying } = this.state;
     if(!webAudioPatch.isPlaying) return null;
@@ -391,13 +395,13 @@ class PatchPreview extends Component {
 
     return (
       <div className="audio-input-selector">
-        <MiniPlayer
+        { !collapsed && <MiniPlayer
           value={audioSelectValue}
           playing={inputPlaying}
           onPrevious={() => this.handleStepAudioSource(-1)}
           onNext={() => this.handleStepAudioSource(1)}
           onPlay={() => this.applyAudioSource(audioSelectValue)}
-          onStop={() => this.stopAudioSource()} />
+          onStop={() => this.stopAudioSource()} /> }
 
         <audio
           id="patch-test-audio"
@@ -415,14 +419,16 @@ class PatchPreview extends Component {
     const {
       webAudioPatch
     } = this.props;
+    const { playerCollapsed } = this.state;
 
     return (
       <div className="patch-preview-buttons">
         <div className="play-meter-row">
-          { this.renderAudioInput() }
+          { this.renderAudioInput(playerCollapsed) }
 
           { webAudioPatch.isReady && webAudioPatch.instance && (
-            <PlayDisplays instance={webAudioPatch.instance} />
+            <PlayDisplays instance={webAudioPatch.instance} collapsed={playerCollapsed}
+              onMinimise={() => this.setState({ playerCollapsed: !this.state.playerCollapsed })} />
           )}
         </div>
       </div>
@@ -476,11 +482,15 @@ class PatchPreview extends Component {
     );
   }
 
-  // Empty unless the patch failed to load or to play.
+  // The last item of the row of buttons, at the far right. An error (the patch failed to load or to play) replaces the
+  // default, 'Press SOUND to play', which is shown while the sound is off and not loading (issue73).
   renderPlayMessage(){
-    const { patchJavaScript } = this.props;
-    const message = this.state.playError || (patchJavaScript && patchJavaScript.error) || '';
-    return <div className="play-message" role="status" aria-live="polite">{message}</div>;
+    const { patchJavaScript, webAudioPatch } = this.props;
+    const error = this.state.playError || (patchJavaScript && patchJavaScript.error) || '';
+    const loading = this.state.soundRequested && !webAudioPatch.isReady;
+    const waiting = !webAudioPatch.isPlaying && !loading;
+    const message = error || (waiting ? PRESS_SOUND : '');
+    return <div className={'play-message' + (error ? ' error' : '')} role="status" aria-live="polite">{message}</div>;
   }
 
   renderParameters(){

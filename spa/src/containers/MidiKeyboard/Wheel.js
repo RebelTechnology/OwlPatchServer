@@ -6,7 +6,9 @@ import PropTypes from 'prop-types';
 // leaves it as it is, and dragging the full wheel height covers the whole range. The arrow keys, Page
 // and Home/End move it too. onRelease is called when the pointer or key is let go, so the
 // parent can spring the value back (pitch bend) or leave it (modulation).
-const WHEEL_HEIGHT = 90;
+//
+// The wheel fills the height it is given (the keyboard's), and is at least MIN_WHEEL_HEIGHT.
+export const MIN_WHEEL_HEIGHT = 60;
 
 class Wheel extends Component {
 
@@ -80,7 +82,7 @@ class Wheel extends Component {
     const { label, min, max, value } = this.props;
     const fraction = (value - min) / (max - min);
     return (
-      <div className="midi-keyboard-wheel" style={{display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '0 4px'}}>
+      <div className="midi-keyboard-wheel" style={{display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '0 4px', flex: '1 1 auto', minHeight: 0}}>
         <div
           ref={el => { this.el = el; }}
           role="slider"
@@ -91,7 +93,7 @@ class Wheel extends Component {
           aria-valuemax={max}
           aria-valuenow={value}
           style={{
-            position: 'relative', width: 30, height: WHEEL_HEIGHT, borderRadius: 6, border: '1px solid #444',
+            position: 'relative', width: 30, flex: '1 1 auto', minHeight: MIN_WHEEL_HEIGHT, borderRadius: 6, border: '1px solid #444',
             overflow: 'hidden', cursor: 'ns-resize', touchAction: 'none', userSelect: 'none',
             background: 'repeating-linear-gradient(to bottom, #6b6b6b 0, #6b6b6b 3px, #3d3d3d 3px, #3d3d3d 7px)',
           }}

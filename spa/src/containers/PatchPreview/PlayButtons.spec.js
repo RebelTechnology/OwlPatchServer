@@ -40,9 +40,23 @@ describe('PlayButtons', () => {
     fireEvent.click(container.querySelector('.toggle-sound'));
     rerender(<PlayButtons soundOn onToggleSound={onToggleSound} />);
     expect(pressed(container)[0]).toBe('true');
-    expect(container.querySelector('.toggle-sound').textContent).toBe('SOUND');
+    expect(container.querySelector('.toggle-sound').textContent).toBe('STOP');
     fireEvent.click(container.querySelector('.toggle-sound'));
     expect(onToggleSound).toHaveBeenCalledTimes(2);
+  });
+
+  // issue75
+  it('SOUND reads SOUND when stopped and STOP while playing, and is never green', () => {
+    const { container, rerender } = render(<PlayButtons />);
+    const sound = () => container.querySelector('.toggle-sound');
+    expect(sound().textContent).toBe('SOUND');
+    expect(sound().classList.contains('on')).toBe(false);
+    rerender(<PlayButtons soundOn />);
+    expect(sound().textContent).toBe('STOP');
+    expect(sound().className).toBe('toggle-sound');
+    rerender(<PlayButtons soundOn={false} />);
+    expect(sound().textContent).toBe('SOUND');
+    expect(sound().className).toBe('toggle-sound');
   });
 
   it('MIDI toggles: pressed when MIDI is on', () => {

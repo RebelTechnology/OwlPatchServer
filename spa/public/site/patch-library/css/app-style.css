@@ -347,29 +347,33 @@ span.parameter-label {
 .play-display {
     margin-bottom: 10px;
 }
-.patch-preview-buttons .play-display-toggle {
-    width: 165px;
-    margin: 0 0 4px 0;
-    padding: 6px 20px;
-    line-height: normal;
-    display: block;
-}
-
-/* The title of a display and its minimise icon, above the display */
-.play-display-header {
+/* A display: the canvas, and to its right, one above the other, the minus (it collapses the audio player and the meter)
+   and the selector (it steps to the next display) */
+.patch-preview-buttons .play-display {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
-    margin-bottom: 4px;
+    margin-bottom: 0;
 }
-.patch-preview-buttons .play-display-header button {
-    margin: 0;
-}
-.patch-preview-buttons .play-display-header .play-display-minimise {
-    width: 36px;
-    padding: 6px 0;
-    line-height: normal;
+.play-display-side {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
     flex: none;
+}
+.patch-preview-buttons .play-display-side button {
+    box-sizing: border-box;
+    margin: 0;
+    line-height: normal;
+}
+.patch-preview-buttons .play-display-side .play-display-minimise {
+    width: 100%;
+    padding: 6px 0;
+}
+.patch-preview-buttons .play-display-side .play-display-toggle {
+    width: 100px;
+    padding: 6px 4px;
 }
 
 .patch-compile-button.isCompiling {
@@ -1864,13 +1868,19 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     align-items: center;
     gap: 8px;
 }
-/* The message beside SHARE: empty unless the patch failed to load or to play */
+/* The message: the last item of the row, at the far right after SHARE. It says what to do ('Press SOUND to play') and
+   is replaced by an error when the patch fails to load or to play */
 .play-message {
     flex: 1 1 200px;
     min-width: 0;
     min-height: 1.4em;
-    color: #c0392b;
+    margin-left: auto;
+    text-align: right;
+    color: #555;
     font-size: 15px;
+}
+.play-message.error {
+    color: #c0392b;
 }
 .play-message:empty {
     min-height: 0;

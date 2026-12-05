@@ -4,7 +4,7 @@ import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import configureStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import * as owl from 'lib/owlCmd';
-import MidiKeyboard, { octavesForWidth, firstOctave } from './MidiKeyboard';
+import MidiKeyboard, { octavesForWidth, firstOctave, noteName, baseNoteName, SIDE_COLUMN_STYLE } from './MidiKeyboard';
 
 vi.mock('lib/owlCmd', () => ({
   sendNoteOn: vi.fn(),
@@ -184,7 +184,11 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     const order = ['Minimise keyboard', 'MIDI', 'Sine', 'Saw', 'Sustain'].map(n => (
       container.querySelector(`[aria-label="${n}"]`)));
     order.forEach((el, i) => i && expect(order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+    const minus = container.querySelector('.midi-keyboard-minimise');
+    expect(minus.querySelectorAll('path').length).toBe(1);
+    expect(minus.querySelector('path').getAttribute('d')).toBe('M4 10 L16 10');
     fireEvent.click(getByRole('button', { name: 'Minimise keyboard' }));
+    expect(container.querySelector('.midi-keyboard-restore path').getAttribute('d')).toBe('M4 10 L16 10');
     expect(queryByRole('button', { name: 'Minimise keyboard' })).toBeNull();
     expect(container.querySelector('svg[viewBox$=" 400"]')).toBeNull();
     expect(queryByRole('slider', { name: 'Pitch bend' })).toBeNull();
@@ -193,6 +197,50 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     expect(queryByRole('button', { name: 'Restore keyboard' })).toBeNull();
     expect(container.querySelector('svg[viewBox$=" 400"]')).not.toBeNull();
     expect(queryByRole('slider', { name: 'Modulation' })).not.toBeNull();
+  });
+});
+
+// issue71: the controls beside the keys are laid out vertically to the full height of the keys. jsdom has no layout, so
+// these test the layout rule: the columns stretch to the row, put their first control at the top and their last at the
+// bottom, and the keys stretch to the same height.
+describe('MidiKeyboard side columns', () => {
+  const setup = () => render(<Provider store={configureStore([])({ owlState: { isConnected: true }, webAudioPatch: { instance: {} } })}><MidiKeyboard /></Provider>);
+
+  it('lays the wheels, transpose, modes and sustain out in two columns that run the height of the keys', () => {
+    const { container } = setup();
+    const body = container.querySelector('.midi-keyboard-body');
+    const left = container.querySelector('.midi-keyboard-controls');
+    const right = container.querySelector('.midi-keyboard-mode');
+    const keys = container.querySelector('.midi-keyboard-keys');
+    expect(body.style.alignItems).toBe('stretch');
+    [left, right].forEach(col => {
+      expect(col.style.display).toBe('flex');
+      expect(col.style.flexDirection).toBe('column');
+      expect(col.style.justifyContent).toBe('space-between');
+      expect(col.style.alignSelf).toBe('stretch');
+    });
+    expect(SIDE_COLUMN_STYLE.justifyContent).toBe('space-between');
+    expect(body.children[0]).toBe(left);
+    expect(body.children[1]).toBe(keys);
+    expect(body.children[2]).toBe(right);
+    const svg = keys.querySelector('svg');
+    expect(svg.style.height).toBe('100%');
+    expect(svg.getAttribute('preserveAspectRatio')).toBe('none');
+  });
+
+  it('puts the transpose at the top of the left column, the wheels filling the rest, and the minus at the top and sustain at the bottom of the right', () => {
+    const { container } = setup();
+    const left = container.querySelector('.midi-keyboard-controls');
+    const right = container.querySelector('.midi-keyboard-mode');
+    expect(left.firstElementChild.className).toBe('midi-keyboard-transpose');
+    const wheels = left.querySelector('.midi-keyboard-wheels');
+    expect(left.lastElementChild).toBe(wheels);
+    expect(wheels.style.flex).toBe('1 1 auto');
+    left.querySelectorAll('.midi-keyboard-wheel').forEach(w => expect(w.style.flex).toBe('1 1 auto'));
+    expect(right.firstElementChild.className).toContain('midi-keyboard-minimise');
+    expect(right.lastElementChild.className).toContain('midi-keyboard-sustain');
+    // no fixed gaps that would keep the ends off the top and bottom of the keys
+    [...right.children].forEach(b => { expect(b.style.marginTop).toBe(''); expect(b.style.marginBottom).toBe(''); });
   });
 });
 
@@ -651,12 +699,12 @@ describe('MidiKeyboard octave transpose', () => {
     const { container, getByLabelText } = setup();
     const down = getByLabelText('Octave down');
     const up = getByLabelText('Octave up');
-    expect(shown(container)).toBe('0');
+    expect(shown(container)).toBe('C3');
     for(let i = 0; i < 5; i++){ fireEvent.click(up); }
-    expect(shown(container)).toBe('+3');
+    expect(shown(container)).toBe('C6');
     expect(up.disabled).toBe(true);
     for(let i = 0; i < 8; i++){ fireEvent.click(down); }
-    expect(shown(container)).toBe('-3');
+    expect(shown(container)).toBe('C0');
     expect(down.disabled).toBe(true);
     expect(up.disabled).toBe(false);
   });
@@ -675,15 +723,35 @@ describe('MidiKeyboard octave transpose', () => {
     fireEvent.keyDown(document, { code: 'KeyA' });
     expect(processMidi).toHaveBeenLastCalledWith(0x90, 36, 100);
     fireEvent.keyUp(document, { code: 'KeyA' });
-    expect(shown(container)).toBe('-1');
+    expect(shown(container)).toBe('C2');
   });
 
   it('keeps the Z and X keys as shortcuts for the same control', () => {
     const { container } = setup();
     fireEvent.keyUp(document, { code: 'KeyX' });
     fireEvent.keyUp(document, { code: 'KeyX' });
-    expect(shown(container)).toBe('+2');
+    expect(shown(container)).toBe('C5');
     fireEvent.keyUp(document, { code: 'KeyZ' });
-    expect(shown(container)).toBe('+1');
+    expect(shown(container)).toBe('C4');
+  });
+
+  // issue77: the indicator is the note name of the lowest note the computer keys play, which is the note of the A key.
+  it('shows the name of the lowest computer-key note at each octave shift, from C0 to C6', () => {
+    expect([-3, -2, -1, 0, 1, 2, 3].map(baseNoteName)).toEqual(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6']);
+    const { container, getByLabelText } = setup();
+    const seen = [shown(container)];
+    for(let i = 0; i < 3; i++){ fireEvent.click(getByLabelText('Octave down')); seen.unshift(shown(container)); }
+    expect(seen).toEqual(['C0', 'C1', 'C2', 'C3']);
+    // the name is the note the A key plays: C2 is note 36
+    fireEvent.click(getByLabelText('Octave up'));
+    fireEvent.click(getByLabelText('Octave up'));
+    expect(shown(container)).toBe('C2');
+    fireEvent.keyDown(document, { code: 'KeyA' });
+    expect(processMidi).toHaveBeenLastCalledWith(0x90, 36, 100);
+    fireEvent.keyUp(document, { code: 'KeyA' });
+  });
+
+  it('names notes in the usual way: middle C is C4 and note 69 is A4', () => {
+    expect([0, 12, 48, 57, 60, 69, 70, 127].map(noteName)).toEqual(['C-1', 'C0', 'C3', 'A3', 'C4', 'A4', 'A#4', 'G9']);
   });
 });
