@@ -435,6 +435,40 @@ ab click '#two-thirds .tab-nav li:nth-child(2)' >/dev/null 2>&1 || fail "no Reso
 ab click '#two-thirds .tab-nav li:nth-child(1)' >/dev/null 2>&1 || fail "no Patches tab"
 check_errors
 
+# --- the Rack page -----------------------------------------------------------------------
+# The rack (the vendored component, spa/src/vendor/owl-rack) with the library catalogue, against the
+# synthetic set: its two real web builds (Synthetic Rack Gain and Synthetic Rack Button, written by
+# test/fixtures/synthetic/make-builds.sh) found by the search, added and played through the rack's worklet
+# (player -> Gain -> Button -> speaker): finite, not silent. The audio is measured by the preview check's
+# hook (test/preview/audio-hook.js), put in before Play. The browser run on a real stack, with a device
+# per module and the link, is test/rack-browser.sh.
+step="rack (synthetic)"
+visit "rack" "$SYNBASE"
+wait_for "!!window.owlRack && owlRack.slots().map(s => s.kind).join() === 'player,speaker'" "the rack (player, speaker)"
+expect_text '#rack-page' "Search the library"
+ab fill '.rack-search input' 'Synthetic Rack' >/dev/null 2>&1 || fail "no search box"
+wait_for "document.querySelectorAll('ul.rack-results li').length === 2" "the two Synthetic Rack patches in the search"
+ab click 'ul.rack-results li[data-seo-name="Synthetic_Rack_Gain"] button' >/dev/null 2>&1 || fail "no Add for Synthetic Rack Gain"
+wait_for "owlRack.slots().filter(s => s.patch).length === 1" "Synthetic Rack Gain in the rack"
+ab click 'ul.rack-results li[data-seo-name="Synthetic_Rack_Button"] button' >/dev/null 2>&1 || fail "no Add for Synthetic Rack Button"
+wait_for "owlRack.slots().map(s => s.patch || s.kind).join() === 'player,Synthetic_Rack_Gain,Synthetic_Rack_Button,speaker'" "the row player, Gain, Button, speaker"
+ab eval "$(cat "$ROOT/test/preview/audio-hook.js")" >/dev/null 2>&1 || fail "could not put in the audio hook"
+ab click '.rack-host [data-part="play"]' >/dev/null 2>&1 || fail "no Play"
+wait_for "window.__previewAudio && window.__previewAudio.taps > 0 && window.__previewAudio.blocks > 10 && window.__previewAudio.finite && window.__previewAudio.peak > 1e-3" "finite, non-silent audio from the rack"
+expect_text '.rack-host [data-part="status"]' "loaded"
+ab screenshot "$OUT/rack-page.png" >/dev/null 2>&1
+check_errors
+
+# The patch page's Add to rack, on the Play tab: it opens the rack with that patch in it.
+step="Add to rack from the patch page (synthetic)"
+visit "patch/Synthetic_Rack_Gain#Play" "$SYNBASE"
+wait_for "!!document.querySelector('button.add-to-rack-button') && !document.querySelector('button.add-to-rack-button').disabled" "an enabled Add to rack on the Play tab"
+ab screenshot "$OUT/patch-add-to-rack.png" >/dev/null 2>&1
+ab click 'button.add-to-rack-button' >/dev/null 2>&1 || fail "no Add to rack"
+wait_for "!!window.owlRack && owlRack.slots().map(s => s.patch || s.kind).join() === 'player,Synthetic_Rack_Gain,Synthetic_Rack_Button,Synthetic_Rack_Gain,speaker'" "the kept rack with Synthetic Rack Gain appended by Add to rack"
+ab screenshot "$OUT/rack-add-to-rack.png" >/dev/null 2>&1
+check_errors
+
 # --- the login chooser --------------------------------------------------------------------
 # My Patches sends a logged-out user to /login, which is an OIDC provider chooser (no WordPress
 # wp-login redirect). Its links start the API's login flow, one per provider.

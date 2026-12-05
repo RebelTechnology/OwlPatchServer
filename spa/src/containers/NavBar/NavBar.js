@@ -20,6 +20,7 @@ class NavBar extends Component {
           <NavLink location={location} target="collections">Collections</NavLink>
           <NavLink icon="myPatches" location={location} target={currentUser.loggedIn ? 'patches/my-patches' : 'login'}>My Patches</NavLink>
           <NavLink icon="usb" location={location} target="device">Device</NavLink>
+          <NavLink icon="rack" location={location} target="rack">Rack</NavLink>
         </div>
       </div>
     );

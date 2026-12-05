@@ -5,6 +5,7 @@ export { default as CollectionPage } from './CollectionPage/CollectionPage';
 export { default as EditCollectionPage } from './EditCollectionPage/EditCollectionPage';
 export { default as CreateAndEditPatchPage } from './CreateAndEditPatchPage/CreateAndEditPatchPage';
 export { default as DevicePage } from './DevicePage/DevicePage';
+export { default as RackPage } from './RackPage/RackPage';
 export { default as Dialog } from './Dialog/Dialog';
 export { default as LoginPage } from './LoginPage/LoginPage';
 export { default as MidiKeyboard } from './MidiKeyboard/MidiKeyboard';
