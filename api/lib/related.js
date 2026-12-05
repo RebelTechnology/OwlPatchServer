@@ -41,11 +41,14 @@ const parseLimit = value => {
 const rank = (patch, candidates, limit) => {
   const mine = tagSet(patch);
   const authorId = patch.author && patch.author.wordpressId;
+  const hasId = typeof authorId === 'number';
+  // A patch whose author has no WordPress ID is matched by the author's name (issue79).
+  const authorName = !hasId && patch.author && typeof patch.author.name === 'string' && patch.author.name.trim() ? patch.author.name : null;
   return candidates
     .filter(c => c && c.published === true && String(c._id) !== String(patch._id))
     .map(c => {
       const sharedTags = (Array.isArray(c.tags) ? c.tags : []).filter(t => typeof t === 'string' && mine.has(norm(t)));
-      const sameAuthor = typeof authorId === 'number' && !!c.author && c.author.wordpressId === authorId;
+      const sameAuthor = !!c.author && (hasId ? c.author.wordpressId === authorId : (!!authorName && c.author.name === authorName));
       return { c, sharedTags, sameAuthor, score: sharedTags.length * 2 + (sameAuthor ? 1 : 0) };
     })
     .filter(e => e.score > 0)

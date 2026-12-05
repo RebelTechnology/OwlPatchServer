@@ -150,3 +150,6 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   route parameter: the page kept the old patch's state and did not fetch the new one, and a cached patch was never
   refetched, so its fork count stayed stale. The page is now mounted afresh per patch and always fetches. Fixed with
   DEL16 (`test/smoke-fork.sh`).
+- "More like this" matched the same author only by WordPress ID, so a patch whose author has a name and no ID got
+  no same-author patches (19 published patches in the operator's dump had an empty row). Such a patch now matches
+  published patches under the same author name. Fixed with issue79 (`api/test/related-fork.test.js`).

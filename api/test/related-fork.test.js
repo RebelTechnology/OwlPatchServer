@@ -70,6 +70,27 @@ describe('GET /patch/:id/related', () => {
     expect(names((await related(me._id, '', alice)).body)).toEqual([ 'Starred', 'Plain' ]);
   });
 
+  it('matches the same author by name when the patch has no wordpressId (issue79)', async () => {
+    const me = await add('Me', { tags: [ 'a' ], author: { name: 'Zed' } });
+    await add('Same name', { tags: [ 'other' ], author: { name: 'Zed' } });
+    await add('Same name and tag', { tags: [ 'a' ], author: { name: 'Zed' } });
+    await add('Other name', { tags: [ 'other' ], author: { name: 'Zoe' } });
+    await add('Private same name', { tags: [ 'a' ], author: { name: 'Zed' }, published: false });
+    await add('Id only', { tags: [ 'other' ], author: { wordpressId: 7 } });
+    const { body } = await related(me._id);
+    expect(names(body)).toEqual([ 'Same name and tag', 'Same name' ]);
+    expect(body.result[1]).toMatchObject({ sameAuthor: true, sharedTags: [] });
+    expect(names((await related(me._id, '?limit=1')).body)).toEqual([ 'Same name and tag' ]);
+  });
+
+  it('does not match by name when the patch has a wordpressId', async () => {
+    const me = await add('Me', { tags: [ 'a' ], author: { wordpressId: 7, name: 'Zed' } });
+    await add('Same name, other id', { tags: [ 'other' ], author: { wordpressId: 9, name: 'Zed' } });
+    await add('Same name, no id', { tags: [ 'other' ], author: { name: 'Zed' } });
+    await add('Same id', { tags: [ 'other' ], author: { wordpressId: 7, name: 'Else' } });
+    expect(names((await related(me._id)).body)).toEqual([ 'Same id' ]);
+  });
+
   it('is empty for a patch with no tags and no author, 404 for an unknown id and 400 for a bad one', async () => {
     const lone = await add('Lone', { author: undefined });
     expect((await related(lone._id)).body.result).toEqual([]);
