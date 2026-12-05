@@ -1,6 +1,6 @@
 #!/bin/sh
 # Browser smoke of the A/B compare (DEL15) against the fixture mock (test/spa-server.js): on a patch's Compare tab with
-# sound on, pick a second patch, switch A/B (output routing follows, both patches keep running), share the compare,
+# sound on, pick a second patch, switch A/B (output routing follows, both patches keep running), open a link with a compare,
 # open the link (sound off until enabled, then the compare starts on the shared side), a patch with no web build
 # fails clearly, and leave compare.
 #
@@ -139,13 +139,19 @@ ab click '.compare-pick-b' >/dev/null 2>&1
 wait_for "window.__owlCompare.gains().B === 1" "B again"
 check_errors
 
-# --- the share link carries the second patch and the side -----------------------------------------------
-step="share"
-ab eval "navigator.clipboard.writeText = t => Promise.resolve(); 1" >/dev/null 2>&1
-ab click '.share-button' >/dev/null 2>&1 || fail "no Share button"
-wait_for "!!document.querySelector('.share-url')" "the link"
-got=$(ab eval "document.querySelector('.share-url').value" 2>&1)
-printf '%s' "$got" | grep -qF "cmp=$OTHER&side=b#Compare" || fail "the link does not carry the compare: $got"
+# --- the Play tab's functions, without its meters, MIDI or CONNECT, SHARE and RECORD (issue69) -------------
+step="play functions"
+for sel in '.toggle-sound' '.audio-input-selector .mini-player' '.midi-keyboard svg' '.midi-keyboard-mode-icon' \
+           '.midi-keyboard-sustain' '.midi-keyboard-transpose'; do
+  [ "$(ab eval "String(!!document.querySelector('$sel'))" 2>&1)" = '"true"' ] || fail "the Compare tab has no $sel"
+done
+for sel in '.share-button' '.share-url' '.toggle-midi' '.connect-device' '.record-clip' '.play-displays'; do
+  [ "$(ab eval "String(!!document.querySelector('$sel'))" 2>&1)" = '"false"' ] || fail "the Compare tab has $sel"
+done
+ab screenshot "$OUT/compare-desktop.png" >/dev/null 2>&1
+ab set viewport 390 1400 >/dev/null 2>&1
+ab screenshot "$OUT/compare-phone.png" >/dev/null 2>&1
+ab set viewport 1280 1300 >/dev/null 2>&1
 check_errors
 
 # --- the link opens with sound off, then compares on the shared side --------------------------------------
@@ -156,10 +162,6 @@ expect_text '.toggle-sound' "SOUND"
 [ "$(ab eval "document.querySelector('.toggle-sound').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "SOUND is on in a link that has not enabled it"
 expect_text '.compare-pending' "$OTHER"
 [ "$(ab eval "String(!!document.querySelector('.compare-active') || !!window.__owlCompare)" 2>&1)" = '"false"' ] || fail "the compare started before sound was enabled"
-ab click '.share-button' >/dev/null 2>&1
-wait_for "!!document.querySelector('.share-url')" "the link"
-got=$(ab eval "document.querySelector('.share-url').value" 2>&1)
-printf '%s' "$got" | grep -qF "cmp=$OTHER&side=b" || fail "a link not yet started lost its compare: $got"
 enable_sound
 wait_for "!!document.querySelector('.compare-active')" "the shared compare to start"
 expect_text '.compare-output' "Output: B"
@@ -173,10 +175,6 @@ wait_for "!document.querySelector('.compare-active') && !!document.querySelector
 [ "$(ab eval "String(!!window.__owlCompare)" 2>&1)" = '"false"' ] || fail "compare state left behind"
 before=$(ab eval "window.__owlPatchAudio.stats.blocks" 2>&1)
 wait_for "window.__owlPatchAudio.stats.blocks > $before + 3" "the first patch to keep running"
-ab click '.share-button' >/dev/null 2>&1
-wait_for "!!document.querySelector('.share-url')" "the link"
-got=$(ab eval "document.querySelector('.share-url').value" 2>&1)
-printf '%s' "$got" | grep -q "cmp=" && fail "the link still has the compare after leaving: $got"
 check_errors
 
 # --- a patch with no web build fails clearly and leaves the first one running -----------------------------

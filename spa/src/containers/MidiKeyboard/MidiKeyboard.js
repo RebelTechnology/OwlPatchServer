@@ -205,13 +205,14 @@ class MidiKeyboard extends Component {
     this.setState({ mode });
   }
 
+  // The keys go to a connected device too, unless this keyboard is only for the emulator (the Compare tab).
+  deviceConnected(){
+    return !this.props.emulatorOnly && !!this.props.owlState.isConnected;
+  }
+
   handleNoteOn(note){
-    const {
-      owlState: {
-        isConnected
-      },
-      webAudioPatch
-    } = this.props;
+    const { webAudioPatch } = this.props;
+    const isConnected = this.deviceConnected();
 
     if(this.state.mode !== 'midi'){
       const tone = this.getTone();
@@ -224,12 +225,8 @@ class MidiKeyboard extends Component {
   }
 
   handleNoteOff(note){
-    const {
-      owlState: {
-        isConnected
-      },
-      webAudioPatch
-    } = this.props;
+    const { webAudioPatch } = this.props;
+    const isConnected = this.deviceConnected();
 
     if(this.state.mode !== 'midi'){
       this.tone && this.tone.noteOff(note);
@@ -245,12 +242,8 @@ class MidiKeyboard extends Component {
     if(this.state.mode !== 'midi'){
       return;
     }
-    const {
-      owlState: {
-        isConnected
-      },
-      webAudioPatch
-    } = this.props;
+    const { webAudioPatch } = this.props;
+    const isConnected = this.deviceConnected();
 
     isConnected && sendToDevice();
     webAudioPatch.instance && webAudioPatch.instance.processMidi(status, d1, d2);
@@ -706,6 +699,8 @@ class MidiKeyboard extends Component {
     this.stopListengingToKeyboardEvents();
   }
 }
+
+MidiKeyboard.propTypes = { emulatorOnly: PropTypes.bool };
 
 const mapStateToProps = ({ owlState, webAudioPatch }) => {
   return {
