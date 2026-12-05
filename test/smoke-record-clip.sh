@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser smoke of "Record a clip" (DEL15) against the fixture mock (test/spa-server.js), on the synthetic web patch:
+# Browser smoke of RECORD (DEL15) against the fixture mock (test/spa-server.js), on the synthetic web patch:
 # with sound on, the Play tab records the emulator output, stops, and plays the clip back; the patch's author keeps
 # it as the patch preview (offered on the About tab); another user can record and listen but not keep.
 #
@@ -68,8 +68,8 @@ sign_in() {
 }
 
 enable_sound() {
-  wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'Enable sound' && !b.disabled)" "an enabled Enable sound button"
-  ab find role button click --name "Enable sound" >/dev/null 2>&1 || fail "could not press Enable sound"
+  wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" "an enabled SOUND button"
+  ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND"
   wait_for "window.__owlPatchAudio && window.__owlPatchAudio.stats.blocks > 3" "the patch to process audio"
 }
 
@@ -98,10 +98,10 @@ sign_in other
 visit "patch/$PATCH#Play"
 wait_for "!!document.querySelector('.play-buttons')" "the Play tab"
 enable_sound
-wait_for "!!document.querySelector('.record-start') && !document.querySelector('.record-start').disabled" "the Record a clip button"
-expect_text '.record-clip' "Record a clip"
+wait_for "!!document.querySelector('.record-start') && !document.querySelector('.record-start').disabled" "the RECORD button"
+expect_text ".record-clip" "RECORD"
 ab screenshot "$OUT/play-record-control.png" >/dev/null 2>&1
-ab click '.record-start' >/dev/null 2>&1 || fail "no Record a clip button"
+ab click '.record-start' >/dev/null 2>&1 || fail "no RECORD button"
 wait_for "!!document.querySelector('.record-clip.recording') && /Recording/.test(document.querySelector('.record-state').textContent)" "the recording state"
 wait_for "/Recording [1-9]/.test(document.querySelector('.record-state').textContent)" "the recording time to count up"
 ab click '.record-stop' >/dev/null 2>&1 || fail "no Stop recording button"
@@ -119,8 +119,8 @@ sign_in owner
 visit "patch/$PATCH#Play"
 wait_for "!!document.querySelector('.play-buttons')" "the Play tab"
 enable_sound
-wait_for "!!document.querySelector('.record-start') && !document.querySelector('.record-start').disabled" "the Record a clip button"
-ab click '.record-start' >/dev/null 2>&1 || fail "no Record a clip button"
+wait_for "!!document.querySelector('.record-start') && !document.querySelector('.record-start').disabled" "the RECORD button"
+ab click '.record-start' >/dev/null 2>&1 || fail "no RECORD button"
 wait_for "/Recording [1-9]/.test(document.querySelector('.record-state').textContent)" "the recording time to count up"
 ab click '.record-stop' >/dev/null 2>&1 || fail "no Stop recording button"
 wait_for "!!document.querySelector('.record-keep')" "Keep as preview"

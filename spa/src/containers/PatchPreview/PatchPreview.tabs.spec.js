@@ -1,11 +1,12 @@
 import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
 
 vi.mock('lib/owlCmd', () => ({ setParameter: () => {} }));
-vi.mock('lib/webMidiInput', () => ({ midiIsAvailable: () => true, enableMidi: () => Promise.resolve({ close() {} }) }));
+const midiClose = vi.fn();
+vi.mock('lib/webMidiInput', () => ({ midiIsAvailable: () => true, enableMidi: () => Promise.resolve({ close: (...a) => midiClose(...a) }) }));
 vi.mock('lib', () => ({ webAudio: { webAudioApiIsAvailable: () => true } }));
 vi.mock('containers', () => ({
   PatchParameters: () => <div className="params" />,
@@ -26,12 +27,12 @@ vi.mock('actions', () => {
 import PatchPreview from './PatchPreview';
 
 const patch = { _id: '1', seoName: 'Foo', jsAvailable: true, outputs: 2 };
-const instance = { disconnectFromOutput() {}, close() {}, createRecordingStream: () => ({ stream: {}, release() {} }) };
+const instance = { disconnectFromOutput: vi.fn(), connectToOutput: vi.fn(), getParameter: () => 0, close() {}, createRecordingStream: () => ({ stream: {}, release() {} }) };
 const state = { owlState: { isConnected: false, connections: [] }, patchJavaScript: {}, webAudioPatchParameters: [],
   webAudioPatch: { isReady: true, isPlaying: true, instance } };
 
-const show = detailsState => render(
-  <Provider store={createStore(s => s, state)}>
+const show = (detailsState, overrides = {}) => render(
+  <Provider store={createStore(s => s, { ...state, ...overrides })}>
     <PatchPreview patch={patch} parameters={[]} detailsState={detailsState} />
   </Provider>);
 
@@ -52,14 +53,53 @@ describe('PatchPreview tabs', () => {
 
   it('the Compare tab has the sound button and the first patch\'s controls, and the Play tab has no compare', () => {
     const { container } = show({ showingCompare: true });
-    expect(container.querySelector('.play-buttons .enable-sound')).not.toBeNull();
+    expect(container.querySelector('.play-buttons .toggle-sound')).not.toBeNull();
     expect(container.querySelector('.compare .params')).not.toBeNull();
-    expect(container.querySelector('.enable-midi')).toBeNull();
+    expect(container.querySelector('.connect-device, .toggle-midi, .record-start')).toBeNull();
   });
 
   it('shows neither tab on About or Code', () => {
     const { container } = show({ showingAbout: true });
     expect(container.querySelector('.compare')).toBeNull();
     expect(container.querySelector('.play-buttons')).toBeNull();
+  });
+});
+
+describe('Play tab controls', () => {
+  const labels = c => [...c.querySelectorAll('.play-buttons > button, .play-buttons .record-start')].map(b => b.textContent.trim());
+
+  it('are SOUND, CONNECT and RECORD without a device, and SOUND, MIDI and RECORD with one', () => {
+    expect(labels(show({ showingPlay: true }).container)).toEqual(['SOUND', 'CONNECT', 'RECORD']);
+    cleanup();
+    const connected = { owlState: { isConnected: true, connections: [{ id: 'i1', connectedMidiInputPort: {} }] } };
+    expect(labels(show({ showingPlay: true }, connected).container)).toEqual(['SOUND', 'MIDI', 'RECORD']);
+  });
+
+  it('SOUND switches the sound output off and on', () => {
+    instance.disconnectFromOutput.mockClear();
+    instance.connectToOutput.mockClear();
+    const { container } = show({ showingPlay: true });
+    const sound = container.querySelector('.toggle-sound');
+    expect(sound.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(sound);
+    expect(instance.disconnectFromOutput).toHaveBeenCalledTimes(1);
+    cleanup();
+    const off = show({ showingPlay: true }, { webAudioPatch: { isReady: true, isPlaying: false, instance } });
+    expect(off.container.querySelector('.toggle-sound').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(off.container.querySelector('.toggle-sound'));
+    expect(instance.connectToOutput).toHaveBeenCalledTimes(1);
+  });
+
+  it('MIDI switches MIDI on and off', async () => {
+    midiClose.mockClear();
+    const connected = { owlState: { isConnected: true, connections: [{ id: 'i1', connectedMidiInputPort: {} }] } };
+    const { container } = show({ showingPlay: true }, connected);
+    const midi = () => container.querySelector('.toggle-midi');
+    expect(midi().getAttribute('aria-pressed')).toBe('false');
+    await act(async () => { fireEvent.click(midi()); });
+    expect(midi().getAttribute('aria-pressed')).toBe('true');
+    await act(async () => { fireEvent.click(midi()); });
+    expect(midi().getAttribute('aria-pressed')).toBe('false');
+    expect(midiClose).toHaveBeenCalledTimes(1);
   });
 });

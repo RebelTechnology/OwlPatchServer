@@ -77,8 +77,8 @@ BASE="http://127.0.0.1:$(cat "$OUT/spa.port")"
 echo "SPA on $BASE"
 
 enable_sound() {
-  wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'Enable sound' && !b.disabled)" "an enabled Enable sound button"
-  ab find role button click --name "Enable sound" >/dev/null 2>&1 || fail "could not press Enable sound"
+  wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" "an enabled SOUND button"
+  ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND"
   wait_for "window.__owlPatchAudio && window.__owlPatchAudio.stats.blocks > 3" "the patch to process audio"
 }
 
@@ -95,7 +95,7 @@ step="picker needs sound"
 visit "patch/$PATCH#Compare"
 wait_for "!!document.querySelector('.play-buttons')" "the Compare tab"
 [ "$(ab eval "String(!!document.querySelector('.play-displays'))" 2>&1)" = '"false"' ] || fail "the Compare tab shows meters"
-expect_text '.compare-picker' "Enable sound to compare"
+expect_text '.compare-picker' "Turn SOUND on to compare"
 [ "$(ab eval "String(!!document.querySelector('.compare-search'))" 2>&1)" = '"false"' ] || fail "the picker is offered without sound"
 check_errors
 
@@ -152,7 +152,8 @@ check_errors
 step="open the link"
 visit "patch/$PATCH?cmp=$OTHER&side=b#Compare"
 wait_for "!!document.querySelector('.play-buttons')" "the Compare tab"
-expect_text '.enable-sound' "Enable sound"
+expect_text '.toggle-sound' "SOUND"
+[ "$(ab eval "document.querySelector('.toggle-sound').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "SOUND is on in a link that has not enabled it"
 expect_text '.compare-pending' "$OTHER"
 [ "$(ab eval "String(!!document.querySelector('.compare-active') || !!window.__owlCompare)" 2>&1)" = '"false"' ] || fail "the compare started before sound was enabled"
 ab click '.share-button' >/dev/null 2>&1

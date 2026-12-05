@@ -22,7 +22,11 @@ describe('RecordClip', () => {
   it('is disabled until the sound is on', () => {
     const { container } = show({ soundOn: false });
     expect(container.querySelector('.record-start').disabled).toBe(true);
-    expect(container.textContent).toContain('Enable sound to record a clip.');
+    expect(container.textContent).toContain('Turn SOUND on to record.');
+  });
+
+  it('is labelled RECORD', () => {
+    expect(show().container.querySelector('.record-start').textContent).toBe('RECORD');
   });
 
   it('records, shows the recording state, then plays the clip back', () => {

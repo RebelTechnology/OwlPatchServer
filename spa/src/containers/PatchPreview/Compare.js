@@ -206,9 +206,9 @@ const Compare = ({
       { !active && (
         <div className="compare-picker">
           <h3 className="compare-heading">Compare with another patch</h3>
-          { !soundOn && !initial && <p className="compare-message">Enable sound to compare this patch with another.</p> }
+          { !soundOn && !initial && <p className="compare-message">Turn SOUND on to compare this patch with another.</p> }
           { !soundOn && initial && (
-            <p className="compare-message compare-pending">This link compares with {initial.seoName} (side {initial.side}). Enable sound to start.</p>
+            <p className="compare-message compare-pending">This link compares with {initial.seoName} (side {initial.side}). Turn SOUND on to start.</p>
           )}
           { soundOn && (
             <div>

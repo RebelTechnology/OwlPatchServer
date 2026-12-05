@@ -57,7 +57,7 @@ routes() {
   echo "authors|patches/authors|document.querySelectorAll('#filter-wrapper > div').length > 1"
   echo "tags|patches/tags|document.querySelectorAll('#filter-wrapper > div').length > 1"
   echo "search|patches/search|document.querySelector('.content-container input') !== null"
-  echo "patch|patch/$1|document.querySelectorAll('.patch-library > ul.tab-nav > li').length === 3"
+  echo "patch|patch/$1|document.querySelectorAll('.patch-library > ul.tab-nav > li').length === 4"
   echo "device|device|document.querySelectorAll('#two-thirds .tab-nav li').length === 2"
 }
 

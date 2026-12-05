@@ -169,6 +169,15 @@ class PatchPreview extends Component {
     this.stopPatchAudio();
   }
 
+  // SOUND: the first press loads the patch (the sound starts once it is ready), after that it switches the output.
+  handleToggleSound(){
+    if(!this.props.webAudioPatch.isReady){
+      this.handleTestPatchButtonClick();
+    } else {
+      this.togglePatchAudio();
+    }
+  }
+
   togglePatchAudio(){
     const { isPlaying } = this.props.webAudioPatch;
     if(isPlaying){
@@ -350,28 +359,11 @@ class PatchPreview extends Component {
 
   renderPlaySection(){
     const {
-      webAudioPatch,
-      patch
+      webAudioPatch
     } = this.props;
 
     return (
       <div className="patch-preview-buttons">
-        { webAudioPatch.isReady && (
-          <button
-            onClick={() => this.togglePatchAudio()} >
-            { webAudioPatch.isPlaying ? 'Stop Audio' : 'Start Audio' }
-          </button>
-        )}
-
-        { webAudioPatch.isReady && webAudioPatch.instance && !this.compareRunning() && (
-          <RecordClip
-            instance={webAudioPatch.instance}
-            soundOn={!!webAudioPatch.isPlaying}
-            canKeep={!!this.props.canKeepClip}
-            patchId={patch._id}
-            onKept={url => this.props.onPreviewKept(url)} />
-        )}
-
         { webAudioPatch.isReady && webAudioPatch.instance && (
           <PlayDisplays instance={webAudioPatch.instance} />
         )}
@@ -382,7 +374,13 @@ class PatchPreview extends Component {
 
   }
 
-  handleEnableMidi(){
+  handleToggleMidi(){
+    if(this.state.midiEnabled){
+      if(this.midi) this.midi.close();
+      this.midi = null;
+      this.setState({ midiEnabled: false });
+      return;
+    }
     webMidi.enableMidi(() => this.props.webAudioPatch.instance).then(midi => {
       if(this.unmounted){
         midi.close();
@@ -441,17 +439,26 @@ class PatchPreview extends Component {
     return (
       <PlayButtons
         soundOnly={soundOnly}
-        soundEnabled={webAudioPatch.isReady}
+        soundOn={!!webAudioPatch.isPlaying}
         soundLoading={soundRequested && !webAudioPatch.isReady}
         soundDisabled={!patch.jsAvailable || !webAudio.webAudioApiIsAvailable()}
-        midiEnabled={midiEnabled}
+        midiOn={midiEnabled}
         midiDisabled={!webMidi.midiIsAvailable()}
         deviceConnected={!!owlState.isConnected}
         deviceConnecting={!!owlState.isConnecting}
-        onEnableSound={() => this.handleTestPatchButtonClick()}
-        onEnableMidi={() => this.handleEnableMidi()}
+        onToggleSound={() => this.handleToggleSound()}
+        onToggleMidi={() => this.handleToggleMidi()}
         onConnectDevice={() => this.handleConnectDevice()}
-      />
+      >
+        { !soundOnly && (
+          <RecordClip
+            instance={webAudioPatch.instance}
+            soundOn={!!webAudioPatch.isPlaying && !!webAudioPatch.instance}
+            canKeep={!!this.props.canKeepClip}
+            patchId={patch._id}
+            onKept={url => this.props.onPreviewKept(url)} />
+        )}
+      </PlayButtons>
     );
   }
 

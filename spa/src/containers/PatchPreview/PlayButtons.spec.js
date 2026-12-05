@@ -6,48 +6,63 @@ import PlayButtons from './PlayButtons';
 afterEach(cleanup);
 
 const labels = c => [...c.querySelectorAll('button')].map(b => [b.textContent.trim(), b.disabled]);
+const pressed = c => [...c.querySelectorAll('button')].map(b => b.getAttribute('aria-pressed'));
 
 describe('PlayButtons', () => {
-  it('shows enable sound, enable MIDI and connect to device, all clickable at the start', () => {
-    const { container } = render(<PlayButtons />);
-    expect(labels(container)).toEqual([
-      ['Enable sound', false], ['Enable MIDI', false], ['Connect to Device', false]
-    ]);
+  it('shows SOUND and CONNECT while no device is connected, with RECORD after them', () => {
+    const { container } = render(<PlayButtons><button>RECORD</button></PlayButtons>);
+    expect(labels(container)).toEqual([['SOUND', false], ['CONNECT', false], ['RECORD', false]]);
   });
 
-  it('calls the handlers on click', () => {
-    const h = { onEnableSound: vi.fn(), onEnableMidi: vi.fn(), onConnectDevice: vi.fn() };
-    const { container } = render(<PlayButtons {...h} />);
-    container.querySelectorAll('button').forEach(b => fireEvent.click(b));
-    expect(h.onEnableSound).toHaveBeenCalledTimes(1);
-    expect(h.onEnableMidi).toHaveBeenCalledTimes(1);
-    expect(h.onConnectDevice).toHaveBeenCalledTimes(1);
+  it('shows SOUND and MIDI once a device is connected', () => {
+    const { container } = render(<PlayButtons deviceConnected><button>RECORD</button></PlayButtons>);
+    expect(labels(container)).toEqual([['SOUND', false], ['MIDI', false], ['RECORD', false]]);
   });
 
-  it('disables sound without web audio or a web build, and MIDI without Web MIDI', () => {
-    const { container } = render(<PlayButtons soundDisabled midiDisabled />);
-    expect(labels(container)).toEqual([
-      ['Enable sound', true], ['Enable MIDI', true], ['Connect to Device', false]
-    ]);
-  });
-
-  it('keeps Connect usable after a device is connected, so a second one can be connected', () => {
+  it('CONNECT turns into MIDI once a device is connected', () => {
     const onConnectDevice = vi.fn();
-    const { container } = render(<PlayButtons deviceConnected onConnectDevice={onConnectDevice} />);
-    const button = container.querySelector('.connect-device');
-    expect(button.disabled).toBe(false);
-    fireEvent.click(button);
+    const onToggleMidi = vi.fn();
+    const { container, rerender } = render(<PlayButtons onConnectDevice={onConnectDevice} onToggleMidi={onToggleMidi} />);
+    fireEvent.click(container.querySelector('.connect-device'));
+    expect(onConnectDevice).toHaveBeenCalledTimes(1);
+    expect(onToggleMidi).not.toHaveBeenCalled();
+    rerender(<PlayButtons deviceConnected onConnectDevice={onConnectDevice} onToggleMidi={onToggleMidi} />);
+    expect(container.querySelector('.connect-device')).toBeNull();
+    fireEvent.click(container.querySelector('.toggle-midi'));
+    expect(onToggleMidi).toHaveBeenCalledTimes(1);
     expect(onConnectDevice).toHaveBeenCalledTimes(1);
   });
 
-  it('shows each state once enabled', () => {
-    const { container, rerender } = render(<PlayButtons soundLoading deviceConnecting />);
-    expect(labels(container)).toEqual([
-      ['Enabling sound ...', true], ['Enable MIDI', false], ['Connecting ...', true]
-    ]);
-    rerender(<PlayButtons soundEnabled midiEnabled deviceConnected />);
-    expect(labels(container)).toEqual([
-      ['Sound enabled', true], ['MIDI enabled', true], ['Connect another device', false]
-    ]);
+  it('SOUND toggles: pressed when the sound is on, and a click calls the handler each time', () => {
+    const onToggleSound = vi.fn();
+    const { container, rerender } = render(<PlayButtons onToggleSound={onToggleSound} />);
+    expect(pressed(container)[0]).toBe('false');
+    fireEvent.click(container.querySelector('.toggle-sound'));
+    rerender(<PlayButtons soundOn onToggleSound={onToggleSound} />);
+    expect(pressed(container)[0]).toBe('true');
+    expect(container.querySelector('.toggle-sound').textContent).toBe('SOUND');
+    fireEvent.click(container.querySelector('.toggle-sound'));
+    expect(onToggleSound).toHaveBeenCalledTimes(2);
+  });
+
+  it('MIDI toggles: pressed when MIDI is on', () => {
+    const { container, rerender } = render(<PlayButtons deviceConnected />);
+    expect(container.querySelector('.toggle-midi').getAttribute('aria-pressed')).toBe('false');
+    rerender(<PlayButtons deviceConnected midiOn />);
+    expect(container.querySelector('.toggle-midi').getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('.toggle-midi').textContent).toBe('MIDI');
+  });
+
+  it('disables SOUND without web audio or a web build, while loading, and MIDI without Web MIDI', () => {
+    const a = render(<PlayButtons soundDisabled deviceConnected midiDisabled />);
+    expect(labels(a.container)).toEqual([['SOUND', true], ['MIDI', true]]);
+    cleanup();
+    const b = render(<PlayButtons soundLoading deviceConnecting />);
+    expect(labels(b.container)).toEqual([['SOUND', true], ['CONNECT', true]]);
+  });
+
+  it('has only SOUND with soundOnly', () => {
+    const { container } = render(<PlayButtons soundOnly><button>RECORD</button></PlayButtons>);
+    expect(labels(container)).toEqual([['SOUND', false]]);
   });
 });
