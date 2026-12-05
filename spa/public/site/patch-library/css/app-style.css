@@ -377,12 +377,62 @@ span.parameter-label {
 }
 
 .audio-input-selector {
-    display: inline-block;
+    display: block;
 }
-.audio-input-selector label {
-    margin-right: 15px;
-    text-transform: uppercase;
+
+/* The meter's row on the Play tab: the mini player on the left, the display on the right, at the same height */
+.play-meter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 15px;
+    margin-bottom: 15px;
+}
+.play-meter-row .audio-input-selector {
+    display: flex;
+    flex: 0 0 auto;
+}
+.play-meter-row .play-displays {
+    margin-bottom: 0 !important;
+    min-width: 0;
+}
+
+/* The mini player: the audio input, with previous, play, stop and next */
+.mini-player {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 190px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: #231f20;
     color: #e19758;
+}
+.mini-player-title {
+    font-size: 12px;
+    text-transform: uppercase;
+}
+.mini-player-track {
+    min-height: 1.4em;
+    font-size: 16px;
+    color: #fff;
+}
+.mini-player-track.playing {
+    color: #ed7800;
+}
+.mini-player-controls {
+    display: flex;
+    gap: 6px;
+}
+.patch-preview-buttons .mini-player-controls button {
+    width: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    padding: 6px 0;
+    line-height: normal;
+    display: block;
 }
 
 

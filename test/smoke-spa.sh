@@ -305,7 +305,10 @@ wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.tex
 ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND"
 wait_for "window.__owlPatchAudio && window.__owlPatchAudio.stats.blocks > 3" "the preview to process audio"
 wait_for "document.querySelector('.toggle-sound').getAttribute('aria-pressed') === 'true'" "SOUND to show it is on"
-ab select '#patch-test-source' synth-lead >/dev/null 2>&1 || fail "no audio input selector"
+# The mini player: next steps No input, Jazz Guitar, Rock Beat, Synth Lead; play starts the input.
+for _ in 1 2 3; do ab click '.mini-player-next' >/dev/null 2>&1 || fail "no mini player"; done
+wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-lead'" "the mini player on Synth Lead"
+ab click '.mini-player-play' >/dev/null 2>&1 || fail "no mini player play button"
 wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the Synth Lead sample to play"
 wait_for "window.__owlPatchAudio.stats.blocks > 10 && window.__owlPatchAudio.stats.finite && window.__owlPatchAudio.stats.peak > 0" "finite, non-silent output"
 # The patch runs in an AudioWorklet: meter data, a parameter, a button and MIDI cross to it and back.

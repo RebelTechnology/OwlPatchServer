@@ -15,7 +15,7 @@ button is disabled and the page says the browser does not support the Web Audio 
 The page fetches the patch's Emscripten build (`/api/builds/<id>?format=js`) as text and posts it
 to the worklet, which evaluates it (the worklet scope has no `fetch`, `importScripts` or DOM).
 Parameters, button presses and MIDI go to the worklet as messages; audio input (microphone, sample
-file, the keyboard's Sine and Saw tone) is connected to `instance.inputTarget`, a GainNode feeding
+file, chosen and played with the mini player left of the meter, the keyboard's Sine and Saw tone) is connected to `instance.inputTarget`, a GainNode feeding
 the worklet node. Back come the patch name, parameter names and values, button/LED state, the
 patch's message and status, and, for the meter displays, per-channel peak and RMS levels
 (`instance.onMeter(cb)`) and 1024-frame blocks of output samples for a scope or frequency graph

@@ -14,7 +14,8 @@ import Compare from './Compare';
 import ReportRun from './ReportRun';
 import TargetDevicePicker from './TargetDevicePicker';
 import classNames from 'classnames';
-import { AUDIO_FILE_INPUTS, audioFileInput } from './audioInputs';
+import { audioFileInput, neighbourInput } from './audioInputs';
+import MiniPlayer from './MiniPlayer';
 import {
   fetchPatchJavaScriptFile,
   setWebAudioPatch,
@@ -40,6 +41,7 @@ class PatchPreview extends Component {
     };
     this.state = {
       audioSelectValue: shared.input || 'none',
+      inputPlaying: false,
       paramValues: shared.values,
       compare: null,
       shareUrl: '',
@@ -121,20 +123,43 @@ class PatchPreview extends Component {
     this.audioNode = audioNode;
   }
 
-  handleChangeAudioSource(e){
-    this.applyAudioSource(e.target.value);
+  // The mini player's previous and next: the input changes, and goes on playing when one was playing.
+  handleStepAudioSource(delta){
+    const audioSelectValue = neighbourInput(this.state.audioSelectValue, delta);
+    if(this.state.inputPlaying){
+      this.applyAudioSource(audioSelectValue);
+    } else {
+      this.setState({ audioSelectValue });
+    }
+  }
+
+  // The mini player's stop: the input is disconnected and the loop paused; the input stays selected.
+  stopAudioSource(){
+    const { instance } = this.props.webAudioPatch;
+    if(instance) instance.clearInput();
+    if(this.audioNode) this.audioNode.pause();
+    this.setState({ inputPlaying: false });
   }
 
   applyAudioSource(audioSelectValue){
-    this.setState({audioSelectValue});
+    const { instance } = this.props.webAudioPatch;
+    this.setState({ audioSelectValue, inputPlaying: audioSelectValue !== 'none' });
+    if(this.audioNode && !audioFileInput(audioSelectValue)) this.audioNode.pause();
 
     if(audioSelectValue === 'none'){
-      this.props.webAudioPatch.instance.clearInput();
+      instance.clearInput();
       return;
     }
 
     if(audioSelectValue === 'mic'){
-      this.props.webAudioPatch.instance.useMicrophoneInput();
+      const asking = instance.useMicrophoneInput();
+      if(asking && asking.catch){
+        asking.catch(err => {
+          if(this.unmounted) return;
+          this.setState({ inputPlaying: false });
+          this.failToPlay('The microphone could not be used', err);
+        });
+      }
       return;
     }
 
@@ -283,8 +308,12 @@ class PatchPreview extends Component {
         webAudioPatch.instance.connectToOutput({ outputs: this.props.patch.outputs });
       }
     }
+    // The sound went off: the input is not playing any more (the player's element goes with it).
+    if(prevProps.webAudioPatch.isPlaying && !webAudioPatch.isPlaying && this.state.inputPlaying){
+      this.setState({ inputPlaying: false });
+    }
     // The audio input element belongs to the tab; the other tab's element takes over the input.
-    if(webAudioPatch.isPlaying && webAudioPatch.instance && !this.pendingInput && this.state.audioSelectValue !== 'none'
+    if(webAudioPatch.isPlaying && webAudioPatch.instance && !this.pendingInput && this.state.inputPlaying
         && !!was.showingPlay !== !!now.showingPlay && (now.showingPlay || now.showingCompare) && (was.showingPlay || was.showingCompare)){
       this.applyAudioSource(this.state.audioSelectValue);
     }
@@ -351,10 +380,10 @@ class PatchPreview extends Component {
     return !!compare && compare.status === 'active';
   }
 
-  // The audio input of the emulator: shown while the sound is on, on the Play and Compare tabs.
+  // The audio input of the emulator: a mini player, shown while the sound is on, on the Play and Compare tabs.
   renderAudioInput(){
     const { webAudioPatch } = this.props;
-    const { audioSelectValue } = this.state;
+    const { audioSelectValue, inputPlaying } = this.state;
     if(!webAudioPatch.isPlaying) return null;
 
     const playAudioFile = !!audioFileInput(audioSelectValue);
@@ -362,22 +391,19 @@ class PatchPreview extends Component {
 
     return (
       <div className="audio-input-selector">
-        <label htmlFor="patch-test-source">Audio Input:</label>
-        <select
-          id="patch-test-source"
-          onChange={e => this.handleChangeAudioSource(e)}
-          value={audioSelectValue} >
-          <option value="none">No Input</option>
-          <option value="mic">Microphone</option>
-          <option disabled>──────────</option>
-          { AUDIO_FILE_INPUTS.map(i => <option key={i.value} value={i.value}>{i.label}</option>) }
-        </select>
+        <MiniPlayer
+          value={audioSelectValue}
+          playing={inputPlaying}
+          onPrevious={() => this.handleStepAudioSource(-1)}
+          onNext={() => this.handleStepAudioSource(1)}
+          onPlay={() => this.applyAudioSource(audioSelectValue)}
+          onStop={() => this.stopAudioSource()} />
 
         <audio
           id="patch-test-audio"
-          controls
           loop
           preload="auto"
+          hidden
           ref={(node) => this.initAudioDomNode(node)}>
           { playAudioFile && <source src={audioSampleBasePath + audioSelectValue + '.' + audioFileInput(audioSelectValue).ext} type={audioFileInput(audioSelectValue).type} /> }
         </audio>
@@ -392,11 +418,13 @@ class PatchPreview extends Component {
 
     return (
       <div className="patch-preview-buttons">
-        { webAudioPatch.isReady && webAudioPatch.instance && (
-          <PlayDisplays instance={webAudioPatch.instance} />
-        )}
+        <div className="play-meter-row">
+          { this.renderAudioInput() }
 
-        { this.renderAudioInput() }
+          { webAudioPatch.isReady && webAudioPatch.instance && (
+            <PlayDisplays instance={webAudioPatch.instance} />
+          )}
+        </div>
       </div>
     );
 
