@@ -44,7 +44,7 @@ SideParameters.propTypes = { instance: PropTypes.object, parameters: PropTypes.a
 
 const typingIn = el => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
 
-// A/B compare on the Play tab. Renders the first patch's controls (`sideA`) as the page does without it, and below
+// A/B compare, on the Compare tab. Renders the first patch's controls (`sideA`) as the page does without it, and below
 // them the picker for the second patch; once that is loaded, two sides with a switch. Only offered while sound is on.
 const Compare = ({
   instance, patch, soundOn, sideA, initial, onChange,

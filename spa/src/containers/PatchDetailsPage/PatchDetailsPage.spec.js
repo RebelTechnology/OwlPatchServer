@@ -7,7 +7,7 @@ import configureStore from 'redux-mock-store';
 
 vi.mock('containers', () => ({
   PatchPreview: ({ detailsState }) => (
-    <div id="preview" data-play={String(!!detailsState.showingPlay)} />
+    <div id="preview" data-play={String(!!detailsState.showingPlay)} data-compare={String(!!detailsState.showingCompare)} />
   ),
   PatchCode: () => <div id="code" />,
 }));
@@ -60,8 +60,25 @@ describe('PatchDetailsPage tabs', () => {
   });
   afterEach(cleanup);
 
-  it('lists About, Play and Code', () => {
-    expect(tabs(setup('/patch/foo'))).toEqual(['About', 'Play', 'Code']);
+  it('lists About, Play, Compare and Code', () => {
+    expect(tabs(setup('/patch/foo'))).toEqual(['About', 'Play', 'Compare', 'Code']);
+  });
+
+  it('opens the Compare tab for #Compare, and only that tab', () => {
+    const c = setup('/patch/foo#Compare');
+    expect(active(c)).toBe('Compare');
+    expect(c.container.querySelector('#preview').dataset.compare).toBe('true');
+    expect(c.container.querySelector('#preview').dataset.play).toBe('false');
+  });
+
+  it('opens the Compare tab for an old link to #Play that carries a compare, keeping the query string', () => {
+    const c = setup('/patch/foo?p0=10&cmp=Other&side=b#Play');
+    expect(active(c)).toBe('Compare');
+    expect(navigate).toHaveBeenCalledWith('replace', '/patch/foo?p0=10&cmp=Other&side=b#Compare');
+  });
+
+  it('keeps #Play on the Play tab when the link has no compare', () => {
+    expect(active(setup('/patch/foo?p0=10#Play'))).toBe('Play');
   });
 
   it('opens the Play tab for #Play, and the Code tab for #Code', () => {

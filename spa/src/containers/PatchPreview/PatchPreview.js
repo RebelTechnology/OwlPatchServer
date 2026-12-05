@@ -32,7 +32,12 @@ class PatchPreview extends Component {
     this.pendingInput = !!shared.input && shared.input !== 'none';
     // ... and maybe the second patch of an A/B compare, which starts once the sound is on.
     this.sharedCompare = parseCompareParams(typeof window !== 'undefined' ? window.location.search : '');
-    this.handleCompareChange = compare => { if(!this.unmounted) this.setState({ compare }); };
+    this.handleCompareChange = compare => {
+      if(this.unmounted) return;
+      // Once the compare of the link has started, it is not started again when the tab is opened again.
+      if(compare.status !== 'off') this.sharedCompare = null;
+      this.setState({ compare });
+    };
     this.state = {
       audioSelectValue: shared.input || 'none',
       paramValues: shared.values,
@@ -81,7 +86,7 @@ class PatchPreview extends Component {
       detailsState,
     } = this.props;
 
-    if (!detailsState.showingPlay) return;
+    if (!detailsState.showingPlay && !detailsState.showingCompare) return;
 
     const patchInstance = webAudio.initPatchAudio();
 
@@ -157,6 +162,13 @@ class PatchPreview extends Component {
     }
   }
 
+  // PatchParameters stops the sound when it unmounts. Going between the Play and Compare tabs keeps the sound on.
+  stopAudioUnlessStillPlaying(){
+    const { detailsState } = this.props;
+    if(detailsState && (detailsState.showingPlay || detailsState.showingCompare)) return;
+    this.stopPatchAudio();
+  }
+
   togglePatchAudio(){
     const { isPlaying } = this.props.webAudioPatch;
     if(isPlaying){
@@ -230,6 +242,22 @@ class PatchPreview extends Component {
     const added = (owlState.connections || []).some(c => !known.some(k => k.id === c.id && k.connectedMidiInputPort === c.connectedMidiInputPort));
     if(added && this.props.detailsState.showingPlay) this.syncParametersToDevice();
 
+    const was = prevProps.detailsState || {};
+    const now = this.props.detailsState || {};
+    // Leaving the Compare tab ends the compare; the first patch goes on playing on the Play tab.
+    if(was.showingCompare && !now.showingCompare){
+      const wasComparing = this.compareRunning();
+      this.setState({ compare: null });
+      if(wasComparing && now.showingPlay && webAudioPatch.isPlaying && webAudioPatch.instance){
+        webAudioPatch.instance.connectToOutput({ outputs: this.props.patch.outputs });
+      }
+    }
+    // The audio input element belongs to the tab; the other tab's element takes over the input.
+    if(webAudioPatch.isPlaying && webAudioPatch.instance && !this.pendingInput && this.state.audioSelectValue !== 'none'
+        && !!was.showingPlay !== !!now.showingPlay && (now.showingPlay || now.showingCompare) && (was.showingPlay || was.showingCompare)){
+      this.applyAudioSource(this.state.audioSelectValue);
+    }
+
     // The audio input of a shared link is applied once the sound is on.
     if(this.pendingInput && webAudioPatch.isPlaying && !prevProps.webAudioPatch.isPlaying){
       this.pendingInput = false;
@@ -241,7 +269,7 @@ class PatchPreview extends Component {
   currentCompare(){
     const { compare } = this.state;
     if(compare && compare.status !== 'off' && compare.other) return { seoName: compare.other.seoName, side: compare.side };
-    if(!this.props.webAudioPatch.isPlaying && this.sharedCompare) return this.sharedCompare;
+    if(this.props.detailsState.showingCompare && !this.props.webAudioPatch.isPlaying && this.sharedCompare) return this.sharedCompare;
     return null;
   }
 
@@ -286,18 +314,45 @@ class PatchPreview extends Component {
     return !!compare && compare.status === 'active';
   }
 
+  // The audio input of the emulator: shown while the sound is on, on the Play and Compare tabs.
+  renderAudioInput(){
+    const { webAudioPatch } = this.props;
+    const { audioSelectValue } = this.state;
+    if(!webAudioPatch.isPlaying) return null;
+
+    const playAudioFile = !!audioFileInput(audioSelectValue);
+    const audioSampleBasePath = import.meta.env.BASE_URL + 'audio/';
+
+    return (
+      <div className="audio-input-selector">
+        <label htmlFor="patch-test-source">Audio Input:</label>
+        <select
+          id="patch-test-source"
+          onChange={e => this.handleChangeAudioSource(e)}
+          value={audioSelectValue} >
+          <option value="none">No Input</option>
+          <option value="mic">Microphone</option>
+          <option disabled>──────────</option>
+          { AUDIO_FILE_INPUTS.map(i => <option key={i.value} value={i.value}>{i.label}</option>) }
+        </select>
+
+        <audio
+          id="patch-test-audio"
+          controls
+          loop
+          preload="auto"
+          ref={(node) => this.initAudioDomNode(node)}>
+          { playAudioFile && <source src={audioSampleBasePath + audioSelectValue + '.' + audioFileInput(audioSelectValue).ext} type={audioFileInput(audioSelectValue).type} /> }
+        </audio>
+      </div>
+    );
+  }
+
   renderPlaySection(){
     const {
       webAudioPatch,
       patch
     } = this.props;
-
-    const {
-      audioSelectValue,
-    } = this.state;
-
-    const playAudioFile = !!audioFileInput(audioSelectValue);
-    const audioSampleBasePath = import.meta.env.BASE_URL + 'audio/';
 
     return (
       <div className="patch-preview-buttons">
@@ -321,30 +376,7 @@ class PatchPreview extends Component {
           <PlayDisplays instance={webAudioPatch.instance} />
         )}
 
-        { webAudioPatch.isPlaying && (
-          <div className="audio-input-selector">
-            <label htmlFor="patch-test-source">Audio Input:</label>
-            <select
-              id="patch-test-source"
-              onChange={e => this.handleChangeAudioSource(e)}
-              value={audioSelectValue} >
-              <option value="none">No Input</option>
-              <option value="mic">Microphone</option>
-              <option disabled>──────────</option>
-              { AUDIO_FILE_INPUTS.map(i => <option key={i.value} value={i.value}>{i.label}</option>) }
-            </select>
-
-            <audio
-              id="patch-test-audio"
-              controls
-              loop
-              preload="auto"
-              ref={(node) => this.initAudioDomNode(node)}>
-              { playAudioFile && <source src={audioSampleBasePath + audioSelectValue + '.' + audioFileInput(audioSelectValue).ext} type={audioFileInput(audioSelectValue).type} /> }
-            </audio>
-          </div>
-        )}
-
+        { this.renderAudioInput() }
       </div>
     );
 
@@ -373,64 +405,70 @@ class PatchPreview extends Component {
     }
   }
 
-  renderPlayTab() {
-    const {
-      patch,
-      webAudioPatch,
-      editMode,
-      isSaving,
-      parameters,
-      owlState,
-    } = this.props;
+  renderShare(){
+    return (
+      <div className="share-link">
+        <button className="share-button" onClick={() => this.handleShare()}>Share</button>
+        { this.state.shareUrl && (
+          <input className="share-url" type="text" readOnly value={this.state.shareUrl}
+            onFocus={e => e.target.select()} aria-label="Link to this patch with these settings" />
+        )}
+        { this.state.shareMessage && <span className="share-message">{this.state.shareMessage}</span> }
+      </div>
+    );
+  }
+
+  renderParameters(){
+    const { webAudioPatch, editMode, isSaving, parameters, owlState } = this.props;
+    return (
+      <PatchParameters
+        stopAudio={_ => this.stopAudioUnlessStillPlaying()}
+        patchIsActive={webAudioPatch.isPlaying}
+        deviceIsConnected={owlState.isConnected}
+        editMode={editMode}
+        onChangeParameters={params => this.props.onChangeParameters(params)}
+        isSaving={isSaving}
+        parameters={parameters}
+        values={this.state.paramValues}
+        onValueChange={(id, percent) => this.handleParamValue(id, percent)}
+      />
+    );
+  }
+
+  renderPlayButtons(soundOnly){
+    const { patch, webAudioPatch, owlState } = this.props;
     const { soundRequested, midiEnabled } = this.state;
+    return (
+      <PlayButtons
+        soundOnly={soundOnly}
+        soundEnabled={webAudioPatch.isReady}
+        soundLoading={soundRequested && !webAudioPatch.isReady}
+        soundDisabled={!patch.jsAvailable || !webAudio.webAudioApiIsAvailable()}
+        midiEnabled={midiEnabled}
+        midiDisabled={!webMidi.midiIsAvailable()}
+        deviceConnected={!!owlState.isConnected}
+        deviceConnecting={!!owlState.isConnecting}
+        onEnableSound={() => this.handleTestPatchButtonClick()}
+        onEnableMidi={() => this.handleEnableMidi()}
+        onConnectDevice={() => this.handleConnectDevice()}
+      />
+    );
+  }
+
+  renderPlayTab() {
+    const { patch } = this.props;
 
     return (
       <div>
-        <PlayButtons
-          soundEnabled={webAudioPatch.isReady}
-          soundLoading={soundRequested && !webAudioPatch.isReady}
-          soundDisabled={!patch.jsAvailable || !webAudio.webAudioApiIsAvailable()}
-          midiEnabled={midiEnabled}
-          midiDisabled={!webMidi.midiIsAvailable()}
-          deviceConnected={!!owlState.isConnected}
-          deviceConnecting={!!owlState.isConnecting}
-          onEnableSound={() => this.handleTestPatchButtonClick()}
-          onEnableMidi={() => this.handleEnableMidi()}
-          onConnectDevice={() => this.handleConnectDevice()}
-        />
+        { this.renderPlayButtons(false) }
 
         <TargetDevicePicker />
 
         <MyDevices />
 
-        <Compare
-          instance={webAudioPatch.instance}
-          patch={patch}
-          soundOn={!!webAudioPatch.isPlaying && !!webAudioPatch.instance}
-          initial={this.sharedCompare}
-          onChange={this.handleCompareChange}
-          sideA={(
-          <PatchParameters
-            stopAudio={_ => this.stopPatchAudio()}
-            patchIsActive={webAudioPatch.isPlaying}
-            deviceIsConnected={owlState.isConnected}
-            editMode={editMode}
-            onChangeParameters={params => this.props.onChangeParameters(params)}
-            isSaving={isSaving}
-            parameters={parameters}
-            values={this.state.paramValues}
-            onValueChange={(id, percent) => this.handleParamValue(id, percent)}
-          />
-          )} />
+        { this.renderParameters() }
 
-        <div className="share-link">
-          <button className="share-button" onClick={() => this.handleShare()}>Share</button>
-          { this.state.shareUrl && (
-            <input className="share-url" type="text" readOnly value={this.state.shareUrl}
-              onFocus={e => e.target.select()} aria-label="Link to this patch with these settings" />
-          )}
-          { this.state.shareMessage && <span className="share-message">{this.state.shareMessage}</span> }
-        </div>
+        { this.renderShare() }
 
         <MidiKeyboard />
 
@@ -441,6 +479,29 @@ class PatchPreview extends Component {
         <ReportRun patch={patch} />
 
         <OwlControl patch={patch} storeButton loadButton connectButton={false} />
+      </div>
+    )
+  }
+
+  // The A/B compare: sound on, a second patch, and a switch between the two. No meters, scope or graphs.
+  renderCompareTab() {
+    const { patch, webAudioPatch } = this.props;
+
+    return (
+      <div className="compare-tab">
+        { this.renderPlayButtons(true) }
+
+        <Compare
+          instance={webAudioPatch.instance}
+          patch={patch}
+          soundOn={!!webAudioPatch.isPlaying && !!webAudioPatch.instance}
+          initial={this.sharedCompare}
+          onChange={this.handleCompareChange}
+          sideA={this.renderParameters()} />
+
+        { this.renderShare() }
+
+        { this.renderAudioInput() }
       </div>
     )
   }
@@ -467,7 +528,7 @@ class PatchPreview extends Component {
         {
           detailsState.showingAbout &&
             <PatchParameters
-              stopAudio={_ => this.stopPatchAudio()}
+              stopAudio={_ => this.stopAudioUnlessStillPlaying()}
               patchIsActive={webAudioPatch.isPlaying}
               editMode={editMode}
               onChangeParameters={params => this.props.onChangeParameters(params)}
@@ -479,6 +540,11 @@ class PatchPreview extends Component {
         {
           detailsState.showingPlay &&
             this.renderPlayTab()
+        }
+
+        {
+          detailsState.showingCompare &&
+            this.renderCompareTab()
         }
 
         { !webAudio.webAudioApiIsAvailable() &&

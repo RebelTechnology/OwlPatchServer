@@ -17,6 +17,7 @@ import { useParams } from 'react-router-dom';
 import AddToRack from '../RackPage/AddToRack';
 import withRouter from '../../lib/withRouter';
 import { TABS, tabFromHash, isLegacyTabHash } from '../../lib/patchTabs';
+import { parseCompareParams } from '../../lib/shareLink';
 import { canKeepClip } from '../../lib/clipRecorder';
 import { publishChecks, hasSysexBuild } from '../../lib/publishCheck';
 
@@ -249,7 +250,7 @@ class PatchDetailsPage extends Component {
   }
 
   handleChangeTab(_,activeTab,name,replace){
-    let showingAbout, showingCode, showingEdit, showingPlay = false;
+    let showingAbout, showingCode, showingEdit, showingPlay, showingCompare = false;
 
     const { routeParams: { patchSeoName }, location } = this.props;
 
@@ -266,6 +267,10 @@ class PatchDetailsPage extends Component {
       showingPlay = true;
       break;
 
+    case 'Compare':
+      showingCompare = true;
+      break;
+
     default:
     case 'About':
       showingAbout = true;
@@ -276,6 +281,7 @@ class PatchDetailsPage extends Component {
       showingAbout,
       showingCode,
       showingPlay,
+      showingCompare,
       showingEdit,
       activeTab,
       sourceVisited: this.state.sourceVisited || !!showingCode,
@@ -534,15 +540,21 @@ class PatchDetailsPage extends Component {
   }
 
   // Opens the tab named by the location hash. A link to an old tab name (Device, Emulate, Source)
-  // is replaced by the current one, keeping the query string.
-  openTabFromHash(hash, replace){
-    const name = tabFromHash(hash);
+  // is replaced by the current one, keeping the query string. `opening` is the page opening on a link:
+  // a link to the Play tab that carries a compare (a shared link made before the Compare tab) opens Compare.
+  openTabFromHash(hash, replace, opening){
+    let name = tabFromHash(hash);
     if(!name) return;
-    this.handleChangeTab(null, TABS.indexOf(name), name, replace || isLegacyTabHash(hash));
+    let moved = false;
+    if(opening && name === 'Play' && parseCompareParams(this.props.location ? this.props.location.search : window.location.search)){
+      name = 'Compare';
+      moved = true;
+    }
+    this.handleChangeTab(null, TABS.indexOf(name), name, replace || moved || isLegacyTabHash(hash));
   }
 
   componentDidMount(){
-    this.openTabFromHash(this.props.location ? this.props.location.hash : window.location.hash, true);
+    this.openTabFromHash(this.props.location ? this.props.location.hash : window.location.hash, true, true);
 
     const { fetchPatchDetails, routeParams: {patchSeoName}, availableTags } = this.props;
     // Always fetched, a cached patch too: its fork count and builds change without this page knowing (DEL16).

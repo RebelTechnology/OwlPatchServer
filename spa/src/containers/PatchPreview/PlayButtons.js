@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 
 // The three buttons at the top of the Play tab. Sound and MIDI are off until clicked.
 const PlayButtons = ({
-  soundEnabled, soundLoading, soundDisabled,
+  soundOnly, soundEnabled, soundLoading, soundDisabled,
   midiEnabled, midiDisabled,
   deviceConnected, deviceConnecting,
   onEnableSound, onEnableMidi, onConnectDevice
@@ -15,22 +15,23 @@ const PlayButtons = ({
       disabled={soundEnabled || soundLoading || soundDisabled}>
       {soundEnabled ? 'Sound enabled' : soundLoading ? 'Enabling sound ...' : 'Enable sound'}
     </button>
-    <button
+    { !soundOnly && <button
       className="enable-midi"
       onClick={onEnableMidi}
       disabled={midiEnabled || midiDisabled}>
       {midiEnabled ? 'MIDI enabled' : 'Enable MIDI'}
-    </button>
-    <button
+    </button> }
+    { !soundOnly && <button
       className="connect-device"
       onClick={onConnectDevice}
       disabled={deviceConnecting}>
       {deviceConnected ? 'Connect another device' : deviceConnecting ? 'Connecting ... ' : 'Connect to Device'}
-    </button>
+    </button> }
   </div>
 );
 
 PlayButtons.propTypes = {
+  soundOnly: PropTypes.bool,
   soundEnabled: PropTypes.bool,
   soundLoading: PropTypes.bool,
   soundDisabled: PropTypes.bool,
