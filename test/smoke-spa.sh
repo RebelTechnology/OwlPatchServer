@@ -190,7 +190,7 @@ check_errors
 TAB='.patch-library > ul.tab-nav > li'
 step="patch $ABOUT_SEO, About"
 visit "patch/$(enc "$ABOUT_SEO")"
-wait_for "document.querySelectorAll('$TAB').length === 3" "the three patch tabs"
+wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
 expect_text '.patch-library' "$ABOUT_NAME"
 expect_text "$TAB:nth-child(1)" "About"
 for p in $(echo "$ABOUT_PARAMS" | tr ' |' '_ '); do expect_text '.white-box2' "$(echo "$p" | tr '_' ' ')"; done
@@ -204,11 +204,9 @@ check_errors
 
 step="patch $ABOUT_SEO, Play"
 ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
-expect_text '.white-box2' "Connect to device"
-expect_text '.white-box2' "Enable sound"
-expect_text '.white-box2' "Enable MIDI"
-# Sound and MIDI stay off until clicked.
-wait_for "[...document.querySelectorAll('.play-buttons button')].map(b => b.textContent.trim()).join('|') === 'Enable sound|Enable MIDI|Connect to Device'" "the three Play buttons, sound and MIDI off"
+# SOUND, CONNECT (MIDI once a device is connected) and RECORD; sound stays off until clicked.
+wait_for "[...document.querySelectorAll('.play-buttons button')].map(b => b.textContent.trim()).join('|') === 'SOUND|CONNECT|RECORD'" "the three Play buttons"
+[ "$(ab eval "document.querySelector('.toggle-sound').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "SOUND is on at the start"
 check_errors
 
 ab eval "String(document.querySelectorAll('.my-devices').length)" 2>&1 | grep -qF 0 || fail "My devices shown to an anonymous user"
@@ -220,7 +218,7 @@ ab eval "String(document.querySelectorAll('.my-devices').length)" 2>&1 | grep -q
 step="patch $ABOUT_SEO, Play, my devices"
 ab cookies set mock_user 1 >/dev/null 2>&1 || ab eval "document.cookie = 'mock_user=1; path=/'" >/dev/null 2>&1
 visit "patch/$(enc "$ABOUT_SEO")"
-wait_for "document.querySelectorAll('$TAB').length === 3" "the three patch tabs"
+wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
 ab eval "(() => { const sent = { o1: 0, o2: 0 }; const mk = (n, id) => ({ id, name: n, state: 'connected' }); const out = id => { const o = { id, name: 'OWL-MIDI-' + id.slice(1), state: 'connected', send: d => { sent[id]++; if (d && d[0] === 0xF0) window.__midi.sysex++; } }; Object.setPrototypeOf(o, window.MIDIOutput.prototype); return o; }; const access = { inputs: new Map([['p2', mk('OWL-MIDI-2', 'p2')]]), outputs: new Map([['o2', out('o2')]]), onstatechange: null }; window.__midi = { sent, sysex: 0, access, addFirst: () => { access.inputs.set('p1', mk('OWL-MIDI-1', 'p1')); access.outputs.set('o1', out('o1')); if (access.onstatechange) access.onstatechange({}); } }; navigator.requestMIDIAccess = () => Promise.resolve(access); return 1; })()" >/dev/null 2>&1 || fail "could not stub Web MIDI"
 ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
 ab eval "window.MIDIOutput = window.MIDIOutput || class {}; 1" >/dev/null 2>&1
@@ -243,9 +241,10 @@ expect_no_text '.white-box2' "Target device"
 step="patch $ABOUT_SEO, Play, a second device"
 ab eval "window.__midi.addFirst(); 1" >/dev/null 2>&1
 wait_for "!document.querySelector('.my-device:nth-child(1) .my-device-connect').disabled" "OWL-MIDI-1 to be detected"
-# The main button stays usable with a device connected, and connects the next OWL-* port.
-[ "$(ab eval "document.querySelector('.connect-device').textContent.trim() + ':' + document.querySelector('.connect-device').disabled" 2>&1)" = '"Connect another device:false"' ] || fail "the main Connect button is not usable after the first device"
-ab click '.connect-device' >/dev/null 2>&1 || fail "no main Connect button"
+# With a device connected, CONNECT has become the MIDI toggle, off until pressed; the next device connects from My devices.
+wait_for "!document.querySelector('.connect-device') && document.querySelector('.toggle-midi') && document.querySelector('.toggle-midi').textContent.trim() === 'MIDI'" "CONNECT to turn into MIDI"
+[ "$(ab eval "document.querySelector('.toggle-midi').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "MIDI is on before it is pressed"
+ab click '.my-device:nth-child(1) .my-device-connect' >/dev/null 2>&1 || fail "no Connect button on OWL-MIDI-1"
 wait_for "document.querySelectorAll('.target-device option').length === 2" "the target device picker with two devices"
 wait_for "[...document.querySelectorAll('.my-device-connect')].every(b => b.textContent === 'Connected')" "both devices to show Connected"
 wait_for "document.getElementById('target-device-select').selectedOptions[0].textContent === 'OWL-MIDI-1'" "the new device to be the target"
@@ -299,14 +298,13 @@ ab cookies clear >/dev/null 2>&1 || ab eval "document.cookie = 'mock_user=; path
 
 step="patch $SYN_WEB_SEO, Play (synthetic)"
 visit "patch/$(enc "$SYN_WEB_SEO")" "$SYNBASE"
-wait_for "document.querySelectorAll('$TAB').length === 3" "the three patch tabs"
+wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
 expect_text '.patch-library' "$SYN_WEB_NAME"
 ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
-wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'Enable sound' && !b.disabled)" "an enabled Enable sound button"
-ab find role button click --name "Enable sound" >/dev/null 2>&1 || fail "could not press Enable sound"
+wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" "an enabled SOUND button"
+ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND"
 wait_for "window.__owlPatchAudio && window.__owlPatchAudio.stats.blocks > 3" "the preview to process audio"
-expect_text '.play-buttons' "Sound enabled"
-expect_text '.patch-preview-buttons' "Stop Audio"
+wait_for "document.querySelector('.toggle-sound').getAttribute('aria-pressed') === 'true'" "SOUND to show it is on"
 ab select '#patch-test-source' synth-lead >/dev/null 2>&1 || fail "no audio input selector"
 wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the Synth Lead sample to play"
 wait_for "window.__owlPatchAudio.stats.blocks > 10 && window.__owlPatchAudio.stats.finite && window.__owlPatchAudio.stats.peak > 0" "finite, non-silent output"
@@ -329,12 +327,12 @@ done
 ab click ".play-displays canvas" >/dev/null 2>&1
 wait_for "document.getElementById('play-meter-canvas') !== null && document.getElementById('play-spectrum-canvas') === null" "the click after the frequency graph to return to the VU meter"
 ab eval "navigator.userAgent" 2>/dev/null | sed 's/^/browser: /'
-ab find role button click --name "Stop Audio" >/dev/null 2>&1 || fail "could not stop the audio"
-expect_text '.patch-preview-buttons' "Start Audio"
+ab click '.toggle-sound' >/dev/null 2>&1 || fail "could not press SOUND to stop the audio"
+wait_for "document.querySelector('.toggle-sound').getAttribute('aria-pressed') === 'false'" "SOUND to show it is off"
 check_errors
 
 step="patch $SYN_WEB_SEO, Code (synthetic)"
-ab click "$TAB:nth-child(3)" >/dev/null 2>&1 || fail "no Code tab"
+ab click "$TAB:nth-child(4)" >/dev/null 2>&1 || fail "no Code tab"
 wait_for "document.querySelectorAll('#github-files .ace_line').length > 3" "the source in the editor"
 expect_text '#github-files .tab-nav' "$SYN_WEB_FILE"
 check_errors
@@ -357,11 +355,11 @@ for seo in "$SYN_PD_SEO" "$SYN_GEN_SEO"; do
 done
 
 # Links to the old tab names go to the new tabs, keeping the query string.
-for old in Device:Play:2 Emulate:Play:2 Source:Code:3; do
+for old in Device:Play:2 Emulate:Play:2 Source:Code:4; do
   oldname=${old%%:*}; rest=${old#*:}; newname=${rest%%:*}; nth=${rest#*:}
   step="patch $SYN_WEB_SEO, #$oldname redirects to #$newname"
   visit "patch/$(enc "$SYN_WEB_SEO")?ref=old#$oldname" "$SYNBASE"
-  wait_for "document.querySelectorAll('$TAB').length === 3" "the three patch tabs"
+  wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
   wait_for "document.querySelector('$TAB:nth-child($nth)').classList.contains('active')" "the $newname tab to be active"
   wait_for "location.hash === '#$newname' && location.search === '?ref=old'" "the URL to become ?ref=old#$newname"
   check_errors
@@ -567,7 +565,7 @@ else
   ab open "http://127.0.0.1:$DEV_PORT/patches/latest" >/dev/null 2>&1 || fail "could not open the dev server"
   wait_for "document.querySelectorAll('.patch-tile').length === $PUBLIC_COUNT" "$PUBLIC_COUNT patch tiles from the dev server"
   ab open "http://127.0.0.1:$DEV_PORT/patch/$(enc "$ABOUT_SEO")" >/dev/null 2>&1
-  wait_for "document.querySelectorAll('$TAB').length === 3" "the patch page from the dev server"
+  wait_for "document.querySelectorAll('$TAB').length === 4" "the patch page from the dev server"
   check_errors
 fi
 

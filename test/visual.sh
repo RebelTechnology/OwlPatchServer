@@ -125,7 +125,7 @@ shot latest
 
 # --- a patch page: Code and Play (preview) tabs -----------------------------
 ab open "$BASE/patch/$enc#Code" >/dev/null 2>&1 || fail patch-source "could not open"
-wait_for "document.querySelectorAll('$TAB').length === 3" patch-source "the three tabs"
+wait_for "document.querySelectorAll('$TAB').length === 4" patch-source "the four tabs"
 wait_for "document.querySelectorAll('#github-files .ace_line').length > 3" patch-source "the source editor"
 # Blur the editor so its cursor is not drawn (the blink would be non-deterministic).
 ab eval "if (document.activeElement) document.activeElement.blur()" >/dev/null 2>&1 || true
@@ -134,8 +134,8 @@ shot patch-source
 
 ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail patch-preview "no Play tab"
 # The preview panel before any audio: an enabled Play button, nothing animating yet.
-wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'Enable sound' && !b.disabled)" \
-  patch-preview "the Enable sound button"
+wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" \
+  patch-preview "the SOUND button"
 settle
 shot patch-preview
 

@@ -44,7 +44,7 @@ SideParameters.propTypes = { instance: PropTypes.object, parameters: PropTypes.a
 
 const typingIn = el => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
 
-// A/B compare on the Play tab. Renders the first patch's controls (`sideA`) as the page does without it, and below
+// A/B compare, on the Compare tab. Renders the first patch's controls (`sideA`) as the page does without it, and below
 // them the picker for the second patch; once that is loaded, two sides with a switch. Only offered while sound is on.
 const Compare = ({
   instance, patch, soundOn, sideA, initial, onChange,
@@ -190,7 +190,7 @@ const Compare = ({
           <button className="compare-leave" onClick={leave}>Leave compare</button>
         </div>
       )}
-      { active && <p className="compare-note">Both patches run on the same audio input and MIDI. Recording a clip is off while comparing.</p> }
+      { active && <p className="compare-note">Both patches run on the same audio input and MIDI. RECORD is off while comparing.</p> }
       <div className={active ? 'compare-sides' : 'compare-single'}>
         <div className={active ? 'compare-side compare-side-a ' + (heard === 'A' ? 'heard' : 'muted') : 'compare-single-a'} data-side="A">
           { active && <h3><span className="compare-side-label">A</span> <span className="compare-side-name">{nameA}</span> {indicator('A')}</h3> }
@@ -206,9 +206,9 @@ const Compare = ({
       { !active && (
         <div className="compare-picker">
           <h3 className="compare-heading">Compare with another patch</h3>
-          { !soundOn && !initial && <p className="compare-message">Enable sound to compare this patch with another.</p> }
+          { !soundOn && !initial && <p className="compare-message">Turn SOUND on to compare this patch with another.</p> }
           { !soundOn && initial && (
-            <p className="compare-message compare-pending">This link compares with {initial.seoName} (side {initial.side}). Enable sound to start.</p>
+            <p className="compare-message compare-pending">This link compares with {initial.seoName} (side {initial.side}). Turn SOUND on to start.</p>
           )}
           { soundOn && (
             <div>

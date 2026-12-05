@@ -100,8 +100,9 @@ step="shared link"
 visit "patch/$PATCH?p0=64&p1=500&zz=1&input=gtr-jazz#Play"
 wait_for "!!document.querySelector('.play-buttons')" "the Play tab"
 wait_for "/64/.test(document.body.innerText)" "the knob value 64"
-expect_text '.enable-sound' "Enable sound"
-expect_text '.enable-midi' "Enable MIDI"
+expect_text '.toggle-sound' "SOUND"
+[ "$(ab eval "document.querySelector('.toggle-sound').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "SOUND is on in a shared link"
+expect_text '.connect-device' "CONNECT"
 [ "$(ab eval "String(document.querySelectorAll('audio').length)" 2>&1)" = '"0"' ] || fail "an audio input is shown before sound is enabled"
 ab click '.share-button' >/dev/null 2>&1
 wait_for "!!document.querySelector('.share-url')" "the link"
@@ -119,7 +120,9 @@ wait_for "!document.querySelector('.connect-device').disabled" "the Connect butt
 ab click '.connect-device' >/dev/null 2>&1 || fail "no Connect button"
 # 64 percent is 81 on the device's 0 to 127 scale
 wait_for "window.__sent.some(m => m[0] === 0xB0 && m[2] === 81)" "the knob value to be sent to the device"
-expect_text '.enable-midi' "Enable MIDI"
+# The device is connected: CONNECT has become the MIDI toggle, off until pressed.
+wait_for "!document.querySelector('.connect-device') && !!document.querySelector('.toggle-midi')" "CONNECT to turn into MIDI"
+[ "$(ab eval "document.querySelector('.toggle-midi').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "MIDI is on before it is pressed"
 check_errors
 
 if [ $status -eq 0 ]; then echo "share smoke ok (screenshots in $OUT)"; else echo "share smoke FAILED (screenshots in $OUT)"; fi

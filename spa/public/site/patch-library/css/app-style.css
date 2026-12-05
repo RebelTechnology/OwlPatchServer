@@ -1776,7 +1776,23 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     font-size: 14px;
 }
 
-/** Record a clip (DEL15): on the Play tab, and the kept preview on the About tab **/
+/** SOUND, MIDI or CONNECT, and RECORD: the controls at the top of the Play tab **/
+.play-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+}
+.play-buttons button.on {
+    background-color: #2e7d32;
+    color: #fff;
+}
+.play-buttons .record-clip {
+    clear: none;
+    margin: 0;
+}
+
+/** RECORD (DEL15): on the Play tab, and the kept preview on the About tab **/
 .record-clip {
     clear: both;
     margin: 15px 0;

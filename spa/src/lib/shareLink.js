@@ -9,7 +9,7 @@
 //
 // An A/B compare (lib/compare) adds cmp=<seoName of the second patch> and side=a|b (the side that is heard):
 //
-//   /patch/<seoName>?p0=64&cmp=Other_Patch&side=b#Play
+//   /patch/<seoName>?p0=64&cmp=Other_Patch&side=b#Compare
 //
 // Links without cmp, which is every link made before the compare, open as before.
 import { AUDIO_FILE_INPUTS } from 'containers/PatchPreview/audioInputs';
@@ -68,7 +68,7 @@ export function parseCompareParams(search) {
 }
 
 // The link to a patch's Play tab with the given values ({ id: percent }) and audio input, and with `compare`
-// ({ seoName, side }) the second patch of an A/B compare.
+// ({ seoName, side }) the second patch of an A/B compare, to its Compare tab.
 export function buildShareUrl({ origin, seoName, parameters, values, input, compare }) {
   const query = new URLSearchParams();
   shareableParameters(parameters)
@@ -83,7 +83,7 @@ export function buildShareUrl({ origin, seoName, parameters, values, input, comp
     query.set('side', compare.side === 'B' ? 'b' : 'a');
   }
   const q = query.toString();
-  return origin + '/patch/' + encodeURIComponent(seoName) + (q ? '?' + q : '') + '#Play';
+  return origin + '/patch/' + encodeURIComponent(seoName) + (q ? '?' + q : '') + (compare && compare.seoName && SEO_NAME.test(compare.seoName) ? '#Compare' : '#Play');
 }
 
 // Send every float input parameter to the target device, with the current value or 0.

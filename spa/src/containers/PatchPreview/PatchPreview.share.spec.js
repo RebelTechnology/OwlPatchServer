@@ -54,8 +54,8 @@ describe('PatchPreview with a shared link', () => {
   it('applies the values and leaves sound and MIDI off', () => {
     const { container } = setup('?p0=64&p1=500&bogus=1&input=gtr-jazz');
     expect(JSON.parse(container.querySelector('.params').dataset.values)).toEqual({ 0: 64, 1: 100 });
-    expect(container.querySelector('.enable-sound').textContent).toBe('Enable sound');
-    expect(container.querySelector('.enable-midi').textContent).toBe('Enable MIDI');
+    expect(container.querySelector('.toggle-sound').getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelector('.connect-device').textContent).toBe('CONNECT');
     expect(enableMidi).not.toHaveBeenCalled();
     expect(setParameter).not.toHaveBeenCalled();
   });
@@ -66,19 +66,12 @@ describe('PatchPreview with a shared link', () => {
     expect(setParameter.mock.calls.map(c => c[0])).toEqual([{ id: 0, value: 127 }, { id: 1, value: 0 }]);
   });
 
-  it('sends all parameters when MIDI is enabled with a device connected, and none without one', async () => {
-    const a = setup('?p1=50');
-    await act(async () => { fireEvent.click(a.container.querySelector('.enable-midi')); });
-    expect(enableMidi).toHaveBeenCalled();
-    expect(setParameter).not.toHaveBeenCalled();
-    act(() => { a.store.dispatch({ type: 'CONNECT' }); });
-    setParameter.mockClear();
-    cleanup();
-
+  it('sends all parameters when MIDI is turned on with a device connected', async () => {
     const b = setup('?p1=50');
     act(() => { b.store.dispatch({ type: 'CONNECT' }); });
     setParameter.mockClear();
-    await act(async () => { fireEvent.click(b.container.querySelector('.enable-midi')); });
+    await act(async () => { fireEvent.click(b.container.querySelector('.toggle-midi')); });
+    expect(enableMidi).toHaveBeenCalled();
     expect(setParameter.mock.calls.map(c => c[0])).toEqual([{ id: 0, value: 0 }, { id: 1, value: 64 }]);
   });
 });

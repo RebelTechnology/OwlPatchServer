@@ -50,7 +50,7 @@ describe('Compare', () => {
   it('is not offered until sound is on', () => {
     const { container } = setup({ soundOn: false });
     expect(container.querySelector('.compare-search')).toBeNull();
-    expect(container.textContent).toMatch(/Enable sound to compare/);
+    expect(container.textContent).toMatch(/Turn SOUND on to compare/);
     expect(container.querySelector('.a-params')).not.toBeNull();
     expect(unmounts).toBe(0);
   });

@@ -275,10 +275,12 @@ is queued as for any on-demand build (`docs/api.md`, "Build queue"). A private p
 admin only (`404` for anyone else, as for an unknown id).
 `200 { success, message, _id, seoName, patch }`.
 
-### Preview audio: `/patch/:id/preview-audio` (DEL15, "Record a clip")
+### Preview audio: `/patch/:id/preview-audio` (DEL15, RECORD)
 
-On the Play tab anybody can record the emulator's output and listen to it in the browser. The patch's author or an
-admin can keep a recording as the patch's preview; the patch page (About tab) then offers it as the preview audio.
+On the Play tab anybody can press RECORD to record the emulator's output. While recording, Save ends the recording and
+writes the clip to a file in the browser, and Discard drops it; nothing is kept or uploaded without Save, and RECORD is
+off while comparing (the Compare tab). After Save the clip can be played back. The patch's author or an
+admin can keep a saved clip as the patch's preview; the patch page (About tab) then offers it as the preview audio.
 Nothing recorded by anybody else is ever uploaded.
 
 - `POST /patch/:id/preview-audio`: the owner or an admin. `multipart/form-data` with one file part named `audio`.

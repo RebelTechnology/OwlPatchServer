@@ -71,6 +71,11 @@ describe('sendAllParameters', () => {
 });
 
 describe('A/B compare in links', () => {
+  it('a link with a compare opens the Compare tab, one without it the Play tab', () => {
+    expect(buildShareUrl({ ...base, compare: { seoName: 'Other', side: 'A' } })).toMatch(/#Compare$/);
+    expect(buildShareUrl(base)).toMatch(/#Play$/);
+  });
+
   const base = { origin: 'https://x.org', seoName: 'Foo', parameters, values: { 0: 64 }, input: 'mic' };
 
   it('round trips the second patch and the side', () => {

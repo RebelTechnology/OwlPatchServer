@@ -243,7 +243,7 @@ ab find role button click --name "Save" >/dev/null 2>&1 || ab click '#patch-add-
 ab wait --url "**/patch/Flow_Browser_Patch*" >/dev/null 2>&1 || fail "save did not open the new patch page"
 
 step="source tab of the saved patch"
-wait_for "document.querySelectorAll('.patch-library > ul.tab-nav > li').length === 3" "the patch page"
+wait_for "document.querySelectorAll('.patch-library > ul.tab-nav > li').length === 4" "the patch page"
 wait_for "document.body.innerText.includes('Flow test source')" "the uploaded file's content on the Code tab"
 expect_text '.patch-library' "$PATCH_NAME"
 expect_text '.patch-library' "Flow.hpp"

@@ -1,46 +1,60 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 
-// The three buttons at the top of the Play tab. Sound and MIDI are off until clicked.
+// The controls at the top of the Play tab: SOUND, MIDI (or CONNECT) and, as children, RECORD. Sound and MIDI are off
+// until switched on.
+//
+// SOUND is a toggle for the sound output. MIDI is a toggle for MIDI into the emulated patch; while no MIDI device is
+// connected the same control reads CONNECT and connects to one.
 const PlayButtons = ({
-  soundEnabled, soundLoading, soundDisabled,
-  midiEnabled, midiDisabled,
+  soundOnly, soundOn, soundLoading, soundDisabled,
+  midiOn, midiDisabled,
   deviceConnected, deviceConnecting,
-  onEnableSound, onEnableMidi, onConnectDevice
+  onToggleSound, onToggleMidi, onConnectDevice,
+  children
 }) => (
   <div className="play-buttons">
     <button
-      className="enable-sound"
-      onClick={onEnableSound}
-      disabled={soundEnabled || soundLoading || soundDisabled}>
-      {soundEnabled ? 'Sound enabled' : soundLoading ? 'Enabling sound ...' : 'Enable sound'}
+      className={'toggle-sound' + (soundOn ? ' on' : '')}
+      aria-pressed={!!soundOn}
+      aria-busy={!!soundLoading}
+      onClick={onToggleSound}
+      disabled={soundLoading || soundDisabled}>
+      SOUND
     </button>
-    <button
-      className="enable-midi"
-      onClick={onEnableMidi}
-      disabled={midiEnabled || midiDisabled}>
-      {midiEnabled ? 'MIDI enabled' : 'Enable MIDI'}
-    </button>
-    <button
-      className="connect-device"
-      onClick={onConnectDevice}
-      disabled={deviceConnecting}>
-      {deviceConnected ? 'Connect another device' : deviceConnecting ? 'Connecting ... ' : 'Connect to Device'}
-    </button>
+    { !soundOnly && (deviceConnected ? (
+      <button
+        className={'toggle-midi' + (midiOn ? ' on' : '')}
+        aria-pressed={!!midiOn}
+        onClick={onToggleMidi}
+        disabled={midiDisabled}>
+        MIDI
+      </button>
+    ) : (
+      <button
+        className="connect-device"
+        onClick={onConnectDevice}
+        disabled={deviceConnecting}>
+        CONNECT
+      </button>
+    ))}
+    { !soundOnly && children }
   </div>
 );
 
 PlayButtons.propTypes = {
-  soundEnabled: PropTypes.bool,
+  soundOnly: PropTypes.bool,
+  soundOn: PropTypes.bool,
   soundLoading: PropTypes.bool,
   soundDisabled: PropTypes.bool,
-  midiEnabled: PropTypes.bool,
+  midiOn: PropTypes.bool,
   midiDisabled: PropTypes.bool,
   deviceConnected: PropTypes.bool,
   deviceConnecting: PropTypes.bool,
-  onEnableSound: PropTypes.func,
-  onEnableMidi: PropTypes.func,
-  onConnectDevice: PropTypes.func
+  onToggleSound: PropTypes.func,
+  onToggleMidi: PropTypes.func,
+  onConnectDevice: PropTypes.func,
+  children: PropTypes.node
 };
 
 export default PlayButtons;

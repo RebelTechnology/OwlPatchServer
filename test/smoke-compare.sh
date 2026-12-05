@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser smoke of the A/B compare (DEL15) against the fixture mock (test/spa-server.js): on a patch's Play tab with
+# Browser smoke of the A/B compare (DEL15) against the fixture mock (test/spa-server.js): on a patch's Compare tab with
 # sound on, pick a second patch, switch A/B (output routing follows, both patches keep running), share the compare,
 # open the link (sound off until enabled, then the compare starts on the shared side), a patch with no web build
 # fails clearly, and leave compare.
@@ -77,8 +77,8 @@ BASE="http://127.0.0.1:$(cat "$OUT/spa.port")"
 echo "SPA on $BASE"
 
 enable_sound() {
-  wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'Enable sound' && !b.disabled)" "an enabled Enable sound button"
-  ab find role button click --name "Enable sound" >/dev/null 2>&1 || fail "could not press Enable sound"
+  wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" "an enabled SOUND button"
+  ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND"
   wait_for "window.__owlPatchAudio && window.__owlPatchAudio.stats.blocks > 3" "the patch to process audio"
 }
 
@@ -92,9 +92,10 @@ ab open "$BASE/" >/dev/null 2>&1
 
 # --- no compare before the sound is on -------------------------------------------------------------
 step="picker needs sound"
-visit "patch/$PATCH#Play"
-wait_for "!!document.querySelector('.play-buttons')" "the Play tab"
-expect_text '.compare-picker' "Enable sound to compare"
+visit "patch/$PATCH#Compare"
+wait_for "!!document.querySelector('.play-buttons')" "the Compare tab"
+[ "$(ab eval "String(!!document.querySelector('.play-displays'))" 2>&1)" = '"false"' ] || fail "the Compare tab shows meters"
+expect_text '.compare-picker' "Turn SOUND on to compare"
 [ "$(ab eval "String(!!document.querySelector('.compare-search'))" 2>&1)" = '"false"' ] || fail "the picker is offered without sound"
 check_errors
 
@@ -144,14 +145,15 @@ ab eval "navigator.clipboard.writeText = t => Promise.resolve(); 1" >/dev/null 2
 ab click '.share-button' >/dev/null 2>&1 || fail "no Share button"
 wait_for "!!document.querySelector('.share-url')" "the link"
 got=$(ab eval "document.querySelector('.share-url').value" 2>&1)
-printf '%s' "$got" | grep -qF "cmp=$OTHER&side=b#Play" || fail "the link does not carry the compare: $got"
+printf '%s' "$got" | grep -qF "cmp=$OTHER&side=b#Compare" || fail "the link does not carry the compare: $got"
 check_errors
 
 # --- the link opens with sound off, then compares on the shared side --------------------------------------
 step="open the link"
-visit "patch/$PATCH?cmp=$OTHER&side=b#Play"
-wait_for "!!document.querySelector('.play-buttons')" "the Play tab"
-expect_text '.enable-sound' "Enable sound"
+visit "patch/$PATCH?cmp=$OTHER&side=b#Compare"
+wait_for "!!document.querySelector('.play-buttons')" "the Compare tab"
+expect_text '.toggle-sound' "SOUND"
+[ "$(ab eval "document.querySelector('.toggle-sound').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "SOUND is on in a link that has not enabled it"
 expect_text '.compare-pending' "$OTHER"
 [ "$(ab eval "String(!!document.querySelector('.compare-active') || !!window.__owlCompare)" 2>&1)" = '"false"' ] || fail "the compare started before sound was enabled"
 ab click '.share-button' >/dev/null 2>&1
@@ -196,7 +198,8 @@ visit "patch/$PATCH?p0=64&input=none#Play"
 wait_for "!!document.querySelector('.play-buttons')" "the Play tab"
 [ "$(ab eval "String(!!document.querySelector('.compare-pending'))" 2>&1)" = '"false"' ] || fail "an old link shows a compare"
 visit "patch/$PATCH?cmp=No_Such_Patch#Play"
-wait_for "!!document.querySelector('.play-buttons')" "the Play tab"
+wait_for "!!document.querySelector('.play-buttons')" "the Compare tab"
+wait_for "document.querySelector('ul.tab-nav li.active').textContent === 'Compare'" "an old link with a compare to open the Compare tab"
 enable_sound
 wait_for "!!document.querySelector('.compare-error')" "the error for a missing patch"
 expect_text '.compare-error' "no patch called No_Such_Patch"

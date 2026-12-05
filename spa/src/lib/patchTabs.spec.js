@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { TABS, tabFromHash, isLegacyTabHash } from './patchTabs';
 
 describe('patch tabs', () => {
-  it('are About, Play and Code', () => {
-    expect(TABS).toEqual(['About', 'Play', 'Code']);
+  it('are About, Play, Compare and Code, in that order', () => {
+    expect(TABS).toEqual(['About', 'Play', 'Compare', 'Code']);
   });
 
   it('map old tab names to the new ones', () => {
@@ -13,6 +13,7 @@ describe('patch tabs', () => {
     expect(tabFromHash('#Play')).toBe('Play');
     expect(tabFromHash('Code')).toBe('Code');
     expect(tabFromHash('#About')).toBe('About');
+    expect(tabFromHash('#Compare')).toBe('Compare');
   });
 
   it('ignore other hashes', () => {

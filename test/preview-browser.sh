@@ -1,7 +1,7 @@
 #!/bin/sh
 # in-browser web-build preview check (ci/full.d/73-preview.sh): for each compilation type's
 # matrix-A build, open the patch's Play-tab preview in the real, built SPA driven by a real browser,
-# press Enable sound, and check that the web build starts, shows the patch's name and parameters, and
+# press SOUND, and check that the web build starts, shows the patch's name and parameters, and
 # produces finite, non-silent audio. This is the in-browser counterpart to compiler/test/webjs.js
 # (which runs a web build in a Node VM): the preview is also exercised in the
 # SPA with agent-browser. Fails on any agent-browser page/console error and on missing content.
@@ -85,7 +85,7 @@ TAB='.patch-library > ul.tab-nav > li'
 
 ab set viewport 1280 900 >/dev/null 2>&1 || { echo "agent-browser did not start" >&2; exit 1; }
 
-# For each patch: open #Play, inject the audio hook, press Enable sound, assert the build starts and
+# For each patch: open #Play, inject the audio hook, press SOUND, assert the build starts and
 # produces finite non-silent audio, and that the patch name and parameters are shown. The web
 # opts (buttons/midi) per type come from the manifest (test/preview/patches.js): a Faust patch
 # needs button A pressed and a SOUL synth a MIDI note to be heard.
@@ -100,11 +100,11 @@ while [ "$i" -lt "$count" ]; do
   step="patch $key ($seo) load"
   ab open "about:blank" >/dev/null 2>&1; ab errors --clear >/dev/null 2>&1; ab console --clear >/dev/null 2>&1
   ab open "$SITE/patch/$seo#Play" >/dev/null 2>&1 || fail "could not open $seo"
-  wait_for "document.querySelectorAll('$TAB').length === 3" "the patch page for $seo"
+  wait_for "document.querySelectorAll('$TAB').length === 4" "the patch page for $seo"
   expect_text '.patch-library' "$name"
   # Make sure the Play tab is active (the #Play hash selects it; click to be safe).
   ab find role listitem click --name "Play" >/dev/null 2>&1 || ab click "$TAB:nth-child(2)" >/dev/null 2>&1
-  wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'Enable sound' && !b.disabled)" "an enabled Enable sound button for $seo"
+  wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" "an enabled SOUND button for $seo"
 
   # The parameters the patch declares are listed in the preview; check each.
   if [ -n "$params" ]; then
@@ -116,9 +116,9 @@ while [ "$i" -lt "$count" ]; do
   check_errors
 
   step="patch $key ($seo) audio"
-  # Inject the measuring hook before the build loads, then press Enable sound.
+  # Inject the measuring hook before the build loads, then press SOUND.
   ab eval "$HOOK" >/dev/null 2>&1 || fail "could not inject the audio hook"
-  ab find role button click --name "Enable sound" >/dev/null 2>&1 || fail "could not press Enable sound"
+  ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND"
   # The build loads and starts; the analyser tap begins polling (blocks advance on a timer).
   wait_for "window.__previewAudio && window.__previewAudio.taps > 0 && window.__previewAudio.blocks > 2" "the preview to start for $seo"
 
@@ -156,7 +156,7 @@ while [ "$i" -lt "$count" ]; do
   check_errors
 
   step="patch $key ($seo) stop"
-  ab find role button click --name "Stop Audio" >/dev/null 2>&1 || ab click '.patch-preview-buttons button' >/dev/null 2>&1
+  ab click '.toggle-sound' >/dev/null 2>&1 || fail "could not press SOUND to stop the audio"
   check_errors
 
   i=$((i + 1))
