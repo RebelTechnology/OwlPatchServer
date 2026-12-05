@@ -428,6 +428,61 @@ too large is `"File is too large."`. Stored as `<UPLOAD_PATH>/collection-media/<
 `GET` is anonymous and serves the file with its type, `nosniff` and `Content-Security-Policy: sandbox`;
 `404 "File not found."` for any other name.
 
+### Device runs and stats (DEL11)
+
+A signed-in user reports from the Play tab that a patch works or fails on a connected device. Every report is kept
+(a `runs` collection); none is overwritten or deleted.
+
+#### `POST /runs`
+
+Signed-in users only (`401 "Access denied."`). Body `{ patchId, platform?, device, firmware?, cpu?, mem?, result, note? }`:
+
+- `patchId`: a patch id (`400` if malformed, `404` if there is no such patch).
+- `platform`: `OWL2` (default) or `OWL3`. `400` when the patch has no build for it.
+- `device`: the device's name (required, at most 100 characters). `firmware`: at most 100 characters.
+- `cpu`: percent, a number from 0 to 100. `mem`: bytes, a number from 0 to 4294967296. Both optional; the SPA reads them
+  from the device's status message (`CPU: 38% Memory: 12345`).
+- `result`: `works` or `fails`. `note`: at most 500 characters.
+
+Text is trimmed and has no control characters other than newlines; anything else is `400 { type: "not_valid", field }`.
+The server fills in `compilerImage`, `compilerCommit` and `buildCompiledAt` from the build record of the patch and
+platform (a build without a record counts as the OWL2 build with the old pinned image, as in `builds`), and `at`. Any
+such fields in the body are ignored. `201 { success, result: run }`, with `compiler` (the short name) added and the user
+left out. A run never blocks or changes publishing (DEL10).
+
+#### `GET /runs/:patchId`
+
+Public. `{ success, result: { runs, changes } }`.
+
+- `runs`: the latest run per device, platform and compiler, newest first. Each is `{ platform, device, firmware?, compiler,
+  compilerImage, compilerCommit, buildCompiledAt, cpu?, mem?, result, note?, at }`. The patch page shows a badge for each,
+  such as "Works on OWL-MIDI-1, 38% CPU (OwlProgram v24.1)".
+- `changes`: for each device and platform, the latest change between two compiler versions, only when the CPU or memory
+  went up. Entries are `{ device, platform, from, to, cpuDelta, memDelta, rose }` with `from` and `to` runs. The patch
+  page shows them as a note.
+
+**Changes between compilers.** For each patch, device and platform, the latest `works` run per compiler is taken, the
+compilers are ordered by `buildCompiledAt`, and each consecutive pair is compared. A pair is a change when the CPU moved
+by **5 percentage points or more**, or the memory by **10% or more of the earlier value**. `cpuDelta` and `memDelta` are
+`to - from` (null when that value did not pass its threshold); `rose` is true when a value that passed went up. Runs that
+failed, and runs without the value, are not compared.
+
+#### Counters: `GET /stats`
+
+A `counters` collection with one document per UTC day and patch: `loads` counts builds served (`GET /builds/:id` that
+sent a file, any format or platform, including the in-line `download=0`; not a 202 or 404), `stores` counts patches
+created (`POST /patches`) or edited (`PUT /patch/:id`). Counting never fails a request.
+
+`GET /stats[?from=YYYY-MM-DD&to=YYYY-MM-DD]`: admin only (`401` anonymous, `403` otherwise). Defaults to the 30 days up to
+today. `{ success, result: { from, to, totals: { loads, stores }, days: [ { day, loads, stores } ], patches: [ { patchId,
+seoName, loads, stores } ] } }`, patches ordered by loads + stores, at most 100. `400` for a bad day.
+
+#### `GET /stats/regressions`
+
+Admin only. `{ success, result: [ { patchId, seoName, device, platform, from, to, cpuDelta, memDelta, rose } ] }`: every
+change between two compiler versions on the same device, as defined above, over all patches, in either direction
+(`rose` tells which). `seoName` is null for a deleted patch.
+
 ### `GET /authors`, `GET /tags`
 
 Anonymous. `200 { success: true, count, result }`.

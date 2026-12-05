@@ -27,6 +27,10 @@
 //   /api/patch/?seoName=Publish_Draft, Publish_Ready and PUT /api/patch/<id> (signed-in mock user only): two private
 //                                        patches of that user for the publish-checklist smoke, in memory. A PUT
 //                                        that publishes is checked with the API's own api/lib/publish-check.js
+//   /api/runs (POST, signed-in mock user), /api/runs/<patchId> (GET)   the device runs (DEL11) in memory. A POST
+//                                        takes the compiler from `mockCompiler` (v24.1 or v24.2) when given, else v24.1;
+//                                        a GET answers the latest run per device and compiler, and the rises in CPU
+//                                        between two compilers (5 points or more), like the API
 //   /api/logout (POST)                   204, the session-end stub
 //   /api/login*                          the OIDC chooser targets; not exercised headless, answered
 //                                        with 204 so a stray navigation does not 404
@@ -183,6 +187,45 @@ function handleCollections(req, res, p, editor) {
 
 // The on-demand OWL3 build: per patch id, how often its status was asked.
 const owl3Jobs = {};
+// Device runs (DEL11), as the API answers them (api/lib/runs.js), in memory.
+const mockRuns = [];
+const MOCK_COMPILERS = {
+  'v24.1': { compiler: 'OwlProgram v24.1', compilerImage: 'ghcr.io/rebeltechnology/owlprogram:v24.1-owl2', compilerCommit: 'a17e253', buildCompiledAt: '2026-01-01T00:00:00.000Z' },
+  'v24.2': { compiler: 'OwlProgram v24.2', compilerImage: 'ghcr.io/rebeltechnology/owlprogram:v24.2-owl2', compilerCommit: 'b27e253', buildCompiledAt: '2026-02-01T00:00:00.000Z' },
+};
+function handleRuns(req, res, p, signedIn) {
+  const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  if (req.method === 'POST' && p === '/api/runs') {
+    if (!signedIn) return json(401, { success: false, status: 401, message: 'Access denied.' });
+    let body = '';
+    req.on('data', d => { body += d; });
+    return req.on('end', () => {
+      let data;
+      try { data = JSON.parse(body); } catch (e) { return json(400, { success: false, message: 'Bad JSON.' }); }
+      if (data.result !== 'works' && data.result !== 'fails') return json(400, { success: false, message: 'The result must be "works" or "fails".' });
+      const run = Object.assign({}, data, MOCK_COMPILERS[data.mockCompiler] || MOCK_COMPILERS['v24.1'], { at: new Date().toISOString() });
+      delete run.mockCompiler;
+      mockRuns.push(run);
+      return json(201, { success: true, result: run });
+    });
+  }
+  const m = req.method === 'GET' && p.match(/^\/api\/runs\/([0-9a-f]{24})$/);
+  if (!m) return false;
+  const mine = mockRuns.filter(r => r.patchId === m[1]);
+  const latest = new Map();
+  mine.forEach(r => latest.set(r.device + '|' + r.compiler, r));
+  const works = new Map();
+  mine.filter(r => r.result === 'works').forEach(r => { const k = r.device; works.set(k, (works.get(k) || new Map()).set(r.compiler, r)); });
+  const changes = [];
+  works.forEach(byCompiler => {
+    const ordered = [...byCompiler.values()].sort((a, b) => a.buildCompiledAt < b.buildCompiledAt ? -1 : 1);
+    const from = ordered[ordered.length - 2];
+    const to = ordered[ordered.length - 1];
+    if (from && to && to.cpu - from.cpu >= 5) changes.push({ device: to.device, platform: to.platform, from, to, cpuDelta: to.cpu - from.cpu, memDelta: null, rose: true });
+  });
+  return json(200, { success: true, result: { runs: [...latest.values()].reverse(), changes } });
+}
+
 const buildRequests = [];
 const MOCK_SYSEX = Buffer.from([0xF0, 0x7D, 0x7F, 0x01, 0x02, 0xF7]);
 
@@ -253,6 +296,7 @@ const server = http.createServer((req, res) => {
   if (p === '/api/collections' || p.startsWith('/api/collections/')) {
     return handleCollections(req, res, p, editor);
   }
+  if ((p === '/api/runs' || p.startsWith('/api/runs/')) && handleRuns(req, res, p, signedIn) !== false) return;
   if (req.method === 'GET' && (p.startsWith('/api/builds/') || p === '/api/_mock/builds') && handleBuilds(req, res, u, signedIn) !== false) return;
   if (req.method === 'GET' && p === '/api/patch/' && u.searchParams.get('seoName')) return withBuilds(req, res, signedIn);
   // The user's devices, for the signed-in mock user only.

@@ -1729,3 +1729,49 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     font-size: 28px;
     text-transform: none;
 }
+
+/** Device runs (DEL11): the report buttons on the Play tab, and the badges on the patch page **/
+.report-run {
+    clear: both;
+    margin: 25px 0 15px 0;
+    font-size: 15px;
+}
+.report-run .report-run-title {
+    margin: 0 15px 8px 0;
+    text-transform: uppercase;
+    color: #e19758;
+    line-height: 1.3em;
+}
+.report-run .report-run-note {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 8px;
+}
+.report-run .report-run-message.error {
+    color: #c0392b;
+}
+.run-badges {
+    margin: 10px 0 15px 0;
+}
+.run-badge {
+    display: inline-block;
+    margin: 0 8px 6px 0;
+    padding: 3px 10px;
+    border-radius: 12px;
+    background: #e4f3e4;
+    color: #256029;
+    font-size: 14px;
+}
+.run-badge.fails {
+    background: #f7e1de;
+    color: #8a2b1f;
+}
+.run-badge .run-badge-compiler {
+    opacity: 0.7;
+}
+.run-note {
+    margin: 4px 0;
+    color: #8a5a00;
+    font-size: 14px;
+}

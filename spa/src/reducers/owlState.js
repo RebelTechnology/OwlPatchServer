@@ -7,6 +7,8 @@ const initialDevice = {
   nextAvailableSlot: null,
   firmWareVersion: null,
   status: null,
+  // { cpu (percent), mem (bytes) } from the last status message of the device that had them.
+  usage: null,
   param: null,
   programMessage: null,
   programError: null,
@@ -47,6 +49,7 @@ const deviceReducer = (device, action) => {
         programError: null,
         programMessage: null,
         status: null,
+        usage: null,
         presets: (action.slot === 0) ? device.presets : device.presets.filter(preset => preset.slot !== 0),
         nextAvailableSlot: nextAvailableSlot(device.presets),
       }
@@ -78,7 +81,7 @@ const deviceReducer = (device, action) => {
     case 'OWL_FIRMWARE_VERSION_RECEIVED':
       return { firmWareVersion: action.firmWare }
     case 'OWL_PATCH_STATUS_RECEIVED':
-      return { status: action.status, nextAvailableSlot: nextAvailableSlot(device.presets) }
+      return { status: action.status, usage: action.usage || null, nextAvailableSlot: nextAvailableSlot(device.presets) }
     case 'OWL_PROGRAM_MESSAGE_RECEIVED':
       return { programMessage: action.programMessage }
     case 'OWL_PROGRAM_ERROR_RECEIVED':
