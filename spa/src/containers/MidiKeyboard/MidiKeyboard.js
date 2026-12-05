@@ -54,6 +54,7 @@ class MidiKeyboard extends Component {
       mode: 'midi',
       mouseIsDown: false,
       notesDown: [],
+      heldNotes: [],
       octaveShift: 0,
       expanded: true,
       pitchBend: PITCH_BEND_CENTRE,
@@ -111,7 +112,31 @@ class MidiKeyboard extends Component {
     return this.tone;
   }
 
+  holdNote(note){
+    this.setState(({ heldNotes }) => ({
+      heldNotes: heldNotes.indexOf(note) === -1 ? [...heldNotes, note] : heldNotes
+    }));
+  }
+
+  releaseHeldNote(note){
+    if(this.state.heldNotes.indexOf(note) === -1){
+      return;
+    }
+    this.setState(({ heldNotes }) => ({
+      heldNotes: heldNotes.filter(n => n !== note)
+    }));
+    this.handleNoteOff(note);
+  }
+
+  releaseAllHeldNotes(){
+    const { heldNotes } = this.state;
+    this.setState({ heldNotes: [] });
+    heldNotes.forEach(note => this.handleNoteOff(note));
+  }
+
   setMode(mode){
+    // held notes are released in the mode they were played in
+    this.releaseAllHeldNotes();
     this.tone && this.tone.allOff();
     this.tone = null;
     this.setState({ mode });
@@ -370,7 +395,8 @@ class MidiKeyboard extends Component {
       whiteKeyList,
       blackKeyList,
       mouseIsDown,
-      notesDown
+      notesDown,
+      heldNotes
     } = this.state;
 
     const transform = `translate(${560 * octaveNumber}, 0)`;
@@ -385,6 +411,9 @@ class MidiKeyboard extends Component {
               key={i}
               noteIsDown={noteIsDown}
               mouseIsDown={mouseIsDown}
+              held={heldNotes.indexOf(note) > -1}
+              onHold={() => this.holdNote(note)}
+              onRelease={() => this.releaseHeldNote(note)}
               isWhiteKey
               onNoteOn={() => this.handleNoteOn(note)}
               onNoteOff={() => this.handleNoteOff(note)}
@@ -400,6 +429,9 @@ class MidiKeyboard extends Component {
               key={i}
               noteIsDown={noteIsDown}
               mouseIsDown={mouseIsDown}
+              held={heldNotes.indexOf(note) > -1}
+              onHold={() => this.holdNote(note)}
+              onRelease={() => this.releaseHeldNote(note)}
               onNoteOn={() => this.handleNoteOn(note)}
               onNoteOff={() => this.handleNoteOff(note)}
               x={key.x}
@@ -415,7 +447,8 @@ class MidiKeyboard extends Component {
       expanded,
       mode,
       pitchBend,
-      modulation
+      modulation,
+      heldNotes
     } = this.state;
 
     return (
@@ -426,6 +459,15 @@ class MidiKeyboard extends Component {
           aria-expanded={expanded}
           onClick={() => this.toggleExpanded()}>
           {expanded ? 'Hide keyboard' : 'Show keyboard'}
+        </button>
+        <button
+          type="button"
+          className="midi-keyboard-release"
+          style={{marginLeft: 10}}
+          disabled={heldNotes.length === 0}
+          title="Release the held notes (shift-click a key to hold it)"
+          onClick={() => this.releaseAllHeldNotes()}>
+          Release
         </button>
         { expanded &&
           <div className="midi-keyboard-body" style={{display: 'flex', alignItems: 'stretch'}}>

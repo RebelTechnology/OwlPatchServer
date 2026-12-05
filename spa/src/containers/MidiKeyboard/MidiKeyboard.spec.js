@@ -228,3 +228,108 @@ describe('MidiKeyboard modes', () => {
     expect(tone.allOff).toHaveBeenCalled();
   });
 });
+
+describe('MidiKeyboard shift-click hold', () => {
+  let processMidi, tone, createTone;
+
+  const setup = () => {
+    const instance = { processMidi, audioContext: { ctx: 1 }, inputTarget: { node: 1 } };
+    const store = configureStore([])({
+      owlState: { isConnected: true },
+      webAudioPatch: { instance },
+    });
+    return render(
+      <Provider store={store}><MidiKeyboard createTone={createTone} /></Provider>
+    );
+  };
+
+  const firstKey = container => container.querySelector('svg rect');
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    processMidi = vi.fn();
+    tone = { noteOn: vi.fn(), noteOff: vi.fn(), allOff: vi.fn(), waveform: 'sine' };
+    createTone = vi.fn((ctx, target, waveform) => { tone.waveform = waveform; return tone; });
+  });
+
+  // note on and note off as seen in each mode
+  const modes = {
+    MIDI: {
+      on: () => expect(owl.sendNoteOn).toHaveBeenCalledWith(24, 100),
+      onCount: () => owl.sendNoteOn.mock.calls.length,
+      offCount: () => owl.sendNoteOff.mock.calls.length,
+    },
+    Sine: {
+      on: () => expect(tone.noteOn).toHaveBeenCalledWith(24),
+      onCount: () => tone.noteOn.mock.calls.length,
+      offCount: () => tone.noteOff.mock.calls.length,
+    },
+    Saw: {
+      on: () => expect(tone.noteOn).toHaveBeenCalledWith(24),
+      onCount: () => tone.noteOn.mock.calls.length,
+      offCount: () => tone.noteOff.mock.calls.length,
+    },
+  };
+
+  describe.each(Object.keys(modes))('%s mode', label => {
+    const m = modes[label];
+
+    it('a shift-click holds the note after the mouse is released', () => {
+      const { container, getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      fireEvent.mouseDown(firstKey(container), { shiftKey: true });
+      m.on();
+      fireEvent.mouseUp(firstKey(container), { shiftKey: true });
+      expect(m.onCount()).toBe(1);
+      expect(m.offCount()).toBe(0);
+      expect(firstKey(container).getAttribute('fill')).toBe('#e19758');
+    });
+
+    it('the next click on the held key releases it', () => {
+      const { container, getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      fireEvent.mouseDown(firstKey(container), { shiftKey: true });
+      fireEvent.mouseUp(firstKey(container));
+      fireEvent.mouseDown(firstKey(container));
+      expect(m.offCount()).toBe(1);
+      fireEvent.mouseUp(firstKey(container));
+      expect(m.offCount()).toBe(1);
+      expect(m.onCount()).toBe(1);
+      expect(firstKey(container).getAttribute('fill')).not.toBe('#e19758');
+    });
+
+    it('the Release control releases all held notes', () => {
+      const { container, getByLabelText, getByRole } = setup();
+      fireEvent.click(getByLabelText(label));
+      const release = getByRole('button', { name: 'Release' });
+      expect(release.disabled).toBe(true);
+      const keys = container.querySelectorAll('svg rect');
+      fireEvent.mouseDown(keys[0], { shiftKey: true });
+      fireEvent.mouseUp(keys[0]);
+      fireEvent.mouseDown(keys[1], { shiftKey: true });
+      fireEvent.mouseUp(keys[1]);
+      expect(release.disabled).toBe(false);
+      expect(m.offCount()).toBe(0);
+      fireEvent.click(release);
+      expect(m.offCount()).toBe(2);
+      expect(release.disabled).toBe(true);
+      expect(keys[0].getAttribute('fill')).not.toBe('#e19758');
+    });
+  });
+
+  it('a plain click is not held', () => {
+    const { container } = setup();
+    fireEvent.mouseDown(firstKey(container));
+    fireEvent.mouseUp(firstKey(container));
+    expect(owl.sendNoteOff).toHaveBeenCalledWith(24, 100);
+  });
+
+  it('sends the held MIDI note off to the patch and the device on release', () => {
+    const { container, getByRole } = setup();
+    fireEvent.mouseDown(firstKey(container), { shiftKey: true });
+    fireEvent.mouseUp(firstKey(container));
+    fireEvent.click(getByRole('button', { name: 'Release' }));
+    expect(owl.sendNoteOff).toHaveBeenCalledWith(24, 100);
+    expect(processMidi).toHaveBeenCalledWith(0x80, 24, 100);
+  });
+});

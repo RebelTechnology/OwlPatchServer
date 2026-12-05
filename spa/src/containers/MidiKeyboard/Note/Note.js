@@ -28,10 +28,11 @@ class Note extends Component {
 
   onMouseEnter(){
     const {
-      mouseIsDown
+      mouseIsDown,
+      held
     } = this.props;
 
-    if(!mouseIsDown){
+    if(!mouseIsDown || held){
       return;
     }
 
@@ -40,21 +41,45 @@ class Note extends Component {
 
   onMouseLeave(){
     const {
-      mouseIsDown
+      mouseIsDown,
+      held
     } = this.props;
 
-    if(!mouseIsDown){
+    if(!mouseIsDown || held){
       return;
     }
 
     this.handleNoteOff();
   }
 
-  onMouseDown(){
+  // A click on a held key releases it. A shift-click plays the note and holds it.
+  onMouseDown(e){
+    this.ignoreMouseUp = false;
+
+    if(this.props.held){
+      this.ignoreMouseUp = true;
+      this.props.onRelease();
+      return;
+    }
+
     this.handleNoteOn();
+
+    if(e && e.shiftKey){
+      this.ignoreMouseUp = true;
+      this.props.onHold();
+    }
   }
 
   onMouseUp(){
+    if(this.ignoreMouseUp){
+      this.ignoreMouseUp = false;
+      return;
+    }
+
+    if(this.props.held){
+      return;
+    }
+
     this.handleNoteOff();
   }
 
@@ -65,6 +90,13 @@ class Note extends Component {
 
     if(this.props.noteIsDown && !nextProps.noteIsDown){
       this.handleNoteOff();
+    }
+
+    // released from outside (the Release control): the parent has sent the note off
+    if(this.props.held && !nextProps.held){
+      this.setState({
+        noteIsOn: false
+      });
     }
   }
 
@@ -84,7 +116,7 @@ class Note extends Component {
     return (
       <rect
         onMouseUp={ e => this.onMouseUp() }
-        onMouseDown={ e => this.onMouseDown() }
+        onMouseDown={ e => this.onMouseDown(e) }
         onMouseEnter={ e => this.onMouseEnter() }
         onMouseLeave={ e => this.onMouseLeave() }
         stroke={ isWhiteKey ? '#555555' : '979797' }
@@ -107,6 +139,9 @@ Note.propTypes = {
   height: PropTypes.number,
   x: PropTypes.number,
   noteIsDown: PropTypes.bool,
+  held: PropTypes.bool,
+  onHold: PropTypes.func,
+  onRelease: PropTypes.func,
 };
 
 Note.defaultProps = {
@@ -114,7 +149,9 @@ Note.defaultProps = {
   width: 80,
   height: 400,
   onNoteOn: () => {},
-  onNoteOff: () => {}
+  onNoteOff: () => {},
+  onHold: () => {},
+  onRelease: () => {}
 };
 
 export default Note;
