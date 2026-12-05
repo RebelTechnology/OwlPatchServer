@@ -16,7 +16,8 @@
 //   3. the most starred patch of each of the 12 authors with most published patches;
 //   4. the most starred patch of each tag;
 //   5. the 5 most starred and the 3 most downloaded.
-// Patches by wpUserId 4242 are left out: seed-and-build.js uses that id for its seeding user.
+// Patches by wpUserId 4242 are left out: seed-and-build.js uses that id for its seeding user (a star by 4242 still
+// loads, as that user).
 // Ties go to the lower _id.
 
 const crypto = require('crypto');
@@ -127,8 +128,8 @@ const build = async out => {
 
   // A session for a temporary admin, so PUT /builds/:id is authorised for every patch (as seed-and-build.js).
   const db = await MongoClient.connect(env('MONGO_URL'));
-  const wpUserId = RESERVED_WP_USER;
-  await db.collection('users').insertOne({ wpUserId, displayName: 'Preview Seeder', isAdmin: true, identities: [], createdAt: new Date() });
+  const wpUserId = 990000001; // not a WordPress id; removed again below
+  await db.collection('users').insertOne({ wpUserId, displayName: 'Real Patch Builder', isAdmin: true, identities: [], createdAt: new Date() });
   const user = await db.collection('users').findOne({ wpUserId });
   const sid = crypto.randomBytes(24).toString('base64url');
   const now = new Date();
