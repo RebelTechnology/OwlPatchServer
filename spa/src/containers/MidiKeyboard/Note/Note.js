@@ -37,6 +37,7 @@ class Note extends Component {
     }
 
     this.handleNoteOn();
+    this.props.sustain && this.props.onHold();
   }
 
   onMouseLeave(){
@@ -64,7 +65,7 @@ class Note extends Component {
 
     this.handleNoteOn();
 
-    if(e && e.shiftKey){
+    if((e && e.shiftKey) || this.props.sustain){
       this.ignoreMouseUp = true;
       this.props.onHold();
     }
@@ -141,6 +142,7 @@ Note.propTypes = {
   x: PropTypes.number,
   noteIsDown: PropTypes.bool,
   held: PropTypes.bool,
+  sustain: PropTypes.bool,
   onHold: PropTypes.func,
   onRelease: PropTypes.func,
 };

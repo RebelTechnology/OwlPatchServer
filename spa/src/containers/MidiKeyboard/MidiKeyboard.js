@@ -64,6 +64,15 @@ const ModeIcon = ({ mode }) => (
   </svg>
 );
 
+// A sustain pedal.
+const PedalIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"
+    fill="none" stroke="#333" strokeWidth="1.6" strokeLinejoin="round">
+    <path d="M3 17 L17 17 L15 9 L5 9 Z" fill="#ddd" />
+    <path d="M10 9 L10 4 M6 4 L14 4" />
+  </svg>
+);
+
 class MidiKeyboard extends Component {
 
   constructor(props){
@@ -74,6 +83,7 @@ class MidiKeyboard extends Component {
       mouseIsDown: false,
       notesDown: [],
       heldNotes: [],
+      sustain: false,
       octaveShift: 0,
       octaves: DEFAULT_OCTAVES,
       expanded: true,
@@ -154,6 +164,24 @@ class MidiKeyboard extends Component {
     const { heldNotes } = this.state;
     this.setState({ heldNotes: [] });
     heldNotes.forEach(note => this.handleNoteOff(note));
+  }
+
+  // The sustain pedal is enabled while any note is sustained. Clicking it when it is not enabled
+  // sustains every note played (and those sounding now) until it is clicked again.
+  isSustaining(){
+    return this.state.sustain || this.state.heldNotes.length > 0;
+  }
+
+  toggleSustain(){
+    if(this.isSustaining()){
+      this.setState({ sustain: false });
+      this.releaseAllHeldNotes();
+      return;
+    }
+    this.setState(({ notesDown, heldNotes }) => ({
+      sustain: true,
+      heldNotes: [...heldNotes, ...notesDown.filter(n => heldNotes.indexOf(n) === -1)]
+    }));
   }
 
   setMode(mode){
@@ -241,6 +269,7 @@ class MidiKeyboard extends Component {
   // A computer key plays its note while it is down. With Shift it holds the note, like a shift-click.
   // Pressing a held note's key without Shift releases it, like a click on the held key.
   addNoteDown(note, hold, code){
+    hold = hold || this.state.sustain;
     const {
       notesDown,
       heldNotes,
@@ -478,6 +507,7 @@ class MidiKeyboard extends Component {
       mouseIsDown,
       notesDown,
       heldNotes,
+      sustain,
       octaves,
       octaveShift
     } = this.state;
@@ -495,6 +525,7 @@ class MidiKeyboard extends Component {
               noteIsDown={noteIsDown}
               mouseIsDown={mouseIsDown}
               held={heldNotes.indexOf(note) > -1}
+              sustain={sustain}
               onHold={() => this.holdNote(note)}
               onRelease={() => this.releaseHeldNote(note)}
               isWhiteKey
@@ -513,6 +544,7 @@ class MidiKeyboard extends Component {
               noteIsDown={noteIsDown}
               mouseIsDown={mouseIsDown}
               held={heldNotes.indexOf(note) > -1}
+              sustain={sustain}
               onHold={() => this.holdNote(note)}
               onRelease={() => this.releaseHeldNote(note)}
               onNoteOn={() => this.handleNoteOn(note)}
@@ -531,9 +563,11 @@ class MidiKeyboard extends Component {
       mode,
       pitchBend,
       modulation,
+      sustain,
       heldNotes,
       octaves
     } = this.state;
+    const sustaining = sustain || heldNotes.length > 0;
 
     return (
       <div className="midi-keyboard">
@@ -543,15 +577,6 @@ class MidiKeyboard extends Component {
           aria-expanded={expanded}
           onClick={() => this.toggleExpanded()}>
           {expanded ? 'Hide keyboard' : 'Show keyboard'}
-        </button>
-        <button
-          type="button"
-          className="midi-keyboard-release"
-          style={{marginLeft: 10}}
-          disabled={heldNotes.length === 0}
-          title="Release the held notes (shift-click a key to hold it)"
-          onClick={() => this.releaseAllHeldNotes()}>
-          Release
         </button>
         { expanded &&
           <div className="midi-keyboard-body" style={{display: 'flex', alignItems: 'stretch'}}>
@@ -600,6 +625,16 @@ class MidiKeyboard extends Component {
                   <ModeIcon mode={m.id} />
                 </button>
               ))}
+              <button
+                type="button"
+                className={'midi-keyboard-sustain' + (sustaining ? ' selected' : '')}
+                aria-label="Sustain"
+                aria-pressed={sustaining}
+                title={sustaining ? 'Release the sustained notes' : 'Sustain all notes (shift-click a key to hold just that note)'}
+                style={{...modeIconStyle(sustaining), marginTop: 12}}
+                onClick={() => this.toggleSustain()}>
+                <PedalIcon />
+              </button>
             </div>
           </div>
         }

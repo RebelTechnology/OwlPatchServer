@@ -379,22 +379,74 @@ describe('MidiKeyboard shift-click hold', () => {
       expect(firstKey(container).getAttribute('fill')).not.toBe('#e19758');
     });
 
-    it('the Release control releases all held notes', () => {
-      const { container, getByLabelText, getByRole } = setup();
+    const enabled = el => el.getAttribute('aria-pressed') === 'true';
+
+    it('the sustain pedal shows enabled with held notes and clicking it releases them all', () => {
+      const { container, getByLabelText, getByRole, queryByRole } = setup();
       fireEvent.click(getByLabelText(label));
-      const release = getByRole('button', { name: 'Release' });
-      expect(release.disabled).toBe(true);
+      expect(queryByRole('button', { name: 'Release' })).toBeNull();
+      const pedal = getByLabelText('Sustain');
+      expect(enabled(pedal)).toBe(false);
       const keys = container.querySelectorAll('svg rect');
       fireEvent.mouseDown(keys[0], { shiftKey: true });
       fireEvent.mouseUp(keys[0]);
       fireEvent.mouseDown(keys[1], { shiftKey: true });
       fireEvent.mouseUp(keys[1]);
-      expect(release.disabled).toBe(false);
+      expect(enabled(pedal)).toBe(true);
       expect(m.offCount()).toBe(0);
-      fireEvent.click(release);
+      fireEvent.click(pedal);
       expect(m.offCount()).toBe(2);
-      expect(release.disabled).toBe(true);
+      expect(enabled(pedal)).toBe(false);
       expect(keys[0].getAttribute('fill')).not.toBe('#e19758');
+    });
+
+    it('the sustain pedal, clicked when not enabled, sustains every note until it is clicked again', () => {
+      const { container, getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      const pedal = getByLabelText('Sustain');
+      const keys = container.querySelectorAll('svg rect');
+      fireEvent.click(pedal);
+      expect(enabled(pedal)).toBe(true);
+      fireEvent.mouseDown(keys[0]);
+      fireEvent.mouseUp(keys[0]);
+      fireEvent.mouseDown(keys[1]);
+      fireEvent.mouseUp(keys[1]);
+      expect(m.onCount()).toBe(2);
+      expect(m.offCount()).toBe(0);
+      expect(keys[0].getAttribute('fill')).toBe('#e19758');
+      fireEvent.click(pedal);
+      expect(m.offCount()).toBe(2);
+      expect(enabled(pedal)).toBe(false);
+      // sustain is off again: a plain click ends with the mouse button
+      fireEvent.mouseDown(keys[0]);
+      fireEvent.mouseUp(keys[0]);
+      expect(m.offCount()).toBe(3);
+    });
+
+    it('the sustain pedal enabled with nothing played releases when clicked again', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      const pedal = getByLabelText('Sustain');
+      fireEvent.click(pedal);
+      fireEvent.click(pedal);
+      expect(enabled(pedal)).toBe(false);
+      expect(m.onCount()).toBe(0);
+      expect(m.offCount()).toBe(0);
+    });
+
+    it('the sustain pedal sustains computer-key notes, including one sounding when it is clicked', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      const pedal = getByLabelText('Sustain');
+      fireEvent.keyDown(document, { code: 'KeyA' });
+      fireEvent.click(pedal);
+      fireEvent.keyUp(document, { code: 'KeyA' });
+      fireEvent.keyDown(document, { code: 'KeyS' });
+      fireEvent.keyUp(document, { code: 'KeyS' });
+      expect(m.onCount()).toBe(2);
+      expect(m.offCount()).toBe(0);
+      fireEvent.click(pedal);
+      expect(m.offCount()).toBe(2);
     });
   });
 
@@ -413,14 +465,14 @@ describe('MidiKeyboard shift-click hold', () => {
     const key = (type, init) => fireEvent[type](document, { code: 'KeyA', ...init });
 
     it('Shift and a note key holds the note after the key is let go', () => {
-      const { getByLabelText, getByRole } = setup();
+      const { getByLabelText } = setup();
       fireEvent.click(getByLabelText(label));
       key('keyDown', { shiftKey: true });
       expect(c.on()).toBe(1);
       key('keyUp');
       expect(c.on()).toBe(1);
       expect(c.off()).toBe(0);
-      expect(getByRole('button', { name: 'Release' }).disabled).toBe(false);
+      expect(getByLabelText('Sustain').getAttribute('aria-pressed')).toBe('true');
     });
 
     it('the next press of the key releases the held note, and nothing else is played', () => {
@@ -465,10 +517,10 @@ describe('MidiKeyboard shift-click hold', () => {
   });
 
   it('sends the held MIDI note off to the patch and the device on release', () => {
-    const { container, getByRole } = setup();
+    const { container, getByLabelText } = setup();
     fireEvent.mouseDown(firstKey(container), { shiftKey: true });
     fireEvent.mouseUp(firstKey(container));
-    fireEvent.click(getByRole('button', { name: 'Release' }));
+    fireEvent.click(getByLabelText('Sustain'));
     expect(owl.sendNoteOff).toHaveBeenCalledWith(24, 100);
     expect(processMidi).toHaveBeenCalledWith(0x80, 24, 100);
   });
