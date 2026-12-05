@@ -280,6 +280,45 @@ const empty = {};
   expect(!E.slots.get(1).empty && after > 0.05, `the Gain build into the empty Genius's slot: empty ${E.slots.get(1).empty}, peak ${after}`);
 }
 
+// removing the last player (issue84): a device input with no cable hears the rack's own source only while the rack
+// has never had a player (the patch page); once a rack has had one, removing it leaves such an input silent, whether
+// the player was stopped or playing. player -> an empty Genius -> speaker, the Genius's inputs cabled to the player,
+// then the player unloaded and the Genius's inputs left with no cable
+const gone = {};
+{
+  const spec = buildSpec('Genius', withMappings({ model: 'No patch', parameters: [], buttons: [], outputs: [] }, ['Genius']));
+  const o = [new Float32Array(128), new Float32Array(128)];
+  const speakerPeak = (E, blocks = 200) => { let pk = 0; for (let i = 0; i < blocks; i++) { E.process([[]], [o]); for (const c of [0, 1]) for (const x of E.slots.get(2).buf[c]) pk = Math.max(pk, Math.abs(x)); } return pk; };
+  const row = (E, withPlayer) => {
+    E.message({ type: 'source', kind: 'sine' });
+    if (withPlayer) E.message({ type: 'load', id: 1, slot: 0, module: 'player' });
+    E.message({ type: 'load', id: 2, slot: 1, empty: true, name: 'No patch' });
+    E.message({ type: 'load', id: 3, slot: 2, module: 'speaker' });
+    E.message({ type: 'order', slots: withPlayer ? [0, 1, 2] : [1, 2] });
+  };
+  const out = [cable(1, 'outL', 2, 'inL'), cable(1, 'outR', 2, 'inR')];
+  const into = [cable(0, 'outL', 1, 'inL'), cable(0, 'outR', 1, 'inR')];
+  for (const playing of [false, true]) {
+    const E = new scope.processors['owl-processor']();
+    row(E, true);
+    E.message({ type: 'play', slot: 0, on: playing });
+    E.message({ type: 'cables', id: 4, builds: { 0: {}, 1: spec, 2: {} }, cables: [...into, ...out] });
+    const before = speakerPeak(E);
+    E.message({ type: 'unload', id: 5, slot: 0 });
+    E.message({ type: 'cables', id: 6, builds: { 1: spec, 2: {} }, cables: out });
+    const after = speakerPeak(E);
+    gone[playing ? 'playing' : 'stopped'] = { before, after };
+    expect(playing ? before > 0.4 : before === 0, `the player ${playing ? 'playing' : 'stopped'}: the speaker's peak ${before} before it is removed`);
+    expect(after === 0, `the last player removed (${playing ? 'playing' : 'stopped'}): a device input with no cable still hears the source, speaker peak ${after}`);
+  }
+  // the patch page: no player ever, a device input with no cable hears the source
+  const P = new scope.processors['owl-processor']();
+  row(P, false);
+  P.message({ type: 'cables', id: 4, builds: { 1: spec, 2: {} }, cables: out });
+  gone.page = speakerPeak(P);
+  expect(gone.page > 0.4, `a rack with no player (the patch page): a device input with no cable hears the source, speaker peak ${gone.page}`);
+}
+
 if (fails.length) {
   console.log(`rack worklet: ${fails.length} failed:\n  ${fails.join('\n  ')}`);
   process.exit(1);
@@ -290,4 +329,4 @@ console.log(`rack worklet ok: 2 library builds (${code('rack-gain.min.js').lengt
   `the sequencer's gate on button A: ${Object.entries(seqGate).map(([d, g]) => `${d} ${g.high.toFixed(3)} high, ${g.low.toFixed(3)} low (${g.edges} gates)`).join(', ')}; ` +
   `on Generic panels (D209): knob A ${gen.quiet.toFixed(3)} at 0, ${gen.knob.toFixed(3)} at 0.8; CV in A 4 V: Gain ${gen.cvEff.toFixed(3)}, peak ${gen.cv.toFixed(3)}; ` +
   `gate in A ${gen.high.toFixed(3)} high, ${gen.low.toFixed(3)} low; an empty Genius (D212) passes the sine through (peak ${empty.peak.toFixed(3)}, CPU ${empty.cpu}), ` +
-  `the Gain build then in its slot ${empty.after.toFixed(3)}; specs, default devices and the catalogue as the page uses them`);
+  `the Gain build then in its slot ${empty.after.toFixed(3)}; the last player removed: the speaker ${gone.stopped.after} (stopped) and ${gone.playing.after} (playing), the patch page's source ${gone.page.toFixed(3)}; specs, default devices and the catalogue as the page uses them`);

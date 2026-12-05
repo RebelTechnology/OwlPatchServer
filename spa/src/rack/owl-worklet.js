@@ -174,7 +174,7 @@ function throughPairs(spec) {
 // slots, ties by the row's order (`order`), so a forward chain is heard in the same quantum; a cable whose source
 // runs later (one closing a loop, or a self-patch) carries its source's previous block (D134). A slot is a build
 // or a module (D135): a player, whose outs L and R carry the source (once a rack has one, a build input without
-// a cable is silent), or a speaker, whose ins L and R, summed over every speaker, are the master (once a rack has
+// a cable is silent, even after the player is removed: issue84), or a speaker, whose ins L and R, summed over every speaker, are the master (once a rack has
 // one, a build is heard only through it).
 //
 // MIDI (G6a, issue90, D205): a keyboard module (`load {module: "keyboard"}`) has two MIDI outs, A and B, each
@@ -433,6 +433,9 @@ class OwlProcessor extends AudioWorkletProcessor {
     this.source = new Source(sampleRate);
     this.useInput = false;
     this.src = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
+    // set once a player has been loaded, and kept when it is removed (issue84): a rack that has had a player never
+    // hears the rack's own source on an input with no cable; only the patch page, which has none, does (D127)
+    this.hadPlayer = false;
     this.mix = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
     this.gain = M.pow(10, -6 / 20);
     this.dc = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
@@ -471,7 +474,7 @@ class OwlProcessor extends AudioWorkletProcessor {
       if (!feeds.has(k.to.b)) feeds.set(k.to.b, [[], []]);
       feeds.get(k.to.b)[k.to.ch].push({ b: k.from.b, ch: k.from.ch });
     }
-    this.plan = { run, feeds, player: run.some(([, r]) => r.kind === "player"), speaker: run.some(([, r]) => r.kind === "speaker"),
+    this.plan = { run, feeds, player: this.hadPlayer || run.some(([, r]) => r.kind === "player"), speaker: run.some(([, r]) => r.kind === "speaker"),
       sources: new Set(audio.map((k) => k.from.b)) };
     return this.plan;
   }
@@ -606,6 +609,7 @@ class OwlProcessor extends AudioWorkletProcessor {
     this.drop(slot);
     const two = () => [new Float32Array(BLOCK), new Float32Array(BLOCK)];
     // a new player starts on the rack's source (the last `source` without a slot), until the page gives it its own
+    if (m.module === "player") this.hadPlayer = true;
     const own = new Source(sampleRate);
     own.kind = this.source.kind;
     this.place(slot, m.module === "player" ? { kind: "player", out: two(), peak: [0, 0], gain: 1, source: own, useInput: this.useInput }
