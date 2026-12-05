@@ -107,9 +107,10 @@ const main = async () => {
         parameters: p.parameters,
         github: uploaded.files.map(f => f.path),
         // No `author`: with POLICY_STRICT_AUTHOR off the session user (the admin wpUserId above)
-        // becomes the author, so the admin session may build it. A published patch needs both
-        // instructions and description (api/lib/patch.js).
-        published: true,
+        // becomes the author, so the admin session may build it. Created private: POST refuses
+        // published:true (issue33); the patch is published below straight in Mongo once built:
+        // these fixtures are not meant to pass the DEL10 checks (some have no named parameters).
+        published: false,
         description: p.description || 'Preview fixture patch.',
         instructions: 'Seeded preview patch; see test/hw-sample.md.',
       },
@@ -143,6 +144,12 @@ const main = async () => {
     });
     log(`${p.key}: ${p.name} (${patch.seoName}) built, .syx and web build stored`);
   }
+
+  // Publish the built fixtures in Mongo (the API's publish checks apply to PUT, not to this seeding).
+  const pub = await MongoClient.connect(env('MONGO_URL'));
+  const { ObjectId } = require(require.resolve('mongodb', { paths: [ apiDir ] }));
+  await pub.collection('patches').updateMany({ _id: { $in: results.map(r => new ObjectId(r.id)) } }, { $set: { published: true } });
+  await pub.close();
 
   const out = JSON.stringify(results, null, 2) + '\n';
   if (outFile) {
