@@ -198,7 +198,11 @@ class MidiKeyboard extends Component {
     webAudioPatch.instance && webAudioPatch.instance.processMidi(0x80, note, 100);
   }
 
+  // Only MIDI mode sends MIDI: Sine and Saw play their own tone and send nothing.
   sendMidi(status, d1, d2, sendToDevice){
+    if(this.state.mode !== 'midi'){
+      return;
+    }
     const {
       owlState: {
         isConnected

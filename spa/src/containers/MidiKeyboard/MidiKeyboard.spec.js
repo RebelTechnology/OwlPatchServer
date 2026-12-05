@@ -266,6 +266,41 @@ describe('MidiKeyboard modes', () => {
     expect(processMidi).not.toHaveBeenCalled();
   });
 
+  it.each(['Sine', 'Saw'])('%s mode sends no MIDI for the wheels either, MIDI mode still does', label => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => (
+      { top: 100, bottom: 200, height: 100, left: 0, right: 30, width: 30, x: 0, y: 100 }
+    ));
+    const { container, getByLabelText, getByRole } = setup();
+    const bend = getByRole('slider', { name: 'Pitch bend' });
+    const mod = getByRole('slider', { name: 'Modulation' });
+    const wheels = () => {
+      [bend, mod].forEach(w => {
+        fireEvent.pointerDown(w, { clientY: 200, pointerId: 1 });
+        fireEvent.pointerMove(w, { clientY: 100, pointerId: 1 });
+        fireEvent.pointerUp(w, { pointerId: 1 });
+      });
+    };
+    const noMidi = () => {
+      expect(processMidi).not.toHaveBeenCalled();
+      [owl.sendNoteOn, owl.sendNoteOff, owl.sendPitchBend, owl.sendControlChange]
+        .forEach(f => expect(f).not.toHaveBeenCalled());
+    };
+    fireEvent.click(getByLabelText(label));
+    wheels();
+    fireEvent.mouseDown(firstKey(container));
+    fireEvent.mouseUp(firstKey(container));
+    fireEvent.keyDown(bend, { key: 'ArrowUp' });
+    fireEvent.keyUp(bend, { key: 'ArrowUp' });
+    noMidi();
+    expect(mod.getAttribute('aria-valuenow')).toBe('127');
+    fireEvent.click(getByLabelText('MIDI'));
+    wheels();
+    expect(owl.sendPitchBend).toHaveBeenCalled();
+    expect(owl.sendControlChange).toHaveBeenCalledWith(1, 127);
+    expect(processMidi).toHaveBeenCalledWith(0xB0, 1, 127);
+    spy.mockRestore();
+  });
+
   it('releases held tones when the mode changes', () => {
     const { container, getByLabelText } = setup();
     fireEvent.click(getByLabelText('Sine'));
