@@ -23,6 +23,21 @@ spaces, quotes or non-ASCII characters where one exists. `fetch.js` records the 
 
 Source files and builds are not fetched yet.
 
+## Seed (`test/seed/`)
+
+Loads a disposable Mongo (and the API's upload storage) for local stacks; `deploy/README.md`, "Seed", has how to run it.
+
+| File | What |
+|---|---|
+| `seed.js` | Replaces the `patches` collection with the fixture snapshot (or `synthetic.js`) plus the Pd seed, and writes the Pd seed's files to `UPLOAD_PATH`. `--dry-run`, `--synthetic`, `--no-pd`. The dev stack's seed job runs it, so `ci/quick.d/50-stack.sh` gets the Pd seed too. |
+| `pd-seed.js` | The Pd seed: the 11 tracked `.pd` files as 8 published patches whose files are stored files (`UPLOAD_PATH/<id>/<name>`, served with strong ETags), byte for byte. Owned by Mock User (wp_user_id 42, whom the mock OIDC provider signs in) except two owned by wp_user_id 43 (read-only for Mock User). Fixed ids `...9d0001` to `...9d0008`. Types: pd, heavy, one pdlang (`Pd_Seed_Delay`), one multi-file (`Pd_Seed_KaosSeq`). |
+| `check-pd-seed.js` | `node test/seed/check-pd-seed.js http://127.0.0.1:<port>`: against a seeded stack, each file comes back identical to the tracked file with its sha256 as ETag. Run by `ci/quick.d/50-stack.sh`; `api/test/pd-seed.test.js` checks the same in-process. |
+
+Other checks added with the Pd editor save/compile support: `compile-proxy/` (`ci/full.d/75-compile-proxy.sh`, the
+signed-in compile proxy against a stub service), `nested-files/` (`ci/full.d/77-nested-files.sh`, nested file names
+through nginx), `pd-editor-flow.sh` (`ci/full.d/82-pd-editor-flow.sh`, edit, save and reload in the browser) and
+`ci/full.d/76-pdlang-serving.sh` (nginx and front door `/pdlang/`).
+
 ## Browser checks
 
 | Path | What |

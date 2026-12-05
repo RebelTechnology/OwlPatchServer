@@ -78,7 +78,8 @@ deploy/up.sh down       # stop it (data under DATA_DIR is kept)
   may use any host and scheme because redirects are relative and
   `X-Forwarded-Proto` is honoured.
 - Data lives in bind mounts under `DATA_DIR` (default `deploy/data`): `mongo/`,
-  `patch-files/`, `build/`, `build-js/`, `build-c/`. **Back that directory up.**
+  `patch-files/`, `build/`, `build-js/`, `build-c/`, and `pdlang/` (the
+  in-browser compiler, installed by hand: below). **Back that directory up.**
   Mongo has no authentication and is reachable only from the API.
 - Secrets live only in `deploy/.env` (mode 600, gitignored). To enable WordPress
   or Google sign-in, set the `OIDC_*` variables before `make-env.sh`, or edit
@@ -87,6 +88,203 @@ deploy/up.sh down       # stop it (data under DATA_DIR is kept)
 The full production reference — networks, isolation, nginx routing, security
 headers — is in `deploy/README.md`. Terminating TLS and pointing DNS at the
 stack is deployment-specific and left to the operator.
+
+### Patch files: the API is the only writer (`UPLOAD_PATH`)
+
+`DATA_DIR/patch-files/` is the API's `UPLOAD_PATH` (`/data/patch-files` in the
+container). The API checks every folder and file below it with `lstat` before
+it reads or writes and never follows a symlink there. On Linux it also opens
+the patch's directory and each folder of a file name by descriptor with
+`O_DIRECTORY|O_NOFOLLOW` and reads, creates, renames or deletes the file
+relative to the last one, so a folder swapped for a symlink after the check is
+refused. The folders left empty by a delete, and the move of a new patch's files
+into its directory, are walked by descriptor the same way. Elsewhere only the `lstat` check
+applies. Keep it safe by making **the API the only process that writes below
+`UPLOAD_PATH`**:
+
+- Mount it into the `api` container only (as `deploy/docker-compose.yml` does),
+  and run one API process. No second API worker, uploads sidecar, sync job or
+  network share (NFS, SMB) that others write to.
+- Change files there only with the API stopped: a restore from backup, or
+  `migrate/migrate.js --apply`. Never create a symlink below it.
+- On Linux 5.10 or later you can also mount the directory with
+  `nosymfollow`, so no symlink below it is ever followed whoever wrote it:
+  a bind mount of its own, for example in `/etc/fstab`
+  `/srv/owl/data/patch-files /srv/owl/data/patch-files none bind,nosymfollow 0 0`
+  (use your `DATA_DIR`), then `mount -o remount,bind,nosymfollow <dir>` or a
+  reboot, before `deploy/up.sh`.
+
+### Installing the in-browser compiler (`pdlang.wasm`)
+
+The Pd editor's Run compiles a patch in the browser with pdlang built for
+WebAssembly (`pdlang.wasm`, 26 MB raw, 10 MB gzip). It is **not in this
+repository or the web image**: the operator installs it by hand, one pdlang
+version at a time (the latest), gzip-compressed (decision D37). Without it the
+site works as before, and Run says so plainly: "Run unavailable: the compiler
+file (pdlang.wasm) is not installed on this server." Signed-out visitors compile
+in the browser only, so for them Run needs the file; signed-in users fall back
+to the online compiler (`/api/compile/`) when the pdlang compile service is
+configured (`deploy/README.md`, "pdlang compile service").
+
+**1. Produce the files from pd-editor.** In a pd-editor checkout
+(`feature/pd-editor`), with docker and pdlang's CI image for the first build:
+
+```sh
+sh scripts/pdlang-for-owlps.sh /tmp/pdlang-install
+# or, when the artefact is already in pd-editor's cache (seconds; exit 77 if not):
+sh scripts/pdlang-for-owlps.sh --cached-only /tmp/pdlang-install
+```
+
+`scripts/pdlang-for-owlps.sh` runs pd-editor's `scripts/build-pdlang-wasm.sh`
+(pdlang at the commit pd-editor pins in `testdata/precompiled/manifest.json`;
+about 15 minutes and 5 GB on a first build, cached by commit after that) and
+writes:
+
+```
+/tmp/pdlang-install/version.json                     {"version": "<pdlang commit>"}
+/tmp/pdlang-install/<commit>/pdlang.wasm.gz          gzip -9 of pdlang.wasm (about 10 MB)
+/tmp/pdlang-install/<commit>/pdlang.wasm.br          brotli -q 11 of pdlang.wasm (about 7.2 MB; see "Brotli")
+/tmp/pdlang-install/<commit>/pdlang.js               the loader (69 kB, not compressed)
+/tmp/pdlang-install/<commit>/SHA256SUMS              sha256 of the three files above
+```
+
+`version.json` is the manifest: the site reads `/pdlang/version.json` (never
+cached) and loads `/pdlang/<commit>/pdlang.{wasm,js}` (cached for good, since
+the directory names the commit).
+
+**2. Install them.** The files go into `DATA_DIR/pdlang/` (`DATA_DIR` is in
+`deploy/.env`; `deploy/make-env.sh` creates the directory), which the `web`
+container mounts read-only at `/usr/share/nginx/html/pdlang/`. nginx runs as
+uid 101, so the files must be world-readable. Copy the commit directory first
+and `version.json` last, so that a browser never reads a `version.json` naming
+files that are not there yet:
+
+```sh
+DATA_DIR=$(sed -n 's/^DATA_DIR=//p' deploy/.env)
+c=$(sed -n 's/.*"version": *"\([0-9a-f]\{40\}\)".*/\1/p' /tmp/pdlang-install/version.json)
+mkdir -p "$DATA_DIR/pdlang"
+cp -R "/tmp/pdlang-install/$c" "$DATA_DIR/pdlang/"
+(cd "$DATA_DIR/pdlang/$c" && sha256sum -c SHA256SUMS)
+cp /tmp/pdlang-install/version.json "$DATA_DIR/pdlang/version.json.new"
+mv "$DATA_DIR/pdlang/version.json.new" "$DATA_DIR/pdlang/version.json"
+chmod -R a+rX "$DATA_DIR/pdlang"
+```
+
+No restart is needed. A stack started before this mount existed needs
+`deploy/up.sh` once so that `web` gets it; if docker made `DATA_DIR/pdlang/`
+itself, it is owned by root: `chown` it to the user that installs the files.
+Keep one version: once `version.json` names the new commit, remove the old
+commit's directory a day later (a page left open keeps the pdlang it loaded and
+may fetch its files again; a new page loads the new one). An uncompressed
+`pdlang.wasm` beside the `.gz` is not needed: nginx sends the `.gz` whenever it
+exists.
+
+**3. Check.** From the host (`WEB_PORT` from `deploy/.env`, 8080 by default):
+
+```sh
+curl -sS http://127.0.0.1:8080/pdlang/version.json
+curl -sS -o /dev/null -D - -H 'Accept-Encoding: gzip' "http://127.0.0.1:8080/pdlang/$c/pdlang.wasm"
+#   200, Content-Type: application/wasm, Content-Encoding: gzip, Content-Length: about 10 MB,
+#   Cache-Control: public, max-age=31536000, immutable
+```
+
+Then open a Pd patch's editor (`/patch/<name>/editor`) signed out and press Run:
+the patch plays, with no "Run unavailable" note.
+
+#### How `/pdlang/` is served
+
+nginx (`deploy/nginx/default.conf`) and the preview front door
+(`test/preview-frontdoor.js`, used by `owlps-local` and the demo server's
+local instance) answer the same way, except for brotli, which only the web
+image's nginx serves (see "Brotli" below; the front door answers as an nginx
+without the module):
+
+| Path | Answer |
+|---|---|
+| `/pdlang/version.json` | 200, `application/json`, `Cache-Control: no-store` |
+| `/pdlang/<40 hex commit>/pdlang.wasm`, with `pdlang.wasm.gz` installed | 200, `application/wasm`, `Content-Encoding: gzip` (the `.gz` as is, `gzip_static always`), `Vary: Accept-Encoding`, `Cache-Control: public, max-age=31536000, immutable`; to a client that does not accept gzip, unpacked (`gunzip on`), without `Content-Encoding` |
+| the same, with `pdlang.wasm.br` beside the `.gz`, web image's nginx | to a client that accepts `br`: the `.br` as is, `Content-Encoding: br` (`brotli_static on`), the same `Content-Type`, `Vary` and `Cache-Control`; to any other client the row above |
+| `/pdlang/<40 hex commit>/pdlang.wasm`, uncompressed file only | 200, `application/wasm`, the same immutable header (the demo server installs it this way) |
+| `/pdlang/<40 hex commit>/pdlang.js` | 200, `text/javascript`, the same immutable header |
+| any of those not installed | 404, `no-store` |
+| any other `/pdlang/` path (also the `.gz`'s and `.br`'s own URLs) | 404, `no-store` (never the SPA's `index.html`) |
+
+Every one of these answers carries the security headers of
+`deploy/nginx/security-headers.conf`. `ci/full.d/76-pdlang-serving.sh` checks all
+of it with a stub dist on three layers: the plain nginx base image (no brotli
+module), the web image's `nginx` stage (with the module) and the front door;
+`ci/quick.d/51-deploy-lint.sh` lints the nginx locations, the brotli includes
+and the `web` mount.
+
+#### Brotli
+
+`pdlang.wasm` is 7.2 MB brotli against 10.1 MB gzip (pdlang
+`19c04b2ac4d2…`: 26,206,448 B raw, 10,066,980 B `gzip -9`, 7,234,357 B
+brotli quality 11). Browsers ask for brotli (`Accept-Encoding: gzip, deflate,
+br, zstd`) over HTTPS only, so the saving reaches visitors behind the TLS front
+end; over plain http they get the `.gz`.
+
+**How nginx gets the module.** The web image's nginx is nginx.org's
+(`nginxinc/nginx-unprivileged:1.27-alpine`, nginx 1.27.5 on Alpine 3.21).
+nginx.org publishes no brotli module, and Alpine's `nginx-mod-http-brotli`
+packages are built for Alpine's own nginx package (another version and build),
+which a dynamic module must match. So `deploy/web.Dockerfile` builds the module
+in a stage of its own (`brotli`): the nginx sources of the image's exact
+version (`NGINX_VERSION`, set by the base image) and google/ngx_brotli at a
+pinned commit, both checked by sha256, `./configure --with-compat
+--add-dynamic-module=…/static`, `make modules`. Only the *static* module is
+built: it sends the `.br` the operator installs and needs no brotli library at
+run time; the filter module (on-the-fly compression, `brotli_types`) is not
+used. The `nginx` stage copies `ngx_http_brotli_static_module.so` into the
+base image, puts `load_module` at the top of `nginx.conf` and adds
+`deploy/nginx/pdlang-brotli-location.conf` and `pdlang-brotli-server.conf`.
+The image build therefore downloads two tarballs (nginx.org, codeload.github.com)
+and compiles for about ten seconds. When the base image's nginx changes
+version, the sha256 check stops the build: update `NGINX_SHA256` in
+`deploy/web.Dockerfile` to the new version's tarball.
+
+**How it is served.** For a pdlang file with a `.br` beside it,
+`pdlang-brotli-location.conf` rewrites the request to an internal location
+(`/pdlang-br/`, `pdlang-brotli-server.conf`) that has `brotli_static on` in
+front of the same `gzip_static always` and `gunzip on`. `brotli_static` is not
+set in the main pdlang location on purpose: once a client accepts `br` it marks
+the request as not taking gzip even when there is no `.br`, and `gunzip` would
+then unpack the `.gz` for a browser that does take gzip (26 MB instead of 10;
+`76-pdlang-serving` checks this case).
+
+**Without the module, or without the `.br`.** `default.conf` includes the two
+files with a `*` pattern (`pdlang-brotli-location*.conf`), which nginx skips
+when nothing matches. An nginx with only `default.conf` and
+`security-headers.conf` (the plain base image, or any nginx without the
+module) loads the same config and serves the `.gz` as before, ignoring a `.br`.
+On the web image, a commit directory with no `.br` is served from the `.gz`
+only. The `.gz` is always required; the `.br` is optional.
+
+**Producing and placing the `.br`.** `scripts/pdlang-for-owlps.sh` (step 1)
+writes it next to the `.gz` in the same commit directory and lists it in
+`SHA256SUMS`; `version.json` (the manifest) is unchanged, since it names the
+commit and both files belong to it. The script uses the `brotli` command
+(`brotli -q 11 -w 24`) when there is one, else node's zlib at the same quality
+and window (the host's node, or node in pd-editor's pinned container), and
+checks that the file unpacks to `pdlang.wasm`. By hand, for a commit already
+installed:
+
+```sh
+brotli -q 11 -w 24 -c pdlang.wasm > "$DATA_DIR/pdlang/$c/pdlang.wasm.br"   # or gunzip -c pdlang.wasm.gz | brotli -q 11 -w 24 -c
+chmod a+r "$DATA_DIR/pdlang/$c/pdlang.wasm.br"
+```
+
+The `.br` must be of the same `pdlang.wasm` as the `.gz` (same commit
+directory); install it with the rest of step 2 (copy the commit directory, then
+`version.json`). To check, after `deploy/up.sh` has built the web image with
+the module:
+
+```sh
+curl -sS -o /dev/null -D - -H 'Accept-Encoding: gzip, deflate, br' "http://127.0.0.1:8080/pdlang/$c/pdlang.wasm"
+#   200, Content-Type: application/wasm, Content-Encoding: br, Content-Length: about 7.2 MB, Vary: Accept-Encoding
+curl -sS -o /dev/null -D - -H 'Accept-Encoding: gzip' "http://127.0.0.1:8080/pdlang/$c/pdlang.wasm"
+#   200, Content-Encoding: gzip, Content-Length: about 10 MB
+```
 
 ## The compiler image
 

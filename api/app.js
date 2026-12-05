@@ -41,6 +41,7 @@ const tags = require('./routes/tags');
 const builds = require('./routes/builds');
 const authRoutes = require('./routes/auth');
 const uploads = require('./routes/uploads');
+const compile = require('./routes/compile');
 const users = require('./routes/users');
 const devices = require('./routes/devices');
 const collections = require('./routes/collections');
@@ -58,6 +59,24 @@ app.use(require('./lib/activity').middleware); // for the background builds: has
 
 app.use(logger('short'));
 app.use(requireRequestedWith); // CSRF guard: POST, PUT and DELETE need X-Requested-With
+
+const withDb = (req, res, next) => { // Make our db accessible to our router
+  req.db = db;
+  next();
+};
+
+// The pdlang compile proxy reads its body itself, raw and only after the session check, so it comes before the
+// body parsers, with the cookie and session middleware it needs (routes/compile.js).
+app.use('/compile', cookieParser(), withDb, loadSession, compile);
+// PUT /patch/:id/files/:name takes the file's bytes as the body, whatever the content type, up to the upload limit.
+// Before the JSON parser, so a file sent as application/json stays bytes. The name may be `/`-separated
+// (lib/voice.pd), so the route is the catch-all of routes/patch.js.
+app.put('/patch/:id/files/*name', express.raw({ type: () => true, limit: config.uploads.maxFileBytes }), (err, req, res, next) => {
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, status: 413, message: 'File is too large.' });
+  }
+  next(err);
+});
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use((req, res, next) => { // Express 5 leaves req.body undefined when there is no body; routes read req.body.x
@@ -69,10 +88,7 @@ app.use((req, res, next) => { // Express 5 leaves req.body undefined when there 
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 
-app.use((req, res, next) => { // Make our db accessible to our router
-  req.db = db;
-  next();
-});
+app.use(withDb);
 
 app.use(loadSession); // the signed-in user, from the session cookie
 

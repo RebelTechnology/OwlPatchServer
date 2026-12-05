@@ -1,8 +1,5 @@
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
-
 const config = require('./config');
 const patchFiles = require('./patch-files');
 
@@ -40,26 +37,52 @@ const readStored = (dir, name, url) => {
   } catch (e) {
     throw failed(url);
   }
-  const location = patchFiles.filePath(decodedDir, decodedName); // only directly below UPLOAD_PATH/<dir>/
-  if (!location) {
+  // Flat names only: the compiler takes no path in a file name (compiler/src/names.js), and a nested file never
+  // reaches a build (docs/api.md, "File names"). API_PATH already stops a `/`; an encoded one (`%2F`) stops here.
+  if (decodedName.includes('/') || decodedDir.includes('/')) {
     throw failed(url);
   }
-  const file = path.join(location.root, location.name);
+  // O_NOFOLLOW descriptor read (patch-files readStoredFile): only directly below UPLOAD_PATH/<dir>/, never through
+  // a symlink, also one swapped in after the checks (review F3).
+  const stored = patchFiles.readStoredFile(decodedDir, decodedName, { maxBytes: MAX_SOURCE_BYTES });
+  if (!stored) {
+    throw failed(url);
+  }
+  return { name: stored.name, content: stored.buffer };
+};
+
+// A source file name the compiler takes (compiler/src/names.js isSafeFileName, copied: the API image does not
+// include the compiler): no path, no leading dot or dash, at most 100 characters, no `..`.
+const isSafeFileName = name => /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(name) && !name.includes('..');
+
+/**
+ * The segments of a GitHub blob URL's owner, repo and path, decoded and checked: none empty, `.` or `..`, none
+ * with `/`, `\` or NUL after decoding, and a last segment the compiler takes as a file name. Null otherwise.
+ * Each goes into the GitHub API URL encoded, so a blob URL cannot steer the request to another API path
+ * (review F6: `new URL()` would resolve `a/../../x` and `%2e%2e`).
+ */
+const blobSegments = (owner, repo, filePath) => {
+  let segments;
   try {
-    const stat = fs.statSync(file);
-    if (!stat.isFile() || stat.size > MAX_SOURCE_BYTES) {
-      throw new Error('not a readable file');
-    }
-    return { name: location.name, content: fs.readFileSync(file) };
+    segments = [ owner, repo, ...filePath.split('/') ].map(decodeURIComponent);
   } catch (e) {
-    throw failed(url);
+    return null;
   }
+  if (!segments.every(s => s !== '' && s !== '.' && s !== '..' && !/[/\\\0]/.test(s))) {
+    return null;
+  }
+  return isSafeFileName(segments[segments.length - 1]) ? segments : null;
 };
 
 const readGitHub = async (match, url) => {
-  const [ , owner, repo, branch, filePath ] = match;
-  const name = filePath.split('/').pop().split('?')[0];
-  const api = `${config.github.apiUrl}/repos/${owner}/${repo}/contents/${filePath.split('?')[0]}?ref=${encodeURIComponent(branch)}`;
+  const [ , owner, repo, branch, blobPath ] = match;
+  const segments = blobSegments(owner, repo, blobPath.split(/[?#]/)[0]);
+  if (!segments) {
+    throw failed(url);
+  }
+  const [ o, r, ...filePath ] = segments.map(encodeURIComponent);
+  const name = segments[segments.length - 1];
+  const api = `${config.github.apiUrl}/repos/${o}/${r}/contents/${filePath.join('/')}?ref=${encodeURIComponent(branch)}`;
   let body;
   try {
     const response = await fetch(api, {
@@ -82,7 +105,7 @@ const readGitHub = async (match, url) => {
   if (content.length > MAX_SOURCE_BYTES) {
     throw failed(url);
   }
-  return { name: decodeURIComponent(name), content };
+  return { name, content };
 };
 
 const readOne = async url => {

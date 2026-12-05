@@ -207,7 +207,7 @@ describe('POST /patches', () => {
 
     it('rejects an unknown compilationType', () => invalid({ compilationType: 'java' }, 'compilationType'));
     it('accepts every known compilationType, in any case', async () => {
-      for (const [i, type] of ['cpp', 'faust', 'pd', 'heavy', 'gen', 'soul', 'maximilian', 'FAUST'].entries()) {
+      for (const [i, type] of ['cpp', 'faust', 'pd', 'heavy', 'gen', 'soul', 'maximilian', 'pdlang', 'FAUST', 'PdLang'].entries()) {
         const { status, body } = await create({ name: `patch ${i}`, compilationType: type }, { cookie: alice });
         expect(status).toBe(200);
         expect(body.patch.compilationType).toBe(type);

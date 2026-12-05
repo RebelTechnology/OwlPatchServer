@@ -7,7 +7,7 @@ builds the images, starts everything and waits until every service is healthy). 
 
 | File | What |
 |---|---|
-| `docker-compose.yml` | The stack: `web`, `api`, `compiler` (OWL2), `compiler-owl3`, `mongo`. |
+| `docker-compose.yml` | The stack: `web`, `api`, `compiler` (OWL2), `compiler-owl3`, `mongo`; `pdlang-compiler` with the `pdlang` profile (below). |
 | `web.Dockerfile`, `nginx/` | `web`: the SPA built with Vite, served by nginx-unprivileged (build context: the repo root, see `.dockerignore`). `nginx/default.conf` is the site; `nginx/security-headers.conf` is included in each location. |
 | `../api/Dockerfile` | `api`: Node 26 only, no PHP or toolchain, runs as the uid that owns the data directory. |
 | `../compiler/Dockerfile` | `compiler` and `compiler-owl3`: one per platform, each built on its pinned OwlProgram image (`compiler/image.conf`; `make-env.sh` copies the names into the env file). |
@@ -25,23 +25,64 @@ What it does:
   Every container drops all capabilities and sets `no-new-privileges`; web and api have a read-only root file system.
 - nginx: files under `/assets/` are cached for good (hashed names), `index.html` never, any other path that is not a
   file is a route of the SPA and gets `index.html`, missing files under `/assets/`, `/site/` and `/audio/` are 404.
+  `/pdlang/` (the in-browser compiler, installed by hand in `DATA_DIR/pdlang/`, which web mounts read-only; D37,
+  `docs/install.md`, "Installing the in-browser compiler") never falls back to `index.html`: `version.json` is
+  `no-store`, `<40 hex>/pdlang.{wasm,js}` are immutable with explicit types, `pdlang.wasm` is sent from
+  `pdlang.wasm.gz` with `Content-Encoding: gzip` (`gzip_static always`, `gunzip on` for a client without gzip),
+  anything else is 404.
   `/api/` goes to the API with the prefix stripped, and every time-out in front of it is 300 s (the compile time-out is
   180 s, the API's client time-out 210 s). `/patch-library/<rest>` redirects, 301, to `/<rest>` with its query.
   Security headers: `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS and a CSP limited to
   `frame-ancestors`, `base-uri`, `object-src` and `form-action` (a script policy needs a browser check first).
 - Data is in bind mounts under `DATA_DIR` (default `deploy/data`): `mongo/`, `patch-files/` (uploaded sources),
-  `build/`, `build-js/`, `build-c/`. No named volumes. Back that directory up. Mongo has no authentication and is
+  `build/`, `build-js/`, `build-c/`, `pdlang/` (the in-browser compiler, read-only in web). No named volumes. Back that directory up. Mongo has no authentication and is
   reachable only from the API.
 - Secrets live only in `deploy/.env` (mode 600, gitignored). To sign in with WordPress or Google, set the
   `OIDC_*` variables when running `make-env.sh`, or edit the file, then `deploy/up.sh`.
 
 Checks: `ci/quick.d/51-deploy-lint.sh` (offline: the compose file validates and keeps its promises, nginx and the API
-image have what they must), `ci/full.d/90-deploy-stack.sh` (builds and starts the stack under `<session>-dep` on a free
+image have what they must, and `web.Dockerfile` copies every `file:` package of the SPA, such as the vendored pd-editor
+tarballs in `spa/vendor/`, into its build stage before `npm ci`), `ci/full.d/90-deploy-stack.sh` (builds and starts the stack under `<session>-dep` on a free
 loopback port with the mock OIDC provider, checks the SPA, deep links, `/api`, the 301s, the headers, the audio and
 theme files, ports, networks and isolation, signs in and compiles a C++ patch through nginx, then removes everything).
 
 Note: `/api/builds` writes to bind mounts, so the data directory must be writable by `OPL_UID`. Terminating
 TLS and pointing DNS at the stack is deployment-specific and left to the operator.
+
+### pdlang compile service (profile `pdlang`)
+
+The pd-editor compiles Pd patches in the browser through its pdlang compile service (pd-editor
+`packages/compile-service`), which the API forwards to for signed-in users at `/api/compile/` (`docs/api.md`,
+"Compile proxy"). Both compose files have it as the service `pdlang-compiler`, off by default: without the profile
+the stack starts as before and `/api/compile/*` answers `503` (signed in) or `401`.
+
+- **Network:** the service listens on 127.0.0.1 only and has no address setting (pd-editor decision D9), so it
+  runs in the API container's network namespace (`network_mode: service:api`, like the mock OIDC provider): the API
+  reaches it at `http://127.0.0.1:8741`, no other container or host can, and it publishes no port. Recreating `api`
+  recreates it.
+- **Image:** pd-editor publishes none; the operator builds one and names it in `PDLANG_COMPILER_IMAGE`. It must
+  hold node 24 or later (it runs `packages/compile-service/src/main.ts` as it is), pd-editor's
+  `packages/compile-service` and `scripts/wasm-link.sh` at their paths relative to each other, a pdlang binary named
+  by `PDLANG_BIN` (and `PDLANG_COMMIT`, its commit), `wasm-ld`, `llvm-nm` and the wasi-sdk sysroot that
+  `wasm-link.sh` uses. pdlang's CI image (`pdlang-ci:c32`, what pd-editor's `bin/compile-service` runs it in) has all
+  but the sources and the binary; for example, a `Dockerfile` `FROM pdlang-ci:c32` that copies a pd-editor checkout
+  to `/opt/pd-editor` and a release pdlang to `/usr/local/bin/pdlang`, sets `ENV PDLANG_BIN=/usr/local/bin/pdlang`
+  and `CMD ["node", "/opt/pd-editor/packages/compile-service/src/main.ts"]`. Its default command must start the
+  service. Files must be readable by `OPL_UID` (it runs as that user, read-only root, a 512 MB tmpfs `/tmp`, no
+  capabilities, 1 GB, 256 processes).
+- **Turning it on:** add to `deploy/.env`
+
+  ```sh
+  COMPOSE_PROFILES=pdlang
+  PDLANG_COMPILER_IMAGE=<your image>
+  PDLANG_COMPILER_URL=http://127.0.0.1:8741
+  ```
+
+  then `deploy/up.sh`. `PDLANG_COMPILER_MAX_BODY` (default 4194304) sets the body limit of both the API's proxy and
+  the service. The dev stack takes the same variables (`--profile pdlang`).
+- **Checks:** `ci/quick.d/51-deploy-lint.sh` validates both files with the profile on and checks the service
+  publishes nothing and sits in the API's namespace; `ci/full.d/75-compile-proxy.sh` tests the proxy against a stub
+  service. No gate check runs a real compile service image.
 
 ## Local development stack
 
@@ -49,7 +90,7 @@ Mongo and the existing Node API (`api/`), seeded, on your machine. The productio
 
 | File | What |
 |---|---|
-| `docker-compose.dev.yml` | `mongo` (mongo:4.4, tmpfs data, no published port), `api` (published on `127.0.0.1:$API_HOST_PORT` only), `seed` (one-shot, profile `seed`). No named volumes. |
+| `docker-compose.dev.yml` | `mongo` (mongo:4.4, tmpfs data, no published port), `api` (published on `127.0.0.1:$API_HOST_PORT` only), `seed` (one-shot, profile `seed`), `pdlang-compiler` (profile `pdlang`, see "pdlang compile service" above). No named volumes. |
 | `docker-compose.dev.mongo-port.yml` | Optional override: also publish Mongo on `127.0.0.1:$MONGO_HOST_PORT`. |
 | `api.dev.Dockerfile` | node:26 image of `api/` only. `api/Dockerfile` is now Node only too; this one stays for the dev stack. |
 | `gen-env.sh` | Writes the env file: project name from `$OPL_SESSION` (else `opl-dev`), two free loopback ports, random secrets. Refuses to overwrite. `deploy/.env` is gitignored. |
@@ -79,6 +120,12 @@ unpublished patch, and stars (`starList` of `{userId, timeStamp}`). The seed hol
 API creates users at login; the migration loads the real ones), so author names of
 seeded WordPress authors are not resolved until their users exist.
 `--dry-run` prints the count without touching Mongo; `--synthetic` ignores the snapshot.
+
+It also adds the Pd seed (`pd-seed.js`, listed in `test/README.md`): the 11 tracked `.pd` files as 8
+patches (one `pdlang`, one with abstractions, most owned by the mock OIDC user wp_user_id 42) whose
+files it writes to `UPLOAD_PATH`. The seed job shares the API's `UPLOAD_PATH` (an anonymous volume,
+`volumes_from: api`, removed by `down -v`), so the API serves them. `--no-pd` leaves it out; without
+it, `UPLOAD_PATH` must be set. With the snapshot the stack holds 28 patches (20 + 8).
 
 ### Gate check
 

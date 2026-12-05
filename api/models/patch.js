@@ -5,6 +5,7 @@ const escapeStringRegexp = require('escape-string-regexp');
 
 const Patch = require('../lib/patch');
 const config = require('../lib/config');
+const { compilationTypeOf } = require('../lib/patch-build');
 
 const summaryFields = {
   '_id':                1,
@@ -19,6 +20,19 @@ const summaryFields = {
   'description':        1,
   'downloadCount':      1,
   'starList':           1
+};
+
+/**
+ * A list entry: the summary fields, plus `compilationType` as the build decides it (lib/patch-build.js
+ * compilationTypeOf: the stored type, or the main file's extension), so a client can tell a Pd patch (`pd`, `heavy`
+ * or `pdlang`) from the others without opening each. The `github` list itself is not part of the summary.
+ */
+const summary = doc => {
+  const github = Array.isArray(doc.github) ? doc.github : [];
+  const mainFile = typeof github[0] === 'string' ? github[0].split('/').pop() : '';
+  const result = Object.assign({}, doc, { compilationType: compilationTypeOf(doc, mainFile) });
+  delete result.github;
+  return result;
 };
 
 /**
@@ -58,13 +72,13 @@ class PatchModel {
       const wordpressId = /^\d+$/.test(filters['author.wordpressId']) ? parseInt(filters['author.wordpressId'], 10) : filters['author.wordpressId'];
       queryFilter.$match['author.wordpressId'] = wordpressId;
     }
-    const projection = Object.assign({}, summaryFields, { lowercase: { $toLower: '$name' }});
+    const projection = Object.assign({}, summaryFields, { compilationType: 1, github: 1, lowercase: { $toLower: '$name' }});
     return this._collection.aggregate([
       queryFilter,
       { $project: projection },
       { $sort: { lowercase: 1 }},
-      { $project: summaryFields }
-    ]);
+      { $project: Object.assign({}, summaryFields, { compilationType: 1, github: 1 }) }
+    ]).then(docs => docs.map(summary));
   }
 
   /**
@@ -177,6 +191,28 @@ class PatchModel {
     }
     const { userId, timeStamp } = star;
     return this._collection.update({ _id, 'starList.userId': {$ne : userId } }, { $addToSet: { starList: { userId, timeStamp } } }, { multi: false });
+  }
+
+  /**
+   * Appends a source file's URL path to the patch's `github` list, with one `$addToSet`: at the end, so the main
+   * file stays first, and only once. The list is bounded by `maxFiles`: the update matches only while the list has
+   * fewer entries, or already holds the path.
+   *
+   * @param {string} _id
+   * @param {string} urlPath - `/api/patch/<id>/files/<name>`
+   * @param {number} maxFiles
+   * @return {Promise<boolean>} whether the patch now lists the path (false: no such patch, or the list is full)
+   */
+  addFile(_id, urlPath, maxFiles) {
+    if (!/^[a-f\d]{24}$/i.test(_id)) {
+      return Promise.reject(new Error('Invalid patch ID.'));
+    }
+    if (typeof urlPath !== 'string' || !Number.isInteger(maxFiles) || maxFiles < 1) {
+      return Promise.reject(new Error('addFile needs a URL path and a maximum.'));
+    }
+    const query = { _id, $or: [ { github: urlPath }, { [`github.${maxFiles - 1}`]: { $exists: false } } ] };
+    return this._collection.update(query, { $addToSet: { github: urlPath } }, { multi: false })
+      .then(result => !!result && result.n === 1);
   }
 
   /**
