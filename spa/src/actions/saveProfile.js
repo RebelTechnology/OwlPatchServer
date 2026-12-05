@@ -17,18 +17,18 @@ const request = (dispatch, path, options) => {
         type: 'RECEIVE_CURRENT_USER',
         user: {
           blurb: result.blurb || '', website: result.website || '',
-          soundcloud: result.soundcloud || '', bandcamp: result.bandcamp || '', github: result.github || '', avatarUrl: result.avatarUrl || null }
+          soundcloud: result.soundcloud || '', bandcamp: result.bandcamp || '', github: result.github || '', community: result.community || '', avatarUrl: result.avatarUrl || null }
       });
       return { ok: true };
     }))
     .catch(() => ({ ok: false, message: 'The profile could not be saved.' }));
 };
 
-export const saveProfile = (wpUserId, { blurb, website, soundcloud, bandcamp, github }) => dispatch =>
+export const saveProfile = (wpUserId, { blurb, website, soundcloud, bandcamp, github, community }) => dispatch =>
   request(dispatch, `/users/${wpUserId}/profile`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ blurb, website, soundcloud, bandcamp, github })
+    body: JSON.stringify({ blurb, website, soundcloud, bandcamp, github, community })
   });
 
 export const uploadAvatar = (wpUserId, file) => dispatch => {

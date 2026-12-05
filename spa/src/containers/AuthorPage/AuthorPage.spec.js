@@ -5,6 +5,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
 import { safeGithubUrl } from '../../lib/githubUrl';
+import { communityUrl } from './AuthorPage';
 import { AuthorPage, safeWebsiteUrl, safeSoundcloudUrl, safeBandcampUrl } from './AuthorPage';
 import routes from '../../routes';
 
@@ -105,6 +106,25 @@ describe('AuthorPage', () => {
       expect(safeGithubUrl(bad), String(bad)).toBeNull();
     }
     expect(safeGithubUrl('https://www.github.com/a/b/issues/1')).toBe('https://www.github.com/a/b/issues/1');
+  });
+
+  it('links the community page of the username when set, else the plain community link', () => {
+    const set = setup('Alice', [ { name: 'Alice', community: 'alice_1.x-y' } ]);
+    const a = set.container.querySelector('#author-community');
+    expect(a.getAttribute('href')).toBe('https://community.rebeltech.org/u/alice_1.x-y/summary');
+    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(a.getAttribute('target')).toBe('_blank');
+    cleanup();
+    const plain = setup('Alice', [ { name: 'Alice' } ]);
+    expect(plain.container.querySelector('#author-community')).toBeNull();
+    expect(plain.container.querySelector('#author-contact a').getAttribute('href')).toBe('https://community.rebeltech.org/');
+    cleanup();
+    const bad = setup('Alice', [ { name: 'Alice', community: '../evil?x=1' } ]);
+    expect(bad.container.querySelector('#author-community')).toBeNull();
+    expect(bad.container.querySelector('#author-contact a').getAttribute('href')).toBe('https://community.rebeltech.org/');
+    for (const name of [ '', 'a b', 'a/b', '../x', 'a@b', 'x'.repeat(41), undefined, 5 ]) {
+      expect(communityUrl(name), String(name)).toBeNull();
+    }
   });
 
   it('does not link a website that is not http(s)', () => {

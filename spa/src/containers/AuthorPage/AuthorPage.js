@@ -8,6 +8,12 @@ import { safeGithubUrl } from '../../lib/githubUrl';
 
 export const CONTACT_URL = 'https://community.rebeltech.org/';
 
+// The author's page on the community forum, built from the username (never from free text); null when it is not a valid name.
+export const communityUrl = username => (
+  typeof username === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(username)
+    ? `https://community.rebeltech.org/u/${encodeURIComponent(username)}/summary` : null
+);
+
 // The address to link for an author's website: the URL itself when it is http or https, else null.
 // (The API only stores such URLs; this keeps a javascript: or data: value from ever becoming a link.)
 export const safeWebsiteUrl = value => {
@@ -66,6 +72,7 @@ export class AuthorPage extends Component {
     const soundcloud = safeSoundcloudUrl(profile.soundcloud);
     const bandcamp = safeBandcampUrl(profile.bandcamp);
     const github = safeGithubUrl(profile.github);
+    const community = communityUrl(profile.community);
     const known = !!profile.name || published.length > 0;
 
     return (
@@ -96,9 +103,16 @@ export class AuthorPage extends Component {
                   <a href={github} rel="noopener noreferrer" target="_blank">GitHub: {github}</a>
                 </p>
               )}
-              <p id="author-contact">
-                To get in touch, visit the <a href={CONTACT_URL} rel="noopener noreferrer" target="_blank">OWL community forum</a>.
-              </p>
+              { community
+                ? (
+                  <p id="author-contact">
+                    <a id="author-community" href={community} rel="noopener noreferrer" target="_blank">{profile.community} on the OWL community forum</a>
+                  </p>
+                ) : (
+                  <p id="author-contact">
+                    To get in touch, visit the <a href={CONTACT_URL} rel="noopener noreferrer" target="_blank">OWL community forum</a>.
+                  </p>
+                )}
             </div>
           </div>
           { this.state.loaded && !known && <p id="author-unknown">No author called {authorName} was found.</p> }

@@ -44,7 +44,7 @@ cookie. A request without a valid session is anonymous.
   of last use; a session unused for `SESSION_IDLE_SECONDS` (7 days) ends (and Mongo's TTL index removes it). Using the
   session renews it. Every login makes a new session id; one that came with the login request is ended.
 - **Users** (`users` collection): `{ _id, wpUserId, displayName, isAdmin, identities: [{ provider, subject }],
-  createdAt, blurb?, website?, soundcloud?, bandcamp?, github?, avatar? }`. `wpUserId` is the number that `author.wordpressId` and `starList.userId` hold.
+  createdAt, blurb?, website?, soundcloud?, bandcamp?, github?, community?, avatar? }`. `wpUserId` is the number that `author.wordpressId` and `starList.userId` hold.
   - A **WordPress** login matches the user whose `wpUserId` is the `wp_user_id` claim (the migrated users have
     `identities: []`; the identity is added at the first login), or creates one with that id. A user that exists
     through another provider or another WordPress subject is not matched: the login fails.
@@ -83,7 +83,7 @@ Ends the session and clears the cookie: `204`, also when there was none. Needs `
 
 #### `GET /api/me`
 
-`200 { loggedIn: false }`, or `200 { loggedIn: true, id, wpUserId, displayName, isAdmin, isEditor, blurb?, website?, soundcloud?, bandcamp?, github?, avatarUrl? }`
+`200 { loggedIn: false }`, or `200 { loggedIn: true, id, wpUserId, displayName, isAdmin, isEditor, blurb?, website?, soundcloud?, bandcamp?, github?, community?, avatarUrl? }`
 (`isEditor` is true for an editor, who may manage collections; `id` is the user's `_id` as a string; the last three are the author profile, present when set). Never cached (`Cache-Control: no-store`). It replaces `admin-ajax.php?action=owl-get-current-user-info`: the
 SPA's `currentUser.ID` is `wpUserId` (the author id and the star `userId`), `display_name` is `displayName`, `isAdmin`
 and `loggedIn` keep their meaning.
@@ -117,7 +117,7 @@ Stored fields (anything else is dropped on create and update, see `api/lib/patch
 Responses for a single patch add, computed on read (not stored):
 
 - `author.name`: the `displayName` of the user whose `wpUserId` is `author.wordpressId`, when there is one (read from the `users` collection; nothing external is called).
-- `author.blurb`, `author.website`, `author.soundcloud`, `author.bandcamp`, `author.github`, `author.avatarUrl`: the author's profile (see "Author profile"), those that are set. Never stored in the patch; a `PUT` drops them.
+- `author.blurb`, `author.website`, `author.soundcloud`, `author.bandcamp`, `author.github`, `author.community`, `author.avatarUrl`: the author's profile (see "Author profile"), those that are set. Never stored in the patch; a `PUT` drops them.
 - `sysExAvailable`, `jsAvailable`, `cAvailable` (booleans) and, when true, `sysExLastUpdated`, `jsLastUpdated`,
   `cLastUpdated` (dates): which builds exist on disk (`sysEx*` is the OWL2 build).
 - `builds`: per platform (`OWL2`, `OWL3`) that has a SysEx build on disk, the last good build with its compiler:
@@ -387,7 +387,7 @@ segments) or a symlink on the way; `400 "Invalid patch ID."`. This replaces
 
 ### Author profile: `/users/:wpUserId`
 
-A user may add an optional **blurb**, **website**, **SoundCloud**, **Bandcamp** and **GitHub** links and **avatar** to their own profile (the SPA's My Patches page has the form).
+A user may add an optional **blurb**, **website**, **SoundCloud**, **Bandcamp** and **GitHub** links, **community username** and **avatar** to their own profile (the SPA's My Patches page has the form).
 They are stored on the user and returned with the author: by `GET /me`, `GET /authors`, the `author` of `GET /patch/...`
 and `GET /users/:wpUserId`. Only those that are set are returned. `:wpUserId` is a positive integer (`400 "Invalid user ID."`
 otherwise). A write is for **the user themselves only**: `401 "Access denied."` anonymous, `401 "You are not authorized to
@@ -404,18 +404,22 @@ edit this profile."` for anybody else, administrators included. Writes need `X-R
 - GitHub link (`github`): an `https://` URL (lower-case scheme) on exactly `github.com` or `www.github.com`: a repository, page, file
   or issue. At most 255 characters, no user name, password or port, no spaces or `<>"'\`. Subdomains (`gist.github.com`) and
   lookalikes are refused. The patch's `githubUrl` field follows the same rule. Empty or `null` clears the field.
-  A bad value is `400 { type: "not_valid", field: "blurb"|"website"|"soundcloud"|"bandcamp"|"github"|"avatar", message }`.
+- Community username (`community`): the user's name on community.rebeltech.org, 1 to 40 characters from letters, digits,
+  `_`, `.` and `-`; nothing else (no spaces, slashes or `@`). Only the name is stored. The SPA builds the link
+  `https://community.rebeltech.org/u/<username>/summary` from it, and links the community home page when it is not set.
+  Empty or `null` clears the field.
+  A bad value is `400 { type: "not_valid", field: "blurb"|"website"|"soundcloud"|"bandcamp"|"github"|"community"|"avatar", message }`.
 - Avatar: a PNG, JPEG, GIF or WebP image of at most 200000 bytes (`UPLOAD_MAX_AVATAR_BYTES`), recognised by its first
   bytes, not by its name or the type the client sends (so no SVG or HTML). Stored as `UPLOAD_PATH/avatars/<wpUserId>-<hex>.<ext>`;
   a new avatar replaces the old file. `avatarUrl` is `/api/users/<wpUserId>/avatar?v=<version>`.
 
 #### `GET /users/:wpUserId`
 
-Anonymous. `200 { success: true, result: { wpUserId, name, blurb?, website?, soundcloud?, bandcamp?, github?, avatarUrl? } }`; `404 "User not found."`.
+Anonymous. `200 { success: true, result: { wpUserId, name, blurb?, website?, soundcloud?, bandcamp?, github?, community?, avatarUrl? } }`; `404 "User not found."`.
 
 #### `PUT /users/:wpUserId/profile`
 
-Body `{ blurb?, website?, soundcloud?, bandcamp?, github? }`. Only the fields present change; an empty string or `null` clears one. Other fields are ignored
+Body `{ blurb?, website?, soundcloud?, bandcamp?, github?, community? }`. Only the fields present change; an empty string or `null` clears one. Other fields are ignored
 (a user cannot set `displayName` or `isAdmin` here). `200 { success: true, result: <as GET /users/:wpUserId> }`.
 
 #### `POST /users/:wpUserId/avatar`, `DELETE /users/:wpUserId/avatar`
@@ -629,7 +633,7 @@ are supported, see "File names".
 Anonymous. `200 { success: true, count, result }`.
 Query `onlyForPublicPatches`: default true; `0` or `false` includes unpublished patches.
 
-- `/authors`: `[{ name, wordpressId?, blurb?, website?, soundcloud?, bandcamp?, github?, avatarUrl? }]`, sorted by `name` ignoring case. Authors with a `wordpressId` get their
+- `/authors`: `[{ name, wordpressId?, blurb?, website?, soundcloud?, bandcamp?, github?, community?, avatarUrl? }]`, sorted by `name` ignoring case. Authors with a `wordpressId` get their
   `displayName` and their profile (see "Author profile") from `users` (an author with no user is left out, as one WordPress did not know was); the others are
   listed by their stored name.
 - `/tags`: `[string]`, each tag once, sorted ignoring case.

@@ -5,6 +5,7 @@ import { saveProfile, uploadAvatar, removeAvatar } from '../../actions/saveProfi
 export const BLURB_MAX_LENGTH = 500;
 export const WEBSITE_MAX_LENGTH = 255;
 export const SOCIAL_MAX_LENGTH = 255;
+export const COMMUNITY_MAX_LENGTH = 40;
 
 // "About you" on My Patches: optional blurb, website, SoundCloud, Bandcamp and GitHub links and avatar, shown with your patches as your author profile.
 // All text is rendered as text; the API keeps and checks the values.
@@ -18,6 +19,7 @@ export class ProfileForm extends Component {
       soundcloud: currentUser.soundcloud || '',
       bandcamp: currentUser.bandcamp || '',
       github: currentUser.github || '',
+      community: currentUser.community || '',
       busy: false,
       message: null,
       error: null
@@ -34,7 +36,7 @@ export class ProfileForm extends Component {
     this.setState({ busy: true, message: null, error: null });
     return Promise.resolve(saveProfile(currentUser.ID, {
       blurb: this.state.blurb, website: this.state.website,
-      soundcloud: this.state.soundcloud, bandcamp: this.state.bandcamp, github: this.state.github
+      soundcloud: this.state.soundcloud, bandcamp: this.state.bandcamp, github: this.state.github, community: this.state.community
     }))
       .then(result => this.finish(result, 'Profile saved.'));
   }
@@ -61,7 +63,7 @@ export class ProfileForm extends Component {
 
   render(){
     const { currentUser } = this.props;
-    const { blurb, website, soundcloud, bandcamp, github, busy, message, error } = this.state;
+    const { blurb, website, soundcloud, bandcamp, github, community, busy, message, error } = this.state;
     return (
       <form id="profile-form" onSubmit={this.onSubmit}>
         <h3>Your profile</h3>
@@ -107,6 +109,13 @@ export class ProfileForm extends Component {
           <input id="profile-github" name="github" type="url" maxLength={SOCIAL_MAX_LENGTH} value={github}
             placeholder="https://github.com/your-name (optional)"
             onChange={e => this.setState({ github: e.target.value })} />
+        </div>
+        <div className="row">
+          <label htmlFor="profile-community">Community username</label>
+          <input id="profile-community" name="community" type="text" maxLength={COMMUNITY_MAX_LENGTH} value={community}
+            placeholder="Your name on community.rebeltech.org (optional)"
+            autoCapitalize="off" autoCorrect="off" spellCheck="false"
+            onChange={e => this.setState({ community: e.target.value })} />
         </div>
         <div className="row">
           <button type="submit" id="profile-save" disabled={busy}>Save profile</button>
