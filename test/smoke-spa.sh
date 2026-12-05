@@ -453,10 +453,10 @@ expect_text '.rack-host [data-part="status"]' "loaded"
 ab screenshot "$OUT/rack-page.png" >/dev/null 2>&1
 check_errors
 
-# The patch page's Add to rack, on the Play tab: it opens the rack with that patch in it.
+# The patch page's Add to rack, on the About tab: it opens the rack with that patch in it.
 step="Add to rack from the patch page (synthetic)"
-visit "patch/Synthetic_Rack_Gain#Play" "$SYNBASE"
-wait_for "!!document.querySelector('button.add-to-rack-button') && !document.querySelector('button.add-to-rack-button').disabled" "an enabled Add to rack on the Play tab"
+visit "patch/Synthetic_Rack_Gain#About" "$SYNBASE"
+wait_for "!!document.querySelector('button.add-to-rack-button') && !document.querySelector('button.add-to-rack-button').disabled" "an enabled Add to rack on the About tab"
 ab screenshot "$OUT/patch-add-to-rack.png" >/dev/null 2>&1
 ab click 'button.add-to-rack-button' >/dev/null 2>&1 || fail "no Add to rack"
 wait_for "!!window.owlRack && owlRack.slots().map(s => s.patch || s.kind).join() === 'player,Synthetic_Rack_Gain,Synthetic_Rack_Button,Synthetic_Rack_Gain,speaker'" "the kept rack with Synthetic Rack Gain appended by Add to rack"

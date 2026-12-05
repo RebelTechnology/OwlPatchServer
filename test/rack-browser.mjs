@@ -30,7 +30,7 @@
 //   - a slot changed in place (owl-gen-patches D214, issue114): the empty Genius made a Lich from its device menu,
 //     its cables kept; its patch menu's Search the library... and a result's Load on the Lich load MaxiSine on it
 //     (sounding); its knob A set, CppTest from its patch menu keeps A; the link opens the same row in a fresh page;
-//   - Add to rack (issue117): MaxiSine's patch page (its Play tab) and its Add to rack opens /rack: the kept rack (the
+//   - Add to rack (issue117): MaxiSine's patch page (its About tab) and its Add to rack opens /rack: the kept rack (the
 //     Lich:CppTest above) with MaxiSine added after it on its default device, the Witch; then CppTest's, appended after
 //     MaxiSine; the link has all three;
 //   - no page error or exception.
@@ -520,7 +520,7 @@ try {
   ok(`slot change in place: the empty Genius made a Lich from its device menu (${devNote}); Search the library… then ${loadedOn} (sounding ${maxiOn.peak.toFixed(3)}), its ${ncab5} cables kept; MaxiSine's A at 0.25, then CppTest from its patch menu (${patchNote}); the link ${href6.replace(site, '')} opens the same row, its menus ${menus6}`);
   await page.shot('rack-slot-changed.png');
 
-  // Add to rack on a patch page's Play tab (issue117): the rack above kept in the tab (its Lich:CppTest); MaxiSine's
+  // Add to rack on a patch page's About tab (issue117): the rack above kept in the tab (its Lich:CppTest); MaxiSine's
   // page opened (a page load), its Add to rack (a real click) opens /rack: the kept rack with MaxiSine added after its
   // devices, on its default device (the Witch), as the search's Add puts it, and the page says so; then CppTest's, with
   // the rack holding MaxiSine: appended after it; the link has all three
@@ -529,7 +529,7 @@ try {
   let rowNow = await page.eval(SLOTS);
   if (rowNow !== JSON.stringify(['player', 'Lich:CppTest', 'speaker'])) throw new Error(`Add to rack: the rack before is ${rowNow}`);
   for (const seo of ['MaxiSine', 'CppTest']) {
-    await page.go(`${site}/patch/${seo}#Play`);
+    await page.go(`${site}/patch/${seo}#About`);
     await page.waitFor('(() => { const b = document.querySelector("button.add-to-rack-button"); return !!(b && !b.disabled); })()', `${seo}'s Add to rack`);
     if (seo === 'MaxiSine') await page.shot('patch-add-to-rack.png');
     await page.click('button.add-to-rack-button');
@@ -542,7 +542,7 @@ try {
     rowNow = row;
   }
   const href7 = await waitLink(page, '/Lich:CppTest/.test(h) && /Witch:MaxiSine/.test(h) && /Witch:CppTest/.test(h)', (h) => `the link after Add to rack has not the three devices: ${h}`);
-  ok(`Add to rack from the patch pages' Play tab: ${addSteps.join('; ')}; the link ${href7.replace(site, '')}`);
+  ok(`Add to rack from the patch pages' About tab: ${addSteps.join('; ')}; the link ${href7.replace(site, '')}`);
   await page.shot('rack-add-to-rack.png');
   const errs = [...page.errors, ...p2.errors, ...p3.errors];
   if (errs.length) throw new Error(`page errors: ${errs.join('; ')}`);
