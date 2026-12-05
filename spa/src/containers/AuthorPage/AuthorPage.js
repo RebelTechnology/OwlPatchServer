@@ -4,8 +4,15 @@ import { connect } from 'react-redux';
 import { fetchPatchesAuthorsTags } from 'actions';
 import PatchTile from '../PatchTile/PatchTile';
 import withRouter from '../../lib/withRouter';
+import { safeGithubUrl } from '../../lib/githubUrl';
 
 export const CONTACT_URL = 'https://community.rebeltech.org/';
+
+// The author's page on the community forum, built from the username (never from free text); null when it is not a valid name.
+export const communityUrl = username => (
+  typeof username === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(username)
+    ? `https://community.rebeltech.org/u/${encodeURIComponent(username)}/summary` : null
+);
 
 // The address to link for an author's website: the URL itself when it is http or https, else null.
 // (The API only stores such URLs; this keeps a javascript: or data: value from ever becoming a link.)
@@ -36,7 +43,7 @@ const hostLink = (value, hostOk) => {
 export const safeSoundcloudUrl = value => hostLink(value, host => host === 'soundcloud.com' || host === 'www.soundcloud.com');
 export const safeBandcampUrl = value => hostLink(value, host => host === 'bandcamp.com' || host.endsWith('.bandcamp.com'));
 
-// /patches/authors/<name>: the author's profile (blurb, avatar, website, SoundCloud and Bandcamp links: all optional, shown as text)
+// /patches/authors/<name>: the author's profile (blurb, avatar, website, SoundCloud, Bandcamp and GitHub links: all optional, shown as text)
 // and their published patches, with a link to the community forum for contact.
 export class AuthorPage extends Component {
   constructor(props){
@@ -64,6 +71,8 @@ export class AuthorPage extends Component {
     const website = safeWebsiteUrl(profile.website);
     const soundcloud = safeSoundcloudUrl(profile.soundcloud);
     const bandcamp = safeBandcampUrl(profile.bandcamp);
+    const github = safeGithubUrl(profile.github);
+    const community = communityUrl(profile.community);
     const known = !!profile.name || published.length > 0;
 
     return (
@@ -89,9 +98,21 @@ export class AuthorPage extends Component {
                   <a href={bandcamp} rel="noopener noreferrer" target="_blank">Bandcamp: {bandcamp}</a>
                 </p>
               )}
-              <p id="author-contact">
-                To get in touch, visit the <a href={CONTACT_URL} rel="noopener noreferrer" target="_blank">OWL community forum</a>.
-              </p>
+              { github && (
+                <p id="author-github">
+                  <a href={github} rel="noopener noreferrer" target="_blank">GitHub: {github}</a>
+                </p>
+              )}
+              { community
+                ? (
+                  <p id="author-contact">
+                    <a id="author-community" href={community} rel="noopener noreferrer" target="_blank">{profile.community} on the OWL community forum</a>
+                  </p>
+                ) : (
+                  <p id="author-contact">
+                    To get in touch, visit the <a href={CONTACT_URL} rel="noopener noreferrer" target="_blank">OWL community forum</a>.
+                  </p>
+                )}
             </div>
           </div>
           { this.state.loaded && !known && <p id="author-unknown">No author called {authorName} was found.</p> }

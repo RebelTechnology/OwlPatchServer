@@ -4,6 +4,8 @@ import { render, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
+import { safeGithubUrl } from '../../lib/githubUrl';
+import { communityUrl } from './AuthorPage';
 import { AuthorPage, safeWebsiteUrl, safeSoundcloudUrl, safeBandcampUrl } from './AuthorPage';
 import routes from '../../routes';
 
@@ -88,6 +90,41 @@ describe('AuthorPage', () => {
     }
     expect(safeSoundcloudUrl('https://www.soundcloud.com/a')).toBe('https://www.soundcloud.com/a');
     expect(safeBandcampUrl('https://bandcamp.com/a')).toBe('https://bandcamp.com/a');
+  });
+
+  it('shows the GitHub link only when set, and only for https on github.com', () => {
+    const set = setup('Alice', [ { name: 'Alice', github: 'https://github.com/alice' } ]);
+    const a = set.container.querySelector('#author-github a');
+    expect(a.getAttribute('href')).toBe('https://github.com/alice');
+    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(a.getAttribute('target')).toBe('_blank');
+    cleanup();
+    expect(setup('Alice', [ { name: 'Alice' } ]).container.querySelector('#author-github')).toBeNull();
+    cleanup();
+    expect(setup('Alice', [ { name: 'Alice', github: 'javascript:alert(1)' } ]).container.querySelector('#author-github')).toBeNull();
+    for (const bad of [ 'http://github.com/a', 'https://evilgithub.com/a', 'https://github.com.evil.org/', 'https://github.com@evil.org/', 'https://u:p@github.com/a', '', undefined, 5 ]) {
+      expect(safeGithubUrl(bad), String(bad)).toBeNull();
+    }
+    expect(safeGithubUrl('https://www.github.com/a/b/issues/1')).toBe('https://www.github.com/a/b/issues/1');
+  });
+
+  it('links the community page of the username when set, else the plain community link', () => {
+    const set = setup('Alice', [ { name: 'Alice', community: 'alice_1.x-y' } ]);
+    const a = set.container.querySelector('#author-community');
+    expect(a.getAttribute('href')).toBe('https://community.rebeltech.org/u/alice_1.x-y/summary');
+    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(a.getAttribute('target')).toBe('_blank');
+    cleanup();
+    const plain = setup('Alice', [ { name: 'Alice' } ]);
+    expect(plain.container.querySelector('#author-community')).toBeNull();
+    expect(plain.container.querySelector('#author-contact a').getAttribute('href')).toBe('https://community.rebeltech.org/');
+    cleanup();
+    const bad = setup('Alice', [ { name: 'Alice', community: '../evil?x=1' } ]);
+    expect(bad.container.querySelector('#author-community')).toBeNull();
+    expect(bad.container.querySelector('#author-contact a').getAttribute('href')).toBe('https://community.rebeltech.org/');
+    for (const name of [ '', 'a b', 'a/b', '../x', 'a@b', 'x'.repeat(41), undefined, 5 ]) {
+      expect(communityUrl(name), String(name)).toBeNull();
+    }
   });
 
   it('does not link a website that is not http(s)', () => {

@@ -39,7 +39,7 @@ class UserModel {
     return this._collection.findOne({ _id });
   }
 
-  /** Applies a `$set`/`$unset` of profile fields (blurb, website, soundcloud, bandcamp, avatar) to a user. */
+  /** Applies a `$set`/`$unset` of profile fields (blurb, website, soundcloud, bandcamp, github, community, avatar) to a user. */
   updateProfile(wpUserId, update) {
     return this._collection.update({ wpUserId }, update);
   }

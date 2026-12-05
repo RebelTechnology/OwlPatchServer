@@ -32,7 +32,7 @@ afterAll(() => api.close());
 beforeEach(async () => {
   fs.rmSync(api.uploadsDir, { recursive: true, force: true });
   await api.collection.remove({});
-  await api.users.docs.forEach(u => { delete u.blurb; delete u.website; delete u.soundcloud; delete u.bandcamp; delete u.avatar; });
+  await api.users.docs.forEach(u => { delete u.blurb; delete u.website; delete u.soundcloud; delete u.bandcamp; delete u.github; delete u.community; delete u.avatar; });
 });
 
 describe('PUT /users/:id/profile', () => {
@@ -104,6 +104,61 @@ describe('PUT /users/:id/profile', () => {
       const { status, body } = await putProfile(7, { bandcamp }, alice);
       expect([ status, body.field ], String(bandcamp)).toEqual([ 400, 'bandcamp' ]);
     }
+  });
+
+  it('stores the GitHub link, returns it with the author and /me, and clears it when empty', async () => {
+    const github = 'https://github.com/alice/delays/issues/3';
+    const { status, body } = await putProfile(7, { github }, alice);
+    expect([ status, body.result ]).toEqual([ 200, { wpUserId: 7, name: 'Alice', github } ]);
+    expect((await api.request('GET', '/users/7')).body.result.github).toBe(github);
+    expect((await api.request('GET', '/me', { cookie: alice })).body.github).toBe(github);
+    expect((await putProfile(7, { github: ' ' }, alice)).body.result).toEqual({ wpUserId: 7, name: 'Alice' });
+  });
+
+  it('accepts a GitHub link only on github.com over https', async () => {
+    for (const github of [ 'https://github.com/a', 'https://www.github.com/a/b/blob/main/x.cpp', 'https://github.com/' ]) {
+      expect((await putProfile(7, { github }, alice)).status, github).toBe(200);
+    }
+    for (const github of [ 'http://github.com/a', 'github.com/a', 'HTTPS://github.com/a', 'https://evilgithub.com/a', 'https://github.com.evil.org/a',
+      'https://gist.github.com/a', 'https://evil.org/github.com', 'https://github.com@evil.org/a', 'https://u:pw@github.com/a',
+      'https://github.com:8443/a', 'javascript:alert(1)', 'https://github.com/"x', 'https://github.com/a b', 'https://github.com/' + 'a'.repeat(300), 5, {} ]) {
+      const { status, body } = await putProfile(7, { github }, alice);
+      expect([ status, body.field ], String(github)).toEqual([ 400, 'github' ]);
+    }
+  });
+
+  it('stores the community username as the name only, returns it, and clears it when empty', async () => {
+    const { status, body } = await putProfile(7, { community: ' alice_1.x-y ' }, alice);
+    expect([ status, body.result ]).toEqual([ 200, { wpUserId: 7, name: 'Alice', community: 'alice_1.x-y' } ]);
+    expect((await api.request('GET', '/users/7')).body.result.community).toBe('alice_1.x-y');
+    expect((await api.request('GET', '/me', { cookie: alice })).body.community).toBe('alice_1.x-y');
+    expect((await putProfile(7, { community: '' }, alice)).body.result).toEqual({ wpUserId: 7, name: 'Alice' });
+  });
+
+  it('accepts a community username of letters, digits, underscore, dot and hyphen up to 40 characters', async () => {
+    for (const community of [ 'a', 'Alice_1', 'a.b-c', 'x'.repeat(40) ]) {
+      expect((await putProfile(7, { community }, alice)).status, community).toBe(200);
+    }
+    for (const community of [ 'a b', 'a/b', 'https://community.rebeltech.org/u/a', '../x', 'a?b=1', 'a#b', 'a@b', '<b>', 'é', 'x'.repeat(41), 5, {}, [] ]) {
+      const { status, body } = await putProfile(7, { community }, alice);
+      expect([ status, body.field ], String(community)).toEqual([ 400, 'community' ]);
+    }
+  });
+
+  it('only the owner can write the community username', async () => {
+    const body = { community: 'alice' };
+    expect((await putProfile(7, body)).status).toBe(401);
+    expect((await putProfile(7, body, bob)).status).toBe(401);
+    expect((await putProfile(7, body, admin)).status).toBe(401);
+    expect((await api.request('GET', '/users/7')).body.result).toEqual({ wpUserId: 7, name: 'Alice' });
+  });
+
+  it('only the owner can write the GitHub link', async () => {
+    const body = { github: 'https://github.com/alice' };
+    expect((await putProfile(7, body)).status).toBe(401);
+    expect((await putProfile(7, body, bob)).status).toBe(401);
+    expect((await putProfile(7, body, admin)).status).toBe(401);
+    expect((await api.request('GET', '/users/7')).body.result).toEqual({ wpUserId: 7, name: 'Alice' });
   });
 
   it('only the owner can write the links: 401 anonymous, 401 for another user and an administrator', async () => {

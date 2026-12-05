@@ -20,6 +20,7 @@ import { TABS, tabFromHash, isLegacyTabHash } from '../../lib/patchTabs';
 import { parseCompareParams } from '../../lib/shareLink';
 import { canKeepClip } from '../../lib/clipRecorder';
 import { publishChecks, hasSysexBuild } from '../../lib/publishCheck';
+import { safeGithubUrl } from '../../lib/githubUrl';
 
 class PatchDetailsPage extends Component {
 
@@ -467,6 +468,12 @@ class PatchDetailsPage extends Component {
             </ul>
 
             <PatchFork patch={patch} signedIn={!!currentUser.ID} />
+
+            { safeGithubUrl(patch.githubUrl) && (
+              <p id="patch-github" style={{ margin: '8px 10px', fontSize: '14px' }}>
+                <a href={safeGithubUrl(patch.githubUrl)} rel="noopener noreferrer" target="_blank">GitHub: {safeGithubUrl(patch.githubUrl)}</a>
+              </p>
+            )}
 
             <div className="white-box2">
               <PatchPreview
