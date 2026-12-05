@@ -33,7 +33,8 @@
   "downloadCount": 0,
   "starList": [],
   "sysExAvailable": false,
-  "jsAvailable": false,
-  "cAvailable": false
+  "jsAvailable": true,
+  "cAvailable": false,
+  "jsLastUpdated": "2026-01-08T13:00:00.000Z"
  }
 }

@@ -85,7 +85,7 @@ enable_sound() {
 gains() { ab eval "JSON.stringify(window.__owlCompare.gains())" 2>&1; }
 
 PATCH=Synthetic_Gain
-OTHER=Synthetic_Faust_Tremolo
+OTHER=Synthetic_Pd_Delay
 
 ab set viewport 1280 1300 >/dev/null 2>&1 || { echo "agent-browser did not start"; exit 1; }
 ab open "$BASE/" >/dev/null 2>&1
@@ -102,21 +102,21 @@ check_errors
 step="pick"
 enable_sound
 wait_for "!!document.querySelector('.compare-search')" "the compare picker"
-ab fill '.compare-search' 'trem' >/dev/null 2>&1 || fail "no search field"
-wait_for "document.querySelectorAll('.compare-result').length === 1" "one match for 'trem'"
-expect_text '.compare-results' "Synthetic Faust Tremolo"
+ab fill '.compare-search' 'pd del' >/dev/null 2>&1 || fail "no search field"
+wait_for "document.querySelectorAll('.compare-result').length === 1" "one match for 'pd del'"
+expect_text '.compare-results' "Synthetic Pd Delay"
 ab screenshot "$OUT/play-compare-picker.png" >/dev/null 2>&1
 ab click ".compare-result[data-seo-name=$OTHER]" >/dev/null 2>&1 || fail "no result to pick"
 wait_for "!!document.querySelector('.compare-active')" "the compare to start"
 wait_for "window.__owlCompare && window.__owlCompare.b.stats.blocks > 3" "the second patch to process audio"
 expect_text '.compare-side-a' "Synthetic Gain"
-expect_text '.compare-side-b' "Synthetic Faust Tremolo"
+expect_text '.compare-side-b' "Synthetic Pd Delay"
 expect_text '.compare-side-a .compare-indicator' "Heard"
 expect_text '.compare-side-b .compare-indicator' "Muted"
 expect_text '.compare-output' "Output: A"
 [ "$(gains)" = '"{\"A\":1,\"B\":0}"' ] || fail "unexpected gains after starting: $(gains)"
 [ "$(ab eval "document.querySelectorAll('.compare-side-a .param-wrapper, .compare-side-a input, .compare-side-a [class*=arameter]').length > 0" 2>&1)" = 'true' ] || fail "side A shows no parameter controls"
-[ "$(ab eval "document.querySelectorAll('.compare-side-b input[type=range]').length" 2>&1)" = '2' ] || fail "side B does not show its parameters"
+[ "$(ab eval "document.querySelectorAll('.compare-side-b input[type=range]').length" 2>&1)" = '1' ] || fail "side B does not show its parameters"
 check_errors
 
 # --- switch: only the gains change, both keep running ------------------------------------------------

@@ -3,8 +3,9 @@
 // Stands in for an Emscripten web build (/api/builds/<id>?format=js) so the SPA's preview
 // (src/lib/webAudio.js) can be exercised offline. It provides the Module an Emscripten build
 // defines (Module.cwrap, Module._malloc, Module.HEAP32, Module.HEAPF32) and the WEB_* functions OwlProgram's
-// web target exports. The "patch" is a tremolo on a 220 Hz sine added to its input: parameter A is
-// the rate, B the depth. It is the second web patch for the A/B compare checks.
+// web target exports. It stands in for Synthetic Pd Delay, the second web patch for the A/B compare
+// checks, and sounds unlike Synthetic Gain: a 220 Hz tone added to its input, with a tremolo whose rate is
+// parameter A (Time) and whose depth is parameter B.
 //
 // It runs inside the AudioWorklet (lib/webAudio, public/audio-worklet/patch-processor.js), which
 // evaluates it with a fake `window`; the processor counts blocks and the output peak itself, and
@@ -22,7 +23,7 @@
     return p;
   }
 
-  var names = ['Rate', 'Depth', 'C', 'D', 'E'];
+  var names = ['Time', 'B', 'C', 'D', 'E'];
   var params = [0.5, 0.5, 0.5, 0.5, 0.5];
   var sampleRate = 48000;
   var blockSize = 0;
@@ -60,7 +61,7 @@
     },
     WEB_setParameter: function (pid, value) { params[pid] = value; return 0; },
     WEB_getParameter: function (pid) { return params[pid] || 0; },
-    WEB_getPatchName: function () { return 'Synthetic Faust Tremolo'; },
+    WEB_getPatchName: function () { return 'Synthetic Pd Delay'; },
     WEB_getParameterName: function (pid) { return names[pid] || ''; },
     WEB_getMessage: function () { return ''; },
     WEB_getStatus: function () { return 'synthetic build'; },

@@ -226,22 +226,22 @@ describe('webAudio (AudioWorklet)', () => {
 });
 
 describe('webAudio for an A/B compare', () => {
-  const tremolo = fs.readFileSync(path.join(spaDir, '../test/fixtures/synthetic/builds/synthetic-tremolo.js'), 'utf8');
+  const second = fs.readFileSync(path.join(spaDir, '../test/fixtures/synthetic/builds/synthetic-delay.js'), 'utf8');
 
   it('runs a second patch beside the first, without taking over the browser checks hook', async () => {
     const a = owl.initPatchAudio();
     await a.ready;
-    const b = owl.initPatchAudio({ source: tremolo, expose: false });
+    const b = owl.initPatchAudio({ source: second, expose: false });
     await b.ready;
     expect(a.getPatchName()).toBe('Synthetic Gain');
-    expect(b.getPatchName()).toBe('Synthetic Faust Tremolo');
+    expect(b.getPatchName()).toBe('Synthetic Pd Delay');
     expect(globalThis.__owlPatchAudio).toBe(a);
   });
 
   it('gives the input and the MIDI of one patch to its mirror', async () => {
     const a = owl.initPatchAudio();
     await a.ready;
-    const b = owl.initPatchAudio({ source: tremolo, expose: false });
+    const b = owl.initPatchAudio({ source: second, expose: false });
     await b.ready;
     const bMidi = vi.spyOn(b, 'processMidi');
     const gainA = audio.gains[0];
