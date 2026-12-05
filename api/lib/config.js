@@ -118,6 +118,8 @@ const config = {
     // Collection media (lib/collection-media.js); the proxy's body limit is 10 MB.
     maxCollectionImageBytes: int('UPLOAD_MAX_COLLECTION_IMAGE_BYTES', 2000000),
     maxCollectionAudioBytes: int('UPLOAD_MAX_COLLECTION_AUDIO_BYTES', 8000000),
+    // The recording an author keeps as a patch's preview (lib/patch-preview.js); 30 s of WebM/Opus is under 1 MB.
+    maxPreviewAudioBytes: int('UPLOAD_MAX_PREVIEW_AUDIO_BYTES', 4000000),
     tmpMaxAgeSeconds: int('UPLOAD_TMP_MAX_AGE_SECONDS', 24 * 3600),
   },
   // Where builds are stored and served from (lib/patch-build.js): the same layout as the PHP builder's.
@@ -223,6 +225,7 @@ const configSchema = joi.object().keys({
     maxAvatarBytes: joi.number().integer().min(1).required(),
     maxCollectionImageBytes: joi.number().integer().min(1).required(),
     maxCollectionAudioBytes: joi.number().integer().min(1).required(),
+    maxPreviewAudioBytes: joi.number().integer().min(1).required(),
     tmpMaxAgeSeconds: joi.number().integer().min(60).required(),
   }).required(),
   builds: joi.object().keys({

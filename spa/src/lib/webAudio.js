@@ -266,6 +266,18 @@ owl.initPatchAudio = function () {
         that.outputNode.connect(ctx.destination);
     };
 
+    // A tap on the patch's output for recording: { stream, release }. Silent while the output is disconnected.
+    that.createRecordingStream = function(){
+        var destination = ctx.createMediaStreamDestination();
+        outputGain.connect(destination);
+        return {
+            stream: destination.stream,
+            release: function(){
+                try { outputGain.disconnect(destination); } catch(e) { /* already disconnected */ }
+            }
+        };
+    };
+
     that.disconnectFromOutput = function(){
         if(that.outputNode){
             that.outputNode.disconnect();

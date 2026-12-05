@@ -9,6 +9,7 @@ import * as webMidi from 'lib/webMidiInput';
 import PlayButtons from './PlayButtons';
 import MyDevices from './MyDevices';
 import BuildStatus from './BuildStatus';
+import RecordClip from './RecordClip';
 import ReportRun from './ReportRun';
 import TargetDevicePicker from './TargetDevicePicker';
 import classNames from 'classnames';
@@ -289,6 +290,15 @@ class PatchPreview extends Component {
         )}
 
         { webAudioPatch.isReady && webAudioPatch.instance && (
+          <RecordClip
+            instance={webAudioPatch.instance}
+            soundOn={!!webAudioPatch.isPlaying}
+            canKeep={!!this.props.canKeepClip}
+            patchId={patch._id}
+            onKept={url => this.props.onPreviewKept(url)} />
+        )}
+
+        { webAudioPatch.isReady && webAudioPatch.instance && (
           <PlayDisplays instance={webAudioPatch.instance} />
         )}
 
@@ -475,12 +485,15 @@ PatchPreview.propTypes = {
   isSaving: PropTypes.bool,
   parameters: PropTypes.array,
   onChangeParameters: PropTypes.func,
-  onCompileClick: PropTypes.func
+  onCompileClick: PropTypes.func,
+  canKeepClip: PropTypes.bool,
+  onPreviewKept: PropTypes.func
 }
 
 PatchPreview.defaultProps = {
   onChangeParameters: () => {},
-  onCompileClick: () => {}
+  onCompileClick: () => {},
+  onPreviewKept: () => {}
 };
 
 const mapStateToProps = ({ patchJavaScript, webAudioPatchParameters, webAudioPatch, owlState }) => {

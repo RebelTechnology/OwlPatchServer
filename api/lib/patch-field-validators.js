@@ -427,6 +427,18 @@ const patchFieldValidators = {
     }
   },
 
+  // The recording kept as the patch's preview (DEL15): `{ name, type, version, size }`, set by
+  // POST /patch/:id/preview-audio only. The server owns it (lib/policy.js), so the validator only describes its shape.
+  previewAudio: {
+    required: false,
+    validate(val) {
+      if (!val || typeof val !== 'object' || typeof val.name !== 'string' || typeof val.type !== 'string' ||
+          typeof val.version !== 'string') {
+        throw new PatchFieldValidationError('previewAudio');
+      }
+    }
+  },
+
   published: {
     required: false,
     // no validation needed
