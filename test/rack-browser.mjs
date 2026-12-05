@@ -228,11 +228,27 @@ const waitValue = async (page, slot, pid, v, what) => {
 /** Waits until the page's link `h` passes `test` (it is written within 350 ms of a change); the link, else `fail(link)`. */
 const waitLink = (page, test, fail) => page.waitFor(`(() => { const h = location.href; return (${test}) ? h : null; })()`, 'the link', WAIT)
   .catch(async () => { throw new Error(fail(await page.eval('location.href'))); });
+// Once the rack has a device the page hides the search box (issue74); a device's patch menu entry Search the
+// library... shows it again (with an Add beside each Load), so addPatch opens it that way and cancels after.
 const addPatch = async (page, term, seo) => {
+  const hidden = await page.eval("!document.querySelector('.rack-search input')");
+  if (hidden) {
+    const value = await page.eval(`(() => { const sel = owlRack.part("rack").querySelector('.rack-col [data-act="patch"]'); const o = sel && sel.options[sel.options.length - 1]; return o && o.textContent === 'Search the library…' ? o.value : null; })()`);
+    if (value === null) throw new Error('the search box is hidden and no device has a Search the library… entry');
+    await page.eval(`(() => { const sel = owlRack.part("rack").querySelector('.rack-col [data-act="patch"]'); sel.value = ${JSON.stringify(value)}; sel.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    await page.waitFor("!!document.querySelector('.rack-search input')", 'the search box shown by the patch menu');
+  }
   await page.type('.rack-search input', term);
   await page.waitFor(`!!document.querySelector('ul.rack-results li[data-seo-name="${seo}"] button')`, `${seo} in the search`);
+  const before = await page.eval('owlRack.slots().filter((s) => s.patch === ' + JSON.stringify(seo) + ').length');
   await page.click(`ul.rack-results li[data-seo-name="${seo}"] button`);
-  return page.waitFor(`(() => { const s = document.querySelector('ul.rack-results li[data-seo-name="${seo}"] .note:last-child'); return s && /^Added on the /.test(s.textContent) ? s.textContent : null; })()`, `${seo} added`);
+  // the search box hides once the rack has a device (issue74), so the result's own note may be gone: the rack's
+  // row and its note say what was added
+  await page.waitFor(`owlRack.slots().filter((s) => s.patch === ${JSON.stringify(seo)}).length > ${before}`, `${seo} added`);
+  const added = await page.eval('owlRack.part("rackNote").textContent');
+  if (!/^Added the /.test(added)) throw new Error(`${seo}: the rack's note is ${added}`);
+  if (await page.eval("!!document.querySelector('button[data-act=\"pick-cancel\"]')")) await page.click('button[data-act="pick-cancel"]');
+  return added;
 };
 
 let code = 0, page = null;
@@ -491,7 +507,8 @@ try {
   await page.type('.rack-search input', 'maxisine');
   await page.waitFor('!!document.querySelector(\'ul.rack-results li[data-seo-name="MaxiSine"] button[data-act="load"]\')', 'MaxiSine\'s Load on the Lich');
   await page.click('ul.rack-results li[data-seo-name="MaxiSine"] button[data-act="load"]');
-  const loadedOn = await page.waitFor('(() => { const s = document.querySelector(\'ul.rack-results li[data-seo-name="MaxiSine"] .note:last-child\'); return s && /^Loaded on the /.test(s.textContent) ? s.textContent : null; })()', 'MaxiSine loaded on the Lich');
+  // the search box hides again once the load is done (the target is cleared, issue74): the rack's status says it
+  const loadedOn = await page.waitFor('(() => { const t = owlRack.part("status").textContent; return /^the Lich: MaxiSine loaded/.test(t) ? t : null; })()', 'MaxiSine loaded on the Lich');
   if ((await slotNow()) !== JSON.stringify([[eg.slot, 'Lich', 'MaxiSine']])) throw new Error(`Load on the Lich: the row's device ${await slotNow()}`);
   if ((await page.eval('owlRack.cables().length')) !== ncab5) throw new Error('Load on the Lich: a cable dropped');
   if (await page.eval('!!document.querySelector(".rack-pick")')) throw new Error('the search still chooses for the Lich after the load');
