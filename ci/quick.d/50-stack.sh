@@ -1,6 +1,8 @@
 #!/bin/sh
 # Local stack: brings up Mongo and the API (deploy/docker-compose.dev.yml), seeds Mongo
-# (test/seed/seed.js), checks that GET /patches on 127.0.0.1 answers with the seeded count,
+# (test/seed/seed.js, with the Pd seed's files in the API's upload storage), checks that GET /patches on
+# 127.0.0.1 answers with the seeded count and every Pd seed file comes back byte-identical
+# (test/seed/check-pd-seed.js),
 # and tears everything down, also on failure. Needs docker. STACK_PRUNE=1 also prunes the
 # docker build cache afterwards.
 set -u
@@ -69,6 +71,11 @@ if (!Array.isArray(j.result) || j.result.length !== want) bad.push("result lengt
 if (bad.length) { console.error("GET /patches: " + bad.join("; ")); process.exit(1); }
 console.log("GET /patches: " + j.count + " patches");
 ' "$dir/patches.json" "$published_expected" || exit 1
+
+# The Pd seed (test/seed/pd-seed.js): every tracked .pd file is served back from the API's upload storage byte for
+# byte, with its sha256 as a strong ETag, after the second (idempotent) seed.
+echo "== Pd seed files"
+node test/seed/check-pd-seed.js "http://127.0.0.1:$port" || { $compose logs api | tail -n 30; exit 1; }
 
 echo "== published ports"
 published=$(docker ps --filter "name=$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' "$env_file")-" --format '{{.Names}} {{.Ports}}')

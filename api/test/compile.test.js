@@ -290,6 +290,40 @@ describe('PUT /builds/:id', () => {
     expect(stub.requests).toHaveLength(0);
   });
 
+  it('never builds a patch with a nested file: a pd or heavy patch with lib/voice.pd fails before the compiler', async () => {
+    for (const compilationType of [ 'pd', 'heavy' ]) {
+      const id = await addPatch({ compilationType }, {});
+      fs.mkdirSync(path.join(api.uploadsDir, id, 'lib'), { recursive: true });
+      fs.writeFileSync(path.join(api.uploadsDir, id, 'Main.pd'), '#N canvas 0 0 450 300 12;\n');
+      fs.writeFileSync(path.join(api.uploadsDir, id, 'lib', 'voice.pd'), '#N canvas 0 0 450 300 12;\n');
+      await api.collection.update({ _id: id }, { $set: { github: [ `/api/patch/${id}/files/Main.pd`, `/api/patch/${id}/files/lib/voice.pd` ] } });
+      const { body } = await compile(id);
+      expect(body, compilationType).toMatchObject({ success: false, stderr: `Download of /api/patch/${id}/files/lib/voice.pd failed.\n` });
+    }
+    // Nor with an encoded `/`, nor a nested main file.
+    const id = await addPatch({ compilationType: 'pd' }, {});
+    fs.mkdirSync(path.join(api.uploadsDir, id, 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(api.uploadsDir, id, 'lib', 'voice.pd'), '#N canvas 0 0 450 300 12;\n');
+    for (const entry of [ `/api/patch/${id}/files/lib%2Fvoice.pd`, `/api/patch/${id}/files/lib/voice.pd`, `https://www.rebeltech.org/wp-content/uploads/patch-files/${id}/lib%2Fvoice.pd` ]) {
+      await api.collection.update({ _id: id }, { $set: { github: [ entry ] } });
+      const { body } = await compile(id);
+      expect(body.success, entry).toBe(false);
+      expect(body.stderr, entry).toMatch(/^Download of .* failed\.\n$/);
+    }
+    expect(stub.requests).toHaveLength(0);
+  });
+
+  it('never reads a source through a symlink', async () => {
+    const outside = fs.mkdtempSync(path.join(path.dirname(api.uploadsDir), 'outside-'));
+    fs.writeFileSync(path.join(outside, 'secret.h'), 'secret');
+    const id = await addPatch({}, { 'GainPatch.hpp': 'class GainPatch {};' });
+    fs.symlinkSync(path.join(outside, 'secret.h'), path.join(api.uploadsDir, id, 'Secret.h'));
+    await api.collection.update({ _id: id }, { $set: { github: [ `/api/patch/${id}/files/GainPatch.hpp`, `/api/patch/${id}/files/Secret.h` ] } });
+    const { body } = await compile(id);
+    expect(body).toMatchObject({ success: false, stderr: `Download of /api/patch/${id}/files/Secret.h failed.\n` });
+    expect(stub.requests).toHaveLength(0);
+  });
+
   it('reads the WordPress form of a stored URL from UPLOAD_PATH/<dir>/<name>', async () => {
     fs.mkdirSync(path.join(api.uploadsDir, 'tmp55f9a1bd53df71.81542285'), { recursive: true });
     fs.writeFileSync(path.join(api.uploadsDir, 'tmp55f9a1bd53df71.81542285', 'Chorus2Patch.hpp'), 'class Chorus2Patch {};');
@@ -306,6 +340,39 @@ describe('PUT /builds/:id', () => {
     expect(stub.requests[0].body.files).toEqual([ { name: 'PhaserPatch.hpp', content: b64('class PhaserPatch {};') } ]);
     github.reply = () => ({ status: 404, body: { message: 'Not Found' } });
     expect((await compile(id)).body).toMatchObject({ success: false, stderr: 'Download of https://github.com/pingdynasty/OwlPatches/blob/master/Phaser/PhaserPatch.hpp failed.\n' });
+  });
+
+  // Review F6 (cycle 32 nested-names review): the blob's path is split, checked and encoded before it reaches GitHub.
+  it('never sends a GitHub blob path with dot or empty segments, or an unsafe file name, to the contents API', async () => {
+    github.reply = () => ({ status: 200, body: { content: b64('class X {};') } });
+    const refused = [
+      'https://github.com/o/r/blob/main/a/../../x.pd',
+      'https://github.com/o/r/blob/main/a/%2e%2e/%2E%2E/x.pd',
+      'https://github.com/o/r/blob/main/./x.pd',
+      'https://github.com/o/r/blob/main/a//x.pd',
+      'https://github.com/o/r/blob/main/a%2F..%2F..%2Fx.pd',
+      'https://github.com/o/r/blob/main/lib/-rf.pd',
+      'https://github.com/o/r/blob/main/lib/.hidden.h',
+      'https://github.com/o/r/blob/main/lib/a%20b.h',
+      'https://github.com/o/r/blob/main/lib/%zz.h',
+      'https://github.com/../r/blob/main/x.pd',
+      'https://github.com/o/%2e%2e/blob/main/x.pd',
+    ];
+    for (const entry of refused) {
+      const id = await addPatch({ github: [ entry ] }, {});
+      const { body } = await compile(id);
+      expect(body, entry).toMatchObject({ success: false, stderr: `Download of ${entry} failed.\n` });
+    }
+    expect(github.requests.map(r => r.url)).toEqual([]);
+    expect(stub.requests).toHaveLength(0);
+  });
+
+  it('encodes each segment of a GitHub blob path', async () => {
+    github.reply = () => ({ status: 200, body: { content: b64('class X {};') } });
+    const id = await addPatch({ github: [ 'https://github.com/o/r/blob/main/my%20dir/sub;x/X.hpp?raw=true' ] }, {});
+    expect((await compile(id)).body.success).toBe(true);
+    expect(github.requests.map(r => r.url)).toEqual([ '/repos/o/r/contents/my%20dir/sub%3Bx/X.hpp?ref=main' ]);
+    expect(stub.requests[0].body.files).toEqual([ { name: 'X.hpp', content: b64('class X {};') } ]);
   });
 
   it('picks the compilation type from the stored type, else from the main file', async () => {
@@ -345,6 +412,29 @@ describe('PUT /builds/:id', () => {
     const heavy = await addPatch({ compilationType: 'heavy' }, { 'Drone.pd': '' });
     stub.reply = () => ok({});
     expect((await compile(heavy)).body).toMatchObject({ success: false, stderr: 'a warning\nThe compiler returned no c build.\n' });
+  });
+
+  it('answers 501 for a pdlang patch, which has no device build yet, without calling the compiler', async () => {
+    for (const type of [ 'pdlang', 'PDLang' ]) {
+      const id = await addPatch({ compilationType: type }, { 'Main.pd': '#N canvas 0 0 450 300 12;' });
+      const { status, body } = await compile(id);
+      expect(status).toBe(501);
+      expect(body).toEqual({ success: false, status: 501, message: 'A pdlang patch has no device build yet.' });
+      const js = await compile(id, { body: { format: 'js' } });
+      expect(js.status).toBe(501);
+    }
+    expect(stub.requests).toHaveLength(0);
+    // Other users still get the 401 first.
+    const id = await addPatch({ compilationType: 'pdlang' }, { 'Main.pd': '' });
+    expect((await compile(id, { cookie: bob })).status).toBe(401);
+  });
+
+  it('knows a stored pdlang type, also over a .pd main file', async () => {
+    const build = require('../lib/patch-build');
+    expect(build.compilationTypeOf({ compilationType: 'pdlang' }, 'Main.pd')).toBe('pdlang');
+    expect(build.compilationTypeOf({ compilationType: 'cpp' }, 'Main.pd')).toBe('pd');
+    expect(build.hasDeviceBuild('pdlang')).toBe(false);
+    expect(build.hasDeviceBuild('pd')).toBe(true);
   });
 
   it('still checks the user before compiling anything', async () => {

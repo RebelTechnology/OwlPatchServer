@@ -9,18 +9,35 @@ const UserModel = require('../models/user');
 const BuildModel = require('../models/build');
 const errorResponse = require('../lib/error-response');
 const patchBuild = require('../lib/patch-build');
+const fileNames = require('../lib/file-names');
 const patchFiles = require('../lib/patch-files');
 const policy = require('../lib/policy');
 const counters = require('../lib/counters');
 const publishCheck = require('../lib/publish-check');
 const { publicProfile } = require('../lib/profile');
-const { isValidPatchId, requireValidPatchId } = require('../lib/ids');
+const { canonicalPatchId, isValidPatchId, requireValidPatchId } = require('../lib/ids');
 const related = require('../lib/related');
 const queue = require('../lib/build-queue');
 const patchPreview = require('../lib/patch-preview');
 const config = require('../lib/config');
 const monk = require('monk');
 const { requireUser } = require('../middleware/session');
+
+const tooManyFiles = patchFiles.tooManyFiles;
+
+/**
+ * Express tags every JSON answer it sends with a weak ETag of the body. On the file routes an ETag is only ever a
+ * file's tag (set by the route), so JSON answers without one go out untagged.
+ */
+const fileTagsOnly = (req, res, next) => {
+  res.json = body => {
+    if (!res.get('Content-Type')) {
+      res.type('json');
+    }
+    return res.end(JSON.stringify(body));
+  };
+  next();
+};
 
 const currentUser = res => (res.locals.authenticated ? res.locals.userInfo : null);
 
@@ -142,18 +159,30 @@ router.get('/', (req, res) => {
 
 /**
  * Serves a source file of a patch (or one uploaded for a patch that is not saved yet).
- * The file is shown as plain text and never run as anything else.
+ * The file is shown as plain text and never run as anything else. `ETag` is the strong tag of the bytes (their
+ * sha256), the one `PUT` takes in `If-Match`; a matching `If-None-Match` answers `304`.
  *
- * GET /patch/{id}/files/{name}
+ * GET /patch/{id}/files/{name}, where the name may be `/`-separated (`lib/voice.pd`, lib/file-names.js)
  */
-router.get('/:id/files/:name', (req, res) => {
-  const { id, name } = req.params;
-  if (!isValidPatchId(id) && !patchFiles.isTmpDir(id)) {
+router.get('/:id/files/*name', fileTagsOnly, (req, res) => {
+  if (!isValidPatchId(req.params.id) && !patchFiles.isTmpDir(req.params.id)) {
     return errorResponse({ public: true, status: 400, message: 'Invalid patch ID.' }, res);
   }
-  const file = patchFiles.filePath(id, name);
-  if (!file) {
+  const id = isValidPatchId(req.params.id) ? canonicalPatchId(req.params.id) : req.params.id;
+  const name = fileNames.fromSegments(req.params.name);
+  let stored = null;
+  try {
+    stored = name === null ? null : patchFiles.readWithTag(id, name);
+  } catch (e) {
+    return errorResponse(e, res);
+  }
+  if (!stored) {
     return errorResponse({ public: true, status: 404, message: 'File not found.' }, res);
+  }
+  res.set('ETag', stored.etag);
+  const ifNoneMatch = req.get('If-None-Match');
+  if (ifNoneMatch !== undefined && !patchFiles.noneMatch(ifNoneMatch, stored.etag)) {
+    return res.status(304).end();
   }
   res.set({
     'Content-Type': 'text/plain; charset=utf-8',
@@ -161,12 +190,77 @@ router.get('/:id/files/:name', (req, res) => {
     'Content-Disposition': 'inline',
     'Content-Security-Policy': 'sandbox',
   });
-  res.sendFile(file.name, { root: file.root, dotfiles: 'deny', headers: {}, cacheControl: false }, error => {
-    if (error && !res.headersSent) {
-      res.removeHeader('Content-Disposition');
-      errorResponse({ public: true, status: 404, message: 'File not found.' }, res);
-    }
-  });
+  return res.status(200).send(stored.buffer);
+});
+
+/**
+ * Writes one source file of a patch, with a precondition, so an editor never overwrites a change it has not seen:
+ * the owner or an admin. The body is the file's bytes (any content type).
+ *
+ * PUT /patch/{id}/files/{name}, where the name may be `/`-separated (`lib/voice.pd`, lib/file-names.js)
+ *
+ * `If-Match: "<etag>"` replaces the file if its tag (from GET or the last PUT) is still that; `If-None-Match: *`
+ * creates it if it does not exist, and appends its URL path to the patch's `github` list. `200` (replaced) or `201`
+ * (created) `{ success, name, path, etag }` with `ETag`; `412` with the current `ETag` when the precondition fails;
+ * `428` without one.
+ */
+router.put('/:id/files/*name', fileTagsOnly, requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
+
+  const user = res.locals.userInfo;
+  const { id } = req.params;
+  const name = fileNames.fromSegments(req.params.name);
+  if (name === null) {
+    return errorResponse({ public: true, status: 400, message: 'Invalid file name.' }, res);
+  }
+  const patchModel = new PatchModel(req.db);
+  const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  const precondition = { ifMatch: req.get('If-Match'), ifNoneMatch: req.get('If-None-Match') };
+  const urlPath = patchFiles.urlPath(id, name);
+
+  patchModel.getById(id)
+    .then(patch => {
+      if (!patch) {
+        throw { message: 'Patch not found.', status: 404, public: true };
+      }
+      if (!canEdit(user, patch)) {
+        throw { message: 'You are not authorized to edit this patch.', status: 401, public: true };
+      }
+      return patchFiles.withFileLock(id, name, async () => {
+        // A new name must not equal a listed one but for case, even if that file is gone (review F4).
+        if (precondition.ifNoneMatch !== undefined
+          && [ ...patchFiles.storedNamesOf(id, patch.github) ].some(listed => fileNames.differOnlyInCase(listed, name))) {
+          throw patchFiles.inOtherCase();
+        }
+        const written = patchFiles.writeFileIfMatch(id, name, buffer, precondition);
+        if (written.created) {
+          let added = false;
+          try {
+            added = await patchModel.addFile(id, urlPath, config.uploads.maxFiles);
+          } finally {
+            if (!added) { // disk and `github` must agree
+              patchFiles.removeFile(id, name);
+            }
+          }
+          if (!added) {
+            throw tooManyFiles();
+          }
+        }
+        return written;
+      });
+    })
+    .then(written => {
+      res.set('ETag', written.etag);
+      if (written.created) {
+        res.set('Location', urlPath);
+      }
+      return res.status(written.created ? 201 : 200).json({ success: true, name, path: urlPath, etag: written.etag });
+    })
+    .catch(error => {
+      if (error && error.status === 412 && error.etag) {
+        res.set('ETag', error.etag);
+      }
+      return errorResponse(error, res);
+    });
 });
 
 /**
@@ -287,6 +381,7 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
   const patchModel = new PatchModel(req.db);
   const updatedPatch = new Patch();
   Object.assign(updatedPatch, req.body.patch);
+  let stored = null; // the patch before the update
   delete updatedPatch.forkOf; // server-owned (DEL16)
   delete updatedPatch.previewAudio; // server-owned (DEL15)
   delete updatedPatch.previewAudioUrl;
@@ -313,6 +408,7 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
       if (!canEdit(user, patch)) {
         throw { message: 'You are not authorized to edit this patch.', status: 401, public: true };
       }
+      stored = patch;
 
       // The author: see lib/policy.js (author policy).
       const requestedAuthor = updatedPatch.author;
@@ -332,6 +428,14 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
 
         return patchModel.update(updatedPatch._id, updatedPatch);
       });
+    })
+    .then(() => {
+      // Disk and `github` agree: a stored file whose entry the update drops is deleted, under its file lock, so
+      // emptying `github` never makes room for more files than the cap (review F2).
+      const patchId = canonicalPatchId(String(stored._id));
+      const kept = patchFiles.storedNamesOf(patchId, updatedPatch.github);
+      const dropped = [ ...patchFiles.storedNamesOf(patchId, stored.github) ].filter(name => !kept.has(name));
+      return Promise.all(dropped.map(name => patchFiles.withFileLock(patchId, name, () => patchFiles.removeFile(patchId, name))));
     })
     .then(() => {
       return patchModel.getById(updatedPatch._id);

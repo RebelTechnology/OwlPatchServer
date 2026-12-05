@@ -6,7 +6,7 @@ const PatchModel = require('../models/patch');
 const BuildModel = require('../models/build');
 const { requireValidPatchId } = require('../lib/ids');
 const { requireUser } = require('../middleware/session');
-const { download: downloadBuild, build, PLATFORMS, DEFAULT_PLATFORM } = require('../lib/patch-build');
+const { download: downloadBuild, build, compilationTypeOf, hasDeviceBuild, PLATFORMS, DEFAULT_PLATFORM } = require('../lib/patch-build');
 const errorResponse = require('../lib/error-response');
 const queue = require('../lib/build-queue');
 const { describeBuilds, sysexFile } = require('../lib/patch-build');
@@ -185,6 +185,12 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied.'), (req, res
       // Check if user can compile patch
       if (!user.isAdmin && (!patch.author || !patch.author.wordpressId || patch.author.wordpressId !== user.wpUserId)) {
         throw { status: 401, public: true, message: 'You are not authorized to compile this patch.' };
+      }
+
+      // A stored type wins over the main file, so the type is known before the sources are read.
+      const compilationType = compilationTypeOf(patch, '');
+      if (!hasDeviceBuild(compilationType)) {
+        throw { status: 501, public: true, message: `A ${compilationType} patch has no device build yet.` };
       }
 
       return build(patch, format, { platform, builds: new BuildModel(req.db) }).then(response => {

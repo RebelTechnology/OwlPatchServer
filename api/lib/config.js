@@ -176,6 +176,15 @@ const config = {
     compilerImage: process.env.LEGACY_COMPILER_IMAGE || 'ghcr.io/rebeltechnology/owlprogram:owl2@sha256:1feb17cd1283b4219f9b525025edb5824d4512971199e7fb00f8f1bdc285cd2d',
     compilerCommit: process.env.LEGACY_COMPILER_COMMIT || 'e7f70b5083b2c39b8bb5c32046d2cce0623050e9',
   },
+  // The pd-editor's pdlang compile service, behind the signed-in proxy at /compile (routes/compile.js). An empty
+  // URL turns the proxy off (503). `maxBodyBytes` is the service's PDE_COMPILER_MAX_BODY; `timeoutSeconds` must be
+  // longer than the service's PDE_COMPILER_TIMEOUT_MS (30 s), so its own time-out answer gets through, and shorter
+  // than the editor's (60 s).
+  pdlangCompiler: {
+    url: (process.env.PDLANG_COMPILER_URL || '').replace(/\/+$/, ''),
+    maxBodyBytes: int('PDLANG_COMPILER_MAX_BODY', 4 * 1024 * 1024),
+    timeoutSeconds: int('PDLANG_COMPILER_TIMEOUT', 45),
+  },
   // Sources of a patch kept on GitHub are read through its contents API (overridable for tests).
   github: {
     apiUrl: (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, ''),
@@ -269,6 +278,11 @@ const configSchema = joi.object().keys({
   legacyBuild: joi.object().keys({
     compilerImage: joi.string().required(),
     compilerCommit: joi.string().required(),
+  }).required(),
+  pdlangCompiler: joi.object().keys({
+    url: joi.string().uri({ scheme: [ 'http', 'https' ] }).allow('').required(),
+    maxBodyBytes: joi.number().integer().min(1024).required(),
+    timeoutSeconds: joi.number().integer().min(1).required(),
   }).required(),
   github: joi.object().keys({
     apiUrl: joi.string().uri({ scheme: [ 'http', 'https' ] }).required(),

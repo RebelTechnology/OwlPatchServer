@@ -323,6 +323,7 @@ describe('github URLs', () => {
       `/api/patch/tmp-${'0f'.repeat(16)}/files/Gain.hpp`,
       `https://www.rebeltech.org/api/patch/${hex}/files/Gain.hpp`,
       `http://dev.rebeltech.org/api/patch/${hex}/files/my-file_2.cpp`,
+      `https://www.rebeltech.org/api/patch/${hex}/files/a/b.hpp`, // a nested name (lib/file-names.js)
     ];
     const { status, body } = await save(good);
     expect(status, JSON.stringify(body)).toBe(200);
@@ -338,7 +339,8 @@ describe('github URLs', () => {
       `/etc/passwd`,
       `//evil.example/api/patch/${hex}/files/Gain.hpp`,
       `https://evil.example/api/patch/${hex}/files/Gain.hpp`,
-      `https://www.rebeltech.org/api/patch/${hex}/files/a/b.hpp`,
+      `https://www.rebeltech.org/api/patch/${hex}/files/a/../b.hpp`,
+      `https://www.rebeltech.org/api/patch/${hex}/files/a/b/c/d.hpp`,
       `https://www.rebeltech.org/api/patch/${hex}/files/`,
     ];
     for (const url of bad) {
