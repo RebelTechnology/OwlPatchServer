@@ -10,12 +10,13 @@ import {
   setPatchStarAndSendToSever
 } from 'actions';
 import classNames from 'classnames';
-import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchDetailsTile, PatchFork, RelatedPatches, RunBadges } from 'components';
+import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchPreviewAudio, PatchDetailsTile, PatchFork, RelatedPatches, RunBadges } from 'components';
 import { PatchPreview, PatchCode } from 'containers';
 import customHistory from '../../customHistory';
 import { useParams } from 'react-router-dom';
 import withRouter from '../../lib/withRouter';
 import { TABS, tabFromHash, isLegacyTabHash } from '../../lib/patchTabs';
+import { canKeepClip } from '../../lib/clipRecorder';
 import { publishChecks, hasSysexBuild } from '../../lib/publishCheck';
 
 class PatchDetailsPage extends Component {
@@ -43,6 +44,7 @@ class PatchDetailsPage extends Component {
 
     this.state = {
       activeTab: 0,
+      keptPreviewUrl: undefined, // set when a clip is kept or removed on this page; undefined means the patch's own
       showingAbout: true,
       description,
       instructions,
@@ -397,6 +399,8 @@ class PatchDetailsPage extends Component {
 
     const patch = patchDetails.patches[patchSeoName];
     const canEdit = currentUser.isAdmin || this.currentUserCanEdit(patch);
+    const keepClip = canKeepClip(currentUser, patch);
+    const previewAudioUrl = this.state.keptPreviewUrl === undefined ? (patch && patch.previewAudioUrl) : (this.state.keptPreviewUrl || undefined);
     const starForThisPatch = this.getCurrentUserStarForThisPatch(patch, currentUser);
     const starred = !!starForThisPatch;
     const tab = null;
@@ -459,10 +463,18 @@ class PatchDetailsPage extends Component {
                 parameters={parameters}
                 detailsState={this.state}
                 onChangeParameters={parameters => this.handleChangeParameters(parameters)}
+                canKeepClip={keepClip}
+                onPreviewKept={url => this.setState({ keptPreviewUrl: url })}
                 patch={patch} />
 
               {showingAbout && (
                 <div>
+                  <PatchPreviewAudio
+                    url={previewAudioUrl}
+                    canEdit={keepClip}
+                    patchId={patch._id}
+                    onRemoved={() => this.setState({ keptPreviewUrl: null })} />
+
                   <PatchSoundcloud
                     soundcloud={soundcloud}
                     editMode={editMode}

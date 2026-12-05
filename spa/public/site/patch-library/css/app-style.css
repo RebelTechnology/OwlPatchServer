@@ -1775,3 +1775,51 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     color: #8a5a00;
     font-size: 14px;
 }
+
+/** Record a clip (DEL15): on the Play tab, and the kept preview on the About tab **/
+.record-clip {
+    clear: both;
+    margin: 15px 0;
+    font-size: 15px;
+}
+.record-clip button,
+.patch-preview-audio button {
+    margin: 0 8px 6px 0;
+}
+.record-clip .record-state {
+    color: #c0392b;
+    margin-right: 10px;
+}
+.record-clip .record-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #c0392b;
+    animation: record-blink 1s infinite;
+}
+@keyframes record-blink {
+    50% { opacity: 0.25; }
+}
+.record-clip .record-result {
+    margin-top: 8px;
+}
+.record-clip .record-audio,
+.patch-preview-audio .patch-preview-audio-player {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 8px;
+}
+.record-message.error {
+    color: #c0392b;
+}
+.patch-preview-audio {
+    margin: 10px 0 15px 0;
+}
+.patch-preview-audio .patch-preview-audio-title {
+    margin: 0 15px 8px 0;
+    text-transform: uppercase;
+    color: #e19758;
+    line-height: 1.3em;
+}

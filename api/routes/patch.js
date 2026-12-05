@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('fs');
 const router = require('express').Router();
 
 const Patch = require('../lib/patch');
@@ -16,6 +17,8 @@ const { publicProfile } = require('../lib/profile');
 const { isValidPatchId, requireValidPatchId } = require('../lib/ids');
 const related = require('../lib/related');
 const queue = require('../lib/build-queue');
+const patchPreview = require('../lib/patch-preview');
+const config = require('../lib/config');
 const monk = require('monk');
 const { requireUser } = require('../middleware/session');
 
@@ -54,6 +57,8 @@ const processPatch = (db, user) => result => {
       // Get available builds: the files, and per platform the last good build with its compiler. Only the
       // patch's author (or an admin) is told about a failed compile and its log.
       Object.assign(patch, patchBuild.getInfo(patch));
+      patch.previewAudioUrl = patchPreview.urlFor(patch);
+      delete patch.previewAudio;
       return forkInfo(db, patch).then(() => new BuildModel(db).getForPatch(patch._id)).then(records => {
         Object.assign(patch, patchBuild.describeBuilds(patch, records, !!user && canEdit(user, patch)));
         return patch;
@@ -283,6 +288,8 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
   const updatedPatch = new Patch();
   Object.assign(updatedPatch, req.body.patch);
   delete updatedPatch.forkOf; // server-owned (DEL16)
+  delete updatedPatch.previewAudio; // server-owned (DEL15)
+  delete updatedPatch.previewAudioUrl;
 
   Promise.resolve()
     .then(() => updatedPatch.generateSeoName()) // throws a validation error if the name is not a valid string
@@ -355,9 +362,11 @@ router.delete('/:id', requireValidPatchId, requireUser('Access denied (1).'), (r
   const patchModel = new PatchModel(req.db);
   const id = req.params.id;
 
+  let deleted = null;
   // Retrieve patch before deleting it
   patchModel.getById(id) // FIXME - Use findOneAndDelete() for atomic delete instead
     .then(patch => {
+      deleted = patch;
 
       if (!patch) {
         throw { message: 'Patch not found.', status: 404, public: true };
@@ -372,6 +381,7 @@ router.delete('/:id', requireValidPatchId, requireUser('Access denied (1).'), (r
     .then(() => new BuildModel(req.db).removeForPatch(id))
     .then(() => {
       patchFiles.removeDir(id);
+      patchPreview.remove(deleted && deleted.previewAudio);
       return res.status(200).json({ success: true, message: 'Patch deleted successfully.' });
     })
     .catch(error => errorResponse(error, res));
@@ -467,6 +477,93 @@ router.post('/:id/files', requireValidPatchId, requireUser('Access denied (1).')
       return patchFiles.storeFiles(upload, id);
     })
     .then(files => res.status(200).json({ files }))
+    .catch(error => errorResponse(error, res));
+});
+
+/**
+ * The preview audio of a patch (DEL15): the recording its author kept from the Play tab.
+ *
+ * GET /patch/{id}/preview-audio      anybody (as the patch itself); 404 when there is none. Range requests work.
+ */
+router.get('/:id/preview-audio', requireValidPatchId, (req, res) => {
+  new PatchModel(req.db).getById(req.params.id)
+    .then(patch => {
+      const stored = patch && patch.previewAudio;
+      const file = stored && patchPreview.filePath(stored.name);
+      if (!file || !fs.existsSync(file)) {
+        throw { message: 'Preview audio not found.', status: 404, public: true };
+      }
+      res.set({
+        'Content-Type': stored.type,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Disposition': 'inline',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cache-Control': 'public, max-age=300',
+      });
+      return res.sendFile(file, { dotfiles: 'allow', headers: {}, cacheControl: false }, error => {
+        if (error && !res.headersSent) {
+          errorResponse({ public: true, status: 404, message: 'Preview audio not found.' }, res);
+        }
+      });
+    })
+    .catch(error => errorResponse(error, res));
+});
+
+/**
+ * Keeps a recording as the patch's preview audio (the owner or an admin), replacing the one kept before.
+ *
+ * POST /patch/{id}/preview-audio   multipart/form-data, one file part named `audio`
+ *
+ * The type is found from the file's bytes (WebM, Ogg, MP4, WAV or MP3), the size is at most
+ * UPLOAD_MAX_PREVIEW_AUDIO_BYTES; otherwise 400 with `field: "audio"`. 200 { success, previewAudioUrl }.
+ */
+router.post('/:id/preview-audio', requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
+  const user = res.locals.userInfo;
+  const id = req.params.id;
+  const patchModel = new PatchModel(req.db);
+  let old;
+  patchModel.getById(id)
+    .then(patch => {
+      if (!patch) {
+        throw { message: 'Patch not found.', status: 404, public: true };
+      }
+      if (!canEdit(user, patch)) {
+        throw { message: 'You are not authorized to edit this patch.', status: 401, public: true };
+      }
+      old = patch.previewAudio;
+      return patchFiles.parseMultipart(req, { field: 'audio', maxFileBytes: config.uploads.maxPreviewAudioBytes, maxFiles: 1 });
+    })
+    .then(upload => {
+      const previewAudio = patchPreview.store(id, upload.files[0]);
+      return patchModel.update(id, { $set: { previewAudio } }).then(() => previewAudio);
+    })
+    .then(previewAudio => {
+      patchPreview.remove(old);
+      res.status(200).json({ success: true, previewAudioUrl: patchPreview.urlFor({ _id: id, previewAudio }) });
+    })
+    .catch(error => errorResponse(error, res));
+});
+
+/**
+ * Removes the patch's preview audio (the owner or an admin).
+ *
+ * DELETE /patch/{id}/preview-audio
+ */
+router.delete('/:id/preview-audio', requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
+  const user = res.locals.userInfo;
+  const id = req.params.id;
+  const patchModel = new PatchModel(req.db);
+  patchModel.getById(id)
+    .then(patch => {
+      if (!patch) {
+        throw { message: 'Patch not found.', status: 404, public: true };
+      }
+      if (!canEdit(user, patch)) {
+        throw { message: 'You are not authorized to edit this patch.', status: 401, public: true };
+      }
+      return patchModel.update(id, { $unset: { previewAudio: '' } }).then(() => patchPreview.remove(patch.previewAudio));
+    })
+    .then(() => res.status(200).json({ success: true }))
     .catch(error => errorResponse(error, res));
 });
 

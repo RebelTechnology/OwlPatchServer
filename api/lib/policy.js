@@ -51,6 +51,11 @@ const restrictServerOwnedFields = (patch, existing, user) => {
   if (existing) {
     patch.downloadCount = existing.downloadCount;
     patch.starList = existing.starList;
+    if (existing.previewAudio) { // the kept recording (DEL15) is set by the preview-audio route only
+      patch.previewAudio = existing.previewAudio;
+    } else {
+      delete patch.previewAudio;
+    }
     if (existing.forkOf) { // the link back to the original (DEL16) is set by the fork route only
       patch.forkOf = { id: existing.forkOf.id, seoName: existing.forkOf.seoName, name: existing.forkOf.name };
     } else {
@@ -60,6 +65,7 @@ const restrictServerOwnedFields = (patch, existing, user) => {
     delete patch.downloadCount;
     delete patch.starList;
     delete patch.forkOf;
+    delete patch.previewAudio;
   }
   if (!user.isAdmin) {
     if (existing) {

@@ -129,6 +129,8 @@ Responses for a single patch add, computed on read (not stored):
 - `buildFailures`: **only for the patch's author or an admin** (anyone else never gets the field). Per platform whose
   latest compile failed after its last good build: `{ failedAt, compilerImage, log, compiler }`, `log` the
   compiler's stdout and stderr (the last 64 kB). `{}` when nothing failed.
+- `previewAudioUrl`: when the author kept a recording as the patch's preview (DEL15), the URL path it is served from,
+  `/api/patch/<id>/preview-audio?v=<version>`; absent otherwise. The stored `previewAudio` record is never returned.
 
 A **summary** (list entries) has only `_id, name, author.name, author.url, author.wordpressId, tags, seoName,
 creationTimeUtc, published, description, downloadCount, starList`. In a list `author.name` is the stored name, so
@@ -266,6 +268,26 @@ caller, with the name `<name> (fork)` (`(fork 2)`, ... when taken), `forkOf` set
 is queued as for any on-demand build (`docs/api.md`, "Build queue"). A private patch can be forked by its owner or an
 admin only (`404` for anyone else, as for an unknown id).
 `200 { success, message, _id, seoName, patch }`.
+
+### Preview audio: `/patch/:id/preview-audio` (DEL15, "Record a clip")
+
+On the Play tab anybody can record the emulator's output and listen to it in the browser. The patch's author or an
+admin can keep a recording as the patch's preview; the patch page (About tab) then offers it as the preview audio.
+Nothing recorded by anybody else is ever uploaded.
+
+- `POST /patch/:id/preview-audio`: the owner or an admin. `multipart/form-data` with one file part named `audio`.
+  The type is found from the file's first bytes, whatever its name or claimed type: WebM (Chrome), Ogg (Firefox),
+  MP4/M4A (Safari), WAV or MP3. At most `UPLOAD_MAX_PREVIEW_AUDIO_BYTES` (4000000; 30 s of WebM/Opus is under 1 MB).
+  Stored as `<UPLOAD_PATH>/patch-previews/<patchId>-<16 hex>.<ext>` with `previewAudio: { name, type, version, size }`
+  on the patch. A patch has one: a new recording replaces the old one and deletes its file. `200 { success,
+  previewAudioUrl }`. `400` (`type: "not_valid"`, `field: "audio"`) for no file, a type that is not accepted or a
+  file over the limit; `401` for an anonymous caller or a user who may not edit the patch; `404` for no such patch.
+- `DELETE /patch/:id/preview-audio`: the owner or an admin; removes the recording and its file. `200 { success }`.
+- `GET /patch/:id/preview-audio`: anybody (like the patch itself). The file with the type found when it was stored,
+  `X-Content-Type-Options: nosniff`, a sandboxing `Content-Security-Policy`, range requests. `404` when none is kept.
+
+`previewAudio` is server-owned: ignored on `POST /patches` and `PUT /patch/:id` (the stored one is kept), removed
+with the patch. A fork does not copy it.
 
 ### `DELETE /patch/:id`
 
@@ -731,6 +753,7 @@ Environment variables (`api/example.env` has the full list and comments).
 | `OIDC_<PROVIDER>_REDIRECT_URI`, `_SCOPE` | Override `<PUBLIC_BASE_URL>/api/login/callback` and `openid profile email`. |
 | `UPLOAD_PATH` | Where source files are stored. |
 | `UPLOAD_MAX_FILE_BYTES`, `UPLOAD_MAX_FILES`, `UPLOAD_TMP_MAX_AGE_SECONDS` | 256000, 20, 86400. |
+| `UPLOAD_MAX_PREVIEW_AUDIO_BYTES` | 4000000: the largest recording kept as a patch preview. |
 | `NODE_ENV`, `API_PORT`, `MONGO_CONNECTION_STRING`, `MONGO_COLLECTION` | As before. |
 | `COMPILER_URL` | The OWL2 compiler service (default `http://compiler:8080`). |
 | `COMPILER_URL_OWL3` | The OWL3 compiler service (default `http://compiler-owl3:8080`). |

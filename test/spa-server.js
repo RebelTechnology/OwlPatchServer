@@ -31,6 +31,10 @@
 //                                        takes the compiler from `mockCompiler` (v24.1 or v24.2) when given, else v24.1;
 //                                        a GET answers the latest run per device and compiler, and the rises in CPU
 //                                        between two compilers (5 points or more), like the API
+//   /api/me with the cookie mock_user=owner   a signed-in user (wpUserId 7) who is also the author of the synthetic
+//                                        web patch, and mock_user=other one who is not (wpUserId 8), for the record-a-clip
+//                                        smoke: POST/DELETE/GET /api/patch/<id>/preview-audio keep the clip in memory,
+//                                        for the owner only, and the patch then has `previewAudioUrl`
 //   /api/logout (POST)                   204, the session-end stub
 //   /api/login*                          the OIDC chooser targets; not exercised headless, answered
 //                                        with 204 so a stray navigation does not 404
@@ -113,12 +117,55 @@ const related = require('../api/lib/related');
 let forkSerial = 0;
 const withForkCount = patch => Object.assign({}, patch, { forkCount: Object.values(mockPatches).filter(x => x.forkOf && x.forkOf._id === patch._id).length });
 
-function handleMockPatch(req, res, p, u, signedIn) {
+// The preview audio kept per patch id (DEL15), in memory: { type, version, bytes }.
+const previews = {};
+let previewSerial = 0;
+const MOCK_MAX_PREVIEW = 4000000;
+const previewUrl = id => (previews[id] ? `/api/patch/${id}/preview-audio?v=${previews[id].version}` : undefined);
+
+// The audio file inside a multipart body, found like a real parser would: after the part's blank line, up to the
+// closing boundary.
+function multipartFile(body, contentType) {
+  const boundary = (contentType.match(/boundary=([^;]+)/) || [])[1];
+  if (!boundary) return null;
+  const start = body.indexOf('\r\n\r\n');
+  const end = body.lastIndexOf('\r\n--' + boundary);
+  return start >= 0 && end > start ? body.subarray(start + 4, end) : null;
+}
+
+// POST, DELETE and GET /api/patch/<id>/preview-audio. The owner is the mock user with the cookie mock_user=owner.
+function handlePreviewAudio(req, res, id, owner) {
+  const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  if (req.method === 'GET') {
+    const kept = previews[id];
+    if (!kept) return json(404, { success: false, status: 404, message: 'Preview audio not found.' });
+    res.writeHead(200, { 'Content-Type': kept.type, 'Content-Length': kept.bytes.length });
+    return res.end(kept.bytes);
+  }
+  if (!owner) return json(401, { success: false, status: 401, message: 'You are not authorized to edit this patch.' });
+  if (req.method === 'DELETE') { delete previews[id]; return json(200, { success: true }); }
+  const chunks = [];
+  req.on('data', d => chunks.push(d));
+  return req.on('end', () => {
+    const bytes = multipartFile(Buffer.concat(chunks), req.headers['content-type'] || '');
+    if (!bytes || !bytes.length) return json(400, { success: false, status: 400, type: 'not_valid', field: 'audio', message: 'No audio uploaded.' });
+    if (bytes.length > MOCK_MAX_PREVIEW) return json(400, { success: false, status: 400, type: 'not_valid', field: 'audio', message: 'The recording is too large.' });
+    const type = bytes[0] === 0x1a && bytes[1] === 0x45 ? 'audio/webm' : bytes.subarray(0, 4).toString('latin1') === 'OggS' ? 'audio/ogg'
+      : bytes.subarray(4, 8).toString('latin1') === 'ftyp' ? 'audio/mp4' : null;
+    if (!type) return json(400, { success: false, status: 400, type: 'not_valid', field: 'audio', message: 'The recording must be a WebM, Ogg, MP4, WAV or MP3 audio file.' });
+    previews[id] = { type, bytes, version: String(++previewSerial).padStart(16, '0') };
+    return json(200, { success: true, previewAudioUrl: previewUrl(id) });
+  });
+}
+
+function handleMockPatch(req, res, p, u, signedIn, who) {
   const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
   const seo = u.searchParams.get('seoName');
   if (req.method === 'GET' && p === '/api/patch/' && mockPatches[seo]) {
     return json(200, { success: true, result: withForkCount(mockPatches[seo]) });
   }
+  const audio = p.match(/^\/api\/patch\/([0-9a-f]{24})\/preview-audio$/);
+  if (audio) return handlePreviewAudio(req, res, audio[1], who === 'owner');
   const sub = p.match(/^\/api\/patch\/([0-9a-f]{24})\/(related|fork)$/);
   const subject = sub && Object.values(mockPatches).find(x => x._id === sub[1]);
   if (subject && sub[2] === 'related' && req.method === 'GET') {
@@ -286,7 +333,7 @@ function handleBuilds(req, res, u, signedIn) {
 }
 
 // The single-patch response with a build record, and a failed compile for the signed-in user (the author).
-function withBuilds(req, res, signedIn) {
+function withBuilds(req, res, signedIn, who) {
   let status = 200;
   let headers = {};
   mock(req, {
@@ -296,6 +343,13 @@ function withBuilds(req, res, signedIn) {
       let out = body;
       try {
         const json = JSON.parse(body);
+        if (json.result && !Array.isArray(json.result) && json.result.jsAvailable) {
+          // for the record-a-clip smoke: the web patch is the owner's, with the clip kept so far
+          if (who === 'owner') json.result.author = { wordpressId: 7, name: 'Mock User' };
+          json.result.previewAudioUrl = previewUrl(json.result._id);
+          out = JSON.stringify(json);
+          delete headers['Content-Length'];
+        }
         if (json.result && !Array.isArray(json.result) && json.result.sysExAvailable) {
           json.result.builds = json.result.builds || { OWL2: { compiledAt: '2026-01-01T00:00:00.000Z', compiler: 'OwlProgram v24.1', compilerImage: 'ghcr.io/rebeltechnology/owlprogram:v24.1-owl2' } };
           if (signedIn) json.result.buildFailures = { OWL2: { failedAt: '2026-01-02T00:00:00.000Z', compiler: 'OwlProgram v24.1', log: 'Source/Gain.hpp:12:3: error: expected ; before }' } };
@@ -315,14 +369,15 @@ const server = http.createServer((req, res) => {
 
   // The current user: no OIDC provider here, so always "not logged in".
   const editor = /(^|;\s*)mock_user=editor(;|$)/.test(req.headers.cookie || '');
-  const signedIn = editor || /(^|;\s*)mock_user=1(;|$)/.test(req.headers.cookie || '');
+  const who = ((req.headers.cookie || '').match(/(^|;\s*)mock_user=(owner|other)(;|$)/) || [])[2] || null;
+  const signedIn = editor || !!who || /(^|;\s*)mock_user=1(;|$)/.test(req.headers.cookie || '');
   if (p === '/api/me') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify(signedIn
-      ? { loggedIn: true, id: 'u1', wpUserId: 7, displayName: editor ? 'Mock Editor' : 'Mock User', isAdmin: false, isEditor: editor }
+      ? { loggedIn: true, id: 'u1', wpUserId: who === 'other' ? 8 : 7, displayName: editor ? 'Mock Editor' : who === 'other' ? 'Other User' : 'Mock User', isAdmin: false, isEditor: editor }
       : { loggedIn: false }));
   }
-  if ((p === '/api/patch/' || p.startsWith('/api/patch/')) && handleMockPatch(req, res, p, u, signedIn) !== null) {
+  if ((p === '/api/patch/' || p.startsWith('/api/patch/')) && handleMockPatch(req, res, p, u, signedIn, who) !== null) {
     return;
   }
   if (p === '/api/collections' || p.startsWith('/api/collections/')) {
@@ -330,7 +385,7 @@ const server = http.createServer((req, res) => {
   }
   if ((p === '/api/runs' || p.startsWith('/api/runs/')) && handleRuns(req, res, p, signedIn) !== false) return;
   if (req.method === 'GET' && (p.startsWith('/api/builds/') || p === '/api/_mock/builds') && handleBuilds(req, res, u, signedIn) !== false) return;
-  if (req.method === 'GET' && p === '/api/patch/' && u.searchParams.get('seoName')) return withBuilds(req, res, signedIn);
+  if (req.method === 'GET' && p === '/api/patch/' && u.searchParams.get('seoName')) return withBuilds(req, res, signedIn, who);
   // The user's devices, for the signed-in mock user only.
   const device = p.match(/^\/api\/me\/devices(?:\/([^/]+))?$/);
   if (device) {
