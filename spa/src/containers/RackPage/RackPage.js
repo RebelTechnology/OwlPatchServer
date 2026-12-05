@@ -69,7 +69,7 @@ export class RackPage extends Component {
     super(props);
     // target: the slot whose patch the search chooses ({slot, name}, from its patch menu's Search the library...,
     // owl-gen-patches D214), else null
-    this.state = { term: '', added: {}, note: '', addNote: '', failed: null, target: null };
+    this.state = { term: '', added: {}, note: '', addNote: '', failed: null, target: null, hasDevices: false };
     this.link = { timer: 0, last: 0, text: null };
     this.hashChanged = this.hashChanged.bind(this);
   }
@@ -96,7 +96,7 @@ export class RackPage extends Component {
     }
     // the test hook (test/rack-browser.mjs), as web/rack.html's window.owlRack: the rack's API; removed on unmount
     window.owlRack = this.rack;
-    this.rack.addEventListener('change', (e) => this.writeHash(!e.detail || e.detail.now !== false));
+    this.rack.addEventListener('change', (e) => { this.syncDevices(); this.writeHash(!e.detail || e.detail.now !== false); });
     window.addEventListener('hashchange', this.hashChanged);
     // /rack with no hash, after the rack was left for another route: the rack as it was (issue115)
     let hash = window.location.hash;
@@ -107,11 +107,25 @@ export class RackPage extends Component {
     }
     // a patch page's Add to rack (issue117): taken now, so that it is added once, after the rack has opened
     const queued = takeRackAdd();
+    this.syncDevices();
     this.opened = this.openLink(hash).then(() => {
       this.loaded = true;
+      this.syncDevices();
       if (queued && this.rack) return this.addQueued(queued);
       return null;
     });
+  }
+
+  /** Whether the rack has devices (issue74): the library's search is shown only while it has none, or to choose a patch. */
+  syncDevices() {
+    if (!this.rack) return;
+    const hasDevices = this.rack.slots().some((s) => s.kind === 'device');
+    if (hasDevices !== this.state.hasDevices) this.setState({ hasDevices });
+  }
+
+  componentDidUpdate(prevProps, prevState) {
+    // a patch menu's Search the library... shows the box (when it was hidden) and goes to it
+    if (this.state.target && !prevState.target && this.searchEl) this.searchEl.focus();
   }
 
   /** Add the patch a patch page queued (issue117), as the search's Add; the page says what became of it. */
@@ -220,7 +234,8 @@ export class RackPage extends Component {
 
   render() {
     const { patches, currentUser } = this.props;
-    const { term, added, note, addNote, failed, target } = this.state;
+    const { term, added, note, addNote, failed, target, hasDevices } = this.state;
+    const showSearch = !hasDevices || !!target;
     const all = (patches && patches.items) || [];
     const found = searchPatches(all, term, currentUser);
     const shown = found.slice(0, MAX_RESULTS);
@@ -243,21 +258,21 @@ export class RackPage extends Component {
               </DevicePageTile>
             </div>
             {/* the library's search box (SearchInput) and its counter (#patch-counter) */}
-            <div className={`rack-search ${searchStyles['search-input']}`} role="search">
+            {showSearch && (<div className={`rack-search ${searchStyles['search-input']}`} role="search">
               <input type="text" value={term} placeholder="Search the library" aria-label="Search the library: name, tag or author"
                 ref={(el) => { this.searchEl = el; }} onChange={(e) => this.setState({ term: e.target.value })} />
               <span className="note">
                 {term ? `${found.length} patch${found.length === 1 ? '' : 'es'}${found.length > shown.length ? `, the first ${shown.length} shown` : ''}`
                   : patches && patches.isFetching ? 'Loading the library...' : `${all.length} patches in the library`}
               </span>
-            </div>
+            </div>)}
             {target ? (
               <p className="note rack-pick" data-pick-slot={target.slot}>
                 Choosing a patch for the {target.name}: search the library and press <b>Load on the {target.name}</b>.{' '}
                 <button type="button" data-act="pick-cancel" onClick={() => this.setState({ target: null })}>Cancel</button>
               </p>
             ) : null}
-            {shown.length > 0 && (
+            {showSearch && shown.length > 0 && (
               <ul className="rack-results">
                 {shown.map((p) => {
                   const a = added[p._id];

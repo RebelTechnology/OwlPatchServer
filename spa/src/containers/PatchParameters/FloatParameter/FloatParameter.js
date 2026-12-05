@@ -114,7 +114,7 @@ class FloatParameter extends Component {
     if (this.props.param)
       this.setState({ value: this.midi_to_perc(this.props.param.value) });
 
-    return (this.state.value !== nextState.value) || (nextProps.value !== this.props.value) || (nextProps.active !== this.state.active);
+    return (this.state.value !== nextState.value) || (nextProps.value !== this.props.value) || (nextProps.letter !== this.props.letter) || (nextProps.active !== this.state.active);
   }
 
   getParameterValueAsRotationDegrees(val) {
@@ -190,7 +190,7 @@ class FloatParameter extends Component {
               ) : name
             }
           </span>
-          <span styleName="parameter-value">{this.state.value}</span>
+          <span styleName="parameter-value">{this.props.letter ? this.props.letter : this.state.value}</span>
           { editMode && (
             <div styleName="parameter-id-dropdown" >
               <span>ID: </span>
@@ -224,6 +224,7 @@ FloatParameter.propTypes = {
   isSaving: PropTypes.bool,
   param: PropTypes.object,
   value: PropTypes.number,
+  letter: PropTypes.string,
 }
 
 FloatParameter.defaultProps = {

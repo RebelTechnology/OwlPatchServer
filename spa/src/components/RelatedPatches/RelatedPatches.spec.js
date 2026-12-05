@@ -29,6 +29,9 @@ describe('RelatedPatches', () => {
     const empty = show(() => Promise.resolve([]));
     await Promise.resolve();
     expect(empty.container.querySelector('#related-patches')).to.equal(null);
+    expect(empty.container.querySelector('h3')).to.equal(null);
+    expect(empty.container.textContent).to.not.contain('More like this');
+    expect(empty.container.innerHTML).to.equal('');
     cleanup();
     const failing = show(() => Promise.reject(new Error('x')));
     await Promise.resolve();

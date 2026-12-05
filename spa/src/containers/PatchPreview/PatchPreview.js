@@ -625,6 +625,7 @@ class PatchPreview extends Component {
               onChangeParameters={params => this.props.onChangeParameters(params)}
               isSaving={isSaving}
               parameters={parameters}
+              showLetters
             />
         }
 
