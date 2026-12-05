@@ -13,7 +13,8 @@ import {
 	owlDispatchPatchStatus,
 	owlDispatchFirmWareVersion,
 	owlDispatchProgramMessage,
-	owlDispatchProgramError
+	owlDispatchProgramError,
+	owlDispatchConnectionLost
 } from 'actions';
 
 const {
@@ -165,7 +166,8 @@ function packageSysexData(raw) {
 	return chunks;
 };
 
-export function systemCalls(data) {
+// `connectionId` names the connection the message came from; without it the target device is meant.
+export function systemCalls(data, connectionId) {
 	if (!(data.length > 3
 				&& data[0] == 0xF0
 				// && data[2] == MIDI_SYSEX_OMNI_DEVICE
@@ -178,7 +180,7 @@ export function systemCalls(data) {
 		const size = data.length > 5+6+name.length ? decodeInt(data.slice(6+name.length)) : 0;
 		const crc = data.length > 5+5+6+name.length ? decodeInt(data.slice(5+6+name.length)) : 0;
 
-		deviceDispatchPresetReceived({ slot, name, size, crc });
+		deviceDispatchPresetReceived({ slot, name, size, crc }, connectionId);
 		log("preset received:", slot, "name: ", name, "size:", size, "CRC:", "0x"+crc.toString(16));
 
 		break;
@@ -189,7 +191,7 @@ export function systemCalls(data) {
 		const slot = data[4];
 		const size = data.length > 5+6+name.length ? decodeInt(data.slice(6+name.length)) : 0;
 
-		deviceDispatchResourceReceived({ slot, name, size });
+		deviceDispatchResourceReceived({ slot, name, size }, connectionId);
 		log("resource received:", name, "slot:", slot, "size:", size);
 
 		break;
@@ -209,7 +211,7 @@ export function systemCalls(data) {
 		const msg = getStringFromSysex(data, 4, 1);
 
 		log('PATCH STATUS:', msg);
-		owlDispatchPatchStatus(msg);
+		owlDispatchPatchStatus(msg, connectionId);
 
 		break;
 	}
@@ -217,7 +219,7 @@ export function systemCalls(data) {
 	case OpenWareMidiSysexCommand.SYSEX_FIRMWARE_VERSION: {
 		const msg = getStringFromSysex(data, 4, 1);
 
-		owlDispatchFirmWareVersion(msg);
+		owlDispatchFirmWareVersion(msg, connectionId);
 		log('FIRMWARE VERSION:', msg);
 
 		break;
@@ -236,7 +238,7 @@ export function systemCalls(data) {
 	case OpenWareMidiSysexCommand.SYSEX_PROGRAM_MESSAGE: {
 		const msg = getStringFromSysex(data, 4, 1);
 
-		owlDispatchProgramMessage(msg)
+		owlDispatchProgramMessage(msg, connectionId)
 		console.log('PROGRAM MESSAGE:', msg);
 
 		break;
@@ -245,7 +247,7 @@ export function systemCalls(data) {
 	case OpenWareMidiSysexCommand.SYSEX_PROGRAM_ERROR: {
 		const msg = getStringFromSysex(data, 4, 1);
 
-		owlDispatchProgramError(msg)
+		owlDispatchProgramError(msg, connectionId)
 		log('PROGRAM ERROR:', msg);
 
 		break;
@@ -254,7 +256,7 @@ export function systemCalls(data) {
 	case OpenWareMidiSysexCommand.SYSEX_DEVICE_ID: {
 		const msg = getStringFromSysex(data, 4, 1);
 
-		deviceDispatchDeviceUUIDReceived(msg);
+		deviceDispatchDeviceUUIDReceived(msg, connectionId);
 		log('DEVICE UUID:', msg);
 
 		break;
@@ -263,7 +265,7 @@ export function systemCalls(data) {
 	case OpenWareMidiSysexCommand.SYSEX_DEVICE_STATS: {
 		const msg = getStringFromSysex(data, 4, 1);
 
-		owlDispatchProgramMessage(msg)
+		owlDispatchProgramMessage(msg, connectionId)
 		log('DEVICE STATS:', msg);
 
 		break;
@@ -290,14 +292,14 @@ function midi(data, msg) {
 	output.send(data, 0);
 };
 
-function messageHandler(event) {
+function messageHandler(event, connectionId) {
 	const data = event.data;
 
 	switch (data[0] & 0xF0) {
 	case 0x80:
 		log('received noteOff:', data[1], 'velocity:', data[2]);
 
-		deviceDispatchControlChange(data);
+		deviceDispatchControlChange(data, connectionId);
 		break;
 
 	case 0x90:
@@ -306,22 +308,22 @@ function messageHandler(event) {
 		else
 			log('received noteOn:', data[1], 'velocity:', data[2]);
 
-		deviceDispatchControlChange(data);
+		deviceDispatchControlChange(data, connectionId);
 
 		break;
 
 	case 0xB0:
 		log("received CC ", data[1], "/", data[2]);
-		deviceDispatchControlChange(data);
+		deviceDispatchControlChange(data, connectionId);
 		break;
 
 	case 0xC0:
 		log("received PC ", data[1]);
-		deviceDispatchProgramChange(data[1]);
+		deviceDispatchProgramChange(data[1], connectionId);
 		break;
 
 	case 0xF0:
-		systemCalls(data);
+		systemCalls(data, connectionId);
 		break;
 
 	default:
@@ -395,30 +397,78 @@ export function requestDeviceResources() {
 	}, 1000);
 };
 
-function selectPorts({inputs, outputs}) {
-	let input, output;
+// The connected devices, by the id of their input port. Commands go to the target device, whose ports are
+// midiClient.input and midiClient.output; every connection keeps its own ports and message handler.
+const connections = new Map();
+let targetId = null;
 
-	for (const i of inputs) {
-		if (i.name.match('^OWL-')) {
-			input = midiClient.selectInput(i.id);
-			break;
+export function getConnectionIds() {
+	return Array.from(connections.keys());
+};
+
+export function getTargetId() {
+	return targetId;
+};
+
+// With a name, the port of that name; without, the first OWL-* port that is not connected yet (else the first).
+function findPort(ports, name, connected) {
+	const wanted = p => (name ? p.name === name : /^OWL-/.test(p.name));
+	return ports.find(p => wanted(p) && !(connected && connected.has(p.id))) || ports.find(wanted);
+};
+
+function requestFrom(output, type) {
+	output.send([0xB0, OpenWareMidiControl.REQUEST_SETTINGS, type]);
+};
+
+function setTargetConnection(connection) {
+	targetId = connection.id;
+	midiClient.setTarget(connection.input, connection.output);
+};
+
+// Make a connected device the target of the commands that follow. Returns false for an unknown id.
+export function setTarget(id) {
+	const connection = connections.get(id);
+	if (!connection) return false;
+	setTargetConnection(connection);
+	return true;
+};
+
+function removeConnection(id) {
+	if (!connections.delete(id)) return;
+	if (targetId === id) {
+		const next = connections.values().next().value;
+		if (next) setTargetConnection(next);
+		else {
+			targetId = null;
+			midiClient.setTarget(undefined, undefined);
 		}
 	}
+	owlDispatchConnectionLost(id, targetId);
+};
 
-	for (const o of outputs) {
-		if (o.name.match('^OWL-')) {
-			output = midiClient.selectOutput(o.id);
-			break;
-		}
-	}
-
+function openConnection({ inputs, outputs }, portName) {
+	const input = findPort(inputs, portName, connections);
 	if (!input) throw new Error('Failed to connect to MIDI input');
+	const output = findPort(outputs, input.name);
 	if (!output) throw new Error('Failed to connect to MIDI output');
 
+	const connection = { id: input.id, name: input.name, input, output };
+	connections.set(connection.id, connection);
+	midiClient.listen(input, event => messageHandler(event, connection.id));
+	input.onstatechange = event => {
+		if (event && event.port && event.port.state === 'disconnected') removeConnection(connection.id);
+	};
+	setTargetConnection(connection);
+
+	requestFrom(output, OpenWareMidiSysexCommand.SYSEX_FIRMWARE_VERSION);
+	requestFrom(output, OpenWareMidiSysexCommand.SYSEX_DEVICE_ID);
+
 	return {
+		connectionId: connection.id,
+		connectionName: connection.name,
 		connectedMidiInputPort: input,
 		connectedMidiOutputPort: output,
-		isConnected: !!(input && output),
+		isConnected: true,
 		midiInputs: inputs,
 		midiOutputs: outputs,
 	};
@@ -428,12 +478,13 @@ function updatePermission(name, status) {
 	log("update permission for:", name, "with", status);
 };
 
-export function connect() {
+// Connect a device, by the name of its MIDI port (the first OWL-* port without one). The device
+// becomes the target; devices that are connected already stay connected.
+export function connect(portName) {
 	return new Promise((resolve, reject) => {
-		midiClient.init(messageHandler)
-			.then(r => selectPorts(r))
+		midiClient.init(event => messageHandler(event))
+			.then(r => openConnection(r, portName))
 			.then(r => resolve(r))
-			.then(_ => sendRequest(OpenWareMidiSysexCommand.SYSEX_FIRMWARE_VERSION))
 			.catch(e => reject(e));
 	});
 };

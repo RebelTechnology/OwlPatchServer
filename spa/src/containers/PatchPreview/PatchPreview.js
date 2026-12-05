@@ -6,6 +6,7 @@ import { webAudio } from 'lib';
 import * as webMidi from 'lib/webMidiInput';
 import PlayButtons from './PlayButtons';
 import MyDevices from './MyDevices';
+import TargetDevicePicker from './TargetDevicePicker';
 import classNames from 'classnames';
 import { AUDIO_FILE_INPUTS, audioFileInput } from './audioInputs';
 import {
@@ -299,6 +300,8 @@ class PatchPreview extends Component {
           onEnableMidi={() => this.handleEnableMidi()}
           onConnectDevice={() => this.handleConnectDevice()}
         />
+
+        <TargetDevicePicker />
 
         <MyDevices />
 

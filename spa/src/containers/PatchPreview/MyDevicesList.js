@@ -6,14 +6,14 @@ export const isDetected = (device, detectedNames) => detectedNames.indexOf(devic
 
 // The signed-in user's recent devices on the Play tab. Connect is disabled unless the device is detected,
 // and for the device that is connected already.
-const MyDevicesList = ({ devices, detectedNames, connectedName, connecting, onConnect, onForget }) => {
+const MyDevicesList = ({ devices, detectedNames, connectedNames, connecting, onConnect, onForget }) => {
   if (!devices || devices.length === 0) return null;
   return (
     <div className="my-devices">
-      <h3>My devices</h3>
+      <p className="my-devices-title">My devices</p>
       <ul>
         {devices.map(device => {
-          const connected = !!connectedName && connectedName === device.name;
+          const connected = (connectedNames || []).indexOf(device.name) !== -1;
           const detected = connected || isDetected(device, detectedNames || []);
           return (
             <li key={device.id} className="my-device">
@@ -40,7 +40,7 @@ const MyDevicesList = ({ devices, detectedNames, connectedName, connecting, onCo
 MyDevicesList.propTypes = {
   devices: PropTypes.array,
   detectedNames: PropTypes.array,
-  connectedName: PropTypes.string,
+  connectedNames: PropTypes.array,
   connecting: PropTypes.bool,
   onConnect: PropTypes.func,
   onForget: PropTypes.func

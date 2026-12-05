@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { connect } from 'react-redux';
 import { connectToOwl } from 'actions';
 import { fetchDevices, recordDevice, deleteDevice } from 'actions/userDevices';
@@ -12,8 +12,11 @@ const UID_WAIT_MS = 3000;
 export const MyDevices = ({ loggedIn, owlState, connectToOwl }) => {
   const [devices, setDevices] = useState([]);
   const [detectedNames, setDetectedNames] = useState([]);
-  const { isConnected, isRequesting, uuid, firmWareVersion, connectedMidiInputPort } = owlState;
-  const portName = isConnected && connectedMidiInputPort ? connectedMidiInputPort.name : null;
+  const connections = owlState.connections || [];
+  const connectedNames = connections.map(c => c.name);
+  // The connections as far as recording them goes; a change of this string re-runs the effect below.
+  const recordKey = connections.map(c => [c.id, c.name, c.uuid || '', c.firmWareVersion || ''].join('|')).join('\n');
+  const recorded = useRef({});
 
   const reload = useCallback(() => fetchDevices().then(r => { if (r.ok) setDevices(r.devices); }), []);
 
@@ -24,26 +27,31 @@ export const MyDevices = ({ loggedIn, owlState, connectToOwl }) => {
     return watchMidiPortNames(setDetectedNames);
   }, [loggedIn]);
 
-  // Record the connection once the UID has arrived, or without it after a short wait.
+  // Record each connection once its UID has arrived, or without it after a short wait.
   useEffect(() => {
-    if (!loggedIn || !portName) return undefined;
-    const record = () => recordDevice({ name: portName, uid: uuid, firmware: firmWareVersion }).then(r => { if (r.ok) reload(); });
-    if (uuid) {
-      record();
-      return undefined;
-    }
-    const timer = setTimeout(record, UID_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [loggedIn, portName, uuid]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!loggedIn) return undefined;
+    const timers = [];
+    connections.forEach(c => {
+      const key = [c.name, c.uuid || '', c.firmWareVersion || ''].join('|');
+      if (recorded.current[c.id] === key) return;
+      const record = () => {
+        recorded.current[c.id] = key;
+        recordDevice({ name: c.name, uid: c.uuid, firmware: c.firmWareVersion }).then(r => { if (r.ok) reload(); });
+      };
+      if (c.uuid) record();
+      else timers.push(setTimeout(record, UID_WAIT_MS));
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [loggedIn, recordKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!loggedIn) return null;
   return (
     <MyDevicesList
       devices={devices}
       detectedNames={detectedNames}
-      connectedName={portName || undefined}
-      connecting={!!isRequesting}
-      onConnect={() => connectToOwl()}
+      connectedNames={connectedNames}
+      connecting={!!owlState.isRequesting}
+      onConnect={device => connectToOwl(device.name)}
       onForget={device => deleteDevice(device.id).then(r => { if (r.ok) setDevices(d => d.filter(x => x.id !== device.id)); })}
     />
   );

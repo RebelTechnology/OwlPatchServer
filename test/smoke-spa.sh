@@ -208,16 +208,48 @@ check_errors
 ab eval "String(document.querySelectorAll('.my-devices').length)" 2>&1 | grep -qF 0 || fail "My devices shown to an anonymous user"
 
 # A signed-in user (the mock's cookie) sees their recent devices on the Play tab. Headless Chrome has no
-# MIDI ports, so a stub of Web MIDI reports one port, OWL-MIDI-2: only that device can be connected.
+# MIDI ports, so a stub of Web MIDI stands in: it starts with one port, OWL-MIDI-2 (only that device can be
+# connected), and a second, OWL-MIDI-1, appears later. Every message sent to a port is counted in window.__midi.
+# The stub has no sysex replies, so a device is recorded by its port name after a short wait.
 step="patch $ABOUT_SEO, Play, my devices"
 ab cookies set mock_user 1 >/dev/null 2>&1 || ab eval "document.cookie = 'mock_user=1; path=/'" >/dev/null 2>&1
 visit "patch/$(enc "$ABOUT_SEO")"
 wait_for "document.querySelectorAll('$TAB').length === 3" "the three patch tabs"
-ab eval "navigator.requestMIDIAccess = () => Promise.resolve({ inputs: new Map([['p2', { name: 'OWL-MIDI-2', state: 'connected' }]]), outputs: new Map(), onstatechange: null }); 1" >/dev/null 2>&1 || fail "could not stub Web MIDI"
+ab eval "(() => { const sent = { o1: 0, o2: 0 }; const mk = (n, id) => ({ id, name: n, state: 'connected' }); const out = id => ({ id, name: 'OWL-MIDI-' + id.slice(1), state: 'connected', send: () => { sent[id]++; } }); const access = { inputs: new Map([['p2', mk('OWL-MIDI-2', 'p2')]]), outputs: new Map([['o2', out('o2')]]), onstatechange: null }; window.__midi = { sent, access, addFirst: () => { access.inputs.set('p1', mk('OWL-MIDI-1', 'p1')); access.outputs.set('o1', out('o1')); if (access.onstatechange) access.onstatechange({}); } }; navigator.requestMIDIAccess = () => Promise.resolve(access); return 1; })()" >/dev/null 2>&1 || fail "could not stub Web MIDI"
 ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
 wait_for "document.querySelectorAll('.my-device').length === 2" "the two devices of the user"
 wait_for "[...document.querySelectorAll('.my-device')].map(li => li.querySelector('.my-device-name').textContent + ':' + li.querySelector('.my-device-connect').disabled).join('|') === 'OWL-MIDI-1:true|OWL-MIDI-2:false'" "Connect disabled for the device that is not detected only"
+expect_no_text '.white-box2' "Target device"
+# The heading is a small section title, not the default h3, and the list sits apart from the buttons.
+[ "$(ab eval "String(document.querySelectorAll('.my-devices h3').length)" 2>&1)" = '"0"' ] || fail "My devices still has the default h3 heading"
+ab eval "(() => { const t = document.querySelector('.my-devices-title'); const b = document.querySelector('.play-buttons').getBoundingClientRect(); const l = document.querySelector('.my-devices').getBoundingClientRect(); return String(parseFloat(getComputedStyle(t).fontSize) <= 16 && l.top - b.bottom >= 20); })()" 2>&1 | grep -qF true || fail "My devices is not styled as a small section apart from the buttons"
 ab screenshot "$OUT/play-my-devices.png" >/dev/null 2>&1
+
+# Connect on a device connects that device's port (here OWL-MIDI-2), not the first OWL-* port.
+step="patch $ABOUT_SEO, Play, connect the chosen device"
+ab click '.my-device:nth-child(2) .my-device-connect' >/dev/null 2>&1 || fail "no Connect button on OWL-MIDI-2"
+wait_for "document.querySelector('.my-device:nth-child(2) .my-device-connect').textContent === 'Connected'" "OWL-MIDI-2 to connect"
+wait_for "window.__midi.sent.o2 > 0" "requests to the OWL-MIDI-2 port"
+[ "$(ab eval "String(window.__midi.sent.o1)" 2>&1)" = '"0"' ] || fail "something was sent to OWL-MIDI-1, which is not connected"
+expect_no_text '.white-box2' "Target device"
+# A second device connects: the target picker appears, with the new device as the target.
+step="patch $ABOUT_SEO, Play, a second device"
+ab eval "window.__midi.addFirst(); 1" >/dev/null 2>&1
+wait_for "!document.querySelector('.my-device:nth-child(1) .my-device-connect').disabled" "OWL-MIDI-1 to be detected"
+ab click '.my-device:nth-child(1) .my-device-connect' >/dev/null 2>&1 || fail "no Connect button on OWL-MIDI-1"
+wait_for "document.querySelectorAll('.target-device option').length === 2" "the target device picker with two devices"
+wait_for "[...document.querySelectorAll('.my-device-connect')].every(b => b.textContent === 'Connected')" "both devices to show Connected"
+wait_for "document.getElementById('target-device-select').selectedOptions[0].textContent === 'OWL-MIDI-1'" "the new device to be the target"
+ab screenshot "$OUT/play-multi-devices.png" >/dev/null 2>&1
+# The stats poll goes to the target only: choose OWL-MIDI-2 and only its port counts up.
+ab select '#target-device-select' p2 >/dev/null 2>&1 || fail "could not choose a target device"
+ab eval "window.__midi.mark = { o1: window.__midi.sent.o1, o2: window.__midi.sent.o2 }; 1" >/dev/null 2>&1
+wait_for "window.__midi.sent.o2 > window.__midi.mark.o2" "the stats requests to reach the target, OWL-MIDI-2"
+[ "$(ab eval "String(window.__midi.sent.o1 === window.__midi.mark.o1)" 2>&1)" = '"true"' ] || fail "the stats requests also went to the device that is not the target"
+check_errors
+# Recording by port name waits a few seconds; let it finish before the device is forgotten.
+sleep 4
+step="patch $ABOUT_SEO, Play, forget a device"
 ab click '.my-device:nth-child(1) .my-device-forget' >/dev/null 2>&1 || fail "no Forget button"
 wait_for "document.querySelectorAll('.my-device').length === 1" "the forgotten device to go"
 ab eval "fetch('/api/me/devices',{credentials:'include'}).then(r=>r.json()).then(j=>j.result.map(d=>d.name).join())" 2>&1 | grep -qF 'OWL-MIDI-2' || fail "the device was not deleted on the server"

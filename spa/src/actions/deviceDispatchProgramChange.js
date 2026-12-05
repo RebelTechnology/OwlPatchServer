@@ -1,9 +1,10 @@
 import { dispatch } from '../index';
 
-const deviceDispatchProgramChange = slot => {
+const deviceDispatchProgramChange = (slot, connectionId) => {
   dispatch({
     type: 'DEVICE_PROGRAM_CHANGE',
-    slot
+    slot,
+    connectionId
   });
 }
 

@@ -1,7 +1,7 @@
 import { dispatch } from '../index';
 import { formatBytes } from '../utils';
 
-const owlDispatchPatchStatus = (status) => {
+const owlDispatchPatchStatus = (status, connectionId) => {
   let m = status.match(/CPU: (\d{1,3}%) Memory: (\d+)/);
 
   let s;
@@ -17,6 +17,7 @@ const owlDispatchPatchStatus = (status) => {
   dispatch({
     type: 'OWL_PATCH_STATUS_RECEIVED',
     status: s,
+    connectionId,
   });
 }
 

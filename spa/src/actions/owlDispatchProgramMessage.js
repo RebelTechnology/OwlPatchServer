@@ -1,7 +1,7 @@
 import { dispatch } from '../index';
 import { formatBytes } from '../utils';
 
-const owlDispatchProgramMessage = (msg) => {
+const owlDispatchProgramMessage = (msg, connectionId) => {
   let s = msg.match(/Storage (\d+)\/(\d+)/);
 
   let m = ['MESSAGE', msg];
@@ -9,7 +9,8 @@ const owlDispatchProgramMessage = (msg) => {
 
   dispatch({
     type: 'OWL_PROGRAM_MESSAGE_RECEIVED',
-    programMessage: m
+    programMessage: m,
+    connectionId
   });
 }
 
