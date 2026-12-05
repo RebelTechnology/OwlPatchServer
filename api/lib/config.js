@@ -32,6 +32,16 @@ const int = (name, fallback) => {
   return value === undefined || value === '' ? fallback : parseInt(value, 10);
 };
 
+/** "HH:MM-HH:MM" (UTC) as minutes since midnight: { start, end }. The window may run past midnight. */
+const parseWindow = text => {
+  const match = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.exec(String(text).trim());
+  const minutes = (h, m) => parseInt(h, 10) * 60 + parseInt(m, 10);
+  if (!match || match[1] > 23 || match[3] > 23 || match[2] > 59 || match[4] > 59) {
+    throw new Error(`BACKGROUND_BUILD_WINDOW must look like 02:00-06:00 (UTC), not ${text}.`);
+  }
+  return { start: minutes(match[1], match[2]), end: minutes(match[3], match[4]) };
+};
+
 const compileTimeout = int('COMPILE_TIMEOUT', 180);
 
 const publicBaseUrl = process.env.PUBLIC_BASE_URL.replace(/\/+$/, '');
@@ -129,6 +139,25 @@ const config = {
     clientTimeoutSeconds: int('COMPILER_CLIENT_TIMEOUT', compileTimeout + 30),
     maxResponseBytes: int('COMPILER_MAX_RESPONSE', 64 * 1024 * 1024),
   },
+  // Builds the API starts itself (lib/build-queue.js, lib/background-builds.js; docs/api.md "Build queue").
+  buildQueue: {
+    // On-demand OWL3 builds, asked for by a signed-in user.
+    interactive: {
+      concurrency: int('BUILD_QUEUE_CONCURRENCY', 1), // compiles of this kind at once (the compiler takes 2 in all)
+      retrySeconds: int('BUILD_QUEUE_RETRY_SECONDS', 60), // wait after "compiler busy or unavailable"
+      maxAttempts: int('BUILD_QUEUE_MAX_ATTEMPTS', 5),
+      failureCooldownSeconds: int('BUILD_QUEUE_FAILURE_COOLDOWN', 600), // a failed build is not queued again for this long
+    },
+    // The overnight queue that builds the missing OWL3 builds. Off unless BACKGROUND_BUILDS is on.
+    background: {
+      enabled: flag('BACKGROUND_BUILDS', false),
+      window: parseWindow(process.env.BACKGROUND_BUILD_WINDOW || '02:00-06:00'),
+      perNight: int('BACKGROUND_BUILD_PER_NIGHT', 20), // compiles started per window
+      idleMinutes: int('BACKGROUND_BUILD_IDLE_MINUTES', 10), // "users are active" = a request seen in this many minutes
+      tickSeconds: int('BACKGROUND_BUILD_TICK_SECONDS', 60),
+      retryDays: int('BACKGROUND_BUILD_RETRY_DAYS', 30), // a patch whose OWL3 build failed is left alone this long
+    },
+  },
   // What a build with no build record was made with: every <seoName>.syx from before the platforms existed
   // counts as an OWL2 build with this image (compiler/image.conf, LEGACY_OWL2_*).
   legacyBuild: {
@@ -199,6 +228,22 @@ const configSchema = joi.object().keys({
     timeoutSeconds: joi.number().integer().min(1).required(),
     clientTimeoutSeconds: joi.number().integer().min(1).required(),
     maxResponseBytes: joi.number().integer().min(1024).required(),
+  }).required(),
+  buildQueue: joi.object().keys({
+    interactive: joi.object().keys({
+      concurrency: joi.number().integer().min(1).max(2).required(),
+      retrySeconds: joi.number().integer().min(0).required(),
+      maxAttempts: joi.number().integer().min(1).required(),
+      failureCooldownSeconds: joi.number().integer().min(0).required(),
+    }).required(),
+    background: joi.object().keys({
+      enabled: joi.boolean().required(),
+      window: joi.object().keys({ start: joi.number().integer().required(), end: joi.number().integer().required() }).required(),
+      perNight: joi.number().integer().min(0).required(),
+      idleMinutes: joi.number().integer().min(0).required(),
+      tickSeconds: joi.number().integer().min(1).required(),
+      retryDays: joi.number().integer().min(0).required(),
+    }).required(),
   }).required(),
   legacyBuild: joi.object().keys({
     compilerImage: joi.string().required(),

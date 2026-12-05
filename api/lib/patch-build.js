@@ -341,6 +341,7 @@ module.exports = {
   targetsFor,
   describeBuilds,
   compilerLabel,
+  sysexFile,
   PLATFORMS,
   DEFAULT_PLATFORM,
 };

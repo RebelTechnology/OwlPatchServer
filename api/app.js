@@ -47,7 +47,8 @@ const app = express();
 app.set('query parser', 'extended');
 
 // Middleware
-app.use(cors());
+app.use(cors({ exposedHeaders: [ 'X-Build-Platform', 'X-Build-Compiler', 'X-Build-Compiler-Image', 'X-Build-Compiled-At' ] }));
+app.use(require('./lib/activity').middleware); // for the background builds: has anyone used the site lately?
 
 app.use(logger('short'));
 app.use(requireRequestedWith); // CSRF guard: POST, PUT and DELETE need X-Requested-With
@@ -117,6 +118,12 @@ app.use((err, req, res, next) => {
 
 patchFiles.purgeStaleTmp();
 setInterval(() => patchFiles.purgeStaleTmp(), 3600 * 1000).unref();
+
+if (config.buildQueue.background.enabled) {
+  require('./lib/background-builds').createBackground({ db }).start();
+  process.stdout.write('Background OWL3 builds are on.\n');
+}
+setInterval(() => require('./lib/build-queue').sweep(), 600 * 1000).unref();
 
 process.stdout.write('API started.\n');
 process.on('SIGTERM', () => {

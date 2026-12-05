@@ -8,6 +8,9 @@ const { requireValidPatchId } = require('../lib/ids');
 const { requireUser } = require('../middleware/session');
 const { download: downloadBuild, build, PLATFORMS, DEFAULT_PLATFORM } = require('../lib/patch-build');
 const errorResponse = require('../lib/error-response');
+const queue = require('../lib/build-queue');
+const { describeBuilds, sysexFile } = require('../lib/patch-build');
+const fs = require('fs');
 
 /**
  * Convenience function for validating and normalizing the build format.
@@ -44,6 +47,22 @@ const getPlatform = (platform = DEFAULT_PLATFORM) => {
 };
 
 /**
+ * No build of this platform yet. A signed-in user's request queues the compile and is answered 202 with the job's
+ * state (to poll); within the cool-down after a failed compile it is a 404 that says so. Anonymous: the usual 404.
+ */
+const missingBuild = (req, res, patch, platform) => {
+  if (!res.locals.authenticated) {
+    throw { status: 404, public: true, message: `Build file not available for this patch (in sysex format, ${platform}).` };
+  }
+  const job = queue.request(patch, platform, new BuildModel(req.db));
+  if (job.state === 'failed') {
+    return res.status(404).json({ success: false, status: 404, message: `The ${platform} build failed.`, build: job });
+  }
+  res.setHeader('Retry-After', '10');
+  return res.status(202).json({ success: true, status: 202, message: `The ${platform} build is ${job.state}.`, build: job });
+};
+
+/**
  * Downloads the build for the specified patch.
  *
  * GET /builds/{patchId}[?format={sysex|js|c}][&platform={OWL2|OWL3}]
@@ -77,7 +96,51 @@ router.get('/:id', requireValidPatchId, function (req, res) {
       if (!patch) {
         throw { status: 404, public: true, message: 'Patch not found.' };
       }
-      return downloadBuild(patch, patchModel, stream, format, res, platform);
+      if (format === 'sysex' && platform !== DEFAULT_PLATFORM && !fs.existsSync(sysexFile(patch, platform))) {
+        return missingBuild(req, res, patch, platform); // queue it for a signed-in user, else the usual 404
+      }
+      if (format !== 'sysex') {
+        return downloadBuild(patch, patchModel, stream, format, res, platform);
+      }
+      // Say which platform and compiler made the build (the last good build; see GET /patch/:id `builds`).
+      return new BuildModel(req.db).getForPatch(patch._id).then(records => {
+        const made = describeBuilds(patch, records, false).builds[platform];
+        res.setHeader('X-Build-Platform', platform);
+        if (made) {
+          res.setHeader('X-Build-Compiler', made.compiler);
+          res.setHeader('X-Build-Compiler-Image', made.compilerImage || '');
+          res.setHeader('X-Build-Compiled-At', new Date(made.compiledAt).toISOString());
+        }
+        return downloadBuild(patch, patchModel, stream, format, res, platform);
+      });
+    })
+    .catch(error => errorResponse(error, res));
+});
+
+/**
+ * The state of the on-demand build of a patch, to poll after a 202.
+ *
+ * GET /builds/{patchId}/status[?platform=OWL3]
+ *
+ * `{ platform, state, ... }`: `ready` (the build file exists), or the queue's `queued`, `compiling`, `waiting`,
+ * `failed`, or `none` (nothing queued, no build).
+ */
+router.get('/:id/status', requireValidPatchId, (req, res) => {
+  let platform;
+  try {
+    platform = getPlatform(req.query.platform || 'OWL3');
+  } catch (error) {
+    return errorResponse(error, res);
+  }
+  new PatchModel(req.db).getById(req.params.id)
+    .then(patch => {
+      if (!patch) {
+        throw { status: 404, public: true, message: 'Patch not found.' };
+      }
+      if (fs.existsSync(sysexFile(patch, platform))) {
+        return res.json({ platform, state: 'ready' });
+      }
+      return res.json(queue.status(patch._id, platform) || { platform, state: 'none' });
     })
     .catch(error => errorResponse(error, res));
 });
