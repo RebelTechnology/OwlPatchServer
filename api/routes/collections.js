@@ -27,6 +27,11 @@ const requireEditor = (req, res, next) => {
 
 const sees = res => policy.canEditCollections(res.locals.authenticated ? res.locals.userInfo : null);
 
+/** Deletes the media files in `names` that no remaining collection refers to. */
+const dropMedia = (names, model) => (new Set(names).size
+  ? model.list(true).then(docs => media.removeUnused(names, docs))
+  : Promise.resolve([]));
+
 /** The collection as the API shows it, with the author's name. */
 const present = (doc, names) => {
   const wordpressId = doc.author && doc.author.wordpressId;
@@ -96,6 +101,24 @@ router.post('/media', requireEditor, (req, res) => {
       });
       return res.status(200).json({ files });
     })
+    .catch(error => errorResponse(error, res));
+});
+
+/**
+ * The stored media files that no collection refers to (administrators only), for cleaning up by hand.
+ *
+ * GET /collections/media   200 { success, count, result: [name] }
+ */
+router.get('/media', (req, res) => {
+  if (!res.locals.authenticated) {
+    return errorResponse({ public: true, status: 401, message: 'Access denied.' }, res);
+  }
+  if (!res.locals.userInfo.isAdmin) {
+    return errorResponse({ public: true, status: 401, message: 'You are not authorized to list media.' }, res);
+  }
+  return new CollectionModel(req.db).list(true)
+    .then(docs => media.unreferenced(docs))
+    .then(result => res.status(200).json({ success: true, count: result.length, result }))
     .catch(error => errorResponse(error, res));
 });
 
@@ -188,14 +211,19 @@ router.put('/:slug', requireEditor, (req, res) => {
       }
       const fields = collections.clean(req.body, false);
       return model.update(doc.slug, { ...fields, updatedAt: new Date() })
-        .then(() => model.getBySlug(doc.slug));
+        .then(() => model.getBySlug(doc.slug))
+        .then(updated => {
+          const kept = collections.mediaOf(updated);
+          return dropMedia([ ...collections.mediaOf(doc) ].filter(name => !kept.has(name)), model)
+            .then(() => updated);
+        });
     })
     .then(doc => authorNames(req.db, [ doc ]).then(names => res.status(200).json({ success: true, result: present(doc, names) })))
     .catch(error => errorResponse(error, res));
 });
 
 /**
- * Deletes a collection: administrators and editors. Uploaded media stays (other collections may use it).
+ * Deletes a collection: administrators and editors. Media files only it referred to are deleted too.
  *
  * DELETE /collections/:slug   200 { success }
  */
@@ -206,7 +234,7 @@ router.delete('/:slug', requireEditor, (req, res) => {
       if (!doc) {
         throw { public: true, status: 404, message: 'Collection not found.' };
       }
-      return model.remove(doc.slug);
+      return model.remove(doc.slug).then(() => dropMedia(collections.mediaOf(doc), model));
     })
     .then(() => res.status(200).json({ success: true, message: 'Collection deleted.' }))
     .catch(error => errorResponse(error, res));
