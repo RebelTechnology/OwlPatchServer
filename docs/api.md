@@ -82,8 +82,8 @@ Ends the session and clears the cookie: `204`, also when there was none. Needs `
 
 #### `GET /api/me`
 
-`200 { loggedIn: false }`, or `200 { loggedIn: true, id, wpUserId, displayName, isAdmin, blurb?, website?, soundcloud?, bandcamp?, avatarUrl? }`
-(`id` is the user's `_id` as a string; the last three are the author profile, present when set). Never cached (`Cache-Control: no-store`). It replaces `admin-ajax.php?action=owl-get-current-user-info`: the
+`200 { loggedIn: false }`, or `200 { loggedIn: true, id, wpUserId, displayName, isAdmin, isEditor, blurb?, website?, soundcloud?, bandcamp?, avatarUrl? }`
+(`isEditor` is true for an editor, who may manage collections; `id` is the user's `_id` as a string; the last three are the author profile, present when set). Never cached (`Cache-Control: no-store`). It replaces `admin-ajax.php?action=owl-get-current-user-info`: the
 SPA's `currentUser.ID` is `wpUserId` (the author id and the star `userId`), `display_name` is `displayName`, `isAdmin`
 and `loggedIn` keep their meaning.
 
@@ -331,6 +331,60 @@ connects, once the UID arrives or after 3 seconds without one.
 
 On the Play tab, a device counts as detected when the browser lists a MIDI input port with its `name`. Connect is disabled
 otherwise. Connect uses the first `OWL-*` port, as the Connect to Device button does.
+
+### Collections: `/collections`
+
+Curated sets of patches with a narrative, shown at `/collections` and `/collections/:slug` on the site. Stored in the
+`collections` collection: `{ slug, title, narrative, cover, patches, author: { wordpressId }, published, createdAt,
+updatedAt }`. Created, changed and deleted by **administrators and editors** (`users.isAdmin`, `users.isEditor`; the
+editor role is new with collections, set in the `users` document, and `isEditor` shows in `GET /me`); everybody else
+gets `401 "You are not authorized to edit collections."`, anonymous `401 "Access denied."`. Writes need
+`X-Requested-With`. Errors for a bad field are `400` with `field`.
+
+Fields: `title` (required, at most 120 characters); `slug` (on create only, else made from the title; lowercase
+letters, digits and single hyphens, at most 60, not `media`, unique: `400` on `slug` when taken; never changes);
+`narrative` (markdown, at most 50000 characters); `cover` (`null`, or the `path` of an uploaded image); `published`
+(boolean, default `false`; a `PUT` without it unpublishes); `patches` is read-only, the names embedded in the narrative.
+
+**The narrative.** Markdown, and **raw HTML is never kept**: tags, comments and script, style and iframe blocks are
+removed when it is saved (not in code blocks or code spans), and the SPA does not render HTML either. Images are
+`![alt](path-or-https-url)`. Three embeds each sit alone on a line (not inside a code block):
+
+- `{{patch: Name}}`: a card linking to the patch with this `seoName` or `name`.
+- `{{video: URL}}`: a video, only `https` addresses on YouTube (`youtube.com/watch?v=ID`, `youtu.be/ID`,
+  `youtube.com/embed/ID`) or Vimeo (`vimeo.com/ID`, `player.vimeo.com/video/ID`). Anything else is
+  `400` on `narrative`. The SPA builds the iframe itself (`youtube-nocookie.com/embed/ID`, `player.vimeo.com/video/ID`).
+- `{{audio: /api/collections/media/<name>}}`: an uploaded audio file (anything else is `400` on `narrative`).
+
+#### `GET /collections`
+
+`200 { success, count, result: [{ slug, title, summary, cover, author: { wordpressId, name }, published, patchCount,
+createdAt, updatedAt }] }`, newest first. Published collections only; administrators and editors also get the others.
+
+#### `GET /collections/:slug`
+
+`200 { success, result: { slug, title, narrative, cover, patches, author, published, createdAt, updatedAt,
+patchCards } }`. `patchCards` has the list entry (as in `GET /patches`) of each embedded patch that exists and is
+published, in the order embedded. `404 "Collection not found."`, also for an unpublished one unless the caller is an
+administrator or editor.
+
+#### `POST /collections`, `PUT /collections/:slug`, `DELETE /collections/:slug`
+
+`POST` takes `{ title, narrative?, cover?, published?, slug? }`; the author is the caller. `PUT` takes the same
+(without `slug`) and replaces the fields; author and slug stay. Both answer `200 { success, result }` with the
+collection as in `GET /collections/:slug` (without `patchCards`). `DELETE` answers `200 { success, message }`; the
+uploaded media stays, other collections may use it. `404` for an unknown slug.
+
+#### `POST /collections/media`, `GET /collections/media/:name`
+
+Upload images and audio (administrators and editors): `multipart/form-data`, parts named `files`, at most 10. Each file
+is checked on its own; the answer is `200 { files: [{ name, path, kind, type, err, msg }] }` with `kind` `image` or
+`audio` and `path` `/api/collections/media/<16 hex>.<ext>` when stored. The type comes from the file's first bytes:
+images PNG, JPEG, GIF, WebP (at most 2000000 bytes, `UPLOAD_MAX_COLLECTION_IMAGE_BYTES`; no SVG); audio MP3, Ogg, WAV,
+FLAC, M4A (at most 8000000 bytes, `UPLOAD_MAX_COLLECTION_AUDIO_BYTES`). Anything else is `"File type not allowed..."`,
+too large is `"File is too large."`. Stored as `<UPLOAD_PATH>/collection-media/<name>` under a made-up name.
+`GET` is anonymous and serves the file with its type, `nosniff` and `Content-Security-Policy: sandbox`;
+`404 "File not found."` for any other name.
 
 ### `GET /authors`, `GET /tags`
 
