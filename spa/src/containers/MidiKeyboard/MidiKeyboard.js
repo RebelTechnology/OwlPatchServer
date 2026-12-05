@@ -100,6 +100,7 @@ class MidiKeyboard extends Component {
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.handleKeyUp = this.handleKeyUp.bind(this);
     this.measure = this.measure.bind(this);
+    this.ignoredKeys = new Set();
 
   }
 
@@ -237,13 +238,30 @@ class MidiKeyboard extends Component {
     this.setState({ expanded: !this.state.expanded });
   }
 
-  addNoteDown(note){
+  // A computer key plays its note while it is down. With Shift it holds the note, like a shift-click.
+  // Pressing a held note's key without Shift releases it, like a click on the held key.
+  addNoteDown(note, hold, code){
     const {
       notesDown,
+      heldNotes,
       octaveShift
     } = this.state;
 
     const noteToAdd = note + (octaveShift * 12);
+
+    if(code && this.ignoredKeys.has(code)){
+      return;
+    }
+
+    if(!hold && heldNotes.indexOf(noteToAdd) > -1){
+      code && this.ignoredKeys.add(code);
+      this.releaseHeldNote(noteToAdd);
+      return;
+    }
+
+    if(hold){
+      this.holdNote(noteToAdd);
+    }
 
     if(notesDown.indexOf(noteToAdd) === -1){
       this.setState({
@@ -291,50 +309,50 @@ class MidiKeyboard extends Component {
     switch(e.code){
       //white keys
       case 'KeyA':
-        this.addNoteDown(48);
+        this.addNoteDown(48, e.shiftKey, e.code);
         return;
       case 'KeyS':
-        this.addNoteDown(50);
+        this.addNoteDown(50, e.shiftKey, e.code);
         return;
       case 'KeyD':
-        this.addNoteDown(52);
+        this.addNoteDown(52, e.shiftKey, e.code);
         return;
       case 'KeyF':
-        this.addNoteDown(53);
+        this.addNoteDown(53, e.shiftKey, e.code);
         return;
       case 'KeyG':
-        this.addNoteDown(55);
+        this.addNoteDown(55, e.shiftKey, e.code);
         return;
       case 'KeyH':
-        this.addNoteDown(57);
+        this.addNoteDown(57, e.shiftKey, e.code);
         return;
       case 'KeyJ':
-        this.addNoteDown(59);
+        this.addNoteDown(59, e.shiftKey, e.code);
         return;
       case 'KeyK':
-        this.addNoteDown(60);
+        this.addNoteDown(60, e.shiftKey, e.code);
         return;
       case 'KeyL':
-        this.addNoteDown(62);
+        this.addNoteDown(62, e.shiftKey, e.code);
         return;
       //black keys
       case 'KeyW':
-        this.addNoteDown(49);
+        this.addNoteDown(49, e.shiftKey, e.code);
         return;
       case 'KeyE':
-        this.addNoteDown(51);
+        this.addNoteDown(51, e.shiftKey, e.code);
         return;
       case 'KeyT':
-        this.addNoteDown(54);
+        this.addNoteDown(54, e.shiftKey, e.code);
         return;
       case 'KeyY':
-        this.addNoteDown(56);
+        this.addNoteDown(56, e.shiftKey, e.code);
         return;
       case 'KeyU':
-        this.addNoteDown(58);
+        this.addNoteDown(58, e.shiftKey, e.code);
         return;
       case 'KeyO':
-        this.addNoteDown(61);
+        this.addNoteDown(61, e.shiftKey, e.code);
         return;
       default:
         return;
@@ -342,6 +360,7 @@ class MidiKeyboard extends Component {
   }
 
   handleKeyUp(e) {
+    this.ignoredKeys.delete(e.code);
     switch(e.code){
       case 'KeyA':
         this.removeNoteDown(48);

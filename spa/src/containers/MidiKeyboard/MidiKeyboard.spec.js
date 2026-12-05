@@ -398,6 +398,65 @@ describe('MidiKeyboard shift-click hold', () => {
     });
   });
 
+  // the computer key A plays note 48 (the first octave shown is octave 0 at an unknown width)
+  const m48 = {
+    MIDI: {
+      on: () => owl.sendNoteOn.mock.calls.filter(c => c[0] === 48).length,
+      off: () => owl.sendNoteOff.mock.calls.filter(c => c[0] === 48).length,
+    },
+    Sine: { on: () => tone.noteOn.mock.calls.length, off: () => tone.noteOff.mock.calls.length },
+    Saw: { on: () => tone.noteOn.mock.calls.length, off: () => tone.noteOff.mock.calls.length },
+  };
+
+  describe.each(Object.keys(m48))('%s mode computer keys', label => {
+    const c = m48[label];
+    const key = (type, init) => fireEvent[type](document, { code: 'KeyA', ...init });
+
+    it('Shift and a note key holds the note after the key is let go', () => {
+      const { getByLabelText, getByRole } = setup();
+      fireEvent.click(getByLabelText(label));
+      key('keyDown', { shiftKey: true });
+      expect(c.on()).toBe(1);
+      key('keyUp');
+      expect(c.on()).toBe(1);
+      expect(c.off()).toBe(0);
+      expect(getByRole('button', { name: 'Release' }).disabled).toBe(false);
+    });
+
+    it('the next press of the key releases the held note, and nothing else is played', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      key('keyDown', { shiftKey: true });
+      key('keyUp');
+      key('keyDown');
+      expect(c.off()).toBe(1);
+      key('keyDown', { repeat: true });
+      key('keyUp');
+      expect(c.on()).toBe(1);
+      expect(c.off()).toBe(1);
+    });
+
+    it('a key without Shift plays the note only while it is down', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      key('keyDown');
+      expect(c.on()).toBe(1);
+      expect(c.off()).toBe(0);
+      key('keyUp');
+      expect(c.off()).toBe(1);
+    });
+
+    it('Shift pressed while the key is down holds it', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      key('keyDown');
+      key('keyDown', { shiftKey: true, repeat: true });
+      key('keyUp');
+      expect(c.on()).toBe(1);
+      expect(c.off()).toBe(0);
+    });
+  });
+
   it('a plain click is not held', () => {
     const { container } = setup();
     fireEvent.mouseDown(firstKey(container));

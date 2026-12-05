@@ -88,7 +88,8 @@ class Note extends Component {
       this.handleNoteOn();
     }
 
-    if(this.props.noteIsDown && !nextProps.noteIsDown){
+    // a note held with Shift stays on when its computer key is let go
+    if(this.props.noteIsDown && !nextProps.noteIsDown && !this.props.held){
       this.handleNoteOff();
     }
 
