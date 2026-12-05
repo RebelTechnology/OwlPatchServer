@@ -210,6 +210,7 @@ wait_for "[...document.querySelectorAll('.play-buttons button')].map(b => b.text
 # The on-screen keyboard: octave transpose above the wheels, a minimise icon above the MIDI icon and a
 # sustain pedal under the Saw icon; no Hide keyboard or Release button.
 ab eval "String(['Octave down','Octave up','Minimise keyboard','MIDI','Sine','Saw','Sustain'].every(n => document.querySelector('.midi-keyboard [aria-label=\"' + n + '\"]')) && !/hide keyboard|release/i.test(document.querySelector('.midi-keyboard').textContent))" 2>&1 | grep -qF true || fail "the keyboard controls are not as expected"
+ab eval "document.querySelector('.midi-keyboard').scrollIntoView({block: 'center'})" >/dev/null 2>&1
 ab screenshot "$OUT/play-keyboard.png" >/dev/null 2>&1
 check_errors
 
