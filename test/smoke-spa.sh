@@ -341,7 +341,13 @@ wait_for "document.getElementById('play-meter-canvas') !== null && document.getE
 ab click ".play-display-minimise" >/dev/null 2>&1 || fail "no minus beside the meter"
 wait_for "!document.querySelector('.mini-player') && !document.querySelector('.play-display canvas')" "the audio player and the meter to collapse"
 ab click ".play-display-minimise" >/dev/null 2>&1 || fail "no minus to restore the meter"
-wait_for "document.querySelector('.mini-player') && document.getElementById('play-meter-canvas')" "the audio player and the meter to come back"
+wait_for "!!document.querySelector('.mini-player') && !!document.getElementById('play-meter-canvas')" "the audio player and the meter to come back"
+# The Play tab, sound on, at desktop and phone width (the keyboard's side controls run its height).
+ab set viewport 1280 900 >/dev/null 2>&1
+ab screenshot --full "$OUT/play-tab-desktop.png" >/dev/null 2>&1
+ab set viewport 375 800 >/dev/null 2>&1
+ab screenshot --full "$OUT/play-tab-phone.png" >/dev/null 2>&1
+ab set viewport 1280 900 >/dev/null 2>&1
 ab eval "navigator.userAgent" 2>/dev/null | sed 's/^/browser: /'
 ab click '.toggle-sound' >/dev/null 2>&1 || fail "could not press SOUND to stop the audio"
 wait_for "document.querySelector('.toggle-sound').getAttribute('aria-pressed') === 'false' && document.querySelector('.toggle-sound').textContent.trim() === 'SOUND'" "SOUND to show it is off"
