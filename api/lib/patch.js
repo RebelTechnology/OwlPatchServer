@@ -88,6 +88,9 @@ class Patch {
     if (!this.starList) {
       this.starList = [];
     }
+    if (typeof this.githubUrl === 'string' && !this.githubUrl.trim()) {
+      delete this.githubUrl; // no link
+    }
     // The below fields should all be generated somewhere else:
     // - seoName
     // - creationTimeUtc

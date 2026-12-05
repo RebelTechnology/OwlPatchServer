@@ -31,9 +31,9 @@ const patch = { _id: '1', seoName: 'foo', name: 'Foo', description: '', instruct
 let where;
 const Where = () => { where = useLocation(); return null; };
 
-const setup = url => {
+const setup = (url, shown = patch) => {
   const store = configureStore([])({
-    patchDetails: { patches: { foo: patch }, isSaving: false },
+    patchDetails: { patches: { foo: shown }, isSaving: false },
     currentUser: {},
     tags: { items: [{ name: 't' }] },
   });
@@ -50,6 +50,28 @@ const setup = url => {
 
 const tabs = c => [...c.container.querySelectorAll('ul.tab-nav li')].map(li => li.textContent);
 const active = c => c.container.querySelector('ul.tab-nav li.active').textContent;
+
+describe('PatchDetailsPage GitHub link', () => {
+  afterEach(cleanup);
+
+  it('links the patch GitHub page, only when the patch has one', () => {
+    const set = setup('/patch/foo', { ...patch, githubUrl: 'https://github.com/alice/delay' });
+    const a = set.container.querySelector('#patch-github a');
+    expect(a.getAttribute('href')).toBe('https://github.com/alice/delay');
+    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(a.getAttribute('target')).toBe('_blank');
+    cleanup();
+    expect(setup('/patch/foo').container.querySelector('#patch-github')).toBe(null);
+  });
+
+  it('never links a value that is not https on github.com', () => {
+    for (const githubUrl of [ 'javascript:alert(1)', 'http://github.com/a', 'https://evilgithub.com/a', 'https://github.com@evil.org/a' ]) {
+      const c = setup('/patch/foo', { ...patch, githubUrl });
+      expect(c.container.querySelector('#patch-github'), githubUrl).toBe(null);
+      cleanup();
+    }
+  });
+});
 
 describe('PatchDetailsPage tabs', () => {
   let navigate;

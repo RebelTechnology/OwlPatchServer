@@ -3,6 +3,7 @@
 const urlParser = require('url');
 
 const fileNames = require('./file-names');
+const { checkGithubUrl } = require('./github-url');
 
 class PatchFieldValidationError extends Error {
   constructor(field, message = 'Illegal value.') {
@@ -346,6 +347,22 @@ const patchFieldValidators = {
           throw err;
         }
       }
+    }
+  },
+
+  // The patch's own GitHub link (a repository, page, file or issue): one https link on github.com, optional. Not
+  // `github`, which holds the paths of the patch's source files. Empty means none (Patch.sanitize drops it).
+  githubUrl: {
+    required: false,
+    validate(val) {
+      try {
+        checkGithubUrl(val);
+      } catch (e) {
+        throw new PatchFieldValidationError('githubUrl', e.message);
+      }
+    },
+    sanitize(val) {
+      return checkGithubUrl(val) || '';
     }
   },
 
