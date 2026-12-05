@@ -216,6 +216,31 @@ describe('webAudio (AudioWorklet)', () => {
     expect(meters.length).toBe(before);
   });
 
+  it('does the work for the one display shown: levels only, then scope blocks only, then nothing', async () => {
+    const { instance, node } = await start();
+    const types = () => post.mock.calls.map(c => c[0].type).filter(t => t === 'meter' || t === 'scope');
+    const post = vi.spyOn(node.processor.port, 'postMessage');
+
+    const offMeter = instance.onMeter(() => {}); // the VU meter shown
+    for (let i = 0; i < 32; i++) node.render();
+    expect(types().length).toBeGreaterThan(0);
+    expect(types().every(t => t === 'meter')).toBe(true); // no scope samples are copied or posted
+    offMeter();
+
+    post.mockClear();
+    for (let i = 0; i < 32; i++) node.render(); // a hidden display: no measuring at all
+    expect(types()).toEqual([]);
+
+    const offScope = instance.onScope(() => {}); // the scope or the frequency graph shown
+    for (let i = 0; i < 32; i++) node.render();
+    expect(types()).toContain('scope');
+    offScope();
+
+    post.mockClear();
+    for (let i = 0; i < 32; i++) node.render();
+    expect(types()).toEqual([]);
+  });
+
   it('reports processed blocks, peak and finiteness in its state', async () => {
     const { instance, node } = await start();
     for (let i = 0; i < 40; i++) node.render();

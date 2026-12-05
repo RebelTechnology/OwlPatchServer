@@ -2,10 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { fftMagnitudes } from 'lib/fft';
 
-// The Play tab's displays: VU meter, audio scope and frequency graph. Each can be shown or hidden
-// by clicking its header or the display. A hidden display renders no canvas, draws nothing, has no
-// requestAnimationFrame pending, and has dropped its worklet subscription (the worklet only sends
-// meter and scope data while something is subscribed).
+// The Play tab's displays: VU meter, audio scope and frequency graph. One is shown at a time, and a
+// click on it (or on its title) steps to the next. A display that is not shown is not mounted: it
+// draws nothing, has no requestAnimationFrame pending, and has dropped its worklet subscription
+// (the worklet only measures and sends meter and scope data while something is subscribed).
 //
 // Each canvas counts its draws in data-draws and records the strongest value it drew in
 // data-signal, for the browser checks.
@@ -20,28 +20,65 @@ const GRID = '#444';
 
 const dbToFraction = db => Math.max(0, Math.min(1, (db + 60) / 60)); // -60 dB .. 0 dB
 
+// Vertical bars, one per input and output channel (as many as the meter data has: one for a mono
+// patch, two for stereo). Each bar shows the peak (grey) behind the RMS level (coloured), on a
+// -60 dB to 0 dB scale drawn at the left. Returns the strongest peak.
+const SCALE_W = 30;
+const LABEL_H = 12;
+const GAP = 4;
+const GROUP_GAP = 14;
+const DB_MARKS = [0, -20, -40, -60];
+
 export const drawMeter = (ctx, meter) => {
   const w = WIDTH;
   const h = HEIGHT;
   ctx.fillStyle = BACKGROUND;
   ctx.fillRect(0, 0, w, h);
-  const rows = [
-    ['in', 0], ['in', 1], ['out', 0], ['out', 1],
-  ];
-  const rowH = h / rows.length;
+  const groups = [['in', 'In'], ['out', 'Out']].map(([io, name]) => ({
+    io, name,
+    channels: Math.max(1, Math.min(2, (meter.peak[io] || []).length)),
+  }));
+  const top = 2;
+  const barH = h - LABEL_H - top;
+  const bars = groups.reduce((n, g) => n + g.channels, 0);
+  const free = w - SCALE_W - GROUP_GAP * (groups.length - 1) - GAP * (bars - groups.length);
+  const barW = Math.min(40, free / bars);
+  if(ctx.fillText){
+    ctx.font = '9px sans-serif';
+  }
+  ctx.strokeStyle = GRID;
+  DB_MARKS.forEach(db => {
+    const y = top + (1 - dbToFraction(db)) * barH;
+    ctx.beginPath();
+    ctx.moveTo(SCALE_W - 4, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+    if(ctx.fillText){
+      ctx.fillStyle = LIGHT;
+      ctx.fillText(String(db), 0, Math.min(y + 8, top + barH));
+    }
+  });
   let strongest = 0;
-  rows.forEach(([io, ch], i) => {
-    const peak = (meter.peak[io] || [])[ch] || 0;
-    const rms = (meter.rms[io] || [])[ch] || 0;
-    strongest = Math.max(strongest, peak);
-    const y = i * rowH + 3;
-    const bh = rowH - 6;
-    const peakW = dbToFraction(20 * Math.log10(peak || 1e-6)) * w;
-    const rmsW = dbToFraction(20 * Math.log10(rms || 1e-6)) * w;
-    ctx.fillStyle = GREY;
-    ctx.fillRect(0, y, peakW, bh);
-    ctx.fillStyle = peak >= 0.99 ? '#c00' : (io === 'out' ? ORANGE : LIGHT);
-    ctx.fillRect(0, y, rmsW, bh);
+  let x = SCALE_W;
+  groups.forEach(g => {
+    const x0 = x;
+    for(let ch = 0; ch < g.channels; ch++){
+      const peak = (meter.peak[g.io] || [])[ch] || 0;
+      const rms = (meter.rms[g.io] || [])[ch] || 0;
+      strongest = Math.max(strongest, peak);
+      const peakH = dbToFraction(20 * Math.log10(peak || 1e-6)) * barH;
+      const rmsH = dbToFraction(20 * Math.log10(rms || 1e-6)) * barH;
+      ctx.fillStyle = GREY;
+      ctx.fillRect(x, top + barH - peakH, barW, peakH);
+      ctx.fillStyle = peak >= 0.99 ? '#c00' : (g.io === 'out' ? ORANGE : LIGHT);
+      ctx.fillRect(x, top + barH - rmsH, barW, rmsH);
+      x += barW + GAP;
+    }
+    x += GROUP_GAP - GAP;
+    if(ctx.fillText){
+      ctx.fillStyle = LIGHT;
+      ctx.fillText(g.name, x0, h - 2);
+    }
   });
   return strongest;
 };
@@ -111,14 +148,15 @@ export const drawSpectrum = (ctx, scope) => {
   return strongest;
 };
 
-// One collapsible display. subscribe(cb) returns an unsubscribe function; draw(ctx, data) returns
-// the strongest value drawn.
-export const Display = ({ id, title, instance, subscribe, draw, initiallyShown = true }) => {
-  const [shown, setShown] = useState(initiallyShown);
+// One display: a button with its title that steps to the next display, and the canvas, which does
+// the same when clicked. subscribe(cb) returns an unsubscribe function; draw(ctx, data) returns the
+// strongest value drawn. Only the display shown is mounted: a display that is not shown has no
+// canvas, no frame pending and no subscription, so the worklet is told to stop measuring for it.
+export const Display = ({ id, title, instance, subscribe, draw, onNext }) => {
   const canvasRef = useRef(null);
 
   useEffect(() => {
-    if(!shown || !instance){
+    if(!instance){
       return undefined;
     }
     let latest = null;
@@ -147,29 +185,26 @@ export const Display = ({ id, title, instance, subscribe, draw, initiallyShown =
         window.cancelAnimationFrame(frame);
       }
     };
-  }, [shown, instance, subscribe, draw]);
+  }, [instance, subscribe, draw]);
 
-  const toggle = () => setShown(s => !s);
   return (
     <div className="play-display" id={id}>
       <button
         type="button"
         className="play-display-toggle"
-        aria-expanded={shown}
+        title="Click to show the next display"
         aria-controls={id + '-canvas'}
-        onClick={toggle}>
+        onClick={onNext}>
         {title}
       </button>
-      { shown &&
-        <canvas
-          id={id + '-canvas'}
-          ref={canvasRef}
-          width={WIDTH}
-          height={HEIGHT}
-          aria-label={title}
-          onClick={toggle}
-          style={{display: 'block', cursor: 'pointer', maxWidth: '100%'}} />
-      }
+      <canvas
+        id={id + '-canvas'}
+        ref={canvasRef}
+        width={WIDTH}
+        height={HEIGHT}
+        aria-label={title}
+        onClick={onNext}
+        style={{display: 'block', cursor: 'pointer', maxWidth: '100%'}} />
     </div>
   );
 };
@@ -180,19 +215,28 @@ Display.propTypes = {
   instance: PropTypes.object,
   subscribe: PropTypes.func.isRequired,
   draw: PropTypes.func.isRequired,
-  initiallyShown: PropTypes.bool,
+  onNext: PropTypes.func.isRequired,
 };
 
 const subscribeMeter = (instance, cb) => instance.onMeter(cb);
 const subscribeScope = (instance, cb) => instance.onScope(cb);
 
-const PlayDisplays = ({ instance }) => (
-  <div className="play-displays" style={{marginBottom: 15}}>
-    <Display id="play-meter" title="VU meter" instance={instance} subscribe={subscribeMeter} draw={drawMeter} />
-    <Display id="play-scope" title="Scope" instance={instance} subscribe={subscribeScope} draw={drawScope} />
-    <Display id="play-spectrum" title="Frequency" instance={instance} subscribe={subscribeScope} draw={drawSpectrum} />
-  </div>
-);
+export const DISPLAYS = [
+  { id: 'play-meter', title: 'VU meter', subscribe: subscribeMeter, draw: drawMeter },
+  { id: 'play-scope', title: 'Scope', subscribe: subscribeScope, draw: drawScope },
+  { id: 'play-spectrum', title: 'Frequency', subscribe: subscribeScope, draw: drawSpectrum },
+];
+
+const PlayDisplays = ({ instance }) => {
+  const [index, setIndex] = useState(0);
+  const next = () => setIndex(i => (i + 1) % DISPLAYS.length);
+  const d = DISPLAYS[index];
+  return (
+    <div className="play-displays" style={{marginBottom: 15}}>
+      <Display key={d.id} {...d} instance={instance} onNext={next} />
+    </div>
+  );
+};
 
 PlayDisplays.propTypes = { instance: PropTypes.object };
 
