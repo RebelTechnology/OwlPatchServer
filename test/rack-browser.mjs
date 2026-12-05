@@ -315,6 +315,11 @@ try {
   const ncab = await page.eval('owlRack.cables().length');
   if (ncab !== ncab0) throw new Error(`${ncab} cables after the device change, ${ncab0} before`);
   ok(`device per module: CppTest on the Modular (its note: untested), then the Lich; row ${row2}; its ${ncab} cables kept by channel (${changeNote})`);
+  // issue88: the Witch (94 mm) and the Lich (128.5 mm) side by side have their tops on one line
+  const tops = JSON.parse(await page.eval('JSON.stringify([...document.querySelectorAll(".rack-host svg.rack-panel")].map((e) => ({ y: +e.getAttribute("y"), h: +e.getAttribute("height") })))'));
+  if (new Set(tops.map((t) => t.h)).size < 2) throw new Error(`the panels are all one height: ${JSON.stringify(tops)}`);
+  if (tops.some((t) => Math.abs(t.y - tops[0].y) > 1e-6)) throw new Error(`the panels' tops are not aligned: ${JSON.stringify(tops)}`);
+  ok(`panels of different heights (${[...new Set(tops.map((t) => t.h))].join(', ')} mm) aligned at the top (y ${tops[0].y})`);
   await page.shot('rack-added.png');
 
   await page.click('.rack-host [data-part="play"]');
@@ -355,6 +360,11 @@ try {
   const synth = await page.eval('owlRack.slots().find((s) => s.patch === "SineSynth").slot');
   const kb = await page.eval('owlRack.addModule("keyboard")');
   const dev = await page.eval(`owlRack.slots().find((s) => s.slot === ${synth}).device`);
+  // issue89: the Add patched the keyboard's MIDI A to the first free USB socket (the first device's: MaxiSine's);
+  // that cable is taken off, to patch SineSynth's instead
+  const autoCables = JSON.parse(await page.eval(`JSON.stringify(owlRack.cables().filter((c) => c.from.slot === ${kb}))`));
+  if (autoCables.length !== 1 || autoCables[0].from.jack !== 'A' || !/^usb/.test(autoCables[0].to.jack)) throw new Error(`the keyboard's Add cable: ${JSON.stringify(autoCables)}`);
+  await page.eval(`owlRack.disconnect(${autoCables[0].uid})`);
   await page.eval(`owlRack.connect({ slot: ${kb}, jack: "A" }, { slot: ${synth}, jack: "usbB" })`);
   const midiCable = await page.eval(`owlRack.cables().some((c) => c.from.slot === ${kb} && c.from.jack === "A" && c.to.slot === ${synth} && c.to.jack === "usbB")`);
   if (!midiCable) throw new Error(`no MIDI cable from the keyboard to SineSynth: ${await page.eval('JSON.stringify(owlRack.cables())')}`);
