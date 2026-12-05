@@ -454,6 +454,8 @@ class PatchPreview extends Component {
           <RecordClip
             instance={webAudioPatch.instance}
             soundOn={!!webAudioPatch.isPlaying && !!webAudioPatch.instance}
+            comparing={this.compareRunning()}
+            fileBase={patch.seoName}
             canKeep={!!this.props.canKeepClip}
             patchId={patch._id}
             onKept={url => this.props.onPreviewKept(url)} />

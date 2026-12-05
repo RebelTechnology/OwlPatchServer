@@ -190,7 +190,7 @@ const Compare = ({
           <button className="compare-leave" onClick={leave}>Leave compare</button>
         </div>
       )}
-      { active && <p className="compare-note">Both patches run on the same audio input and MIDI. Recording a clip is off while comparing.</p> }
+      { active && <p className="compare-note">Both patches run on the same audio input and MIDI. RECORD is off while comparing.</p> }
       <div className={active ? 'compare-sides' : 'compare-single'}>
         <div className={active ? 'compare-side compare-side-a ' + (heard === 'A' ? 'heard' : 'muted') : 'compare-single-a'} data-side="A">
           { active && <h3><span className="compare-side-label">A</span> <span className="compare-side-name">{nameA}</span> {indicator('A')}</h3> }

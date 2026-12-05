@@ -101,11 +101,19 @@ enable_sound
 wait_for "!!document.querySelector('.record-start') && !document.querySelector('.record-start').disabled" "the RECORD button"
 expect_text ".record-clip" "RECORD"
 ab screenshot "$OUT/play-record-control.png" >/dev/null 2>&1
+# Discard drops the recording: nothing is left to play, save or keep.
+ab click '.record-start' >/dev/null 2>&1 || fail "no RECORD button"
+wait_for "!!document.querySelector('.record-clip.recording') && !!document.querySelector('.record-save') && !!document.querySelector('.record-discard')" "Save and Discard while recording"
+ab click '.record-discard' >/dev/null 2>&1 || fail "no Discard button"
+wait_for "!document.querySelector('.record-clip.recording') && !document.querySelector('audio.record-audio') && !document.querySelector('.record-result')" "Discard to leave nothing"
+# Save writes a file: the download is caught instead of written.
+ab eval "window.__saved = null; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__saved = { href: this.href, name: this.download }; }; 1" >/dev/null 2>&1
 ab click '.record-start' >/dev/null 2>&1 || fail "no RECORD button"
 wait_for "!!document.querySelector('.record-clip.recording') && /Recording/.test(document.querySelector('.record-state').textContent)" "the recording state"
 wait_for "/Recording [1-9]/.test(document.querySelector('.record-state').textContent)" "the recording time to count up"
-ab click '.record-stop' >/dev/null 2>&1 || fail "no Stop recording button"
+ab click '.record-save' >/dev/null 2>&1 || fail "no Save button while recording"
 wait_for "!!document.querySelector('audio.record-audio')" "the recorded clip"
+wait_for "!!window.__saved && /-clip\\.(webm|ogg|m4a)$/.test(window.__saved.name) && window.__saved.href.indexOf('blob:') === 0" "the clip to be written to a file"
 wait_for "(a => a && a.src.indexOf('blob:') === 0)(document.querySelector('audio.record-audio'))" "a clip to play back"
 ab eval "document.querySelector('audio.record-audio').play().catch(() => {}); 1" >/dev/null 2>&1
 wait_for "(a => a && a.readyState >= 1 && a.duration > 0.5)(document.querySelector('audio.record-audio'))" "the clip to have a length"
@@ -120,9 +128,10 @@ visit "patch/$PATCH#Play"
 wait_for "!!document.querySelector('.play-buttons')" "the Play tab"
 enable_sound
 wait_for "!!document.querySelector('.record-start') && !document.querySelector('.record-start').disabled" "the RECORD button"
+ab eval "HTMLAnchorElement.prototype.click = function () {}; 1" >/dev/null 2>&1
 ab click '.record-start' >/dev/null 2>&1 || fail "no RECORD button"
 wait_for "/Recording [1-9]/.test(document.querySelector('.record-state').textContent)" "the recording time to count up"
-ab click '.record-stop' >/dev/null 2>&1 || fail "no Stop recording button"
+ab click '.record-save' >/dev/null 2>&1 || fail "no Save button while recording"
 wait_for "!!document.querySelector('.record-keep')" "Keep as preview"
 ab screenshot "$OUT/play-recorded-keep.png" >/dev/null 2>&1
 ab click '.record-keep' >/dev/null 2>&1 || fail "no Keep as preview button"
