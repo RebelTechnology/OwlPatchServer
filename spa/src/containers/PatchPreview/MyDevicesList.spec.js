@@ -40,7 +40,7 @@ describe('MyDevicesList', () => {
   });
 
   it('shows the connected device as Connected and disabled', () => {
-    const { container } = render(<MyDevicesList devices={devices} detectedNames={['OWL-MIDI-1']} connectedName="OWL-MIDI-1" />);
+    const { container } = render(<MyDevicesList devices={devices} detectedNames={['OWL-MIDI-1']} connectedNames={['OWL-MIDI-1']} />);
     expect(rows(container)[0]).toEqual(['OWL-MIDI-1', 'Connected', true]);
   });
 

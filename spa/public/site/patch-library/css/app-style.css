@@ -369,6 +369,52 @@ span.parameter-label {
 }
 
 
+/** My devices and the target device on the Play tab: the small orange section titles of the page **/
+.my-devices, .target-device {
+    clear: both;
+    margin: 25px 0 15px 0;
+    font-size: 15px;
+}
+.my-devices {
+    padding-top: 15px;
+    border-top: 1px solid #ddd;
+}
+.my-devices .my-devices-title, .target-device label {
+    margin: 0 15px 8px 0;
+    text-transform: uppercase;
+    color: #e19758;
+    font-size: 15px;
+    line-height: 1.3em;
+}
+.target-device label {
+    display: inline-block;
+}
+.target-device select {
+    display: inline-block;
+    width: auto;
+    min-width: 200px;
+}
+.my-devices ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.my-devices .my-device {
+    margin: 0 0 6px 0;
+    line-height: 1.3em;
+}
+.my-devices .my-device button {
+    margin: 0 4px 0 0;
+    padding: 4px 10px;
+    line-height: normal;
+    font-size: 13px;
+    display: inline-block;
+    width: auto;
+}
+.my-devices .my-device-state {
+    color: #999;
+}
+
 /** owl-device-control  **/
 .owl-device-control {
     margin-left: 10px;
