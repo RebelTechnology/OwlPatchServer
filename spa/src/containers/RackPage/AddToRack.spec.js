@@ -8,8 +8,8 @@ import { render, fireEvent, act, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import AddToRack, { queueRackAdd, takeRackAdd } from './AddToRack';
 import { RackPage, saveRack } from './RackPage';
-import { formatRack } from 'vendor/owl-rack/rack-state.js';
-import { DEVICES } from 'vendor/owl-rack/devices.js';
+import { formatRack } from 'rack/rack-state.js';
+import { DEVICES } from 'rack/devices.js';
 
 vi.mock('../../index', () => ({ dispatch: () => {} }));
 

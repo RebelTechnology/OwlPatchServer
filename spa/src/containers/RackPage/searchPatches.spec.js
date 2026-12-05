@@ -40,7 +40,7 @@ describe('the Rack page styles', () => {
   const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
   it('maps the rack theme to the library palette and keeps the panels\' own', () => {
     const pageCss = read('./RackPage.css');
-    const styleCss = read('../../vendor/owl-rack/style.css');
+    const styleCss = read('../../rack/style.css');
     const scoped = scopeCss(pageCss, '.owl-rack-page');
     const block = (sel) => {
       const i = scoped.indexOf(sel + ' {');
@@ -53,7 +53,7 @@ describe('the Rack page styles', () => {
     expect(page['--accent']).toBe('#ed7800');
     expect(page['--bg']).toBe('#f4f4f4');
     expect(page['--card']).toBe('#fff');
-    // the drawings: every theme variable of the vendored style.css's :root, at its own value
+    // the drawings: every theme variable of the rack's style.css's :root, at its own value
     const own = vars(styleCss.slice(styleCss.indexOf(':root {'), styleCss.indexOf('}', styleCss.indexOf(':root {'))));
     const panels = vars(block('.rack-svg, .rack-row .panel-host'));
     for (const [k, v] of Object.entries(own)) expect(panels[k]).toBe(v);

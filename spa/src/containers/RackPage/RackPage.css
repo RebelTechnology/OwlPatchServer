@@ -1,7 +1,6 @@
 /* The Rack page (RackPage.js) in the patch library's design (issue120; owl-gen-patches docs/rack-library.md
    section 12a): put in the document after the rack's own styles, scoped to .owl-rack-page with them (scopeCss.js,
-   D203), so that a rule here wins over the vendored rule it repeats. The vendored files stay as they are
-   (spa/scripts/vendor-rack.sh, 14-rack-vendor); every value below is the library's (public/site/patch-library/
+   D203), so that a rule here wins over the rack's rule it repeats. The rack's files are not changed for the page; every value below is the library's (public/site/patch-library/
    css/app-style.css and the Shopkeeper theme), named where it comes from. */
 
 /* the page: the library's light page, its body font, its text and greys. The rack's theme variables carry the
@@ -21,7 +20,7 @@
   line-height: 1.5; border-radius: 0; padding: 0 0 20px; margin: 0; text-align: left; accent-color: var(--accent);
 }
 /* the devices' drawings stay as the rack draws them: the panels, the player, speaker, keyboard and sequencer, and the
-   cables keep the rack's own theme (the vendored style.css's :root values) */
+   cables keep the rack's own theme (the rack's style.css's :root values) */
 .rack-svg, .rack-row .panel-host {
   --bg: #0f1115; --card: #171a21; --line: #2a2f3a; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
   --warn: #f87171; --panel: #161a20;
@@ -51,7 +50,7 @@ ul.rack-results button[data-act="load"] { margin-left: 0; }
 .rack-pick, .rack-link-note, .rack-add-note { text-align: center; }
 .rack-pick button { margin-left: 8px; }
 
-/* the buttons: the library's (app-style.css, general buttons); the vendored rules would draw the rack's dark ones */
+/* the buttons: the library's (app-style.css, general buttons); the rack's own rules would draw the rack's dark ones */
 button, .rack-head button, .add-box .add-menu button, .mapping td.val button.hold, .cable-tools button,
 table.cables button, button.rack-play {
   color: #fff; background: var(--lib-button); border: none; border-bottom: 2px solid var(--accent); border-radius: 0;
@@ -63,7 +62,6 @@ button:hover, .rack-head button:hover, .add-box .add-menu button:hover, button.r
 button:disabled, button:disabled:hover, .rack-head button[disabled] { color: #fff; background: var(--lib-button-off);
   opacity: 1; cursor: default; }
 button.rack-play { min-width: 90px; font-weight: 400; }
-button.rack-play.on { background: var(--lib-button-hover); border-bottom-color: var(--text); }
 .rack-head button { padding: 0 6px; height: 22px; line-height: 20px; }
 /* the cables' Colour and Remove fit their fixed columns (D174) */
 table.cables button { padding: 0 6px; text-transform: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

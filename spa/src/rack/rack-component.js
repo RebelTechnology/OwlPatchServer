@@ -6,7 +6,7 @@
 // document and the window are removed by destroy(). web/rack.html's page script (rack.js) is its first user.
 // The body of createRack is rack.js's former module body, not indented again (D198).
 // GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
-import { DEVICES, deviceOf, renderDevice, format, focusOn, keyOf, POT_DEFAULT, valueOf } from "./devices.js";
+import { DEVICES, deviceOf, renderDevice, format, focusOn, keyOf, POT_DEFAULT, valueOf, usbA, usbB, deco } from "./devices.js";
 import { byId, idName, paramName } from "./names.js";
 import { clamp, defaultOf, defaults, fromBuild, routeView, PALETTE, svgEl, jackRoles, jackName, buildSpec, cablePath, plug,
   arcPath, DOES, BITS, holdButton, valueControl } from "./patching.js";
@@ -60,9 +60,15 @@ const MODULES = {
   // the LFO (D178): a CV out of 0 to 10 V, its speed and shape in its header
   lfo: { title: "LFO", w: 30, h: EURO_H, dir: "out", jacks: [{ id: "out", name: "Out", signal: "cv", x: 15, y: 111 }] },
   // the MIDI keyboard (G6a, D205): two octaves and a top C, played with the mouse, touch or the computer's keys; two
-  // MIDI outs, A and B, each carrying every note; its octave shift and velocity in its header. 18HP.
+  // MIDI outs, A and B, each carrying every note; its octave shift and velocity in its header, octave buttons under
+  // its keys (issue126, D219). 18HP. Its tones
+  // (issue125, D216): three mono audio outs, Saw, Sine and Square, one voice (last-note priority) the worklet plays
+  // from its notes, left of the MIDI outs in the jack row. The MIDI outs (issue124, D218) are USB sockets drawn as the
+  // Genius draws its own (`usb`: devices.js usbA, usbB, at the Genius's sizes), centred on the jack's place.
   keyboard: { title: "Keyboard", w: 91.4, h: EURO_H, dir: "out",
-    jacks: [{ id: "A", name: "MIDI A", signal: "midi", x: 35.7, y: 111 }, { id: "B", name: "MIDI B", signal: "midi", x: 55.7, y: 111 }] },
+    jacks: [{ id: "saw", name: "Saw", signal: "audio", x: 12.7, y: 111 }, { id: "sine", name: "Sine", signal: "audio", x: 26.7, y: 111 },
+      { id: "square", name: "Square", signal: "audio", x: 40.7, y: 111 },
+      { id: "A", name: "MIDI A", signal: "midi", x: 62.7, y: 111, usb: "A" }, { id: "B", name: "MIDI B", signal: "midi", x: 78.7, y: 111, usb: "B" }] },
   // the sequencer (G6b, D208): 16 steps (a note and a gate each), edited on its panel; a clock in (a gate: one step a
   // rising edge), a pitch out (1 V/octave), a gate out and a MIDI out; its loop, length and BPM in its header. 20HP.
   sequencer: { title: "Sequencer", w: 101.6, h: EURO_H, dir: "out",
@@ -100,7 +106,7 @@ export function refKey(ref) {
 // web/rack.html) each also gets that name as its id, the ids rack.html had, for its tests and its style sheet
 const PARTS_HTML = `
 <div class="bar" data-part="bar">
-  <button data-part="play" class="rack-play" type="button">Play</button>
+  <button data-part="play" class="rack-play" type="button">Sound</button>
   <span class="add-box">
     <button data-part="addDevice" type="button" data-act="add" aria-label="Add a device to the row" aria-expanded="false">+ Add device</button>
     <span data-part="addMenu" class="add-menu" role="group" aria-label="Add to the row" hidden></span>
@@ -108,7 +114,7 @@ const PARTS_HTML = `
   </span>
   <span data-part="tools" class="rack-tools"></span>
   <span data-part="rackCpu" class="rack-cpu" title="the rack's share of the audio thread (the sum of its devices'), and its limit; a device that would take it past the limit is refused">CPU - of 70%</span>
-  <span data-part="status" class="status">press Play to start the audio</span>
+  <span data-part="status" class="status">press Sound to start the audio</span>
 </div>
 <p data-part="rackNote" class="note live rack-note" role="status" aria-live="polite"></p>
 <div class="rack-main">
@@ -899,7 +905,7 @@ function header(s) {
     sel.setAttribute("aria-label", "The keyboard's octave");
     for (let o = KEY_OCTAVE.min; o <= KEY_OCTAVE.max; o++) sel.add(new Option(`Octave ${o > 0 ? "+" : ""}${o}: ${noteName(KEY_BASE + 12 * o)}`, String(o)));
     sel.value = String(s.octave);
-    sel.title = "the keyboard's octave (with its keys focused, the left and right arrows shift it too)";
+    sel.title = "the keyboard's octave (its panel's octave buttons, and the left and right arrows with its keys focused, shift it too)";
     sel.onchange = () => setOctave(s, +sel.value);
     s.octaveSel = sel;
     h.appendChild(sel);
@@ -1040,6 +1046,7 @@ function drawModule(s, host) {
     drawLfoSym(s);
   } else if (s.kind === "keyboard") {
     drawKeys(s, svg);
+    drawOctaveButtons(s, svg);
   } else if (s.kind === "sequencer") {
     drawSteps(s, svg);
   } else {
@@ -1060,9 +1067,12 @@ function drawModule(s, host) {
       return svgEl("rect", { x: x + 1, y: 90, width: 5, height: 0, class: "mod-meter" }, svg);
     });
   }
-  const ml = svgEl("text", { x: M.w / 2, y: 95, "text-anchor": "middle", class: "mod-label" }, svg);
-  ml.textContent = s.kind === "speaker" ? "MASTER" : s.kind === "lfo" ? "CV" : s.kind === "keyboard" ? "MIDI OUT" : s.kind === "sequencer" ? "" : "SOURCE";
+  // the panel's legend: the keyboard's over each of its two groups of outs (D216), audio and MIDI
+  const legends = s.kind === "keyboard" ? [[26.7, "AUDIO OUT"], [70.7, "MIDI OUT"]]
+    : [[M.w / 2, s.kind === "speaker" ? "MASTER" : s.kind === "lfo" ? "CV" : s.kind === "sequencer" ? "" : "SOURCE"]];
+  for (const [x, t] of legends) svgEl("text", { x, y: 95, "text-anchor": "middle", class: "mod-label" }, svg).textContent = t;
   for (const j of M.jacks) {
+    if (j.usb) { usbSocket(svg, M, j); continue; }
     const g = svgEl("g", { class: "jack" + ((j.dir || M.dir) === "out" ? " out" : "") }, svg);
     svgEl("circle", { cx: j.x, cy: j.y, r: 3.1, class: "jack-nut" }, g);
     svgEl("circle", { cx: j.x, cy: j.y, r: 1.7, class: "jack-hole" }, g);
@@ -1071,6 +1081,24 @@ function drawModule(s, host) {
     l.textContent = j.name.toUpperCase();
   }
   s.svg = svg;
+}
+
+// a module's USB socket (issue124, D218): the Genius's sizes (devices.js: its USB A flat, the tongue at the top; its
+// USB B upright), mm
+const USB_SOCKET = { A: { w: 14.75, h: 7 }, B: { w: 13, h: 11 } };
+
+/** A module's MIDI out `j` drawn as a USB socket (issue124, D218): the shell, opening and tongue from devices.js's
+ * usbA or usbB (the Genius's), then the jack's group over it, its box the socket's (style.css .jack-usb: the
+ * highlights), as a device's USB socket is drawn; the label over the socket. The hit area stays the jack's circle at
+ * its centre (attachJacks). */
+function usbSocket(svg, M, j) {
+  const { w, h } = USB_SOCKET[j.usb], x = +(j.x - w / 2).toFixed(2), y = +(j.y - h / 2).toFixed(2), name = `${M.title} ${j.name}`;
+  for (const c of j.usb === "A" ? usbA(x, y, w, h, "top", name) : usbB(x, y, w, h, name)) deco(svg, c);
+  const g = svgEl("g", { class: "jack usb" + ((j.dir || M.dir) === "out" ? " out" : "") }, svg);
+  svgEl("rect", { x, y, width: w, height: h, rx: 0.6, class: "jack-usb" }, g);
+  svgEl("title", {}, g).textContent = name;
+  const top = j.y - Math.max(...Object.values(USB_SOCKET).map((s) => s.h)) / 2;
+  svgEl("text", { x: j.x, y: +(top - 1.2).toFixed(2), "text-anchor": "middle", class: "mod-label" }, svg).textContent = j.name.toUpperCase();
 }
 
 /** The LFO's symbol: a cycle and a half of its shape, between x 7 and 23, y 28 (top) and 40. */
@@ -1236,12 +1264,18 @@ function showSteps(s) {
 /**
  * The keyboard's keys, y 22 to 80 (the white keys 5.6 mm wide, the black ones 3.4 mm, 60% as long), in one group the
  * Tab key reaches: a press of the mouse or a touch on a key plays it until it is let go (each pointer its own key), and
- * with the group focused the computer's keys play (KEY_CODES), the left and right arrows shift the octave.
+ * with the group focused the computer's keys play (KEY_CODES), the left and right arrows shift the octave. A pointer
+ * held down slides (issue127, D217): moved onto another key, its key's note off, then the new key's note on; moved off
+ * the keys, its note ends (moved back on, it plays again); let go, cancelled or its capture lost, its note ends. With
+ * the pointer captured by the group the event's target stays the group, so the key under it is found from its place
+ * (keyAt: the event's point through the group's screen matrix onto the keys' rectangles, a black key over the white
+ * ones), for a touch as for the mouse. A touch on the keys does not scroll the page: the group's touchstart and
+ * touchmove are cancelled (Chrome ignores the group's touch-action none, rack.css, on an svg's inner element).
  */
 function drawKeys(s, svg) {
   const g = svgEl("g", { class: "mod-keys", role: "group", tabindex: 0, "data-act": "keys",
     "aria-label": "The keyboard's keys: Z to / and Q to I play them, the left and right arrows shift the octave" }, svg);
-  svgEl("title", {}, g).textContent = "Click or touch a key to play it; with the keys focused, Z to / (the lower octave) and Q to I (the upper) play them, the left and right arrows shift the octave";
+  svgEl("title", {}, g).textContent = "Click or touch a key to play it, slide to play the keys you pass over; with the keys focused, Z to / (the lower octave) and Q to I (the upper) play them, the left and right arrows shift the octave";
   const x0 = (MODULES.keyboard.w - 15 * 5.6) / 2, y0 = 22, wh = 58, bw = 3.4, bh = 35;
   s.keys = [];
   const white = [], black = [];
@@ -1251,19 +1285,47 @@ function drawKeys(s, svg) {
   for (const i of black) s.keys[i] = svgEl("rect", { x: x0 + 5.6 * place(i - 1) + 5.6 - bw / 2, y: y0, width: bw, height: bh, rx: 0.4, class: "mod-key black", "data-key": i }, g);
   // the keys held across a redraw of the row stay down
   for (const note of s.down.keys()) { const k = s.keys[note - noteOf(s, 0)]; if (k) k.classList.add("down"); }
-  s.keyLabel = svgEl("text", { x: x0, y: y0 + wh + 3.6, class: "mod-label" }, svg);
+  // the octave shift and the keys' range, centred between the octave buttons (issue126)
+  s.keyLabel = svgEl("text", { x: MODULES.keyboard.w / 2, y: y0 + wh + 5.4, "text-anchor": "middle", class: "mod-label" }, svg);
   showOctave(s);
-  const keyOfPointer = (e) => { const t = e.target && e.target.closest ? e.target.closest(".mod-key") : null; return t ? +t.dataset.key : null; };
+  // the keys' rectangles in the group's space, the black keys first (they lie over the white ones)
+  const rects = [...black, ...white].map((i) => ({ i, x: +s.keys[i].getAttribute("x"), w: +s.keys[i].getAttribute("width"), h: WHITE.includes(i % 12) ? wh : bh }));
+  const keyAt = (e) => {
+    const m = g.getScreenCTM ? g.getScreenCTM() : null;
+    if (!m || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return null;
+    const v = m.inverse(), x = v.a * e.clientX + v.c * e.clientY + v.e, y = v.b * e.clientX + v.d * e.clientY + v.f;
+    const r = rects.find((k) => x >= k.x && x < k.x + k.w && y >= y0 && y < y0 + k.h);
+    return r ? r.i : null;
+  };
+  const keyOfTarget = (e) => { const t = e.target && e.target.closest ? e.target.closest(".mod-key") : null; return t ? +t.dataset.key : null; };
+  // each pointer held down on the keys: the key under it (null off the keys)
+  const sliding = new Map();
   g.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
-    const i = keyOfPointer(e);
+    // the key pressed: the event's target (a press is not captured yet), else the one at its place
+    let i = keyOfTarget(e);
+    if (i === null) i = keyAt(e);
     if (i === null) return;
     e.preventDefault();
     try { g.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic event has no pointer to capture */ }
     focusOn(g);
+    sliding.set(e.pointerId, i);
     keyDown(s, i, `p${e.pointerId}`);
   });
-  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) g.addEventListener(t, (e) => keyUpBy(s, `p${e.pointerId}`));
+  g.addEventListener("pointermove", (e) => {
+    if (!sliding.has(e.pointerId)) return;
+    const by = `p${e.pointerId}`, i = keyAt(e), was = sliding.get(e.pointerId);
+    // within the key it holds, or still off the keys: nothing. On the key it was on but no longer holds (another
+    // pointer had it first, or the octave changed): it plays it now
+    if (i === was && (i === null || s.down.get(noteOf(s, i)) === by)) return;
+    sliding.set(e.pointerId, i);
+    keyUpBy(s, by);
+    if (i !== null) keyDown(s, i, by);
+  });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) g.addEventListener(t, (e) => { sliding.delete(e.pointerId); keyUpBy(s, `p${e.pointerId}`); });
+  // a touch on the keys never pans the page: Chrome takes touch-action from the outer svg only, not from this group
+  // (its touch-action none in rack.css is not enough there), and a pan would cancel the slide's pointer
+  for (const t of ["touchstart", "touchmove"]) g.addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   g.addEventListener("mousedown", (e) => e.preventDefault());
   g.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1279,11 +1341,44 @@ function drawKeys(s, svg) {
   s.keysG = g;
 }
 
-/** The keyboard's lowest and highest notes under its keys. */
+/**
+ * The keyboard's octave buttons (issue126, D219): on the line under the keys, down at the left end, up at the right,
+ * the shift and the keys' range between them (showOctave). Each is a button the Tab key reaches, pressed by a click,
+ * a touch, Enter or Space, and drives setOctave as the header's select and the arrow keys do; at KEY_OCTAVE's limit
+ * it is disabled (aria-disabled, dimmed, a press does nothing) and stays focusable, so the focus is not lost there.
+ */
+function drawOctaveButtons(s, svg) {
+  const w = 9, h = 6, y = 81.5, x0 = (MODULES.keyboard.w - 15 * 5.6) / 2;
+  s.octaveBtns = [[-1, x0], [1, MODULES.keyboard.w - x0 - w]].map(([by, x]) => {
+    const g = svgEl("g", { class: "mod-oct", role: "button", tabindex: 0, "data-act": by < 0 ? "octave-down" : "octave-up" }, svg);
+    svgEl("rect", { x, y, width: w, height: h, rx: 0.8, class: "mod-oct-face" }, g);
+    const cx = x + w / 2, cy = y + h / 2, d = 1.1 * by;
+    svgEl("path", { d: `M${cx - d},${cy - 1.8} L${cx + d},${cy} L${cx - d},${cy + 1.8}`, class: "mod-oct-sym" }, g);
+    const title = svgEl("title", {}, g);
+    const press = () => { if (g.getAttribute("aria-disabled") !== "true") setOctave(s, s.octave + by); };
+    g.addEventListener("click", press);
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); if (!e.repeat) press(); } });
+    return { g, by, title };
+  });
+  showOctave(s);
+}
+
+/** An octave shift as shown: +1, 0, -2. */
+const octaveText = (o) => `${o > 0 ? "+" : ""}${o}`;
+
+/** The keyboard's octave shift and the lowest and highest notes under its keys; its octave buttons' state. */
 function showOctave(s) {
-  if (!s.keyLabel) return;
-  const lo = KEY_BASE + 12 * s.octave;
-  s.keyLabel.textContent = `${noteName(lo)} TO ${noteName(lo + KEYS - 1)}`;
+  const lo = KEY_BASE + 12 * s.octave, range = `${noteName(lo)} TO ${noteName(lo + KEYS - 1)}`;
+  if (s.keyLabel) s.keyLabel.textContent = `OCTAVE ${octaveText(s.octave)}: ${range}`;
+  for (const b of s.octaveBtns || []) {
+    const to = s.octave + b.by, off = to < KEY_OCTAVE.min || to > KEY_OCTAVE.max, which = b.by < 0 ? "down" : "up";
+    b.g.setAttribute("aria-disabled", String(off));
+    b.g.classList.toggle("off", off);
+    const label = off ? `Octave ${which}: the keyboard is at octave ${octaveText(s.octave)}, the ${b.by < 0 ? "lowest" : "highest"}`
+      : `Octave ${which}: from ${octaveText(s.octave)} to ${octaveText(to)}`;
+    b.g.setAttribute("aria-label", label);
+    b.title.textContent = label;
+  }
 }
 
 /** The MIDI note of key `i` (0..24) of keyboard `s`, at its octave. */
@@ -2260,11 +2355,10 @@ async function start() {
   }
 }
 
-/** The Play button shows whether the rack runs (Play or Stop); the player's symbol whether the player is heard. */
+/** The Play button shows whether the rack runs (Sound when stopped, Stop when running; issue82), in the normal button colours both ways; the player's symbol whether the player is heard. */
 function showPlaying() {
   const on = !!rack.playing;
-  $("play").textContent = on ? "Stop" : "Play";
-  $("play").classList.toggle("on", on);
+  $("play").textContent = on ? "Stop" : "Sound";
   for (const s of rack.row) if (s.playSym) showPlaySym(s);
 }
 

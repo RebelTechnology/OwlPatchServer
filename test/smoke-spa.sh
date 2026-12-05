@@ -452,7 +452,7 @@ ab click '#two-thirds .tab-nav li:nth-child(1)' >/dev/null 2>&1 || fail "no Patc
 check_errors
 
 # --- the Rack page -----------------------------------------------------------------------
-# The rack (the vendored component, spa/src/vendor/owl-rack) with the library catalogue, against the
+# The rack (the rack component, spa/src/rack) with the library catalogue, against the
 # synthetic set: its two real web builds (Synthetic Rack Gain and Synthetic Rack Button, written by
 # test/fixtures/synthetic/make-builds.sh) found by the search, added and played through the rack's worklet
 # (player -> Gain -> Button -> speaker): finite, not silent. The audio is measured by the preview check's

@@ -153,3 +153,11 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - "More like this" matched the same author only by WordPress ID, so a patch whose author has a name and no ID got
   no same-author patches (19 published patches in the operator's dump had an empty row). Such a patch now matches
   published patches under the same author name. Fixed with issue79 (`api/test/related-fork.test.js`).
+- Rack: removing the last Player left the rack's own source playing in its place: a device input with no cable heard it
+  (stopped Players started to sound, playing ones played on), because the worklet only silenced such inputs while a
+  Player was in the row. A rack that has had a Player now keeps them silent after it is removed; the patch page, which
+  has no Player, still hears the source. Fixed with issue84 (`test/rack-worklet.mjs`, both cases, in the quick gate).
+- Rack: the Play button read Play, and stayed black (dark text on the accent) while it said Stop. It now reads Sound
+  while stopped and Stop while running, as the patch page's button does, in the page's normal button colours in both
+  states. Fixed with issue82 (`spa/src/containers/RackPage/playButton.spec.js`: both labels, the colours in both states,
+  and no rule for a running look).

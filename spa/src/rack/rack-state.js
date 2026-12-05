@@ -37,7 +37,7 @@
 //   one or one off its default (bass, 0 dB); lfo: each LFO's `shape:hz`; keys: each keyboard's `octave:velocity`
 //   (D205); seq: each sequencer's `loop:bpm:length:seed`, and its steps only when they are not its loop's (D208): two
 //   hex digits a step, its note x 2 + its gate. A cable end of the second player is `p1`, of the third LFO `l2` (D181),
-//   of a keyboard `k` (`k.A`, its MIDI out A; D205), of a sequencer `q` (`q.pitch`). An older link's `pdb` (the one
+//   of a keyboard `k` (`k.A`, its MIDI out A, D205; `k.sine`, its Sine out, D216), of a sequencer `q` (`q.pitch`). An older link's `pdb` (the one
 //   player's level) reads too.
 // - A rack of one device, both modules and the default audio chain (player -> device -> speaker, D141) is written
 //   in phase 1's form (web/hash.js: device, patch, route, cables and vals unprefixed), the chain left implied; and a
@@ -54,8 +54,10 @@ export const MODULE_JACKS = {
   player: { outL: { dir: "out", ch: 0, name: "Out L" }, outR: { dir: "out", ch: 1, name: "Out R" } },
   speaker: { inL: { dir: "in", ch: 0, name: "In L" }, inR: { dir: "in", ch: 1, name: "In R" } },
   lfo: { out: { dir: "out", name: "Out", signal: "cv" } },
-  // the MIDI keyboard (G6a, D205): two MIDI outs, each carrying every note it plays
-  keyboard: { A: { dir: "out", name: "MIDI A", signal: "midi" }, B: { dir: "out", name: "MIDI B", signal: "midi" } },
+  // the MIDI keyboard (G6a, D205): two MIDI outs, each carrying every note it plays; its tones (issue125, D216): three
+  // mono audio outs
+  keyboard: { A: { dir: "out", name: "MIDI A", signal: "midi" }, B: { dir: "out", name: "MIDI B", signal: "midi" },
+    saw: { dir: "out", name: "Saw" }, sine: { dir: "out", name: "Sine" }, square: { dir: "out", name: "Square" } },
   // the sequencer (G6b, D208): a clock in, a pitch out (1 V/octave), a gate out and a MIDI out
   sequencer: { clock: { dir: "in", name: "Clock", signal: "gate" }, pitch: { dir: "out", name: "Pitch", signal: "cv" },
     gate: { dir: "out", name: "Gate", signal: "gate" }, midi: { dir: "out", name: "MIDI", signal: "midi" } },
