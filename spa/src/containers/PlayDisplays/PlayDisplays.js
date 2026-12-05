@@ -7,6 +7,9 @@ import { fftMagnitudes } from 'lib/fft';
 // draws nothing, has no requestAnimationFrame pending, and has dropped its worklet subscription
 // (the worklet only measures and sends meter and scope data while something is subscribed).
 //
+// A minimise icon beside the title collapses the display to its title: nothing is mounted for it (no canvas, no
+// frame, no worklet subscription), so no meter, scope or FFT work is done until it is restored.
+//
 // Each canvas counts its draws in data-draws and records the strongest value it drew in
 // data-signal, for the browser checks.
 
@@ -152,11 +155,11 @@ export const drawSpectrum = (ctx, scope) => {
 // the same when clicked. subscribe(cb) returns an unsubscribe function; draw(ctx, data) returns the
 // strongest value drawn. Only the display shown is mounted: a display that is not shown has no
 // canvas, no frame pending and no subscription, so the worklet is told to stop measuring for it.
-export const Display = ({ id, title, instance, subscribe, draw, onNext }) => {
+export const Display = ({ id, title, instance, subscribe, draw, onNext, collapsed, onMinimise }) => {
   const canvasRef = useRef(null);
 
   useEffect(() => {
-    if(!instance){
+    if(!instance || collapsed){
       return undefined;
     }
     let latest = null;
@@ -185,26 +188,38 @@ export const Display = ({ id, title, instance, subscribe, draw, onNext }) => {
         window.cancelAnimationFrame(frame);
       }
     };
-  }, [instance, subscribe, draw]);
+  }, [instance, subscribe, draw, collapsed]);
 
   return (
     <div className="play-display" id={id}>
-      <button
-        type="button"
-        className="play-display-toggle"
-        title="Click to show the next display"
-        aria-controls={id + '-canvas'}
-        onClick={onNext}>
-        {title}
-      </button>
-      <canvas
+      <div className="play-display-header">
+        <button
+          type="button"
+          className="play-display-toggle"
+          title="Click to show the next display"
+          aria-controls={id + '-canvas'}
+          onClick={onNext}>
+          {title}
+        </button>
+        <button
+          type="button"
+          className="play-display-minimise"
+          title={collapsed ? 'Show the display' : 'Minimise the display'}
+          aria-label={collapsed ? 'Show the display' : 'Minimise the display'}
+          aria-expanded={!collapsed}
+          aria-controls={id + '-canvas'}
+          onClick={onMinimise}>
+          {collapsed ? '\u25a2' : '\u2581'}
+        </button>
+      </div>
+      { !collapsed && <canvas
         id={id + '-canvas'}
         ref={canvasRef}
         width={WIDTH}
         height={HEIGHT}
         aria-label={title}
         onClick={onNext}
-        style={{display: 'block', cursor: 'pointer', maxWidth: '100%'}} />
+        style={{display: 'block', cursor: 'pointer', maxWidth: '100%'}} /> }
     </div>
   );
 };
@@ -216,6 +231,8 @@ Display.propTypes = {
   subscribe: PropTypes.func.isRequired,
   draw: PropTypes.func.isRequired,
   onNext: PropTypes.func.isRequired,
+  collapsed: PropTypes.bool,
+  onMinimise: PropTypes.func,
 };
 
 const subscribeMeter = (instance, cb) => instance.onMeter(cb);
@@ -229,11 +246,13 @@ export const DISPLAYS = [
 
 const PlayDisplays = ({ instance }) => {
   const [index, setIndex] = useState(0);
+  const [collapsed, setCollapsed] = useState(false);
   const next = () => setIndex(i => (i + 1) % DISPLAYS.length);
   const d = DISPLAYS[index];
   return (
     <div className="play-displays" style={{marginBottom: 15}}>
-      <Display key={d.id} {...d} instance={instance} onNext={next} />
+      <Display key={d.id} {...d} instance={instance} onNext={next}
+        collapsed={collapsed} onMinimise={() => setCollapsed(c => !c)} />
     </div>
   );
 };

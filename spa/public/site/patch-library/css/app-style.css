@@ -355,6 +355,23 @@ span.parameter-label {
     display: block;
 }
 
+/* The title of a display and its minimise icon, above the display */
+.play-display-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.patch-preview-buttons .play-display-header button {
+    margin: 0;
+}
+.patch-preview-buttons .play-display-header .play-display-minimise {
+    width: 36px;
+    padding: 6px 0;
+    line-height: normal;
+    flex: none;
+}
+
 .patch-compile-button.isCompiling {
     padding-right: 36px;
 }
