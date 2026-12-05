@@ -11,7 +11,7 @@
 // real library will be (`migrate.js --apply`), with their stars, authors, tags and any build the subset has.
 //
 // Choice, in order, never more than MAX (60) patches, published patches only unless they have files:
-//   1. every patch the subset has uploaded sources or a build for (the only ones that can be built or have a .syx);
+//   1. every patch the subset has uploaded sources or a build (.syx or web build) for (the only ones that can be built or have a build);
 //   2. the most starred patch of each compilation type (cpp, pd, gen, faust, heavy, maximilian, soul, none set);
 //   3. the most starred patch of each of the 12 authors with most published patches;
 //   4. the most starred patch of each tag;
@@ -49,6 +49,7 @@ const select = (staged, out) => {
   const entries = readDump(path.join(staged, 'dump', 'patches.json'));
   const uploads = new Set(list(path.join(staged, 'patch-files')));
   const builds = new Set(list(path.join(staged, 'sysex')).map(f => f.replace(/\.syx$/, '')));
+  const webBuilds = new Set(list(path.join(staged, 'js')).map(f => f.replace(/\.min\.js$/, '')));
   const byStars = (a, b) => stars(b.doc) - stars(a.doc) || (oid(a.doc) < oid(b.doc) ? -1 : 1);
   const byDownloads = (a, b) => (b.doc.downloadCount || 0) - (a.doc.downloadCount || 0) || (oid(a.doc) < oid(b.doc) ? -1 : 1);
   const usable = entries.filter(e => !(e.doc.author && Number(e.doc.author.wordpressId) === RESERVED_WP_USER));
@@ -61,7 +62,7 @@ const select = (staged, out) => {
     }
   };
 
-  usable.filter(e => uploads.has(oid(e.doc)) || builds.has(e.doc.seoName)).sort(byStars)
+  usable.filter(e => uploads.has(oid(e.doc)) || builds.has(e.doc.seoName) || webBuilds.has(e.doc.seoName)).sort(byStars)
     .forEach(e => add(e, uploads.has(oid(e.doc)) ? 'uploaded sources' : 'build in the subset'));
   [ ...new Set(published.map(e => type(e.doc))) ].sort()
     .forEach(t => add(published.find(e => type(e.doc) === t), `compilation type ${t}`));
@@ -82,6 +83,7 @@ const select = (staged, out) => {
   fs.mkdirSync(path.join(dest, 'dump'), { recursive: true });
   fs.mkdirSync(path.join(dest, 'patch-files'));
   fs.mkdirSync(path.join(dest, 'sysex'));
+  fs.mkdirSync(path.join(dest, 'js'));
   const picked = [ ...chosen.values() ].sort((a, b) => (oid(a.entry.doc) < oid(b.entry.doc) ? -1 : 1));
   fs.writeFileSync(path.join(dest, 'dump', 'patches.json'), picked.map(p => p.entry.line).join('\n') + '\n');
   fs.copyFileSync(path.join(staged, 'wp-users.tsv'), path.join(dest, 'wp-users.tsv'));
@@ -92,6 +94,9 @@ const select = (staged, out) => {
     }
     if (builds.has(doc.seoName)) {
       fs.copyFileSync(path.join(staged, 'sysex', `${doc.seoName}.syx`), path.join(dest, 'sysex', `${doc.seoName}.syx`));
+    }
+    if (webBuilds.has(doc.seoName)) {
+      fs.copyFileSync(path.join(staged, 'js', `${doc.seoName}.min.js`), path.join(dest, 'js', `${doc.seoName}.min.js`));
     }
     process.stdout.write(`${id} ${doc.seoName} ${type(doc)} ${doc.published === true ? 'published' : 'private'} stars=${stars(doc)} ` +
       `tags=[${(doc.tags || []).join(',')}] author=${authorKey(doc)}: ${why}\n`);

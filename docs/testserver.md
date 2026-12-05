@@ -49,13 +49,16 @@ The choice (deterministic; at most 60; ties go to the lower id; patches by WordP
 fixture seeder uses, are left out). On the operator's subset (7020 patches, 430 published) it gives 41 patches:
 8 compilation types, 25 authors, 30 of the 34 tags, 36 published:
 
-1. Every patch the subset has uploaded sources or a build for (14, 5 of them private). Only these can have a
-   `.syx` or be compiled here, because the compiler has no network and the other patches' sources are on GitHub.
+1. Every patch the subset has uploaded sources, a SysEx build or a web build (`build-js/<seoName>.min.js`,
+   staged as `js/`, 13 patches) for. Only these can have a build or be compiled here, because the compiler has no network and the other patches' sources are on GitHub.
 2. The most starred published patch of each compilation type (cpp, pd, gen, faust, heavy, maximilian, soul, and
    patches with none set).
 3. The most starred published patch of each of the 12 authors with the most published patches.
 4. The most starred published patch of each tag.
 5. The 5 most starred and the 3 most downloaded published patches.
+
+The web builds of the subset (`build-js/*.min.js`) are loaded into `JS_PATH`, so the API serves `format=js` and the
+patch page shows the Play tab for those patches; a patch without one (wtable) shows no Play tab.
 
 Known limits: only the four patches with a build in the subset (`000CLIP`, `000SEQER0`, `000SEQER1`,
 `000_SAW_NOISE`, all private: sign in through the mock provider as an admin to see them) have a `.syx`; the other
