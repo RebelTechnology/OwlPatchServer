@@ -544,7 +544,7 @@ function addDevice(device, pick = null, values = null) {
 
 /** Add a player (after the players, at the left end) or the speaker (at the right end), the first of them patched to
  * the nearest device; or an LFO (after the players and LFOs), unpatched (D178); or a keyboard (after the players, LFOs
- * and keyboards), unpatched (D205); or a sequencer (after them all), unpatched (D208). Up to MAX_MODULES players, LFOs,
+ * and keyboards), its MIDI A patched to the first free USB socket (keyboardUsb, issue89); or a sequencer (after them all), unpatched (D208). Up to MAX_MODULES players, LFOs,
  * keyboards and sequencers, one speaker (D181). */
 function addModule(kind) {
   const same = modulesOf(kind);
@@ -564,10 +564,31 @@ function addModule(kind) {
     const pairs = kind === "player" ? [audioEnds(s, "out"), audioEnds(near, "in")] : [audioEnds(near, "out"), audioEnds(s, "in")];
     pairs[0].forEach((o, i) => { if (pairs[1][i] && !cableBetween(o, pairs[1][i]).why) notes.push(cableText(addCable({ from: o, to: pairs[1][i] }, false))); });
   }
+  if (kind === "keyboard") { const c = keyboardUsb(s); if (c) notes.push(cableText(addCable(c, false))); }
   rowChanged();
   load(s);
   announce(`Added ${theName(s)}${notes.length ? `; cables: ${notes.join("; ")}` : ""}.`);
   return s;
+}
+
+/**
+ * The cable a keyboard `kb` just added takes (issue89): from its MIDI A to the first free USB socket of the row's
+ * devices, in row order (on each device its USB A, a host socket, before its USB B; a socket with any cable at it is
+ * taken), through the rules a drag's cable takes; null when no device has one free. Only an Add: a restored rack or
+ * link keeps its own cables.
+ */
+function keyboardUsb(kb) {
+  const from = { build: kb.slot, jack: "A" };
+  for (const d of devicesIn()) {
+    const usb = Object.values(d.roles).filter((r) => r.signal === "midi" && r.dir === "in" && r.c && r.c.usb).sort((a, b) => (a.id < b.id ? -1 : 1));
+    for (const r of usb) {
+      const to = { build: d.slot, jack: r.id };
+      if (cablesAt(to).length) continue;
+      const c = cableBetween(from, to);
+      if (!c.why) return c;
+    }
+  }
+  return null;
 }
 
 /**
@@ -649,7 +670,8 @@ const panelSize = (s) => (s.kind === "device" ? { w: panelOf(s).w, h: panelOf(s)
 /**
  * Lay the row out at the scale: each panel's place in row mm (s.x, s.y), its header strip above it (HTML, as wide as
  * its panel), the row SVG's size, the Add column; then the hit radius and the cables. Side by side, the panels are
- * bottom-aligned 4 mm apart under the tallest header; on a narrow screen they are stacked at the page's width, each
+ * top-aligned 4 mm apart under the tallest header (issue88: devices of different heights have their tops, and their
+ * top drawers, on one line); on a narrow screen they are stacked at the page's width, each
  * under its header, with a lane on the right for the cables between two panels.
  */
 function layoutRow() {
@@ -668,7 +690,7 @@ function layoutRow() {
     let x = 0;
     rack.row.forEach((s, i) => {
       const p = panelSize(s);
-      s.x = x; s.y = top + tall - p.h;
+      s.x = x; s.y = top;
       s.col.style.left = `${(s.x * k).toFixed(1)}px`;
       s.col.style.top = `${(s.y * k - hh[i] - HEAD_GAP).toFixed(1)}px`;
       x += p.w + GAP;
