@@ -260,7 +260,7 @@ name } | null }` (the original as it is now; `author` is null when it was delete
 #### `GET /patch/:id/related[?limit=6]`
 
 "More like this". Published patches that share a tag with the patch (compared without regard to case) or have the same
-author, never the patch itself and never a private patch (not even the caller's own). Ranked by score, 2 per shared tag
+author (the same WordPress ID, or the same author name when the patch has no WordPress ID), never the patch itself and never a private patch (not even the caller's own). Ranked by score, 2 per shared tag
 plus 1 for the same author; a tie goes to the patch with more stars, then the newer one, then the name. `limit` is 1 to
 24 (6 by default; anything else gives 6). `200 { success, count, result: [<summary> + sharedTags, sameAuthor] }`, where a
 summary is as in `GET /patches` with the author's display name. `404` for an unknown id, `400` for a malformed one.
