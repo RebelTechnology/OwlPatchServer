@@ -415,6 +415,18 @@ const patchFieldValidators = {
     }
   },
 
+  // The patch this one was forked from (DEL16): `{ id, seoName, name }` of the original, set by POST /patch/:id/fork
+  // only. The server owns it (lib/policy.js), so the validator only describes its shape.
+  forkOf: {
+    required: false,
+    validate(val) {
+      if (!val || typeof val !== 'object' || !/^[a-f\d]{24}$/i.test(String(val.id)) ||
+          typeof val.seoName !== 'string' || typeof val.name !== 'string') {
+        throw new PatchFieldValidationError('forkOf');
+      }
+    }
+  },
+
   published: {
     required: false,
     // no validation needed

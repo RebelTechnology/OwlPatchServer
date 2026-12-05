@@ -13,6 +13,9 @@ const policy = require('../lib/policy');
 const publishCheck = require('../lib/publish-check');
 const { publicProfile } = require('../lib/profile');
 const { isValidPatchId, requireValidPatchId } = require('../lib/ids');
+const related = require('../lib/related');
+const queue = require('../lib/build-queue');
+const monk = require('monk');
 const { requireUser } = require('../middleware/session');
 
 const currentUser = res => (res.locals.authenticated ? res.locals.userInfo : null);
@@ -50,11 +53,38 @@ const processPatch = (db, user) => result => {
       // Get available builds: the files, and per platform the last good build with its compiler. Only the
       // patch's author (or an admin) is told about a failed compile and its log.
       Object.assign(patch, patchBuild.getInfo(patch));
-      return new BuildModel(db).getForPatch(patch._id).then(records => {
+      return forkInfo(db, patch).then(() => new BuildModel(db).getForPatch(patch._id)).then(records => {
         Object.assign(patch, patchBuild.describeBuilds(patch, records, !!user && canEdit(user, patch)));
         return patch;
       });
     });
+};
+
+/**
+ * Adds the fork fields (DEL16): `forkCount` (how many patches were forked from this one) and, for a fork, `forkOf`
+ * with the original's current name, seoName and author name (the stored copy when the original is gone).
+ */
+const forkInfo = (db, patch) => {
+  const patchModel = new PatchModel(db);
+  return patchModel.countForks(patch._id).then(count => {
+    patch.forkCount = count;
+    if (!patch.forkOf) {
+      return null;
+    }
+    return patchModel.getById(patch.forkOf.id).then(original => {
+      if (!original) {
+        patch.forkOf = { _id: patch.forkOf.id, seoName: patch.forkOf.seoName, name: patch.forkOf.name, author: null };
+        return null;
+      }
+      const wpId = original.author && original.author.wordpressId;
+      return (wpId ? new UserModel(db).getByWpUserId(wpId) : Promise.resolve(null)).then(user => {
+        patch.forkOf = {
+          _id: String(original._id), seoName: original.seoName, name: original.name,
+          author: original.author ? { wordpressId: wpId, name: (user && user.displayName) || original.author.name || null } : null,
+        };
+      });
+    });
+  });
 };
 
 /**
@@ -148,6 +178,98 @@ router.get('/:id', requireValidPatchId, (req, res) => {
 });
 
 /**
+ * "More like this" (DEL16): published patches that share tags with the patch or have its author, ranked.
+ *
+ * GET /patch/{id}/related[?limit=6]
+ */
+router.get('/:id/related', requireValidPatchId, (req, res) => {
+  const patchModel = new PatchModel(req.db);
+  const limit = related.parseLimit(req.query.limit);
+  patchModel.getById(req.params.id)
+    .then(patch => {
+      if (!patch) {
+        throw { message: 'Patch not found.', status: 404, public: true };
+      }
+      return patchModel.findRelatedCandidates(patch, related.tagVariants(patch))
+        .then(candidates => related.rank(patch, candidates, limit))
+        .then(ranked => new UserModel(req.db).getByWpUserIds([ ...new Set(ranked.map(r => r.author && r.author.wordpressId).filter(Boolean)) ])
+          .then(users => ranked.map(r => {
+            const author = r.author && users.get(r.author.wordpressId);
+            return author && author.displayName ? Object.assign(r, { author: Object.assign({}, r.author, { name: author.displayName }) }) : r;
+          })));
+    })
+    .then(result => res.status(200).json({ success: true, count: result.length, result }))
+    .catch(error => errorResponse(error, res));
+});
+
+/**
+ * Forks a patch (DEL16): a private copy owned by the caller, linked to the original, with its OWL2 build queued.
+ *
+ * POST /patch/{id}/fork
+ */
+router.post('/:id/fork', requireValidPatchId, requireUser('Access denied (1).'), (req, res) => {
+  const user = res.locals.userInfo;
+  const patchModel = new PatchModel(req.db);
+  let copy;
+  let files;
+
+  patchModel.getById(req.params.id)
+    .then(original => {
+      // A private patch is forked by its owner (or an admin) only.
+      if (!original || (!original.published && !canEdit(user, original))) {
+        throw { message: 'Patch not found.', status: 404, public: true };
+      }
+      return forkName(patchModel, original.name).then(name => {
+        const id = monk.id();
+        files = patchFiles.forkFiles(String(original._id), String(id), original.github);
+        copy = new Patch();
+        ['description', 'instructions', 'parameters', 'tags', 'inputs', 'outputs', 'compilationType', 'soundcloud',
+          'cycles', 'bytes', 'licence'].forEach(key => {
+          if (original[key] !== undefined) {
+            copy[key] = JSON.parse(JSON.stringify(original[key]));
+          }
+        });
+        copy.name = name;
+        copy.seoName = name.replace(/[^a-z0-9]+/gi, '_');
+        copy.github = files.github;
+        copy.author = { wordpressId: user.wpUserId };
+        copy.published = false;
+        copy.forkOf = { id: String(original._id), seoName: original.seoName, name: original.name };
+        copy.creationTimeUtc = new Date().getTime();
+        copy.sanitize();
+        copy.validate();
+        copy._id = id; // after validation, which wants a string
+        return patchModel.insert(copy);
+      });
+    })
+    .then(stored => {
+      try {
+        files.copy();
+      } catch (e) {
+        process.stderr.write(`could not copy the files to fork ${stored._id}: ${e.message}\n`);
+      }
+      // The normal OWL2 build of the copy (the interactive queue; its outcome is recorded as for any build).
+      try {
+        queue.request(stored, 'OWL2', new BuildModel(req.db));
+      } catch (e) {
+        process.stderr.write(`could not queue the build of fork ${stored._id}: ${e.message}\n`);
+      }
+      return res.status(200).json({
+        success: true, message: 'Patch forked.', _id: stored._id, seoName: stored.seoName, patch: stored,
+      });
+    })
+    .catch(error => errorResponse(error, res));
+});
+
+/** A free name for a fork of `name`: "name (fork)", then "name (fork 2)", ... */
+const forkName = (patchModel, name, n = 1) => {
+  const base = String(name).replace(/\s*\(fork(?: \d+)?\)$/, '').slice(0, 230);
+  const candidate = n === 1 ? `${base} (fork)` : `${base} (fork ${n})`;
+  const seo = candidate.replace(/[^a-z0-9]+/gi, '_');
+  return patchModel.patchNameTaken(candidate, seo).then(taken => (taken ? forkName(patchModel, name, n + 1) : candidate));
+};
+
+/**
  * Updates a patch.
  *
  * PUT /patch/{id}
@@ -159,6 +281,7 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
   const patchModel = new PatchModel(req.db);
   const updatedPatch = new Patch();
   Object.assign(updatedPatch, req.body.patch);
+  delete updatedPatch.forkOf; // server-owned (DEL16)
 
   Promise.resolve()
     .then(() => updatedPatch.generateSeoName()) // throws a validation error if the name is not a valid string

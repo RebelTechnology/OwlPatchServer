@@ -94,11 +94,43 @@ const mockPatches = {
   }),
 };
 
+// For test/smoke-fork.sh (DEL16): a published patch by another author (`Fork_Source`), and a published one sharing a
+// tag with it (`Fork_Sibling`). POST /api/patch/:id/fork makes a private copy of the mock user's, as the real API does.
+Object.assign(mockPatches, {
+  Fork_Source: mockPatch('0123456789abcdef01234569', 'Fork_Source', {
+    published: true, author: { wordpressId: 8, name: 'Other Author' }, tags: [ 'delay', 'lofi' ],
+    description: 'A source patch', instructions: 'Turn the knobs',
+  }),
+  Fork_Sibling: mockPatch('0123456789abcdef0123456a', 'Fork_Sibling', {
+    published: true, author: { wordpressId: 9, name: 'Third Author' }, tags: [ 'Delay' ],
+  }),
+});
+const related = require('../api/lib/related');
+let forkSerial = 0;
+const withForkCount = patch => Object.assign({}, patch, { forkCount: Object.values(mockPatches).filter(x => x.forkOf && x.forkOf._id === patch._id).length });
+
 function handleMockPatch(req, res, p, u, signedIn) {
   const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
   const seo = u.searchParams.get('seoName');
   if (req.method === 'GET' && p === '/api/patch/' && mockPatches[seo]) {
-    return json(200, { success: true, result: mockPatches[seo] });
+    return json(200, { success: true, result: withForkCount(mockPatches[seo]) });
+  }
+  const sub = p.match(/^\/api\/patch\/([0-9a-f]{24})\/(related|fork)$/);
+  const subject = sub && Object.values(mockPatches).find(x => x._id === sub[1]);
+  if (subject && sub[2] === 'related' && req.method === 'GET') {
+    const result = related.rank(subject, Object.values(mockPatches), related.parseLimit(u.searchParams.get('limit')));
+    return json(200, { success: true, count: result.length, result });
+  }
+  if (subject && sub[2] === 'fork' && req.method === 'POST') {
+    if (!signedIn) return json(401, { success: false, status: 401, message: 'Access denied (1).' });
+    forkSerial++;
+    const name = subject.name + (forkSerial === 1 ? ' (fork)' : ` (fork ${forkSerial})`);
+    const seoName = name.replace(/[^a-z0-9]+/gi, '_');
+    mockPatches[seoName] = mockPatch(('0123456789abcdef0123' + (4096 + forkSerial).toString(16)).slice(0, 24), seoName, {
+      name, published: false, tags: subject.tags.slice(), description: subject.description, instructions: subject.instructions,
+      forkOf: { _id: subject._id, seoName: subject.seoName, name: subject.name, author: subject.author },
+    });
+    return json(200, { success: true, message: 'Patch forked.', _id: mockPatches[seoName]._id, seoName, patch: mockPatches[seoName] });
   }
   const id = (p.match(/^\/api\/patch\/([0-9a-f]{24})$/) || [])[1];
   const found = id && Object.values(mockPatches).find(x => x._id === id);

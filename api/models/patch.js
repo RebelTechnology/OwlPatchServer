@@ -211,6 +211,38 @@ class PatchModel {
   }
 
   /**
+   * Published patches that share a tag with, or have the same author as, a patch (DEL16), not the patch itself.
+   * Unranked; `lib/related.js` ranks them. Private patches are never returned, whoever asks.
+   *
+   * @param {Object} patch - `_id`, `tags`, `author`
+   * @param {Array<string>} tagVariants - the tags to match, in the spellings to look for
+   * @return {Promise<Array<Object>>} summaries, with `tags` and `author.wordpressId`
+   */
+  findRelatedCandidates(patch, tagVariants) {
+    const or = [];
+    if (tagVariants.length) {
+      or.push({ tags: { $in: tagVariants } });
+    }
+    if (patch.author && typeof patch.author.wordpressId === 'number') {
+      or.push({ 'author.wordpressId': patch.author.wordpressId });
+    }
+    if (!or.length) {
+      return Promise.resolve([]);
+    }
+    return this._collection.find({ published: true, _id: { $ne: patch._id }, $or: or }, { fields: summaryFields });
+  }
+
+  /**
+   * How many patches were forked from the patch (private forks included: it is a count, nothing else is shown).
+   *
+   * @param {string} _id
+   * @return {Promise<number>}
+   */
+  countForks(_id) {
+    return this._collection.find({ 'forkOf.id': String(_id) }, { fields: { _id: 1 } }).then(docs => docs.length);
+  }
+
+  /**
    * Deletes a patch.
    *
    * @param {string} _id

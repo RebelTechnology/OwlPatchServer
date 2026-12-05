@@ -25,7 +25,8 @@ describe('stars', () => {
   let id;
   beforeEach(async () => {
     // Published so it shows in the anonymous /patches list (the private-patch policy hides unpublished patches from lists).
-    id = (await create({ name: 'Starry', description: 'd', instructions: 'i', published: true }, { cookie: alice })).body._id;
+    id = (await create({ name: 'Starry', description: 'd', instructions: 'i' }, { cookie: alice })).body._id;
+    await api.collection.update({ _id: id }, { $set: { published: true } });
   });
 
   it('POST /patch/:id/star adds the user\'s star and returns it', async () => {
