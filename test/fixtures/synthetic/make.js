@@ -39,7 +39,7 @@ const patches = [
     files: ['tremolo.dsp'], tags: ['Synthetic', 'Modulation'], creationTimeUtc: day(9),
     description: 'Synthetic fixture: a Faust tremolo.', instructions: 'A sets the rate, B the depth.',
     parameters: [float(0, 'Rate'), float(1, 'Depth')], inputs: 1, outputs: 1,
-    downloadCount: 3, starList: stars(1), builds: { sysex: true } },
+    downloadCount: 3, starList: stars(1), builds: { sysex: true, js: 'synthetic-tremolo.js' } },
   { _id: '5a0000000000000000000003', name: 'Synthetic Pd Delay', author: TWO, compilationType: 'pd',
     files: ['delay.pd'], tags: ['Synthetic', 'Delay'], creationTimeUtc: day(8),
     description: 'Synthetic fixture: a Pure Data delay.', instructions: '',

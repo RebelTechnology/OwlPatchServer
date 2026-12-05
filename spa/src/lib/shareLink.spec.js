@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parseShareParams, buildShareUrl, clampPercent, sendAllParameters, percentToMidi } from './shareLink';
+import { parseCompareParams, parseShareParams, buildShareUrl, clampPercent, sendAllParameters, percentToMidi } from './shareLink';
 
 const parameters = [
   { id: 0, name: 'A', io: 'input', type: 'float' },
@@ -67,5 +67,33 @@ describe('sendAllParameters', () => {
     sendAllParameters(parameters, { 0: 100 }, set);
     expect(set.mock.calls.map(c => c[0])).toEqual([{ id: 0, value: 127 }, { id: 1, value: 0 }]);
     expect(percentToMidi(50)).toBe(64);
+  });
+});
+
+describe('A/B compare in links', () => {
+  const base = { origin: 'https://x.org', seoName: 'Foo', parameters, values: { 0: 64 }, input: 'mic' };
+
+  it('round trips the second patch and the side', () => {
+    for (const side of ['A', 'B']) {
+      const url = new URL(buildShareUrl({ ...base, compare: { seoName: 'Other_Patch-2', side } }));
+      expect(url.search).toBe('?p0=64&p1=0&input=mic&cmp=Other_Patch-2&side=' + side.toLowerCase());
+      expect(parseCompareParams(url.search)).toEqual({ seoName: 'Other_Patch-2', side });
+      expect(parseShareParams(url.search, parameters)).toEqual({ values: { 0: 64, 1: 0 }, input: 'mic' });
+    }
+  });
+
+  it('old links, and links without a valid second patch, have no compare', () => {
+    expect(buildShareUrl(base)).not.toMatch(/cmp=/);
+    expect(parseCompareParams('?p0=64&input=mic')).toBeNull();
+    expect(parseCompareParams('?side=b')).toBeNull();
+    expect(parseCompareParams('?cmp=../x')).toBeNull();
+    expect(parseCompareParams('?cmp=')).toBeNull();
+    expect(parseCompareParams(undefined)).toBeNull();
+    expect(buildShareUrl({ ...base, compare: { seoName: 'a b/c', side: 'B' } })).not.toMatch(/cmp=/);
+  });
+
+  it('takes any other side value as A', () => {
+    expect(parseCompareParams('?cmp=Foo&side=zzz')).toEqual({ seoName: 'Foo', side: 'A' });
+    expect(parseCompareParams('?cmp=Foo')).toEqual({ seoName: 'Foo', side: 'A' });
   });
 });

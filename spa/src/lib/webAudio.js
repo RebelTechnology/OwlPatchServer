@@ -44,7 +44,11 @@ var getUserMedia = function(constraints){
     return Promise.reject(new Error('no getUserMedia'));
 };
 
-owl.initPatchAudio = function () {
+// options.source: the patch's web build, instead of the one owl.setPatchSource set (the second patch of an A/B
+// compare); options.expose === false: do not publish the instance as globalThis.__owlPatchAudio (the first
+// patch's stays the one the browser checks read).
+owl.initPatchAudio = function (options) {
+    options = options || {};
     if(owl.webAudioApiIsAvailable()){
         var AudioContext = window.AudioContext || window.webkitAudioContext;
         owl.audioContext = owl.audioContext || new AudioContext(); // makes sure there's only one audioContext
@@ -52,7 +56,7 @@ owl.initPatchAudio = function () {
         throw new Error('no web audio api');
     }
     var ctx = owl.audioContext;
-    var source = owl.patchSource;
+    var source = typeof options.source === 'string' ? options.source : owl.patchSource;
 
     var that = {};
     that.model = {
@@ -254,8 +258,10 @@ owl.initPatchAudio = function () {
         return null;
     };
 
+    // options.destination: a node to connect to instead of the speakers (the A/B compare's crossfade gains).
     that.connectToOutput = function(options){
         options = options || {};
+        var destination = options.destination || ctx.destination;
         if(options.outputs === 1){
             var splitter = ctx.createChannelSplitter(2);
             outputGain.connect(splitter);
@@ -263,7 +269,7 @@ owl.initPatchAudio = function () {
         } else {
             that.outputNode = outputGain;
         }
-        that.outputNode.connect(ctx.destination);
+        that.outputNode.connect(destination);
     };
 
     // A tap on the patch's output for recording: { stream, release }. Silent while the output is disconnected.
@@ -287,8 +293,21 @@ owl.initPatchAudio = function () {
         }
     };
 
+    // The patches that get what this one gets (an A/B compare, lib/compare): the audio that reaches inputTarget,
+    // whatever its source, and the MIDI messages. Returns a function that ends it.
+    var mirrors = [];
+    that.addMirror = function(other){
+	mirrors.push(other);
+	inputGain.connect(other.inputTarget);
+	return function(){
+	    mirrors = mirrors.filter(function(m){ return m !== other; });
+	    try { inputGain.disconnect(other.inputTarget); } catch(e) { /* already disconnected */ }
+	};
+    };
+
     that.processMidi = function(status, d1, d2) {
 	send({ type: 'midi', status: status, d1: d1, d2: d2 });
+	mirrors.forEach(function(m){ m.processMidi(status, d1, d2); });
 	return 0;
     };
 
@@ -328,7 +347,9 @@ owl.initPatchAudio = function () {
 	inputGain.disconnect();
     };
 
-    globalThis.__owlPatchAudio = that; // for the browser checks
+    if(options.expose !== false){
+	globalThis.__owlPatchAudio = that; // for the browser checks
+    }
 
     return that;
 };

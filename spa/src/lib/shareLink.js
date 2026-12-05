@@ -6,6 +6,12 @@
 // pN is the value of the float parameter with id N, in percent (0 to 100); input is 'none', 'mic' or the name
 // of one of the audio loops. Whatever is read from a link is validated: values are clamped to 0 to 100,
 // anything unknown or malformed is ignored. A shared link never turns sound or MIDI on.
+//
+// An A/B compare (lib/compare) adds cmp=<seoName of the second patch> and side=a|b (the side that is heard):
+//
+//   /patch/<seoName>?p0=64&cmp=Other_Patch&side=b#Play
+//
+// Links without cmp, which is every link made before the compare, open as before.
 import { AUDIO_FILE_INPUTS } from 'containers/PatchPreview/audioInputs';
 
 export const AUDIO_INPUT_VALUES = ['none', 'mic'].concat(AUDIO_FILE_INPUTS.map(i => i.value));
@@ -50,8 +56,20 @@ export function parseShareParams(search, parameters) {
   return result;
 }
 
-// The link to a patch's Play tab with the given values ({ id: percent }) and audio input.
-export function buildShareUrl({ origin, seoName, parameters, values, input }) {
+const SEO_NAME = /^[\w-]{1,255}$/;
+
+// { seoName, side: 'A' | 'B' } from a query string, or null when it has no valid cmp.
+export function parseCompareParams(search) {
+  let query;
+  try { query = new URLSearchParams(search || ''); } catch (e) { return null; }
+  const seoName = query.get('cmp');
+  if (seoName === null || !SEO_NAME.test(seoName)) return null;
+  return { seoName, side: String(query.get('side') || '').toLowerCase() === 'b' ? 'B' : 'A' };
+}
+
+// The link to a patch's Play tab with the given values ({ id: percent }) and audio input, and with `compare`
+// ({ seoName, side }) the second patch of an A/B compare.
+export function buildShareUrl({ origin, seoName, parameters, values, input, compare }) {
   const query = new URLSearchParams();
   shareableParameters(parameters)
     .sort((a, b) => a.id - b.id)
@@ -60,6 +78,10 @@ export function buildShareUrl({ origin, seoName, parameters, values, input }) {
       query.set('p' + p.id, String(percent === null ? 0 : percent));
     });
   if (input && input !== 'none' && AUDIO_INPUT_VALUES.includes(input)) query.set('input', input);
+  if (compare && compare.seoName && SEO_NAME.test(compare.seoName)) {
+    query.set('cmp', compare.seoName);
+    query.set('side', compare.side === 'B' ? 'b' : 'a');
+  }
   const q = query.toString();
   return origin + '/patch/' + encodeURIComponent(seoName) + (q ? '?' + q : '') + '#Play';
 }

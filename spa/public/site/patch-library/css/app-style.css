@@ -1823,3 +1823,71 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     color: #e19758;
     line-height: 1.3em;
 }
+
+/** A/B compare (DEL15): on the Play tab **/
+.compare {
+    clear: both;
+    margin: 15px 0;
+    font-size: 15px;
+}
+.compare-search {
+    width: 100%;
+    max-width: 420px;
+}
+.compare-results {
+    list-style: none;
+    margin: 6px 0;
+    padding: 0;
+}
+.compare-results li {
+    display: inline-block;
+    margin: 0 6px 6px 0;
+}
+.compare-message.error {
+    color: #c0392b;
+}
+.compare-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.compare-switch button {
+    min-width: 48px;
+    margin-right: 4px;
+}
+.compare-switch button.selected {
+    background: #2a2a2a;
+    color: #fff;
+}
+.compare-hint {
+    color: #777;
+}
+.compare-sides {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+.compare-side {
+    flex: 1 1 320px;
+    padding: 8px 12px;
+    border: 2px solid #ccc;
+}
+.compare-side.heard {
+    border-color: #2a2a2a;
+}
+.compare-indicator.heard {
+    color: #1e8449;
+}
+.compare-indicator.muted {
+    color: #777;
+}
+.compare-parameter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0;
+}
+.compare-parameter-name {
+    min-width: 80px;
+}
