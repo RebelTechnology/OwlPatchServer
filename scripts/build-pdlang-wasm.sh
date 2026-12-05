@@ -32,8 +32,8 @@
 #   PDLANG_WASM_CACHE      the artefact cache (default ${XDG_CACHE_HOME:-~/.cache}/opl/pdlang-wasm)
 #   PDLANG_WASM_WORK       the build tree (default ${TMPDIR:-/tmp}/opl-pdlang-wasm-work): under TMPDIR because
 #                          pdlang's ci/container.sh bind-mounts it
-#   PDLANG_WASM_PATCH      a source patch to use instead of the commit's research/wasm-compiler/pdlang-wasm.patch
-#                          (for a commit whose own copy no longer applies)
+#   PDLANG_WASM_PATCH      the source patch to apply (default scripts/pdlang-wasm.patch in this repo, the commit's own
+#                          research/wasm-compiler/pdlang-wasm.patch refreshed for the pin; issue85)
 #   PDLANG_WASM_BUILDER    TESTING: a command run instead of the docker build, as `$PDLANG_WASM_BUILDER <source
 #                          tree> <dir>`; it must write pdlang.js and pdlang.wasm into <dir>. test/pdlang-wasm-script.sh
 #                          uses it to check this script without a 15 minute build.
@@ -44,11 +44,11 @@
 # Exit: 0 written, 1 build failed, 2 usage or a missing prerequisite, 77 (--cached-only) not cached.
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -eu
-# The pinned pdlang commit (issue83): the newest pdlang-loop commit whose research/wasm-compiler/pdlang-wasm.patch
-# applies. The tip (fc569d17) moved the driver's command thread in crates/pdlang-driver/src/lib.rs (2b583a05, the
-# --help groups) and the patch's context at lib.rs:68 no longer matches. Move the pin when the pdlang loop refreshes
-# its patch (or set PDLANG_WASM_PATCH to a refreshed copy and PDLANG_COMMIT=tip).
-PINNED_COMMIT=45d79221d8b157ac49c3cc40b76ab1951c886e13
+# The pinned pdlang commit (issue83, issue85): a pdlang-loop commit that scripts/pdlang-wasm.patch applies to. That
+# patch is pdlang's research/wasm-compiler/pdlang-wasm.patch, refreshed for fc569d17 (the copy in pdlang stopped
+# applying at 2b583a05) and carried here because the pdlang repo is read only for this loop. Move the pin to a newer
+# commit only after `git apply --check scripts/pdlang-wasm.patch` passes there (or refresh the patch).
+PINNED_COMMIT=fc569d1727be1e826b43b7952ec6db9f4f791771
 here=$(cd "$(dirname "$0")/.." && pwd -P)
 say() { echo "build-pdlang-wasm: $*"; }
 die() { echo "build-pdlang-wasm: $*" >&2; exit "${2:-2}"; }
@@ -120,7 +120,7 @@ build() {
     command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || die "docker is not available"
     bs=$src/research/wasm-compiler/build.sh
     [ -f "$bs" ] || die "pdlang $commit has no research/wasm-compiler/build.sh"
-    wpatch=${PDLANG_WASM_PATCH:-$src/research/wasm-compiler/pdlang-wasm.patch}
+    wpatch=${PDLANG_WASM_PATCH:-$here/scripts/pdlang-wasm.patch}
     say "building pdlang $commit from $repo (about 15 minutes on a first build); log $log"
     hvcc=$work/no-hvcc # pdlang's container.sh insists on it; the wasm build does not use hvcc
     mkdir -p "$hvcc"
