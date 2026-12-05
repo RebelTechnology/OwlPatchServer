@@ -15,6 +15,25 @@ export const KEY_MODES = [
   { id: 'saw', label: 'Saw' },
 ];
 
+// Octaves on the keyboard: as many as fit the width, about OCTAVE_WIDTH pixels each.
+// The computer keys play notes 48-62 shifted by the octave shift, so at least two octaves
+// are shown, and the shown range moves up and down with the shift to keep them on screen.
+export const OCTAVE_WIDTH = 200;
+export const MIN_OCTAVES = 2;
+export const MAX_OCTAVES = 7;
+export const TOTAL_OCTAVES = 8;
+export const DEFAULT_OCTAVES = 5;
+
+export const octavesForWidth = width => (
+  width > 0
+    ? Math.max(MIN_OCTAVES, Math.min(MAX_OCTAVES, Math.round(width / OCTAVE_WIDTH)))
+    : DEFAULT_OCTAVES
+);
+
+export const firstOctave = (count, octaveShift) => (
+  Math.max(0, Math.min(TOTAL_OCTAVES - count, 4 + octaveShift - count))
+);
+
 const modeIconStyle = selected => ({
   width: 28,
   height: 28,
@@ -56,6 +75,7 @@ class MidiKeyboard extends Component {
       notesDown: [],
       heldNotes: [],
       octaveShift: 0,
+      octaves: DEFAULT_OCTAVES,
       expanded: true,
       pitchBend: PITCH_BEND_CENTRE,
       modulation: 0,
@@ -79,6 +99,7 @@ class MidiKeyboard extends Component {
 
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.handleKeyUp = this.handleKeyUp.bind(this);
+    this.measure = this.measure.bind(this);
 
   }
 
@@ -390,16 +411,55 @@ class MidiKeyboard extends Component {
     this.startListengingToKeyboardEvents();
   }
 
+  // Count the octaves that fit the width of the keys' container.
+  measure(){
+    if(!this.keysEl){
+      return;
+    }
+    const octaves = octavesForWidth(this.keysEl.clientWidth);
+    if(octaves !== this.state.octaves){
+      this.setState({ octaves });
+    }
+  }
+
+  setKeysEl(el){
+    if(el === this.keysEl){
+      return;
+    }
+    this.resizeObserver && this.resizeObserver.disconnect();
+    this.resizeObserver = null;
+    this.keysEl = el;
+    if(el){
+      this.measure();
+      if(typeof ResizeObserver !== 'undefined'){
+        this.resizeObserver = new ResizeObserver(this.measure);
+        this.resizeObserver.observe(el);
+      }
+    }
+  }
+
+  componentDidMount(){
+    window.addEventListener('resize', this.measure);
+  }
+
+  visibleOctaves(){
+    const { octaves, octaveShift } = this.state;
+    const first = firstOctave(octaves, octaveShift);
+    return Array.from({ length: octaves }, (_, i) => first + i);
+  }
+
   renderOctave(octaveNumber){
     const {
       whiteKeyList,
       blackKeyList,
       mouseIsDown,
       notesDown,
-      heldNotes
+      heldNotes,
+      octaves,
+      octaveShift
     } = this.state;
 
-    const transform = `translate(${560 * octaveNumber}, 0)`;
+    const transform = `translate(${560 * (octaveNumber - firstOctave(octaves, octaveShift))}, 0)`;
 
     return (
       <g key={octaveNumber} transform={transform} id={`octave-${octaveNumber}`}>
@@ -448,7 +508,8 @@ class MidiKeyboard extends Component {
       mode,
       pitchBend,
       modulation,
-      heldNotes
+      heldNotes,
+      octaves
     } = this.state;
 
     return (
@@ -490,17 +551,18 @@ class MidiKeyboard extends Component {
                 onChange={v => this.handleModulation(v)}
               />
             </div>
-            <svg
-              style={{cursor: 'pointer', width: '100%', flex: 1}}
-              viewBox="0 0 2800 400"
-              height="140"
-              onMouseDown={e => this.handleMidiKeyboardMouseDown(e)}
-              onMouseUp={() => this.handleMidiKeyboardMouseUp()}>
-              <defs></defs>
+            <div ref={el => this.setKeysEl(el)} className="midi-keyboard-keys" style={{flex: 1, minWidth: 0}}>
+              <svg
+                style={{cursor: 'pointer', width: '100%', display: 'block'}}
+                viewBox={`0 0 ${560 * octaves} 400`}
+                onMouseDown={e => this.handleMidiKeyboardMouseDown(e)}
+                onMouseUp={() => this.handleMidiKeyboardMouseUp()}>
+                <defs></defs>
 
-                {[0,1,2,3,4].map((octave) => this.renderOctave(octave))}
+                {this.visibleOctaves().map((octave) => this.renderOctave(octave))}
 
-            </svg>
+              </svg>
+            </div>
             <div role="group" aria-label="Keyboard mode" className="midi-keyboard-mode" style={{display: 'flex', flexDirection: 'column', justifyContent: 'space-between', marginLeft: 6}}>
               {KEY_MODES.map(m => (
                 <button
@@ -523,6 +585,8 @@ class MidiKeyboard extends Component {
   }
 
   componentWillUnmount(){
+    window.removeEventListener('resize', this.measure);
+    this.resizeObserver && this.resizeObserver.disconnect();
     this.tone && this.tone.allOff();
     this.stopListengingToKeyboardEvents();
   }

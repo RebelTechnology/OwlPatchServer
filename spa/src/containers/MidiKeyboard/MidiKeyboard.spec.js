@@ -1,10 +1,10 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import configureStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import * as owl from 'lib/owlCmd';
-import MidiKeyboard from './MidiKeyboard';
+import MidiKeyboard, { octavesForWidth, firstOctave } from './MidiKeyboard';
 
 vi.mock('lib/owlCmd', () => ({
   sendNoteOn: vi.fn(),
@@ -331,5 +331,87 @@ describe('MidiKeyboard shift-click hold', () => {
     fireEvent.click(getByRole('button', { name: 'Release' }));
     expect(owl.sendNoteOff).toHaveBeenCalledWith(24, 100);
     expect(processMidi).toHaveBeenCalledWith(0x80, 24, 100);
+  });
+});
+
+describe('MidiKeyboard octaves by width', () => {
+  let width, processMidi;
+
+  const setup = () => {
+    const store = configureStore([])({
+      owlState: { isConnected: true },
+      webAudioPatch: { instance: { processMidi } },
+    });
+    return render(<Provider store={store}><MidiKeyboard /></Provider>);
+  };
+
+  const octaveCount = container => container.querySelectorAll('svg g[id^="octave-"]').length;
+  const resize = w => act(() => {
+    width = w;
+    window.dispatchEvent(new Event('resize'));
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    processMidi = vi.fn();
+    width = 0;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function(){
+      return this.classList.contains('midi-keyboard-keys') ? width : 0;
+    });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([[360, 2], [800, 4], [1400, 7]])('shows the octaves that fit a %ipx container: %i', (w, count) => {
+    width = w;
+    const { container } = setup();
+    expect(octaveCount(container)).toBe(count);
+    expect(container.querySelector('svg').getAttribute('viewBox')).toBe(`0 0 ${560 * count} 400`);
+  });
+
+  it('changes the octave count when the window is resized', () => {
+    width = 1000;
+    const { container } = setup();
+    expect(octaveCount(container)).toBe(5);
+    resize(360);
+    expect(octaveCount(container)).toBe(2);
+    resize(1400);
+    expect(octaveCount(container)).toBe(7);
+    resize(800);
+    expect(octaveCount(container)).toBe(4);
+  });
+
+  it('keeps five octaves when the width is unknown', () => {
+    const { container } = setup();
+    expect(octaveCount(container)).toBe(5);
+  });
+
+  it('keeps the computer keys on screen at every width and octave shift', () => {
+    for(const w of [360, 800, 1400]){
+      for(let shift = -3; shift <= 3; shift++){
+        const count = octavesForWidth(w);
+        const first = firstOctave(count, shift);
+        // the keys A..L play notes 48..62 (+12 per shift); their octaves are 2+shift and 3+shift
+        const lo = 2 + shift, hi = 3 + shift;
+        if(lo >= 0 && hi <= 7){
+          expect(first).toBeLessThanOrEqual(lo);
+          expect(first + count - 1).toBeGreaterThanOrEqual(hi);
+        }
+      }
+    }
+  });
+
+  it('plays the shifted note on the visible keyboard at a phone width', () => {
+    width = 360;
+    const { container } = setup();
+    // two octaves from octave 2: the first key is C of octave 2 = note 48, which the A key plays
+    expect(container.querySelector('svg g[id="octave-2"]')).not.toBeNull();
+    fireEvent.keyDown(document, { code: 'KeyA' });
+    expect(processMidi).toHaveBeenCalledWith(0x90, 48, 100);
+    fireEvent.keyUp(document, { code: 'KeyA' });
+    fireEvent.keyUp(document, { code: 'KeyX' });
+    fireEvent.keyDown(document, { code: 'KeyA' });
+    expect(processMidi).toHaveBeenCalledWith(0x90, 60, 100);
+    expect(container.querySelector('svg g[id="octave-3"]')).not.toBeNull();
   });
 });
