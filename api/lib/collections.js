@@ -220,4 +220,21 @@ const clean = (body, isCreate) => {
   return fields;
 };
 
-module.exports = { clean, stripHtml, parseVideo, parseEmbed, embedsOf, isAudioPath, slugify, MEDIA_PREFIX, MEDIA_NAME, SLUG_PATTERN };
+/**
+ * The uploaded media files a collection refers to (names), in its cover and anywhere in its narrative. Code
+ * blocks count too: keeping a file that is only mentioned is safer than deleting one that is shown.
+ */
+const mediaOf = doc => {
+  const found = new Set();
+  const pattern = new RegExp(MEDIA_PREFIX.replace(/\//g, '\\/') + '(' + MEDIA_NAME + ')', 'g');
+  [ doc && doc.cover, doc && doc.narrative ].forEach(text => {
+    if (typeof text === 'string') {
+      for (const match of text.matchAll(pattern)) {
+        found.add(match[1]);
+      }
+    }
+  });
+  return found;
+};
+
+module.exports = { mediaOf, clean, stripHtml, parseVideo, parseEmbed, embedsOf, isAudioPath, slugify, MEDIA_PREFIX, MEDIA_NAME, SLUG_PATTERN };

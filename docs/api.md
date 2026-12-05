@@ -372,8 +372,16 @@ administrator or editor.
 
 `POST` takes `{ title, narrative?, cover?, published?, slug? }`; the author is the caller. `PUT` takes the same
 (without `slug`) and replaces the fields; author and slug stay. Both answer `200 { success, result }` with the
-collection as in `GET /collections/:slug` (without `patchCards`). `DELETE` answers `200 { success, message }`; the
-uploaded media stays, other collections may use it. `404` for an unknown slug.
+collection as in `GET /collections/:slug` (without `patchCards`). `DELETE` answers `200 { success, message }`. Media
+files are not orphaned: deleting a collection deletes the uploaded files that only it refers to, and a `PUT` that no
+longer refers to a file (in `cover` or anywhere in `narrative`) deletes it. A file that another collection (published
+or not) still refers to is never deleted. `404` for an unknown slug.
+
+#### `GET /collections/media`
+
+Administrators only (`401` otherwise): `200 { success, count, result: [name] }`, the stored media files that no
+collection refers to (files uploaded but never saved into a collection, or left from before cleanup existed). It
+only lists; delete them by hand from `<UPLOAD_PATH>/collection-media/` after checking.
 
 #### `POST /collections/media`, `GET /collections/media/:name`
 

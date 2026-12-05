@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser smoke of the collections pages (DEL17) against the fixture mock: the list (a draft hidden from the
+# Browser smoke of the collections pages (DEL17) against the fixture mock: the Collections link in the header, the list (a draft hidden from the
 # public), a collection with a patch card, a YouTube frame, an audio player and raw HTML shown as text, and an
 # editor creating and editing a collection with the live preview, cover and inserted media.
 #
@@ -114,8 +114,21 @@ BASE="$BASE" NARRATIVE="$NARRATIVE" node -e '
 ab set viewport 1280 900 >/dev/null 2>&1 || { echo "agent-browser did not start"; exit 1; }
 
 # --- the public: list and collection -------------------------------------------------------
+step="nav link"
+visit "patches/latest"
+wait_for "!!document.querySelector('#secondary-nav-bar a[href=\"/collections\"]')" "the Collections link in the header"
+expect_text '#secondary-nav-bar-content' "Collections"
+ab screenshot "$OUT/header-desktop.png" >/dev/null 2>&1
+ab set viewport 375 700 >/dev/null 2>&1
+ab screenshot "$OUT/header-narrow.png" >/dev/null 2>&1
+expect_js "String(document.documentElement.scrollWidth <= window.innerWidth)" true "no sideways scrolling in the narrow layout"
+ab set viewport 1280 900 >/dev/null 2>&1
+ab click '#secondary-nav-bar a[href="/collections"]' >/dev/null 2>&1 || fail "could not click the Collections link"
+ab wait --url "**/collections" >/dev/null 2>&1 || fail "the link did not go to /collections"
+check_errors
+
 step="list"
-visit "collections"
+wait_for "!!document.querySelector('#collections-list')" "the collections page"
 wait_for "document.querySelectorAll('.collection-tile').length === 1" "one collection tile"
 expect_text '#collections-list' "Delay Pedals"
 expect_no_text '#collections-page' "Secret Draft"

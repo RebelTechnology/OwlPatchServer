@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const config = require('./config');
-const { MEDIA_PREFIX } = require('./collections');
+const { MEDIA_PREFIX, mediaOf } = require('./collections');
 
 /**
  * Images and audio uploaded for collections: `<UPLOAD_PATH>/collection-media/<16 hex>.<ext>`, served as
@@ -71,4 +71,42 @@ const store = file => {
 /** `{ root, name, type }` for res.sendFile, or null for a name that is not one of ours. */
 const filePath = name => (NAME_PATTERN.test(name) ? { root: root(), name, type: TYPES[name.split('.')[1]].type } : null);
 
-module.exports = { detect, store, filePath };
+/** The names of the stored files, or [] when nothing was uploaded yet. */
+const list = () => {
+  try {
+    return fs.readdirSync(root()).filter(name => NAME_PATTERN.test(name)).sort();
+  } catch (e) {
+    return [];
+  }
+};
+
+/** The stored files that no collection in `docs` refers to. */
+const unreferenced = docs => {
+  const used = new Set();
+  docs.forEach(doc => mediaOf(doc).forEach(name => used.add(name)));
+  return list().filter(name => !used.has(name));
+};
+
+/**
+ * Deletes the files in `candidates` (a Set or array of names) that none of `docs` (every collection as it is now)
+ * refers to. Returns the names deleted. A file another collection still uses is never deleted; a failure to delete
+ * is logged and does not fail the caller.
+ */
+const removeUnused = (candidates, docs) => {
+  const used = new Set();
+  docs.forEach(doc => mediaOf(doc).forEach(name => used.add(name)));
+  const removed = [];
+  [ ...candidates ].filter(name => NAME_PATTERN.test(name) && !used.has(name)).forEach(name => {
+    try {
+      fs.unlinkSync(path.join(root(), name));
+      removed.push(name);
+    } catch (e) {
+      if (e.code !== 'ENOENT') {
+        process.stderr.write(`collection media: could not delete ${name}: ${e.message}\n`);
+      }
+    }
+  });
+  return removed;
+};
+
+module.exports = { detect, store, filePath, list, unreferenced, removeUnused };

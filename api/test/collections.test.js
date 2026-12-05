@@ -218,3 +218,56 @@ describe('media uploads', () => {
     expect((await api.request('GET', '/collections/media/0123456789abcdef.png')).status).toBe(404);
   });
 });
+
+describe('media cleanup', () => {
+  const stored = name => fs.existsSync(path.join(api.uploadsDir, 'collection-media', name));
+  // uploads one PNG and one MP3, each under its own made-up name
+  const files = async () => {
+    const { body } = await upload([ { name: 'a.png', content: PNG }, { name: 'b.mp3', content: MP3 } ], editor);
+    return body.files.map(file => ({ path: file.path, name: path.basename(file.path) }));
+  };
+
+  it('deletes the files only a deleted collection referred to', async () => {
+    const [ image, audio ] = await files();
+    const made = await create({ title: 'Sole', cover: image.path, narrative: `{{audio: ${audio.path}}}` });
+    expect((await api.request('DELETE', `/collections/${made.body.result.slug}`, { cookie: editor })).status).toBe(200);
+    expect(stored(image.name)).toBe(false);
+    expect(stored(audio.name)).toBe(false);
+  });
+
+  it('keeps a file another collection (even a draft) still refers to', async () => {
+    const [ image, audio ] = await files();
+    const first = await create({ title: 'First', cover: image.path, narrative: `{{audio: ${audio.path}}}`, published: true });
+    await create({ title: 'Second', narrative: `![x](${image.path})`, published: false });
+    await api.request('DELETE', `/collections/${first.body.result.slug}`, { cookie: editor });
+    expect(stored(image.name)).toBe(true);
+    expect(stored(audio.name)).toBe(false);
+  });
+
+  it('deletes a file an edit stops referring to, and keeps one still used or shared', async () => {
+    const [ image, audio ] = await files();
+    const made = await create({ title: 'Edited', cover: image.path, narrative: `{{audio: ${audio.path}}}` });
+    const { slug } = made.body.result;
+    await create({ title: 'Other', cover: image.path });
+    const put = body => api.request('PUT', `/collections/${slug}`, { cookie: editor, body });
+    // the cover goes, but the other collection still uses it; the audio is still embedded
+    expect((await put({ title: 'Edited', narrative: `{{audio: ${audio.path}}}` })).status).toBe(200);
+    expect(stored(image.name)).toBe(true);
+    expect(stored(audio.name)).toBe(true);
+    // the audio goes and nobody else uses it
+    expect((await put({ title: 'Edited', narrative: 'Nothing' })).status).toBe(200);
+    expect(stored(audio.name)).toBe(false);
+    expect(stored(image.name)).toBe(true);
+  });
+
+  it('lists unreferenced files for administrators only', async () => {
+    const [ image, audio ] = await files();
+    await create({ title: 'Uses one', cover: image.path });
+    const listed = await api.request('GET', '/collections/media', { cookie: admin });
+    expect(listed.status).toBe(200);
+    expect(listed.body).toEqual({ success: true, count: 1, result: [ audio.name ] });
+    expect((await api.request('GET', '/collections/media', { cookie: editor })).status).toBe(401);
+    expect((await api.request('GET', '/collections/media')).status).toBe(401);
+    expect(stored(audio.name)).toBe(true);
+  });
+});
