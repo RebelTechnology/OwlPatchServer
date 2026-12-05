@@ -19,12 +19,20 @@ bin/testserver stop            # stop the server, its containers and the tunnel 
   `test/testserver-serve.sh` from there, so later commits do not change what runs. It restarts when the
   served commit is not HEAD. The first start builds the SPA and the compiler image and can take minutes
   (`TESTSERVER_WAIT`, default 1200 s). A second `ensure` with nothing to do changes nothing.
-- Containers are `testserver-compiler` and `testserver-mongo` (no named volumes; Mongo is tmpfs).
+- The server is three containers, each with `--restart unless-stopped`, so it keeps serving after the session that
+  ran `ensure` has ended and comes back when docker restarts (`test/testserver-containers.sh`):
+  `testserver-app` (mock OIDC, API and front door; published as `127.0.0.1:8750:8750`), `testserver-compiler`
+  (on an `--internal` docker network, so it has no route out, reached by the app by name) and `testserver-mongo`
+  (data in a bind mount, `$TESTSERVER_STATE_DIR/mongo`). No named volumes. `test/testserver-serve.sh` only
+  creates them and exits; no process of the starting session is part of the server.
+- When the containers exist but are stopped, `ensure` (also `--safe`) runs `docker start` on them and keeps
+  the data; it rebuilds only when they are gone or HEAD moved (`ensure` without `--safe`).
 - State, logs and pid files are in `$LOOP_ROOT/.10km/testserver` (`TESTSERVER_STATE_DIR`);
   `TESTSERVER_PORT`, `TESTSERVER_WORKTREE` and `TESTSERVER_TUNNEL_BIN` override the rest.
 - Without a `tunnel` command the server still runs and a note says so.
 - The gate check `ci/quick.d/52-testserver.sh` covers the script with docker, the tunnel and the stack
-  stubbed; it never starts a real tunnel or uses port 8750.
+  stubbed (including the container options: the restart policy, loopback-only ports, the internal compiler network);
+  it never starts a real tunnel or uses port 8750.
 
 ## Real patches
 
