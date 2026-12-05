@@ -4,7 +4,8 @@
 `127.0.0.1:8750`, with an owner-only Amazon tunnel named `opl` (Midway sign-in, no `--allow`).
 
 It serves the preview stack (`test/preview-stack.sh`): the built SPA, the API, the real compiler, Mongo and
-a mock OIDC provider behind one front door, with six seeded and compiled patches. Everything binds
+a mock OIDC provider behind one front door, with six seeded and compiled fixture patches and, when the
+operator's live-data subset is on the host, a subset of the real patches (below). Everything binds
 `127.0.0.1`; only the web port is tunnelled.
 
 ```sh
@@ -24,3 +25,32 @@ bin/testserver stop            # stop the server, its containers and the tunnel 
 - Without a `tunnel` command the server still runs and a note says so.
 - The gate check `ci/quick.d/52-testserver.sh` covers the script with docker, the tunnel and the stack
   stubbed; it never starts a real tunnel or uses port 8750.
+
+## Real patches
+
+When the operator's live-data subset is present (`$PREVIEW_LIVE_SUBSET`, else `$OPL_ROOT/opl-migration`, else
+`$LOOP_ROOT/opl-migration`; `PREVIEW_LIVE_SUBSET=none` turns it off), the serving script
+(`preview_stack_real_patches` in `test/preview-stack.sh`) stages it with `test/stage-live-subset.sh`, chooses
+patches with `test/preview/seed-real.js select`, loads them with `migrate/migrate.js --apply` (so with their real
+ids, authors, tags, stars, downloads and any build the subset has) and compiles those whose sources are all
+uploaded (`seed-real.js build`). Startup stays about the same: the choice is about 40 patches and few compile.
+Without the subset the log says "the fixtures only" and the server has just the six fixtures; the gate check
+`ci/quick.d/54-testserver-real.sh` covers that case and the selection on the synthetic migration fixtures.
+
+The choice (deterministic; at most 60; ties go to the lower id; patches by WordPress user 4242, the id the
+fixture seeder uses, are left out). On the operator's subset (7020 patches, 430 published) it gives 41 patches:
+8 compilation types, 25 authors, 30 of the 34 tags, 36 published:
+
+1. Every patch the subset has uploaded sources or a build for (14, 5 of them private). Only these can have a
+   `.syx` or be compiled here, because the compiler has no network and the other patches' sources are on GitHub.
+2. The most starred published patch of each compilation type (cpp, pd, gen, faust, heavy, maximilian, soul, and
+   patches with none set).
+3. The most starred published patch of each of the 12 authors with the most published patches.
+4. The most starred published patch of each tag.
+5. The 5 most starred and the 3 most downloaded published patches.
+
+Known limits: only the four patches with a build in the subset (`000CLIP`, `000SEQER0`, `000SEQER1`,
+`000_SAW_NOISE`, all private: sign in through the mock provider as an admin to see them) have a `.syx`; the other
+real patches have no build, as on any copy without the builds. Flanjoe (Pd) and wtable, the two with uploaded
+sources, fail to compile (the log gives the reason as a `NOTE`; wtable's `.pd` is an HTML page); a failed compile
+does not stop the server. Real patch pages that load sources from GitHub need network access in the browser.
