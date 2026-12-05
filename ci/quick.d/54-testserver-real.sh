@@ -35,6 +35,8 @@ mkdir -p "$sub/mongo" "$sub/uploads" "$sub/builds" || exit 2
 cp "$syn/dump/patches.json" "$sub/mongo/dump.json" || exit 1
 printf '7\tSeven\n9\tNine\n11\tEleven\n' > "$sub/users.tsv"
 cp -R "$syn/patch-files/." "$sub/uploads/" && cp "$syn/sysex/"*.syx "$sub/builds/" || exit 1
+# the live web builds (build-js/<seoName>.min.js, issue70): two of the patches have one
+mkdir "$sub/build-js" && cp "$syn/js/Gain.min.js" "$syn/js/Heavy_Bells.min.js" "$sub/build-js/" || exit 1
 test/stage-live-subset.sh "$sub" "$out/staged" > "$out/stage.log" 2>&1 || { cat "$out/stage.log"; fail "staging failed"; }
 node test/preview/seed-real.js select "$out/staged" "$out/sel1" > "$out/sel1.log" 2>&1 || { cat "$out/sel1.log"; fail "select failed"; }
 node test/preview/seed-real.js select "$out/staged" "$out/sel2" > "$out/sel2.log" 2>&1 || fail "second select failed"
@@ -49,5 +51,14 @@ if ! MONGO_CONNECTION_STRING= node migrate/migrate.js --source "$out/sel1" --no-
   cat "$out/migrate.log"; fail "migrate.js did not accept the selection"
 fi
 grep -q '^SUMMARY mode=dry-run .* patch=9 ' "$out/migrate.log" || { cat "$out/migrate.log"; fail "migrate.js did not read 9 patches"; }
+# issue70: the web builds are staged as js/<seoName>.min.js, kept for the chosen patches and only those
+[ -f "$out/staged/js/Gain.min.js" ] && [ -f "$out/staged/js/Heavy_Bells.min.js" ] || fail "web builds not staged"
+[ -f "$out/sel1/js/Gain.min.js" ] && [ -f "$out/sel1/js/Heavy_Bells.min.js" ] || fail "web builds not kept by the selection"
+[ "$(ls "$out/sel1/js" | wc -l | tr -d ' ')" = 2 ] || fail "the selection has web builds other than the subset's two"
+# without build-js (a subset that has none) staging still succeeds and stages no web build
+rm -rf "$sub/build-js"
+test/stage-live-subset.sh "$sub" "$out/staged-nojs" > "$out/stage-nojs.log" 2>&1 || { cat "$out/stage-nojs.log"; fail "staging without build-js failed"; }
+[ -z "$(ls "$out/staged-nojs/js")" ] || fail "web builds staged from nowhere"
+echo "ok: the web builds are staged and selected; a subset without any stages none"
 echo "ok: the choice covers every compilation type, is deterministic and loads through the migration"
 echo "54-testserver-real: ok"
