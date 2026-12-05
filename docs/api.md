@@ -356,6 +356,41 @@ Anonymous. Downloads a build of a patch. Query:
 - A SysEx download that is an attachment increments `downloadCount`.
 - `400 "Invalid patch ID."`, `404 "Patch not found."`, `404 "Build file not available for this patch (in <format> format)."`
   (`(in sysex format, OWL3)` for a SysEx download).
+- A SysEx download says which platform and compiler made the file, in response headers (exposed to CORS):
+  `X-Build-Platform` (`OWL2`/`OWL3`), `X-Build-Compiler` (`OwlProgram v24.1`), `X-Build-Compiler-Image`,
+  `X-Build-Compiled-At`. They describe the last good build; a failed compile never replaces it. (`GET /patch/:id`
+  lists the same per platform as `builds`.)
+- **On-demand OWL3 build.** `platform=OWL3` with no OWL3 build: a signed-in user's request queues a compile and is
+  answered `202 { success, status: 202, message, build }` with `Retry-After: 10`; `build` is the job,
+  `{ platform, state, attempts, queuedAt, retryAt?, message? }`, `state` one of `queued`, `compiling`, `waiting`
+  (compiler busy or unavailable: retried after `BUILD_QUEUE_RETRY_SECONDS`, at most `BUILD_QUEUE_MAX_ATTEMPTS`
+  attempts), `failed`. Repeating the request, or any concurrent request, for the same patch joins the one job. When
+  the compile has succeeded the same URL answers 200 with the file. After a failed compile the request answers
+  `404 "The OWL3 build failed."` (with `build`) for `BUILD_QUEUE_FAILURE_COOLDOWN` seconds, then queues again.
+  Anonymous users never queue: they get the normal `404 "Build file not available ... OWL3)."`.
+
+### `GET /builds/:id/status`
+
+Anonymous. `?platform=OWL3` (the default) or `OWL2`. `{ platform, state }`: `ready` (the build file exists), the job's
+state and fields as above, or `none`. `400 "Invalid platform."`, `404 "Patch not found."`. The SPA polls this after a 202.
+
+### Build queue
+
+Two things start compiles on their own, both in `api/lib` and both OWL3-only, and both leave the compiler's own limit
+(2 at once, 503 when full) in charge: a 503 or an unreachable compiler means "try later", never "failed".
+
+- **On-demand** (`lib/build-queue.js`): above. At most `BUILD_QUEUE_CONCURRENCY` (default 1) at once, so a slot stays
+  for authors' own compiles. Jobs are kept in memory.
+- **Background** (`lib/background-builds.js`), **off unless `BACKGROUND_BUILDS=1`**: builds the OWL3 builds that are
+  missing, one at a time, and never rebuilds an existing build, so a new compiler image does not recompile the
+  library. A compile starts only when all hold, checked before each one: inside the window
+  (`BACKGROUND_BUILD_WINDOW`, `HH:MM-HH:MM` UTC, default `02:00-06:00`, may pass midnight); fewer than
+  `BACKGROUND_BUILD_PER_NIGHT` (20) compiles started in this window (counted in the `buildqueue` collection, so a restart
+  keeps it); no request seen for `BACKGROUND_BUILD_IDLE_MINUTES` (10); and no on-demand build queued, compiling or
+  waiting (interactive builds always go first). It checks every `BACKGROUND_BUILD_TICK_SECONDS` (60).
+  Order: popularity = `downloadCount` + 5 per entry of `starList`, highest first, newer patch first on a tie;
+  published patches with sources only, Heavy patches excluded. A patch whose OWL3 compile failed is left alone for
+  `BACKGROUND_BUILD_RETRY_DAYS` (30).
 
 Files come from `SYSEX_PATH/<seoName>.syx` (OWL2), `SYSEX_PATH/<seoName>.owl3.syx` (OWL3), `JS_PATH/<seoName>[.min].js` (`.min` unless `JS_BUILD_TYPE=js`) and
 `C_PATH/<patchId>/<seoName>.zip`, where `PUT /builds/:id` stores them (the PHP builder's layout, so older builds keep
@@ -506,11 +541,13 @@ Environment variables (`api/example.env` has the full list and comments).
 | `COMPILER_URL_OWL3` | The OWL3 compiler service (default `http://compiler-owl3:8080`). |
 | `LEGACY_COMPILER_IMAGE`, `LEGACY_COMPILER_COMMIT` | What an OWL2 build without a build record was made with (default: the image pinned before v24.1, `compiler/image.conf` `LEGACY_OWL2_*`). |
 | `COMPILE_TIMEOUT`, `COMPILER_CLIENT_TIMEOUT` | The compiler's time-out (180 s, set it to the service's) and the API's (default + 30 s; must be longer). |
+| `BUILD_QUEUE_CONCURRENCY`, `BUILD_QUEUE_RETRY_SECONDS`, `BUILD_QUEUE_MAX_ATTEMPTS`, `BUILD_QUEUE_FAILURE_COOLDOWN` | On-demand OWL3 builds: simultaneous compiles (1, at most 2), wait after a busy compiler (60), attempts (5), seconds before a failed patch is queued again (600). |
+| `BACKGROUND_BUILDS`, `BACKGROUND_BUILD_WINDOW`, `BACKGROUND_BUILD_PER_NIGHT`, `BACKGROUND_BUILD_IDLE_MINUTES`, `BACKGROUND_BUILD_TICK_SECONDS`, `BACKGROUND_BUILD_RETRY_DAYS` | The background OWL3 queue: off, `02:00-06:00` UTC, 20, 10, 60, 30. |
 | `SYSEX_PATH`, `JS_PATH`, `C_PATH`, `JS_BUILD_TYPE` | Where builds are stored (`JS_BUILD_TYPE` `min`, the default, or `js`). |
 | `GITHUB_API_URL` | GitHub's API, for GitHub-hosted sources (default `https://api.github.com`; tests point it at a stub). |
 
 Removed: `WORDPRESS_*`, `PATCH_UPLOAD_SECRET`, `JWT_SECRET`, `API_KEY`, `PATCH_SOURCE_URL_FRAGMENT`,
 `PATCH_FILES_SOURCE_PATH`, `PATCH_BUILDER_PATH`, `HEAVY_BUILD_SCRIPT_PATH`, `BUILD_SOURCE_PATH`, `BUILD_TEMP_PATH`.
 
-Collections: patches (`MONGO_COLLECTION`), `builds` (build records), `users`, `sessions` (unique `sidHash`, TTL on `lastSeen`), `loginstates`
+Collections: patches (`MONGO_COLLECTION`), `builds` (build records), `buildqueue` (the background queue's count per night), `users`, `sessions` (unique `sidHash`, TTL on `lastSeen`), `loginstates`
 (TTL ten minutes). The API creates their indexes at start (`wpUserId` is unique).
