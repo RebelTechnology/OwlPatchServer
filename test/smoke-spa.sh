@@ -207,6 +207,10 @@ ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
 # SOUND, CONNECT (MIDI once a device is connected) and RECORD; sound stays off until clicked.
 wait_for "[...document.querySelectorAll('.play-buttons button')].map(b => b.textContent.trim()).join('|') === 'SOUND|CONNECT|RECORD'" "the three Play buttons"
 [ "$(ab eval "document.querySelector('.toggle-sound').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "SOUND is on at the start"
+# The on-screen keyboard: octave transpose above the wheels, a minimise icon above the MIDI icon and a
+# sustain pedal under the Saw icon; no Hide keyboard or Release button.
+ab eval "String(['Octave down','Octave up','Minimise keyboard','MIDI','Sine','Saw','Sustain'].every(n => document.querySelector('.midi-keyboard [aria-label=\"' + n + '\"]')) && !/hide keyboard|release/i.test(document.querySelector('.midi-keyboard').textContent))" 2>&1 | grep -qF true || fail "the keyboard controls are not as expected"
+ab screenshot "$OUT/play-keyboard.png" >/dev/null 2>&1
 check_errors
 
 ab eval "String(document.querySelectorAll('.my-devices').length)" 2>&1 | grep -qF 0 || fail "My devices shown to an anonymous user"
