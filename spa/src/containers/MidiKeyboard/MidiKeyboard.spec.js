@@ -54,14 +54,15 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     const spy = rectSpy();
     const { getByRole } = setup();
     const bend = getByRole('slider', { name: 'Pitch bend' });
-    drag(bend, 100);
+    drag(bend, 150);
+    fireEvent.pointerMove(bend, { clientY: 0, pointerId: 1 });
     expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x7F, 0x7F);
     expect(owl.sendPitchBend).toHaveBeenLastCalledWith(16383);
-    fireEvent.pointerMove(bend, { clientY: 200, pointerId: 1 });
+    fireEvent.pointerMove(bend, { clientY: 300, pointerId: 1 });
     expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x00, 0x00);
     expect(owl.sendPitchBend).toHaveBeenLastCalledWith(0);
     fireEvent.pointerMove(bend, { clientY: 150, pointerId: 1 });
-    // halfway: 8192 (0x2000): LSB 0, MSB 0x40
+    // back at the start of the drag: 8192 (0x2000): LSB 0, MSB 0x40
     expect(owl.sendPitchBend).toHaveBeenLastCalledWith(8192);
     expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x00, 0x40);
     spy.mockRestore();
@@ -72,13 +73,54 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     const { getByRole } = setup();
     const bend = getByRole('slider', { name: 'Pitch bend' });
     ['mouse', 'touch'].forEach(type => {
-      drag(bend, 100, type);
+      drag(bend, 150, type);
+      fireEvent.pointerMove(bend, { clientY: 100, pointerId: 1, pointerType: type });
       expect(bend.getAttribute('aria-valuenow')).toBe('16383');
       fireEvent.pointerUp(bend, { pointerId: 1, pointerType: type });
       expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x00, 0x40);
       expect(owl.sendPitchBend).toHaveBeenLastCalledWith(8192);
       expect(bend.getAttribute('aria-valuenow')).toBe('8192');
     });
+    spy.mockRestore();
+  });
+
+  it.each(['mouse', 'touch'])('a %s click on a wheel without movement leaves the value unchanged', type => {
+    const spy = rectSpy();
+    const { getByRole } = setup();
+    const bend = getByRole('slider', { name: 'Pitch bend' });
+    const mod = getByRole('slider', { name: 'Modulation' });
+    [[bend, '8192'], [mod, '0']].forEach(([el, value]) => {
+      drag(el, 100, type);
+      fireEvent.pointerUp(el, { pointerId: 1, pointerType: type });
+      drag(el, 190, type);
+      fireEvent.pointerUp(el, { pointerId: 1, pointerType: type });
+      expect(el.getAttribute('aria-valuenow')).toBe(value);
+    });
+    expect(owl.sendPitchBend).not.toHaveBeenCalled();
+    expect(owl.sendControlChange).not.toHaveBeenCalled();
+    expect(processMidi).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it.each(['mouse', 'touch'])('a %s drag moves the modulation wheel relative to where it started', type => {
+    const spy = rectSpy();
+    const { getByRole } = setup();
+    const mod = getByRole('slider', { name: 'Modulation' });
+    // from the bottom (value 0) a drag of a quarter of the height up is a quarter of the range
+    drag(mod, 190, type);
+    fireEvent.pointerMove(mod, { clientY: 165, pointerId: 1, pointerType: type });
+    expect(mod.getAttribute('aria-valuenow')).toBe(String(Math.round(127 / 4)));
+    fireEvent.pointerUp(mod, { pointerId: 1, pointerType: type });
+    // a second drag starts from the value the wheel was left at, wherever it is grabbed
+    drag(mod, 120, type);
+    fireEvent.pointerMove(mod, { clientY: 145, pointerId: 1, pointerType: type });
+    expect(mod.getAttribute('aria-valuenow')).toBe('0');
+    fireEvent.pointerUp(mod, { pointerId: 1, pointerType: type });
+    // the drag is clamped to the range
+    drag(mod, 190, type);
+    fireEvent.pointerMove(mod, { clientY: -500, pointerId: 1, pointerType: type });
+    expect(mod.getAttribute('aria-valuenow')).toBe('127');
+    fireEvent.pointerUp(mod, { pointerId: 1, pointerType: type });
     spy.mockRestore();
   });
 
@@ -95,13 +137,15 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     const spy = rectSpy();
     const { getByRole } = setup();
     const mod = getByRole('slider', { name: 'Modulation' });
-    drag(mod, 100 + 100 * (1 - 64 / 127), 'touch');
+    drag(mod, 200, 'touch');
+    fireEvent.pointerMove(mod, { clientY: 200 - 100 * 64 / 127, pointerId: 1, pointerType: 'touch' });
     expect(processMidi).toHaveBeenLastCalledWith(0xB0, 1, 64);
     expect(owl.sendControlChange).toHaveBeenLastCalledWith(1, 64);
     fireEvent.pointerUp(mod, { pointerId: 1, pointerType: 'touch' });
     expect(mod.getAttribute('aria-valuenow')).toBe('64');
     expect(owl.sendControlChange).toHaveBeenCalledTimes(1);
-    drag(mod, 100);
+    drag(mod, 150);
+    fireEvent.pointerMove(mod, { clientY: 0, pointerId: 1 });
     expect(owl.sendControlChange).toHaveBeenLastCalledWith(1, 127);
     fireEvent.pointerMove(mod, { clientY: 500, pointerId: 1 });
     expect(owl.sendControlChange).toHaveBeenLastCalledWith(1, 0);
@@ -124,7 +168,9 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
   it('does not send to the device when none is connected', () => {
     const spy = rectSpy();
     const { getByRole } = setup(false);
-    drag(getByRole('slider', { name: 'Modulation' }), 100);
+    const mod = getByRole('slider', { name: 'Modulation' });
+    drag(mod, 200);
+    fireEvent.pointerMove(mod, { clientY: 0, pointerId: 1 });
     expect(processMidi).toHaveBeenCalledWith(0xB0, 1, 127);
     expect(owl.sendControlChange).not.toHaveBeenCalled();
     spy.mockRestore();

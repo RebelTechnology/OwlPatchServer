@@ -2,7 +2,8 @@ import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 
 // A vertical synth wheel. Dragging with the mouse or a finger (pointer events cover both)
-// sets the value from the pointer height: top is max, bottom is min. The arrow keys, Page
+// changes the value relative to where the drag started: a click or touch without movement
+// leaves it as it is, and dragging the full wheel height covers the whole range. The arrow keys, Page
 // and Home/End move it too. onRelease is called when the pointer or key is let go, so the
 // parent can spring the value back (pitch bend) or leave it (modulation).
 const WHEEL_HEIGHT = 110;
@@ -21,8 +22,8 @@ class Wheel extends Component {
     if(!rect.height){
       return null;
     }
-    const fraction = Math.max(0, Math.min(1, 1 - (clientY - rect.top) / rect.height));
-    return Math.round(min + fraction * (max - min));
+    const delta = (this.startY - clientY) / rect.height * (max - min);
+    return Math.round(Math.max(min, Math.min(max, this.startValue + delta)));
   }
 
   handlePointerDown(e){
@@ -32,7 +33,8 @@ class Wheel extends Component {
     e.preventDefault && e.preventDefault();
     this.dragging = true;
     this.el.setPointerCapture && e.pointerId !== undefined && this.el.setPointerCapture(e.pointerId);
-    this.update(e.clientY);
+    this.startY = e.clientY;
+    this.startValue = this.props.value;
   }
 
   handlePointerMove(e){
