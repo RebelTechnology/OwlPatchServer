@@ -41,7 +41,10 @@ const setup = (url, shown = patch) => {
   const container = render(
     <Provider store={store}>
       <MemoryRouter initialEntries={[url]}>
-        <Routes><Route path="/patch/:patchSeoName" element={<><Where /><PatchDetailsPage /></>} /></Routes>
+        <Routes>
+          <Route path="/patch/:patchSeoName" element={<><Where /><PatchDetailsPage /></>} />
+          <Route path="/rack" element={<Where />} />
+        </Routes>
       </MemoryRouter>
     </Provider>
   );
@@ -120,4 +123,24 @@ describe('PatchDetailsPage tabs', () => {
       expect(active(c)).toBe(tab);
       expect(navigate).toHaveBeenCalledWith('replace', '/patch/foo?x=1#' + tab);
     });
+});
+
+describe('PatchDetailsPage Add to rack (issue57)', () => {
+  afterEach(cleanup);
+  const has = c => !!c.container.querySelector('button.add-to-rack-button');
+
+  it('shows Add to rack on the About tab and not on the Play tab', () => {
+    expect(has(setup('/patch/foo'))).toBe(true);
+    cleanup();
+    expect(has(setup('/patch/foo#Play'))).toBe(false);
+  });
+
+  it('opens the rack with the patch', async () => {
+    const c = setup('/patch/foo', { ...patch, jsAvailable: true });
+    const { fireEvent, act } = await import('@testing-library/react');
+    await act(async () => { fireEvent.click(c.container.querySelector('button.add-to-rack-button')); });
+    expect(where.pathname).toBe('/rack');
+    const { takeRackAdd } = await import('../RackPage/AddToRack');
+    expect(takeRackAdd()).toEqual({ _id: '1', seoName: 'foo', name: 'Foo' });
+  });
 });

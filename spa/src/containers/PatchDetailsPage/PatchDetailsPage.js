@@ -487,8 +487,6 @@ class PatchDetailsPage extends Component {
                 onPreviewKept={url => this.setState({ keptPreviewUrl: url })}
                 patch={patch} />
 
-              { showingPlay && !editMode && <AddToRack patch={patch} /> }
-
               {showingAbout && (
                 <div>
                   <PatchPreviewAudio
@@ -523,6 +521,8 @@ class PatchDetailsPage extends Component {
                     patch={patch}
                     isSaving={patchDetails.isSaving}
                   />
+
+                  { !editMode && <AddToRack patch={patch} /> }
 
                   <RelatedPatches patchId={patch._id} />
                 </div>

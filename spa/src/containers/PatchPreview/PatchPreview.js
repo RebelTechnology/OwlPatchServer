@@ -14,7 +14,8 @@ import Compare from './Compare';
 import ReportRun from './ReportRun';
 import TargetDevicePicker from './TargetDevicePicker';
 import classNames from 'classnames';
-import { AUDIO_FILE_INPUTS, audioFileInput } from './audioInputs';
+import { audioFileInput, neighbourInput } from './audioInputs';
+import MiniPlayer from './MiniPlayer';
 import {
   fetchPatchJavaScriptFile,
   setWebAudioPatch,
@@ -40,6 +41,7 @@ class PatchPreview extends Component {
     };
     this.state = {
       audioSelectValue: shared.input || 'none',
+      inputPlaying: false,
       paramValues: shared.values,
       compare: null,
       shareUrl: '',
@@ -47,6 +49,7 @@ class PatchPreview extends Component {
       pushButtonLedColour: '#ececec',
       showMidiKeyboard: false,
       soundRequested: false,
+      playError: '',
       midiEnabled: false
     };
   }
@@ -54,7 +57,7 @@ class PatchPreview extends Component {
   handleTestPatchButtonClick(){
     const { patch, patch: {jsAvailable}, fetchPatchJavaScriptFile } = this.props;
     if(webAudio.webAudioApiIsAvailable() && jsAvailable){
-      this.setState({ soundRequested: true });
+      this.setState({ soundRequested: true, playError: '' });
       fetchPatchJavaScriptFile(patch);
     }
   }
@@ -88,7 +91,14 @@ class PatchPreview extends Component {
 
     if (!detailsState.showingPlay && !detailsState.showingCompare) return;
 
-    const patchInstance = webAudio.initPatchAudio();
+    let patchInstance;
+    try {
+      patchInstance = webAudio.initPatchAudio();
+    } catch (err) {
+      console.error(err);
+      this.failToPlay('The sound could not be started', err);
+      return;
+    }
 
     // The patch runs in an AudioWorklet: it is ready once the worklet has loaded it.
     patchInstance.ready.then(() => {
@@ -98,28 +108,58 @@ class PatchPreview extends Component {
       });
     }, err => {
       console.error(err);
+      if(!this.unmounted) this.failToPlay('The patch failed to load in the browser', err);
       this.props.resetWebAudioPatch();
     });
+  }
+
+  // The message box beside SHARE says why the patch did not load or play, in plain words.
+  failToPlay(what, err){
+    const reason = err && err.message ? ': ' + err.message : '';
+    this.setState({ soundRequested: false, playError: what + reason + '.' });
   }
 
   initAudioDomNode(audioNode){
     this.audioNode = audioNode;
   }
 
-  handleChangeAudioSource(e){
-    this.applyAudioSource(e.target.value);
+  // The mini player's previous and next: the input changes, and goes on playing when one was playing.
+  handleStepAudioSource(delta){
+    const audioSelectValue = neighbourInput(this.state.audioSelectValue, delta);
+    if(this.state.inputPlaying){
+      this.applyAudioSource(audioSelectValue);
+    } else {
+      this.setState({ audioSelectValue });
+    }
+  }
+
+  // The mini player's stop: the input is disconnected and the loop paused; the input stays selected.
+  stopAudioSource(){
+    const { instance } = this.props.webAudioPatch;
+    if(instance) instance.clearInput();
+    if(this.audioNode) this.audioNode.pause();
+    this.setState({ inputPlaying: false });
   }
 
   applyAudioSource(audioSelectValue){
-    this.setState({audioSelectValue});
+    const { instance } = this.props.webAudioPatch;
+    this.setState({ audioSelectValue, inputPlaying: audioSelectValue !== 'none' });
+    if(this.audioNode && !audioFileInput(audioSelectValue)) this.audioNode.pause();
 
     if(audioSelectValue === 'none'){
-      this.props.webAudioPatch.instance.clearInput();
+      instance.clearInput();
       return;
     }
 
     if(audioSelectValue === 'mic'){
-      this.props.webAudioPatch.instance.useMicrophoneInput();
+      const asking = instance.useMicrophoneInput();
+      if(asking && asking.catch){
+        asking.catch(err => {
+          if(this.unmounted) return;
+          this.setState({ inputPlaying: false });
+          this.failToPlay('The microphone could not be used', err);
+        });
+      }
       return;
     }
 
@@ -135,7 +175,14 @@ class PatchPreview extends Component {
     const { webAudioPatch, webAudioPatchParameters, patch } = this.props;
     instance = instance || webAudioPatch.instance;
     if(instance){
-      instance.connectToOutput({outputs: patch.outputs});
+      if(this.state.playError) this.setState({ playError: '' });
+      try {
+        instance.connectToOutput({outputs: patch.outputs});
+      } catch (err) {
+        console.error(err);
+        this.failToPlay('The sound could not be started', err);
+        return;
+      }
 
       // The values that were set before the sound was enabled (a shared link, or the knobs).
       const { paramValues } = this.state;
@@ -261,13 +308,23 @@ class PatchPreview extends Component {
         webAudioPatch.instance.connectToOutput({ outputs: this.props.patch.outputs });
       }
     }
+    // The sound went off: the input is not playing any more (the player's element goes with it).
+    if(prevProps.webAudioPatch.isPlaying && !webAudioPatch.isPlaying && this.state.inputPlaying){
+      this.setState({ inputPlaying: false });
+    }
     // The audio input element belongs to the tab; the other tab's element takes over the input.
-    if(webAudioPatch.isPlaying && webAudioPatch.instance && !this.pendingInput && this.state.audioSelectValue !== 'none'
+    if(webAudioPatch.isPlaying && webAudioPatch.instance && !this.pendingInput && this.state.inputPlaying
         && !!was.showingPlay !== !!now.showingPlay && (now.showingPlay || now.showingCompare) && (was.showingPlay || was.showingCompare)){
       this.applyAudioSource(this.state.audioSelectValue);
     }
 
     // The audio input of a shared link is applied once the sound is on.
+    // The patch's build did not load: SOUND is not waiting any more, and the message box says so.
+    if(this.props.patchJavaScript && this.props.patchJavaScript.error
+        && this.props.patchJavaScript.error !== (prevProps.patchJavaScript || {}).error && this.state.soundRequested){
+      this.setState({ soundRequested: false });
+    }
+
     if(this.pendingInput && webAudioPatch.isPlaying && !prevProps.webAudioPatch.isPlaying){
       this.pendingInput = false;
       this.applyAudioSource(this.state.audioSelectValue);
@@ -323,10 +380,10 @@ class PatchPreview extends Component {
     return !!compare && compare.status === 'active';
   }
 
-  // The audio input of the emulator: shown while the sound is on, on the Play and Compare tabs.
+  // The audio input of the emulator: a mini player, shown while the sound is on, on the Play and Compare tabs.
   renderAudioInput(){
     const { webAudioPatch } = this.props;
-    const { audioSelectValue } = this.state;
+    const { audioSelectValue, inputPlaying } = this.state;
     if(!webAudioPatch.isPlaying) return null;
 
     const playAudioFile = !!audioFileInput(audioSelectValue);
@@ -334,22 +391,19 @@ class PatchPreview extends Component {
 
     return (
       <div className="audio-input-selector">
-        <label htmlFor="patch-test-source">Audio Input:</label>
-        <select
-          id="patch-test-source"
-          onChange={e => this.handleChangeAudioSource(e)}
-          value={audioSelectValue} >
-          <option value="none">No Input</option>
-          <option value="mic">Microphone</option>
-          <option disabled>──────────</option>
-          { AUDIO_FILE_INPUTS.map(i => <option key={i.value} value={i.value}>{i.label}</option>) }
-        </select>
+        <MiniPlayer
+          value={audioSelectValue}
+          playing={inputPlaying}
+          onPrevious={() => this.handleStepAudioSource(-1)}
+          onNext={() => this.handleStepAudioSource(1)}
+          onPlay={() => this.applyAudioSource(audioSelectValue)}
+          onStop={() => this.stopAudioSource()} />
 
         <audio
           id="patch-test-audio"
-          controls
           loop
           preload="auto"
+          hidden
           ref={(node) => this.initAudioDomNode(node)}>
           { playAudioFile && <source src={audioSampleBasePath + audioSelectValue + '.' + audioFileInput(audioSelectValue).ext} type={audioFileInput(audioSelectValue).type} /> }
         </audio>
@@ -364,11 +418,13 @@ class PatchPreview extends Component {
 
     return (
       <div className="patch-preview-buttons">
-        { webAudioPatch.isReady && webAudioPatch.instance && (
-          <PlayDisplays instance={webAudioPatch.instance} />
-        )}
+        <div className="play-meter-row">
+          { this.renderAudioInput() }
 
-        { this.renderAudioInput() }
+          { webAudioPatch.isReady && webAudioPatch.instance && (
+            <PlayDisplays instance={webAudioPatch.instance} />
+          )}
+        </div>
       </div>
     );
 
@@ -403,10 +459,14 @@ class PatchPreview extends Component {
     }
   }
 
-  renderShare(){
+  renderShareButton(){
+    return <button className="share-button" onClick={() => this.handleShare()}>SHARE</button>;
+  }
+
+  // The link and what was done with it, below the buttons.
+  renderShareLink(){
     return (
       <div className="share-link">
-        <button className="share-button" onClick={() => this.handleShare()}>Share</button>
         { this.state.shareUrl && (
           <input className="share-url" type="text" readOnly value={this.state.shareUrl}
             onFocus={e => e.target.select()} aria-label="Link to this patch with these settings" />
@@ -414,6 +474,23 @@ class PatchPreview extends Component {
         { this.state.shareMessage && <span className="share-message">{this.state.shareMessage}</span> }
       </div>
     );
+  }
+
+  // The Compare tab has no row of buttons for it: SHARE goes with its link.
+  renderShare(){
+    return (
+      <div className="share-row">
+        { this.renderShareButton() }
+        { this.renderShareLink() }
+      </div>
+    );
+  }
+
+  // Empty unless the patch failed to load or to play.
+  renderPlayMessage(){
+    const { patchJavaScript } = this.props;
+    const message = this.state.playError || (patchJavaScript && patchJavaScript.error) || '';
+    return <div className="play-message" role="status" aria-live="polite">{message}</div>;
   }
 
   renderParameters(){
@@ -460,6 +537,8 @@ class PatchPreview extends Component {
             patchId={patch._id}
             onKept={url => this.props.onPreviewKept(url)} />
         )}
+        { !soundOnly && this.renderShareButton() }
+        { !soundOnly && this.renderPlayMessage() }
       </PlayButtons>
     );
   }
@@ -471,13 +550,13 @@ class PatchPreview extends Component {
       <div>
         { this.renderPlayButtons(false) }
 
+        { this.renderShareLink() }
+
         <TargetDevicePicker />
 
         <MyDevices />
 
         { this.renderParameters() }
-
-        { this.renderShare() }
 
         <MidiKeyboard />
 

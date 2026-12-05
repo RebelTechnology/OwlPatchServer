@@ -6,6 +6,13 @@ import {
 
 import newDialog from './newDialog';
 
+// The reason the build did not load, in plain words (shown in the Play tab's message box).
+export const loadFailureMessage = err => {
+  const http = /^HTTP (\d+)/.exec((err && err.message) || '');
+  if(http) return 'The patch failed to load: the server answered ' + http[1] + (http[1] === '404' ? ' (it has no web build).' : '.');
+  return 'The patch failed to load: the server could not be reached.';
+};
+
 const fetchPatchJavaScriptFile = (patch) => {
   return (dispatch) => {
     dispatch({
@@ -29,6 +36,11 @@ const fetchPatchJavaScriptFile = (patch) => {
 
         dispatch({
           type: 'RESET_PATCH_JAVASCRIPT'
+        });
+
+        dispatch({
+          type: 'FAILED_PATCH_JAVASCRIPT',
+          message: loadFailureMessage(err)
         });
 
         dispatch(newDialog({

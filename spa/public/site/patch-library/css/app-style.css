@@ -355,17 +355,84 @@ span.parameter-label {
     display: block;
 }
 
+/* The title of a display and its minimise icon, above the display */
+.play-display-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.patch-preview-buttons .play-display-header button {
+    margin: 0;
+}
+.patch-preview-buttons .play-display-header .play-display-minimise {
+    width: 36px;
+    padding: 6px 0;
+    line-height: normal;
+    flex: none;
+}
+
 .patch-compile-button.isCompiling {
     padding-right: 36px;
 }
 
 .audio-input-selector {
-    display: inline-block;
+    display: block;
 }
-.audio-input-selector label {
-    margin-right: 15px;
-    text-transform: uppercase;
+
+/* The meter's row on the Play tab: the mini player on the left, the display on the right, at the same height */
+.play-meter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 15px;
+    margin-bottom: 15px;
+}
+.play-meter-row .audio-input-selector {
+    display: flex;
+    flex: 0 0 auto;
+}
+.play-meter-row .play-displays {
+    margin-bottom: 0 !important;
+    min-width: 0;
+}
+
+/* The mini player: the audio input, with previous, play, stop and next */
+.mini-player {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 190px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: #231f20;
     color: #e19758;
+}
+.mini-player-title {
+    font-size: 12px;
+    text-transform: uppercase;
+}
+.mini-player-track {
+    min-height: 1.4em;
+    font-size: 16px;
+    color: #fff;
+}
+.mini-player-track.playing {
+    color: #ed7800;
+}
+.mini-player-controls {
+    display: flex;
+    gap: 6px;
+}
+.patch-preview-buttons .mini-player-controls button {
+    width: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    padding: 6px 0;
+    line-height: normal;
+    display: block;
 }
 
 
@@ -1780,8 +1847,33 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
 .play-buttons {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     gap: 8px;
+}
+/* SOUND, MIDI or CONNECT, RECORD and SHARE: one size, one baseline, one gap (the gap of the row, no margins) */
+.play-buttons button,
+.play-buttons .record-clip button {
+    box-sizing: border-box;
+    min-width: 110px;
+    height: 40px;
+    margin: 0;
+}
+.play-buttons .record-clip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+/* The message beside SHARE: empty unless the patch failed to load or to play */
+.play-message {
+    flex: 1 1 200px;
+    min-width: 0;
+    min-height: 1.4em;
+    color: #c0392b;
+    font-size: 15px;
+}
+.play-message:empty {
+    min-height: 0;
 }
 .play-buttons button.on {
     background-color: #2e7d32;

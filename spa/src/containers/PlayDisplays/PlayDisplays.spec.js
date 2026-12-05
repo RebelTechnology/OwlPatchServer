@@ -225,6 +225,57 @@ describe('PlayDisplays', () => {
     expect(instance.meter.size + instance.scope.size).toBe(0);
   });
 
+  describe('the minimise icon (issue65)', () => {
+    const minimise = container => container.querySelector('.play-display-header .play-display-minimise');
+
+    it('sits beside the title, above the display, and collapses it', () => {
+      const { container } = setup();
+      const header = container.querySelector('.play-display-header');
+      expect(header.querySelector('.play-display-toggle').textContent).toBe('VU meter');
+      expect(minimise(container).getAttribute('aria-expanded')).toBe('true');
+      expect(header.nextElementSibling.id).toBe('play-meter-canvas');
+      fireEvent.click(minimise(container));
+      expect(container.querySelector('canvas')).toBeNull();
+      expect(minimise(container).getAttribute('aria-expanded')).toBe('false');
+      expect(container.querySelector('.play-display-toggle').textContent).toBe('VU meter');
+    });
+
+    it('does no meter, scope or FFT work while collapsed, and resumes when restored', () => {
+      const { container } = setup();
+      fireEvent.click(minimise(container));
+      expect(instance.meter.size + instance.scope.size).toBe(0);
+      raf.mockClear();
+      ctx.fillRect.mockClear();
+      act(() => { instance.pushMeter(METER); instance.pushScope(SCOPE); });
+      runFrames();
+      expect(raf).not.toHaveBeenCalled();
+      expect(ctx.fillRect).not.toHaveBeenCalled();
+      fireEvent.click(minimise(container));
+      expect(container.querySelector('#play-meter-canvas')).not.toBeNull();
+      expect(instance.meter.size).toBe(1);
+      act(() => { instance.pushMeter(METER); });
+      runFrames();
+      expect(Number(container.querySelector('#play-meter-canvas').dataset.signal)).toBeCloseTo(0.5);
+    });
+
+    it('stays collapsed when stepping to the scope and the frequency graph, with no subscription', () => {
+      const { container } = setup();
+      fireEvent.click(minimise(container));
+      fireEvent.click(toggle(container, 'play-meter'));
+      expect(container.querySelector('.play-display-toggle').textContent).toBe('Scope');
+      expect(container.querySelector('canvas')).toBeNull();
+      expect(instance.meter.size + instance.scope.size).toBe(0);
+    });
+
+    it('cancels a frame that is pending when it collapses', () => {
+      const { container } = setup();
+      act(() => { instance.pushMeter(METER); });
+      expect(frames.length).toBe(1);
+      fireEvent.click(minimise(container));
+      expect(caf).toHaveBeenCalled();
+    });
+  });
+
   it('unsubscribes everything on unmount', () => {
     const { unmount } = setup();
     unmount();

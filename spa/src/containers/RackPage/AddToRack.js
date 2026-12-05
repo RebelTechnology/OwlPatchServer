@@ -30,7 +30,7 @@ export function takeRackAdd() {
   return p && typeof p._id === 'string' && typeof p.seoName === 'string' ? p : null;
 }
 
-/** The Play tab's button: queue the patch and open the rack. Off (with its reason) when it has no web build. */
+/** The About tab's button: queue the patch and open the rack. Off (with its reason) when it has no web build. */
 export default function AddToRack({ patch }) {
   const navigate = useNavigate();
   const off = !patch.jsAvailable;

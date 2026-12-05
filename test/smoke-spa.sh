@@ -204,8 +204,8 @@ check_errors
 
 step="patch $ABOUT_SEO, Play"
 ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
-# SOUND, CONNECT (MIDI once a device is connected) and RECORD; sound stays off until clicked.
-wait_for "[...document.querySelectorAll('.play-buttons button')].map(b => b.textContent.trim()).join('|') === 'SOUND|CONNECT|RECORD'" "the three Play buttons"
+# SOUND, CONNECT (MIDI once a device is connected), RECORD and SHARE; sound stays off until clicked.
+wait_for "[...document.querySelectorAll('.play-buttons button')].map(b => b.textContent.trim()).join('|') === 'SOUND|CONNECT|RECORD|SHARE'" "the four Play buttons"
 [ "$(ab eval "document.querySelector('.toggle-sound').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "SOUND is on at the start"
 # The on-screen keyboard: octave transpose above the wheels, a minimise icon above the MIDI icon and a
 # sustain pedal under the Saw icon; no Hide keyboard or Release button.
@@ -310,7 +310,10 @@ wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.tex
 ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND"
 wait_for "window.__owlPatchAudio && window.__owlPatchAudio.stats.blocks > 3" "the preview to process audio"
 wait_for "document.querySelector('.toggle-sound').getAttribute('aria-pressed') === 'true'" "SOUND to show it is on"
-ab select '#patch-test-source' synth-lead >/dev/null 2>&1 || fail "no audio input selector"
+# The mini player: next steps No input, Jazz Guitar, Rock Beat, Synth Lead; play starts the input.
+for _ in 1 2 3; do ab click '.mini-player-next' >/dev/null 2>&1 || fail "no mini player"; done
+wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-lead'" "the mini player on Synth Lead"
+ab click '.mini-player-play' >/dev/null 2>&1 || fail "no mini player play button"
 wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the Synth Lead sample to play"
 wait_for "window.__owlPatchAudio.stats.blocks > 10 && window.__owlPatchAudio.stats.finite && window.__owlPatchAudio.stats.peak > 0" "finite, non-silent output"
 # The patch runs in an AudioWorklet: meter data, a parameter, a button and MIDI cross to it and back.
@@ -458,10 +461,10 @@ expect_text '.rack-host [data-part="status"]' "loaded"
 ab screenshot "$OUT/rack-page.png" >/dev/null 2>&1
 check_errors
 
-# The patch page's Add to rack, on the Play tab: it opens the rack with that patch in it.
+# The patch page's Add to rack, on the About tab: it opens the rack with that patch in it.
 step="Add to rack from the patch page (synthetic)"
-visit "patch/Synthetic_Rack_Gain#Play" "$SYNBASE"
-wait_for "!!document.querySelector('button.add-to-rack-button') && !document.querySelector('button.add-to-rack-button').disabled" "an enabled Add to rack on the Play tab"
+visit "patch/Synthetic_Rack_Gain#About" "$SYNBASE"
+wait_for "!!document.querySelector('button.add-to-rack-button') && !document.querySelector('button.add-to-rack-button').disabled" "an enabled Add to rack on the About tab"
 ab screenshot "$OUT/patch-add-to-rack.png" >/dev/null 2>&1
 ab click 'button.add-to-rack-button' >/dev/null 2>&1 || fail "no Add to rack"
 wait_for "!!window.owlRack && owlRack.slots().map(s => s.patch || s.kind).join() === 'player,Synthetic_Rack_Gain,Synthetic_Rack_Button,Synthetic_Rack_Gain,speaker'" "the kept rack with Synthetic Rack Gain appended by Add to rack"
