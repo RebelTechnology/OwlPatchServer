@@ -327,10 +327,12 @@ Copy the contents of the output directory into `DATA_DIR/pdlang/` (the `web` con
   cached outside the work tree by commit (`PDLANG_WASM_CACHE`, default `$XDG_CACHE_HOME/opl/pdlang-wasm`, 26 MB per
   commit), and the build tree (`PDLANG_WASM_WORK`, default under `$TMPDIR`) keeps LLVM, so a later commit takes a few
   minutes. A cached commit only compresses and installs. `--cached-only` never builds (exit 77 when not cached).
-- If the commit's own `pdlang-wasm.patch` no longer applies, the build fails at that step; `PDLANG_WASM_PATCH` names a
-  refreshed copy, and the pdlang loop needs to refresh its own. The pin is `45d79221`, the newest `pdlang-loop` commit
-  whose patch applies: the tip `fc569d17` changed the driver's command thread (`2b583a05`) and the patch's context in
-  `crates/pdlang-driver/src/lib.rs` no longer matches. Move the pin once the pdlang loop has refreshed the patch.
+- The build applies `scripts/pdlang-wasm.patch` (`PDLANG_WASM_PATCH` names another) to the pdlang source: pdlang's own
+  `research/wasm-compiler/pdlang-wasm.patch`, refreshed for the pin `fc569d17` (issue85). pdlang's copy stopped applying
+  at `2b583a05` (the driver's command thread in `crates/pdlang-driver/src/lib.rs`; same changes, other context), and the
+  pdlang repo is read only here, so the refreshed copy lives in this repo; the pdlang loop should take it over. To move
+  the pin, check `git apply --check scripts/pdlang-wasm.patch` in a checkout of the new commit first (refresh with
+  `git apply --3way`, then `git diff HEAD`, if it fails). Once pdlang carries a patch that applies, delete the file.
 - Checks: `ci/quick.d/17-pdlang-wasm-script.sh` (the script with the build stubbed) and
   `ci/full.d/76-pdlang-wasm-build.sh` (the real build, from the cache when present).
 
