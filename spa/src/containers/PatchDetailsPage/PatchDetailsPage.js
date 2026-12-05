@@ -15,6 +15,7 @@ import { PatchPreview, PatchCode } from 'containers';
 import customHistory from '../../customHistory';
 import withRouter from '../../lib/withRouter';
 import { TABS, tabFromHash, isLegacyTabHash } from '../../lib/patchTabs';
+import { publishChecks, hasSysexBuild } from '../../lib/publishCheck';
 
 class PatchDetailsPage extends Component {
 
@@ -32,6 +33,7 @@ class PatchDetailsPage extends Component {
       instructions='',
       name='',
       published,
+      licence='',
       soundcloud=[],
       parameters=[],
       tags=[]
@@ -44,6 +46,7 @@ class PatchDetailsPage extends Component {
       description,
       instructions,
       published,
+      licence,
       name,
       editMode: false,
       soundcloud,
@@ -98,6 +101,24 @@ class PatchDetailsPage extends Component {
     });
   }
 
+  handleChangeLicence(licence){
+    this.setState({
+      licence
+    });
+  }
+
+  // The checks a private patch must pass to be published, on what is in the form now (DEL10).
+  currentPublishChecks(patch){
+    const { description, instructions, parameters } = this.state;
+    return publishChecks({ description, instructions, parameters }, { hasSysex: hasSysexBuild(patch) });
+  }
+
+  // Published only if the patch already is, or passes every check (the API refuses it otherwise).
+  effectivePublished(patch){
+    const { published } = this.state;
+    return !!published && (!!(patch && patch.published) || this.currentPublishChecks(patch).every(check => check.ok));
+  }
+
   handleChangePublished(published){
     this.setState({
       published
@@ -144,6 +165,7 @@ class PatchDetailsPage extends Component {
       instructions='',
       name='',
       published,
+      licence='',
       soundcloud=[],
       parameters=[],
       tags=[]
@@ -153,6 +175,7 @@ class PatchDetailsPage extends Component {
       description,
       instructions,
       published,
+      licence,
       name,
       editMode: false,
       soundcloud,
@@ -166,11 +189,14 @@ class PatchDetailsPage extends Component {
       instructions,
       description,
       name,
-      published,
+      licence,
       soundcloud,
       parameters,
       tags
     } = this.state;
+    const { routeParams: { patchSeoName }, patchDetails } = this.props;
+    const saved = patchDetails.patches[patchSeoName] || {};
+    const published = this.effectivePublished(saved);
 
     const filteredSoundcloudUrls = soundcloud.filter(url => /^https:\/\/soundcloud\.com\/.+\/.+/.test(url));
 
@@ -185,7 +211,9 @@ class PatchDetailsPage extends Component {
       published,
       soundcloud: filteredSoundcloudUrls,
       parameters,
-      tags
+      tags,
+      // A patch with no licence is not given one by an edit that leaves the field empty.
+      ...(licence !== (saved.licence || '') ? { licence } : {})
     });
 
   }
@@ -310,6 +338,12 @@ class PatchDetailsPage extends Component {
         });
       }
 
+      if(nextPatch.licence !== thisPatch.licence){
+        this.setState({
+          licence: nextPatch.licence || ''
+        });
+      }
+
       if(nextPatch.published !== thisPatch.published){
         this.setState({
           published: nextPatch.published
@@ -322,6 +356,7 @@ class PatchDetailsPage extends Component {
         description: nextPatch.description,
         name: nextPatch.name,
         published: nextPatch.published,
+        licence: nextPatch.licence || '',
         soundcloud: nextPatch.soundcloud || [],
         parameters: nextPatch.parameters || [],
         tags: nextPatch.tags || []
@@ -350,6 +385,7 @@ class PatchDetailsPage extends Component {
       editMode,
       name,
       published,
+      licence,
       soundcloud,
       parameters,
       tags,
@@ -392,7 +428,10 @@ class PatchDetailsPage extends Component {
               onChangePublished={published => this.handleChangePublished(published)}
               onStarClick={(e)=> this.handleStarClick(e,patch, starForThisPatch)}
               starred={starred}
-              published={published}
+              published={this.effectivePublished(patch)}
+              publishChecks={editMode ? this.currentPublishChecks(patch) : undefined}
+              licence={editMode ? licence : (patch.licence || '')}
+              onLicenceChange={licence => this.handleChangeLicence(licence)}
             />
 
             <ul className="tab-nav">

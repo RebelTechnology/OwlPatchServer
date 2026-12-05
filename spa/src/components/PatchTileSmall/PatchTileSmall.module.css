@@ -96,3 +96,22 @@
   background: #e19758;
   color: #fff;
 }
+
+.licence-editor {
+  margin: 10px;
+  color: #fff;
+  text-align: left;
+}
+
+.licence-editor label {
+  display: inline-block;
+  margin-right: 10px;
+  font-weight: normal;
+}
+
+.patch-licence {
+  color: #fff;
+  margin: 5px 10px;
+  font-size: 14px;
+  text-align: left;
+}

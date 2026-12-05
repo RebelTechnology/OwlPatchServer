@@ -108,6 +108,7 @@ Stored fields (anything else is dropped on create and update, see `api/lib/patch
 | `github` | array of string | Source file URLs (the name is historical). Each is a GitHub blob URL (`https://github.com/<o>/<r>/blob/<branch>/<path>`), or a file stored by this API: the path `/api/patch/<patchId>/files/<name>` (or `.../patch/tmp-<32 hex>/files/<name>`, a file uploaded before the patch was saved), alone or on a RebelTech host. The old form `<host>/wp-content/uploads/patch-files/<dir>/<file>` is still accepted until the migration rewrites the stored URLs. Other hosts, protocols and paths are refused. |
 | `cycles`, `bytes` | integer ≥ 0 | Must already be integers (no rounding). |
 | `creationTimeUtc` | integer | Milliseconds since the epoch. |
+| `licence` | string | At most 100 characters, trimmed; free form. An SPDX identifier when one fits (`GPL-3.0-only`, `MIT`, `CC-BY-SA-4.0`, ...), as the licence-analysis tool proposes. **A new patch (`POST /patches`) with no `licence` gets `GPL-3.0-only`** (GPL v3, the project's licence); an empty string means "not specified". An existing patch with no licence keeps none: neither `PUT` nor reading adds one, and the SPA shows "not specified". See "Patch licence". |
 | `published` | boolean | `'0'` and anything falsy → false, other values → true. |
 | `downloadCount` | integer ≥ 0 | Incremented by SysEx downloads. |
 | `starList` | array | `[{ userId: <wpUserId>, timeStamp: <ms> }]`. |
@@ -204,6 +205,39 @@ the body are removed (defaults are re-applied). `author` must be in the body (re
   `name`); `400 "Patch name already taken."` (the patch's own name does not count).
 - `200 { success: true, message: "Patch updated.", patch: <patch, as GET returns it>, _id, seoName }`. The SPA
   compares `seoName` with the old one and rewrites the URL.
+
+#### Publishing (DEL10)
+
+A `PUT` that changes a stored **private** patch to published (`published` true in the body, false in the stored
+patch) is refused unless the patch, as sent, passes every check:
+
+| `id` | Passes when |
+| --- | --- |
+| `description` | not empty after trimming |
+| `instructions` | not empty after trimming |
+| `parameters` | at least one parameter has a name that is not the default for its id (the defaults are A, B, C, D, Exp, Pushbutton; an empty list or only defaults fails) |
+| `sysex` | a SysEx build exists on disk, on any platform (OWL2 or OWL3) |
+
+Refusal is `422 { success: false, status: 422, type: "publish_checks", message: "This patch cannot be published yet. It needs: A description; ...", failures: [{ id, label }] }`, **every** failing check at once, and nothing is
+stored. Only the owner or an admin gets this answer (anyone else gets the `401`). A patch that stays private, is
+already published, or is being unpublished is not checked. The badge for a run confirmed on a device (DEL11) does
+not exist yet and never blocks publishing.
+
+The same function is `api/lib/publish-check.js` and, for the edit page's checklist, `spa/src/lib/publishCheck.js`;
+`api/test/publish-check-sync.test.js` runs the same cases through both. The check uses the SPA's `sysExAvailable`
+and `builds` to know about builds. **Not covered yet:** `POST /patches` still accepts `published: true` (a new
+patch has no build, so it could never pass); the SPA always creates patches private.
+
+#### Patch licence (DEL18)
+
+The licence is stored on the patch (table above), edited on the patch page in edit mode (a text field with the
+common open-source and Creative Commons identifiers offered as suggestions) and shown on the patch page.
+
+The one-off analysis tool (`tools/licence-analysis`, `docs` in its README) only proposes licences for existing
+patches. Its output is not applied anywhere. Once the operator has approved a CSV or JSON report, applying it is a
+separate step: for each approved row set `licence` to `proposed_licence` on the patch `patch_id`, in the migrated
+database (for example `db.patches.updateOne({ _id: ObjectId(patch_id), licence: { $exists: false } }, { $set: {
+licence } })`), skipping `unknown` rows, which stay "not specified". Nothing in the repo does this.
 
 ### `DELETE /patch/:id`
 

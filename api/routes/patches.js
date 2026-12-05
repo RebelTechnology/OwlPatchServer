@@ -10,6 +10,7 @@ const errorResponse = require('../lib/error-response');
 const config = require('../lib/config');
 const patchFiles = require('../lib/patch-files');
 const policy = require('../lib/policy');
+const { DEFAULT_LICENCE } = require('../lib/licence');
 const { requireUser } = require('../middleware/session');
 
 /**
@@ -72,6 +73,11 @@ router.post('/', requireUser('Access denied.'), (req, res) => {
       }
     })
     .then(() => newPatch.generateSeoName()) // throws a validation error if the name is not a valid string
+    .then(() => {
+      if (newPatch.licence === undefined) {
+        newPatch.licence = DEFAULT_LICENCE; // new patches only; existing patches are never given one
+      }
+    })
     .then(() => newPatch.validate()) // will throw an error if patch is not valid
     .then(() => patchModel.patchNameTaken(newPatch.name, newPatch.seoName))
     .then(nameAlreadyTaken => {
