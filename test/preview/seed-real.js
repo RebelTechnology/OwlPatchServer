@@ -152,7 +152,7 @@ const build = async out => {
     } else {
       // Real patches can be broken (an upload that is not source): the page then shows no build, as on the live site.
       failed++;
-      process.stderr.write(`NOTE ${doc.seoName} (${oid(doc)}) did not build: HTTP ${response.status} ${String(body && body.message).slice(0, 200)}\n`);
+      process.stderr.write(`NOTE ${doc.seoName} (${oid(doc)}) did not build: HTTP ${response.status} ${String(body && body.message).slice(0, 200)} ${String((body && (body.stderr || body.stdout)) || '').slice(-600)}\n`);
     }
   }
   const cleanup = await MongoClient.connect(env('MONGO_URL'));
