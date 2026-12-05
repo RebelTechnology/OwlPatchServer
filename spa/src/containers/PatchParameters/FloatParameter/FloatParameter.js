@@ -126,8 +126,6 @@ class FloatParameter extends Component {
 
     const isInputParam = io === 'input';
     const activeColor = isInputParam ? '#ed7800' : '#007095';
-    const pidEntry = availableIds.find(item => item.id === id);
-    const pid = pidEntry ? pidEntry.displayName.split('_')[1] : "N/A";
 
     const editModeWrapperStyles = editMode ? {
       background: isInputParam ? '#f9c996' : '#73b9d0',
@@ -163,7 +161,6 @@ class FloatParameter extends Component {
             </select>
           )}
 
-          { !editMode && (<span styleName="parameter-io">{ isInputParam ? pid+' IN' : pid+' OUT' }</span>)}
           <svg width="100" height="100" viewBox="0 0 100 100">
             <path style={{fill: 'none', stroke: '#eee', strokeWidth: 10}} d="
               M 22, 79

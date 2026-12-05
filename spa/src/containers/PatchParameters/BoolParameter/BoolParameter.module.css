@@ -6,15 +6,6 @@
     margin: 40px 8px 0px;
 }
 
-.parameter-io {
-    display: block;
-    position: absolute;
-    top: -25px;
-    width: 100%;
-    text-align: center;
-    text-transform: uppercase;
-}
-
 .boolparam-push-button-led {
     margin: 10px auto;
     display: block;
