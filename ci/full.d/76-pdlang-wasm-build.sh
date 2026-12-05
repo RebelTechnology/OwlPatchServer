@@ -1,5 +1,5 @@
 #!/bin/sh
-# The real in-browser pdlang build (issue40): scripts/build-pdlang-wasm.sh builds the newest commit of pdlang-loop
+# The real in-browser pdlang build (issue40): scripts/build-pdlang-wasm.sh builds the pinned pdlang commit (issue83)
 # (about 15 minutes the first time, seconds when cached) and the layout verifies. Skips with a message when the
 # pdlang clone, docker or the pdlang-ci:c32 image is missing and nothing is cached.
 set -eu

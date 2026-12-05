@@ -31,7 +31,7 @@ git -C "\$1" rev-parse HEAD >> "\$2/pdlang.wasm"
 echo "// factory" > "\$2/pdlang.js"
 EOF
 chmod +x "$t/builder.sh"
-export PDLANG_REPO=$repo PDLANG_WASM_CACHE=$t/cache PDLANG_WASM_WORK=$t/work PDLANG_WASM_BUILDER=$t/builder.sh
+export PDLANG_COMMIT=tip PDLANG_REPO=$repo PDLANG_WASM_CACHE=$t/cache PDLANG_WASM_WORK=$t/work PDLANG_WASM_BUILDER=$t/builder.sh
 before=$(git -C "$repo" status --porcelain | wc -l)
 
 # --cached-only on an empty cache: 77, and no output written
