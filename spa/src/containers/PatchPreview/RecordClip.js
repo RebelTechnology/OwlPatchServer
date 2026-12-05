@@ -90,7 +90,6 @@ export const RecordClip = ({
         </span>
       )}
       { !available && <span className="record-message">This browser cannot record audio.</span> }
-      { available && !soundOn && clip.status !== 'recording' && <span className="record-message">Turn SOUND on to record.</span> }
       { available && soundOn && comparing && <span className="record-message">RECORD is off while comparing.</span> }
       { clip.status === 'error' && <span className="record-message error">{clip.message}</span> }
       { clip.status === 'recorded' && (

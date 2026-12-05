@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup, act } from '@testing-library/react';
-import PlayDisplays, { drawMeter, WIDTH, HEIGHT } from './PlayDisplays';
+import PlayDisplays, { drawMeter, WIDTH, HEIGHT, MINIMISE_LABEL, RESTORE_LABEL } from './PlayDisplays';
 import { fftMagnitudes } from 'lib/fft';
 
 // A webAudio instance that records subscriptions and lets the test push data.
@@ -225,16 +225,23 @@ describe('PlayDisplays', () => {
     expect(instance.meter.size + instance.scope.size).toBe(0);
   });
 
-  describe('the minimise icon (issue65)', () => {
-    const minimise = container => container.querySelector('.play-display-header .play-display-minimise');
+  describe('the minus (issue65, issue76)', () => {
+    const minimise = container => container.querySelector('.play-display-side .play-display-minimise');
 
-    it('sits beside the title, above the display, and collapses it', () => {
+    it('stands above the selector, to the right of the display, and collapses it', () => {
       const { container } = setup();
-      const header = container.querySelector('.play-display-header');
-      expect(header.querySelector('.play-display-toggle').textContent).toBe('VU meter');
+      const side = container.querySelector('.play-display-side');
+      expect([...side.children].map(c => c.className)).toEqual(['play-display-minimise', 'play-display-toggle']);
+      expect(side.querySelector('.play-display-toggle').textContent).toBe('VU meter');
+      expect(side.previousElementSibling.id).toBe('play-meter-canvas');
+      expect(side.parentElement.lastElementChild).toBe(side);
+      expect(minimise(container).querySelectorAll('path').length).toBe(1);
+      expect(minimise(container).querySelector('path').getAttribute('d')).toBe('M4 10 L16 10');
       expect(minimise(container).getAttribute('aria-expanded')).toBe('true');
-      expect(header.nextElementSibling.id).toBe('play-meter-canvas');
+      expect(minimise(container).getAttribute('aria-label')).toBe(MINIMISE_LABEL);
       fireEvent.click(minimise(container));
+      expect(minimise(container).getAttribute('aria-label')).toBe(RESTORE_LABEL);
+      expect(minimise(container).querySelector('path').getAttribute('d')).toBe('M4 10 L16 10');
       expect(container.querySelector('canvas')).toBeNull();
       expect(minimise(container).getAttribute('aria-expanded')).toBe('false');
       expect(container.querySelector('.play-display-toggle').textContent).toBe('VU meter');
@@ -265,6 +272,19 @@ describe('PlayDisplays', () => {
       expect(container.querySelector('.play-display-toggle').textContent).toBe('Scope');
       expect(container.querySelector('canvas')).toBeNull();
       expect(instance.meter.size + instance.scope.size).toBe(0);
+    });
+
+    it('takes its state from collapsed and onMinimise when it is given them', () => {
+      const onMinimise = vi.fn();
+      const { container, rerender } = render(<PlayDisplays instance={instance} collapsed={false} onMinimise={onMinimise} />);
+      fireEvent.click(minimise(container));
+      expect(onMinimise).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('canvas')).not.toBeNull();
+      rerender(<PlayDisplays instance={instance} collapsed onMinimise={onMinimise} />);
+      expect(container.querySelector('canvas')).toBeNull();
+      expect(instance.meter.size + instance.scope.size).toBe(0);
+      rerender(<PlayDisplays instance={instance} collapsed={false} onMinimise={onMinimise} />);
+      expect(container.querySelector('#play-meter-canvas')).not.toBeNull();
     });
 
     it('cancels a frame that is pending when it collapses', () => {

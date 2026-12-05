@@ -26,7 +26,8 @@ describe('RecordClip', () => {
     const { container } = show({ soundOn: false });
     expect(container.querySelector('.record-start').textContent).toBe('RECORD');
     expect(container.querySelector('.record-start').disabled).toBe(true);
-    expect(container.textContent).toContain('Turn SOUND on to record.');
+    // the Play tab's message box now says Press SOUND to play (issue73)
+    expect(container.textContent).not.toContain('Turn SOUND on to record.');
   });
 
   it('is off while comparing', () => {

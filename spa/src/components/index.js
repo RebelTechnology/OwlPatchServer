@@ -4,6 +4,7 @@ export { default as CreatePatchTile } from './CreatePatchTile/CreatePatchTile';
 export { default as GenPatchFileSVG } from './GenPatchFileSVG/GenPatchFileSVG';
 export { default as Icon } from './Icon/Icon';
 export { default as IconButton } from './IconButton/IconButton';
+export { default as MinusButton } from './MinusButton/MinusButton';
 export { default as NavLink } from './NavLink/NavLink';
 export { default as PatchCounter } from './PatchCounter/PatchCounter';
 export { default as PatchDetailsTile } from './PatchDetailsTile/PatchDetailsTile';

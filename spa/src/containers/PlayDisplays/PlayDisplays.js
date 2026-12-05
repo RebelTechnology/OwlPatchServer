@@ -1,14 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { fftMagnitudes } from 'lib/fft';
+import MinusButton from 'components/MinusButton/MinusButton';
 
 // The Play tab's displays: VU meter, audio scope and frequency graph. One is shown at a time, and a
 // click on it (or on its title) steps to the next. A display that is not shown is not mounted: it
 // draws nothing, has no requestAnimationFrame pending, and has dropped its worklet subscription
 // (the worklet only measures and sends meter and scope data while something is subscribed).
 //
-// A minimise icon beside the title collapses the display to its title: nothing is mounted for it (no canvas, no
-// frame, no worklet subscription), so no meter, scope or FFT work is done until it is restored.
+// To the right of the display stand, one above the other, a minus and the selector (the title of the display, which
+// steps to the next). The minus collapses the display: nothing is mounted for it (no canvas, no frame, no worklet
+// subscription), so no meter, scope or FFT work is done until it is restored. The Play tab uses the same minus for the
+// audio player to the left of the display too, so it holds the collapsed state (collapsed, onMinimise); without them
+// the display keeps the state itself.
 //
 // Each canvas counts its draws in data-draws and records the strongest value it drew in
 // data-signal, for the browser checks.
@@ -155,6 +159,9 @@ export const drawSpectrum = (ctx, scope) => {
 // the same when clicked. subscribe(cb) returns an unsubscribe function; draw(ctx, data) returns the
 // strongest value drawn. Only the display shown is mounted: a display that is not shown has no
 // canvas, no frame pending and no subscription, so the worklet is told to stop measuring for it.
+export const MINIMISE_LABEL = 'Minimise the audio player and the meter';
+export const RESTORE_LABEL = 'Restore the audio player and the meter';
+
 export const Display = ({ id, title, instance, subscribe, draw, onNext, collapsed, onMinimise }) => {
   const canvasRef = useRef(null);
 
@@ -192,7 +199,22 @@ export const Display = ({ id, title, instance, subscribe, draw, onNext, collapse
 
   return (
     <div className="play-display" id={id}>
-      <div className="play-display-header">
+      { !collapsed && <canvas
+        id={id + '-canvas'}
+        ref={canvasRef}
+        width={WIDTH}
+        height={HEIGHT}
+        aria-label={title}
+        onClick={onNext}
+        style={{display: 'block', cursor: 'pointer', maxWidth: '100%', minWidth: 0, height: 'auto', flex: '0 1 auto'}} /> }
+      <div className="play-display-side">
+        <MinusButton
+          className="play-display-minimise"
+          collapsed={!!collapsed}
+          minimiseLabel={MINIMISE_LABEL}
+          restoreLabel={RESTORE_LABEL}
+          controls={id + '-canvas'}
+          onClick={onMinimise} />
         <button
           type="button"
           className="play-display-toggle"
@@ -201,25 +223,7 @@ export const Display = ({ id, title, instance, subscribe, draw, onNext, collapse
           onClick={onNext}>
           {title}
         </button>
-        <button
-          type="button"
-          className="play-display-minimise"
-          title={collapsed ? 'Show the display' : 'Minimise the display'}
-          aria-label={collapsed ? 'Show the display' : 'Minimise the display'}
-          aria-expanded={!collapsed}
-          aria-controls={id + '-canvas'}
-          onClick={onMinimise}>
-          {collapsed ? '\u25a2' : '\u2581'}
-        </button>
       </div>
-      { !collapsed && <canvas
-        id={id + '-canvas'}
-        ref={canvasRef}
-        width={WIDTH}
-        height={HEIGHT}
-        aria-label={title}
-        onClick={onNext}
-        style={{display: 'block', cursor: 'pointer', maxWidth: '100%'}} /> }
     </div>
   );
 };
@@ -244,19 +248,22 @@ export const DISPLAYS = [
   { id: 'play-spectrum', title: 'Frequency', subscribe: subscribeScope, draw: drawSpectrum },
 ];
 
-const PlayDisplays = ({ instance }) => {
+const PlayDisplays = ({ instance, collapsed: collapsedProp, onMinimise }) => {
   const [index, setIndex] = useState(0);
-  const [collapsed, setCollapsed] = useState(false);
+  const [ownCollapsed, setOwnCollapsed] = useState(false);
+  const controlled = collapsedProp !== undefined;
+  const collapsed = controlled ? !!collapsedProp : ownCollapsed;
+  const minimise = () => (controlled ? onMinimise && onMinimise() : setOwnCollapsed(c => !c));
   const next = () => setIndex(i => (i + 1) % DISPLAYS.length);
   const d = DISPLAYS[index];
   return (
     <div className="play-displays" style={{marginBottom: 15}}>
       <Display key={d.id} {...d} instance={instance} onNext={next}
-        collapsed={collapsed} onMinimise={() => setCollapsed(c => !c)} />
+        collapsed={collapsed} onMinimise={minimise} />
     </div>
   );
 };
 
-PlayDisplays.propTypes = { instance: PropTypes.object };
+PlayDisplays.propTypes = { instance: PropTypes.object, collapsed: PropTypes.bool, onMinimise: PropTypes.func };
 
 export default PlayDisplays;

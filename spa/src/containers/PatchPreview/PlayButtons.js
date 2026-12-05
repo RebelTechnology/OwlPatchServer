@@ -4,7 +4,8 @@ import PropTypes from 'prop-types';
 // The controls at the top of the Play tab: SOUND, MIDI (or CONNECT) and, as children, RECORD. Sound and MIDI are off
 // until switched on.
 //
-// SOUND is a toggle for the sound output. MIDI is a toggle for MIDI into the emulated patch; while no MIDI device is
+// SOUND is a toggle for the sound output: it reads STOP while the sound is on, and SOUND when it is off, and has no
+// state colour of its own (issue75). MIDI is a toggle for MIDI into the emulated patch; while no MIDI device is
 // connected the same control reads CONNECT and connects to one.
 const PlayButtons = ({
   soundOnly, soundOn, soundLoading, soundDisabled,
@@ -15,12 +16,12 @@ const PlayButtons = ({
 }) => (
   <div className="play-buttons">
     <button
-      className={'toggle-sound' + (soundOn ? ' on' : '')}
+      className="toggle-sound"
       aria-pressed={!!soundOn}
       aria-busy={!!soundLoading}
       onClick={onToggleSound}
       disabled={soundLoading || soundDisabled}>
-      SOUND
+      {soundOn ? 'STOP' : 'SOUND'}
     </button>
     { !soundOnly && (deviceConnected ? (
       <button

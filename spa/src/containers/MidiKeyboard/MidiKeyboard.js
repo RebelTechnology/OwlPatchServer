@@ -2,6 +2,7 @@ import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import Note from './Note/Note';
 import Wheel from './Wheel';
+import MinusButton from 'components/MinusButton/MinusButton';
 import * as owl from 'lib/owlCmd';
 import { createKeyTone, TONE_WAVEFORMS } from 'lib/keyTone';
 import { connect } from 'react-redux';
@@ -68,14 +69,19 @@ const ModeIcon = ({ mode }) => (
   </svg>
 );
 
-// Minimise (a chevron pointing down, the keyboard folds away) and restore (pointing up).
-const FoldIcon = ({ up }) => (
-  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"
-    fill="none" stroke="#333" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
-    <path d={up ? 'M4 13 L10 7 L16 13' : 'M4 7 L10 13 L16 7'} />
-    <path d="M4 17 L16 17" />
-  </svg>
-);
+// The name of a MIDI note, such as C3 or A4 (middle C, note 60, is C4 and note 69 is A4).
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+export const noteName = note => NOTE_NAMES[((note % 12) + 12) % 12] + (Math.floor(note / 12) - 1);
+
+// The octave indicator: the name of the lowest note the computer keys play (the A key, note 48 untransposed, which is C3),
+// at the octave shift. It runs from C0 at -3 to C6 at +3.
+export const COMPUTER_KEYS_BASE_NOTE = 48;
+export const baseNoteName = octaveShift => noteName(COMPUTER_KEYS_BASE_NOTE + octaveShift * 12);
+
+// The columns beside the keys run the full height of the keys: the first control is at the top of the keys and the
+// last at the bottom, with the rest spread between them. The keys' own height follows from their width, so the
+// columns only ever make the keyboard taller, and the keys then stretch to the same height.
+export const SIDE_COLUMN_STYLE = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch' };
 
 // A sustain pedal.
 const PedalIcon = () => (
@@ -580,23 +586,20 @@ class MidiKeyboard extends Component {
       <div className="midi-keyboard">
         { !expanded &&
           <div className="midi-keyboard-collapsed" style={{display: 'flex', justifyContent: 'flex-end'}}>
-            <button
-              type="button"
+            <MinusButton
               className="midi-keyboard-restore"
-              aria-label="Restore keyboard"
-              aria-expanded={false}
-              title="Restore keyboard"
+              collapsed
+              minimiseLabel="Minimise keyboard"
+              restoreLabel="Restore keyboard"
               style={modeIconStyle(false)}
-              onClick={() => this.toggleExpanded()}>
-              <FoldIcon up />
-            </button>
+              onClick={() => this.toggleExpanded()} />
           </div>
         }
         { expanded &&
           <div className="midi-keyboard-body" style={{display: 'flex', alignItems: 'stretch'}}>
-            <div className="midi-keyboard-controls" style={{display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 6px'}}>
+            <div className="midi-keyboard-controls" style={{...SIDE_COLUMN_STYLE, padding: '0 6px'}}>
               <div role="group" aria-label="Octave transpose" className="midi-keyboard-transpose"
-                style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 4}}>
+                style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 4, flex: 'none'}}>
                 <button
                   type="button"
                   aria-label="Octave down"
@@ -606,8 +609,8 @@ class MidiKeyboard extends Component {
                   onClick={() => this.shiftOctave(-1)}>
                   &#9664;
                 </button>
-                <span className="midi-keyboard-transpose-value" aria-live="polite" title="Octave transpose" style={{fontSize: 11, minWidth: 24, textAlign: 'center'}}>
-                  {octaveShift > 0 ? '+' : ''}{octaveShift}
+                <span className="midi-keyboard-transpose-value" aria-live="polite" title="Octave: the lowest note of the computer keys" style={{fontSize: 11, minWidth: 28, textAlign: 'center'}}>
+                  {baseNoteName(octaveShift)}
                 </span>
                 <button
                   type="button"
@@ -619,7 +622,7 @@ class MidiKeyboard extends Component {
                   &#9654;
                 </button>
               </div>
-              <div style={{display: 'flex', alignItems: 'center'}}>
+              <div className="midi-keyboard-wheels" style={{display: 'flex', alignItems: 'stretch', flex: '1 1 auto', minHeight: 0}}>
               <Wheel
                 label="Pitch bend"
                 caption="Pitch"
@@ -641,8 +644,9 @@ class MidiKeyboard extends Component {
             </div>
             <div ref={el => this.setKeysEl(el)} className="midi-keyboard-keys" style={{flex: 1, minWidth: 0}}>
               <svg
-                style={{cursor: 'pointer', width: '100%', display: 'block'}}
+                style={{cursor: 'pointer', width: '100%', height: '100%', display: 'block'}}
                 viewBox={`0 0 ${560 * octaves} 400`}
+                preserveAspectRatio="none"
                 onMouseDown={e => this.handleMidiKeyboardMouseDown(e)}
                 onMouseUp={() => this.handleMidiKeyboardMouseUp()}>
                 <defs></defs>
@@ -651,17 +655,13 @@ class MidiKeyboard extends Component {
 
               </svg>
             </div>
-            <div role="group" aria-label="Keyboard mode" className="midi-keyboard-mode" style={{display: 'flex', flexDirection: 'column', justifyContent: 'space-between', marginLeft: 6}}>
-              <button
-                type="button"
+            <div role="group" aria-label="Keyboard mode" className="midi-keyboard-mode" style={{...SIDE_COLUMN_STYLE, marginLeft: 6}}>
+              <MinusButton
                 className="midi-keyboard-minimise"
-                aria-label="Minimise keyboard"
-                aria-expanded={true}
-                title="Minimise keyboard"
-                style={{...modeIconStyle(false), marginBottom: 12}}
-                onClick={() => this.toggleExpanded()}>
-                <FoldIcon />
-              </button>
+                minimiseLabel="Minimise keyboard"
+                restoreLabel="Restore keyboard"
+                style={modeIconStyle(false)}
+                onClick={() => this.toggleExpanded()} />
               {KEY_MODES.map(m => (
                 <button
                   key={m.id}
@@ -681,7 +681,7 @@ class MidiKeyboard extends Component {
                 aria-label="Sustain"
                 aria-pressed={sustaining}
                 title={sustaining ? 'Release the sustained notes' : 'Sustain all notes (shift-click a key to hold just that note)'}
-                style={{...modeIconStyle(sustaining), marginTop: 12}}
+                style={modeIconStyle(sustaining)}
                 onClick={() => this.toggleSustain()}>
                 <PedalIcon />
               </button>
