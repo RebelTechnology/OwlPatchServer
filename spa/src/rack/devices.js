@@ -531,9 +531,9 @@ function usbJack(id, x, y, w, h, title) {
 /**
  * A USB A socket in its cut-out (x, y: top left; w, h in mm): the metal shell, its opening and the tongue, along
  * one side of the opening: `tongue` "top" or "bottom" (a flat socket) or "left" (upright). The Witch, Lich and
- * Genius (issue 755bfbf7). With an `id`, also its MIDI input (usbJack).
+ * Genius (issue 755bfbf7), and the rack keyboard's MIDI A (issue124). With an `id`, also its MIDI input (usbJack).
  */
-function usbA(x, y, w, h, tongue, title, id = null) {
+export function usbA(x, y, w, h, tongue, title, id = null) {
   const f = (v) => +v.toFixed(2);
   const t = tongue === "left"
     ? { x: x + 1.3, y: y + 1.4, w: 0.3 * w, h: h - 2.8 }
@@ -549,10 +549,10 @@ function usbA(x, y, w, h, tongue, title, id = null) {
 
 /**
  * A USB B socket, upright (x, y: top left of the shell; w, h in mm): the square shell with its top corners cut,
- * its opening, and the tongue in the middle. The Witch, Lich, Genius and Modular (issue 755bfbf7). With an `id`,
- * also its MIDI input (usbJack).
+ * its opening, and the tongue in the middle. The Witch, Lich, Genius and Modular (issue 755bfbf7), and the rack
+ * keyboard's MIDI B (issue124). With an `id`, also its MIDI input (usbJack).
  */
-function usbB(x, y, w, h, title, id = null) {
+export function usbB(x, y, w, h, title, id = null) {
   const f = (v) => +v.toFixed(2);
   const cut = (x0, y0, x1, y1, c) => `M${f(x0)},${f(y1)} V${f(y0 + c)} L${f(x0 + c)},${f(y0)} H${f(x1 - c)} L${f(x1)},${f(y0 + c)} V${f(y1)} Z`;
   return [
@@ -948,8 +948,9 @@ function tip(node, text) {
   return node;
 }
 
-/** Decoration: a rect (x, y = top left), circle, ellipse or path, with a CSS class; `clip`: clipped to the face. */
-function deco(svg, c, clip) {
+/** Decoration: a rect (x, y = top left), circle, ellipse or path, with a CSS class; `clip`: clipped to the face. The
+ * rack keyboard draws its USB sockets with it too (issue124). */
+export function deco(svg, c, clip) {
   let n;
   if (c.shape === "rect") n = el("rect", { x: c.x, y: c.y, width: c.w, height: c.h, rx: c.rx ?? 0.6, class: c.cls }, svg);
   else if (c.shape === "circle") n = el("circle", { cx: c.x, cy: c.y, r: c.r, class: c.cls }, svg);

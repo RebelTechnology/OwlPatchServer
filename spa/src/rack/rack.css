@@ -79,6 +79,14 @@ button.rack-play.on { background: var(--accent); color: #04121c; }
 .mod-key.black { fill: #0f172a; stroke: #000; stroke-width: .3; }
 .mod-key.down { fill: var(--accent); }
 .mod-keys:focus-visible .mod-key.white { stroke: var(--accent); stroke-width: .5; }
+/* the keyboard's octave buttons (issue126, D219): an arrow each, dimmed at the shift's limit */
+.mod-oct { cursor: pointer; outline: none; }
+.mod-oct-face { fill: #10141a; stroke: #94a3b8; stroke-width: .35; }
+.mod-oct-sym { fill: none; stroke: #e2e8f0; stroke-width: .6; stroke-linecap: round; stroke-linejoin: round; }
+.mod-oct:hover .mod-oct-face, .mod-oct:focus-visible .mod-oct-face { stroke: var(--accent); stroke-width: .6; }
+.mod-oct:active .mod-oct-face { fill: #1e293b; }
+.mod-oct.off { cursor: default; opacity: .35; }
+.mod-oct.off:hover .mod-oct-face { stroke: #94a3b8; stroke-width: .35; }
 /* the sequencer's steps (D208): a bar per note, a box per gate (filled while on), the step playing lit; the steps past
    its length dimmed; the step the arrow keys edit outlined while focused */
 .mod-steps { outline: none; cursor: pointer; touch-action: none; }

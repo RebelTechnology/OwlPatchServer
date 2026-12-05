@@ -11,8 +11,8 @@ import configureStore from 'redux-mock-store';
 import routes from '../../routes';
 import { RackPage, savedRack, saveRack } from './RackPage';
 import NavBar from '../NavBar/NavBar';
-import { formatRack } from 'vendor/owl-rack/rack-state.js';
-import { DEVICES } from 'vendor/owl-rack/devices.js';
+import { formatRack } from 'rack/rack-state.js';
+import { DEVICES } from 'rack/devices.js';
 
 // a row with only the speaker: the link test's rack, distinct from the page's new one (the player and the speaker)
 const EMPTY_ROW = { devices: [], players: [], speaker: true, lfos: [], cables: [] };

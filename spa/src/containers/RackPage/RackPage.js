@@ -3,14 +3,11 @@ import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import { fetchPatches } from 'actions';
 import { API_END_POINT } from 'constants';
-import { createRack } from 'vendor/owl-rack/rack-component.js';
-import { parseRack, formatRack } from 'vendor/owl-rack/rack-state.js';
-import { DEVICES } from 'vendor/owl-rack/devices.js';
-import { PALETTE } from 'vendor/owl-rack/patching.js';
-import workletUrl from 'vendor/owl-rack/owl-worklet.js?url';
-import styleCss from 'vendor/owl-rack/style.css?raw';
-import tablesCss from 'vendor/owl-rack/tables.css?raw';
-import rackCss from 'vendor/owl-rack/rack.css?raw';
+import { createRack, parseRack, formatRack, DEVICES, PALETTE } from 'rack';
+import workletUrl from 'rack/owl-worklet.js?url';
+import styleCss from 'rack/style.css?raw';
+import tablesCss from 'rack/tables.css?raw';
+import rackCss from 'rack/rack.css?raw';
 import { libraryCatalogue, specOf, defaultDeviceOf, DEVICE_ORDER } from './libraryCatalogue';
 import { searchPatches } from './searchPatches';
 import { scopeCss } from './scopeCss';
@@ -21,7 +18,7 @@ import searchStyles from '../SearchInput/SearchInput.module.css';
 
 // The Rack page (G6, DEL8; owl-gen-patches docs/rack-library.md sections 7-9, D194): several OWL devices in a
 // row between a player and a speaker, each playing a library patch's web build, patched with cables. The rack is
-// the vendored component (spa/src/vendor/owl-rack, createRack); this page gives it the library catalogue,
+// the rack component (spa/src/rack, createRack); this page gives it the library catalogue,
 // searches the store's patch list to add patches (each on its default device, D195), and keeps the rack in its
 // address (/rack#..., the component's link format), so a rack can be linked. Leaving the page for another route
 // stops the rack; the page keeps its link (savedRack, in the tab's sessionStorage) and opens it again on return to

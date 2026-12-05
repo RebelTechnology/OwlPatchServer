@@ -185,6 +185,13 @@ function throughPairs(spec) {
 // blocks. A MIDI cable that goes (removed, or its keyboard or patch replaced) first sends a note off for every note
 // its keyboard holds, so no note hangs.
 //
+// The keyboard's tones (issue125, D216): three audio outs, Saw, Sine and Square, one voice made here from the same
+// `midi` messages: last-note priority (a note on puts its note last; a note off goes back to the latest note still
+// held), silent (exactly 0) when none is held; the note's equal-tempered frequency (A4 = 440 Hz) moved by the last
+// pitch bend (0xE0, +-2 semitones); a linear level ramp of KB_RAMP s on each note on from silence and on the last
+// note off; KB_LEVEL (-6 dBFS) peak; saw and square band-limited by polyBLEP, all three from one phase. A keyboard
+// with no audio cable only advances its phase and its ramp once a quantum.
+//
 // The sequencer (G6b, issue91, D208): a module with its own clock (`seq {bpm}`: a step a sixteenth note, bpm / 15
 // steps a second, measured in quanta as the LFO is), or, while a gate cable reaches its clock in, one step on each
 // rising edge there. It runs `length` (8 or 16) of its 16 steps, each a note (semitones above 0 V, 0..48) and a gate
@@ -206,7 +213,8 @@ function throughPairs(spec) {
 //   seq {slot, bpm, length, notes, gates}  a sequencer's clock (BPM 20..300), length (8, 16) and steps (D208); any
 //                                   of them may be left out
 //   midi {slot, status, d1, d2}     a keyboard module's event (D205): a channel message (status 0x80..0xef, its data
-//                                   bytes 0..127), queued for every build the keyboard's MIDI cables reach
+//                                   bytes 0..127), queued for every build the keyboard's MIDI cables reach; its
+//                                   notes and pitch bend also play the keyboard's own tones (D216)
 //   order {id, slots}               the processing order; answers order (the order kept)
 //   cables {id, builds, cables, gains}, source {kind[, slot]}, gain {db}   the cables, the test signal (a player's own with `slot`, D181), the master volume
 //   budget {id, limit, grace, hold}  the CPU watchdog's limit (a share of the quantum), grace and hold (seconds)
@@ -314,8 +322,10 @@ const MODULE_JACKS = {
   player: { outL: { signal: "audio", dir: "out", ch: 0 }, outR: { signal: "audio", dir: "out", ch: 1 } },
   speaker: { inL: { signal: "audio", dir: "in", ch: 0 }, inR: { signal: "audio", dir: "in", ch: 1 } },
   lfo: { out: { signal: "cv", dir: "out", pid: null, bit: null, vmax: LFO_VOLTS } },
-  // the keyboard's two MIDI outs (D205), each carrying every event it plays
-  keyboard: { A: { signal: "midi", dir: "out" }, B: { signal: "midi", dir: "out" } },
+  // the keyboard's two MIDI outs (D205), each carrying every event it plays, and its tones (issue125, D216): mono audio
+  // outs, `ch` the index of the keyboard's buffer
+  keyboard: { A: { signal: "midi", dir: "out" }, B: { signal: "midi", dir: "out" },
+    saw: { signal: "audio", dir: "out", ch: 0 }, sine: { signal: "audio", dir: "out", ch: 1 }, square: { signal: "audio", dir: "out", ch: 2 } },
   // the sequencer's clock in (a gate, 2 V), pitch out (CV, 1 V/octave on the LFO's 10 V scale), gate out (5 V) and
   // MIDI out (D208)
   sequencer: { clock: { signal: "gate", dir: "in", pid: null, presses: [], vmax: 2 },
@@ -327,6 +337,21 @@ const SEQ_STEPS = 16, SEQ_NOTE_MAX = 48, SEQ_MIDI_BASE = 36, SEQ_VELOCITY = 100;
 // the most MIDI events a build's queue holds between two of its blocks (a later one is dropped)
 const MIDI_QUEUE = 256;
 const LFO_SHAPES = ["sine", "triangle", "saw", "square", "random"];
+// the keyboard's tones (issue125, D216): their peak level (-6 dBFS), the level ramp (s) and the pitch bend's range
+// (semitones)
+const KB_LEVEL = 0.5, KB_RAMP = 0.005, KB_BEND = 2;
+
+/** polyBLEP: the correction of a unit step at phase 0 of a phase `t` (0..1) advancing `dt` a sample. */
+function blep(t, dt) {
+  if (t < dt) { t /= dt; return t + t - t * t - 1; }
+  if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; }
+  return 0;
+}
+
+/** A keyboard record's tone frequency: its latest held note's (else the last one's), moved by its bend, in Hz. */
+function kbHz(kb) {
+  return 440 * M.pow(2, ((kb.top & 127) - 69 + kb.bend) / 12);
+}
 
 /** An LFO's value, 0..1, at phase `ph` (0..1) for `shape`; `held` is the random shape's current step. */
 function lfoValue(shape, ph, held) {
@@ -446,7 +471,8 @@ class OwlProcessor extends AudioWorkletProcessor {
       if (!feeds.has(k.to.b)) feeds.set(k.to.b, [[], []]);
       feeds.get(k.to.b)[k.to.ch].push({ b: k.from.b, ch: k.from.ch });
     }
-    this.plan = { run, feeds, player: run.some(([, r]) => r.kind === "player"), speaker: run.some(([, r]) => r.kind === "speaker") };
+    this.plan = { run, feeds, player: run.some(([, r]) => r.kind === "player"), speaker: run.some(([, r]) => r.kind === "speaker"),
+      sources: new Set(audio.map((k) => k.from.b)) };
     return this.plan;
   }
 
@@ -584,7 +610,10 @@ class OwlProcessor extends AudioWorkletProcessor {
     own.kind = this.source.kind;
     this.place(slot, m.module === "player" ? { kind: "player", out: two(), peak: [0, 0], gain: 1, source: own, useInput: this.useInput }
       : m.module === "lfo" ? { kind: "lfo", hz: 0.5, shape: "sine", ph: 0, held: 0.5, value: 0, peak: [0, 0] }
-      : m.module === "keyboard" ? { kind: "keyboard", notes: new Map(), sent: 0, peak: [0, 0] }
+      : m.module === "keyboard" ? { kind: "keyboard", notes: new Map(), sent: 0, peak: [0, 0],
+        // its tones (D216): the buffers of Saw, Sine and Square; the phase, the level ramp, the note (`top`, kept
+        // after its note off for the ramp down) and the bend in semitones
+        out: [new Float32Array(BLOCK), new Float32Array(BLOCK), new Float32Array(BLOCK)], ph: 0, env: 0, top: 69, bend: 0 }
       : m.module === "sequencer" ? { kind: "sequencer", bpm: 120, length: 16, pitch: new Array(SEQ_STEPS).fill(0), on: new Array(SEQ_STEPS).fill(false),
         step: -1, ph: 0, clockHigh: false, clockWas: false, high: false, value: 0, notes: new Map(), sent: 0, steps: 0, peak: [0, 0] }
       : { kind: "speaker", buf: two(), peak: [0, 0] });
@@ -698,7 +727,7 @@ class OwlProcessor extends AudioWorkletProcessor {
   /** The samples of output channel `ch` of slot record `r` as they are now: a build's last block, a player's. */
   static outBuf(r, ch) {
     if (r.kind === "build") return r.p.view(r.p.bufs[2 + ch]);
-    if (r.kind === "player") return r.out[ch];
+    if (r.kind === "player" || r.kind === "keyboard") return r.out[ch];
     return null;
   }
 
@@ -775,9 +804,10 @@ class OwlProcessor extends AudioWorkletProcessor {
         this.sequence(s, b, n);
         continue;
       } else if (b.kind === "keyboard") {
-        // its meter: lit while a note is held
+        // its meter: lit while a note is held; its tones (D216), made only while an audio cable takes them
         const on = b.notes.size ? 1 : 0;
         b.peak = [M.max(b.peak[0], on), M.max(b.peak[1], on)];
+        this.tones(b, n, plan.sources.has(s));
         continue;
       } else if (b.kind === "speaker") {
         for (let c = 0; c < 2; c++) this.gather(b.buf[c], feeds ? feeds[c] : [], false);
@@ -1092,9 +1122,43 @@ class OwlProcessor extends AudioWorkletProcessor {
     const byte = (x) => Number.isInteger(x) && x >= 0 && x <= 127;
     if (!Number.isInteger(st) || st < 0x80 || st > 0xef || !byte(d1) || !byte(d2)) return;
     const kind = st & 0xf0, note = (st & 0x0f) * 128 + d1;
-    if (kind === 0x90 && d2 > 0) kb.notes.set(note, true);
-    else if (kind === 0x80 || kind === 0x90) kb.notes.delete(note);
+    // last-note priority (D216): a note on goes last in the held notes; the tone plays the last one held
+    if (kind === 0x90 && d2 > 0) { kb.notes.delete(note); kb.notes.set(note, true); kb.top = note; }
+    else if (kind === 0x80 || kind === 0x90) {
+      kb.notes.delete(note);
+      let last = null;
+      for (const k of kb.notes.keys()) last = k;
+      if (last !== null) kb.top = last;
+    } else if (kind === 0xe0) kb.bend = (((d2 << 7) | d1) - 8192) / 8192 * KB_BEND;
     this.sendMidi(slot, kb, st, d1, d2);
+  }
+
+  /**
+   * One quantum of keyboard `kb`'s tones (D216) into its buffers out[0..2] (Saw, Sine, Square), when `heard` (an
+   * audio cable takes one); else only its phase and ramp advance. The level ramps linearly to 1 while a note is held,
+   * to 0 when none is, over KB_RAMP seconds; at 0 every buffer is exactly 0.
+   */
+  tones(kb, n, heard) {
+    const dt = M.min(0.5, kbHz(kb) / sampleRate), want = kb.notes.size ? 1 : 0, step = 1 / (KB_RAMP * sampleRate);
+    if (!heard) {
+      kb.ph = (kb.ph + dt * n) % 1;
+      kb.env = want;
+      return;
+    }
+    const [saw, sine, sq] = kb.out;
+    let ph = kb.ph, env = kb.env;
+    if (env === 0 && want === 0) { saw.fill(0); sine.fill(0); sq.fill(0); kb.ph = (ph + dt * n) % 1; return; }
+    for (let i = 0; i < n; i++) {
+      env = want > env ? M.min(want, env + step) : want < env ? M.max(want, env - step) : env;
+      const g = env * KB_LEVEL, ph2 = ph < 0.5 ? ph + 0.5 : ph - 0.5;
+      saw[i] = g * (2 * ph - 1 - blep(ph, dt));
+      sine[i] = g * M.sin(2 * M.PI * ph);
+      sq[i] = g * ((ph < 0.5 ? 1 : -1) + blep(ph, dt) - blep(ph2, dt));
+      ph += dt;
+      if (ph >= 1) ph -= 1;
+    }
+    kb.ph = ph;
+    kb.env = env;
   }
 
   /** An event of the MIDI module `rec` in `slot` (a keyboard, a sequencer) onto the queue of every build one of its

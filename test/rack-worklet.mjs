@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Rack page's node check (ci/quick.d/18-rack-worklet.sh; owl-gen-patches docs/rack-library.md section 9,
-// D192, D193): the vendored rack worklet (spa/src/vendor/owl-rack/owl-worklet.js) plays the synthetic set's
+// D192, D193): the rack worklet (spa/src/rack/owl-worklet.js) plays the synthetic set's
 // real web builds (test/fixtures/synthetic/builds/rack-*.min.js, written by the compiler) as the Rack page
 // would, with the page's library catalogue (spa/src/containers/RackPage/libraryCatalogue.js) mapping their
 // patch details. No browser, no network, Node only; about a second.
@@ -31,7 +31,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const VENDOR = path.join(ROOT, 'spa/src/vendor/owl-rack');
+const VENDOR = path.join(ROOT, 'spa/src/rack');
 const FIX = path.join(ROOT, 'test/fixtures/synthetic');
 const { buildSpec, defaults, fromBuild } = await import(path.join(VENDOR, 'patching.js'));
 const { withMappings } = await import(path.join(VENDOR, 'rack-mapping.js'));
@@ -285,7 +285,7 @@ if (fails.length) {
   process.exit(1);
 }
 console.log(`rack worklet ok: 2 library builds (${code('rack-gain.min.js').length} and ${code('rack-button.min.js').length} bytes) ` +
-  `in the vendored worklet; player -> Gain -> Button -> speaker peak ${a.peak.toFixed(3)}, Gain 0 ${b.peak.toFixed(3)}, ` +
+  `in the rack worklet; player -> Gain -> Button -> speaker peak ${a.peak.toFixed(3)}, Gain 0 ${b.peak.toFixed(3)}, ` +
   `button held ${c.peak.toFixed(3)}; each build at its own start values (Gain 0.5, Pitch 0.25, D207); ` +
   `the sequencer's gate on button A: ${Object.entries(seqGate).map(([d, g]) => `${d} ${g.high.toFixed(3)} high, ${g.low.toFixed(3)} low (${g.edges} gates)`).join(', ')}; ` +
   `on Generic panels (D209): knob A ${gen.quiet.toFixed(3)} at 0, ${gen.knob.toFixed(3)} at 0.8; CV in A 4 V: Gain ${gen.cvEff.toFixed(3)}, peak ${gen.cv.toFixed(3)}; ` +

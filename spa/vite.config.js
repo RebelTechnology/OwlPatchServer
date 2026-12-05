@@ -9,15 +9,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const API_TARGET = process.env.OWL_API_TARGET || 'https://www.rebeltech.org';
 
 // The sources use JSX in .js files and import from src/ by bare names ('actions', 'components', ...).
-// vendor/owl-rack: the rack component, copied from owl-gen-patches (scripts/vendor-rack.sh, src/vendor/owl-rack/SOURCE).
-const srcDirs = ['actions', 'components', 'containers', 'lib', 'reducers', 'utils', 'vendor'];
+// rack: the rack component (src/rack), this project's own; its interface is src/rack/index.js.
+const srcDirs = ['actions', 'components', 'containers', 'lib', 'rack', 'reducers', 'utils'];
 
 const jsxInJs = () => ({
   name: 'owl-jsx-in-js',
   enforce: 'pre',
   transform(code, id) {
-    // not the vendored plain modules (src/vendor/): they are not JSX, and the rack's worklet is served as it is
-    if (!/\/src\/.*\.js$/.test(id) || /\/src\/vendor\//.test(id)) return null;
+    // not the rack's plain modules (src/rack/): they are not JSX, and the rack's worklet is served as it is
+    if (!/\/src\/.*\.js$/.test(id) || /\/src\/rack\//.test(id)) return null;
     return transformWithOxc(code, id, { lang: 'jsx', jsx: { runtime: 'classic' } });
   },
 });

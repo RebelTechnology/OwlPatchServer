@@ -4,8 +4,8 @@
 // GET /patch/?seoName= (its parameters by OwlProgram id); its code is GET /builds/<_id>?format=js&download=0,
 // the library's own web build (D192). list() is empty: the page's search adds patches. As built: D204; the
 // parameters' starting values are the build's (D207).
-// a relative import (not the 'vendor' alias), so that node runs this module as it is (test/rack-worklet.mjs)
-import { defaultDevice } from '../../vendor/owl-rack/rack-mapping.js';
+// a relative import (not the 'rack' alias), so that node runs this module as it is (test/rack-worklet.mjs)
+import { defaultDevice } from '../../rack/rack-mapping.js';
 
 // the rack's device menu, in order (the component's DEVICE_ORDER); the generic device (owl-gen-patches D209, G6c)
 // last, laid out from its patch; the default device skips the Modular and the generic device

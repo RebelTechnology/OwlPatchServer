@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Rack page's node check: the vendored rack worklet plays the synthetic set's real web builds through a
+# The Rack page's node check: the rack worklet plays the synthetic set's real web builds through a
 # player -> Gain -> Button -> speaker row (finite, not silent, the controls and the button heard), and the
 # page's library catalogue maps their details to the parameters the builds register (test/rack-worklet.mjs;
 # owl-gen-patches docs/rack-library.md section 9, D193). Node only, offline, about a second.
