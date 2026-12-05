@@ -70,6 +70,12 @@ class PatchParameters extends Component {
     this.props.onChangeParameters(parameters);
   }
 
+  // The assignment letter of a parameter id (0 is A, 1 is B, 8 is AA): what the patch calls it, without PARAMETER_.
+  letterOf(id) {
+    const name = this.getDisplayNameFromId('float', id);
+    return name ? name.replace(/^PARAMETER_/, '') : undefined;
+  }
+
   sendValue(parameter, value) {
     if (this.props.deviceIsConnected) {
       this.props.setMIDIPatchParameter({ ...parameter, value });
@@ -101,6 +107,7 @@ class PatchParameters extends Component {
       isSaving,
       editMode,
       parameters,
+      showLetters,
     } = this.props;
 
     const availableFloatIds = availableParameterIds.float.filter(e => parameters.find(p => p.type === 'float' && p.id !== e.id));
@@ -124,6 +131,7 @@ class PatchParameters extends Component {
             onParamValueChange={ (v, percent) => { this.props.onValueChange(p.id, percent); this.sendValue({ ...p, value: (p.value || v) }); }}
             key={i}
             id={p.id}
+            letter={showLetters ? this.letterOf(p.id) : undefined}
             io={p.io}
             isSaving={isSaving}
             name={p.name}
@@ -196,7 +204,8 @@ PatchParameters.propTypes = {
   editMode: PropTypes.bool,
   isSaving: PropTypes.bool,
   onChangeParameters: PropTypes.func,
-  parameters: PropTypes.array
+  parameters: PropTypes.array,
+  showLetters: PropTypes.bool
 };
 
 PatchParameters.defaultProps = {
