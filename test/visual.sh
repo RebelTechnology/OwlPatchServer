@@ -15,6 +15,8 @@
 #   patch-source   a patch page, Code tab          (the ace source editor)
 #   patch-preview  a patch page, Play tab          (the web-audio preview, before sound is enabled)
 #   device         /device                          (the device page)
+#   pd-editor      /patch/<seoName>/editor          (the Pd editor route on a stored Pd patch, signed out)
+#   patch-source-pd the same patch page, Code tab   (the Pd editor in the Code tab, signed out)
 # The web patch's seoName comes from the fixtures (test/smoke-spa-expect.js), so this follows
 # the fixtures like the smoke does. Reduced-motion is requested and the preview is captured
 # before any audio starts, so nothing animates. A difference prints which view changed and
@@ -32,7 +34,7 @@ CMP="$ROOT/test/visual-compare.py"
 SCALE=4
 TOLERANCE=16
 MAX_RATIO=0.02
-VIEWS="latest patch-source patch-preview device"
+VIEWS="latest patch-source patch-preview device pd-editor patch-source-pd"
 
 mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT"/*.port "$OUT"/*.log
@@ -68,6 +70,8 @@ fi
 
 WEB_SEO=$(node test/smoke-spa-expect.js synthetic | sed -n "s/^WEB_SEO='\(.*\)'$/\1/p")
 [ -n "$WEB_SEO" ] || { echo "could not read WEB_SEO from the fixtures"; exit 2; }
+EDITOR_SEO=$(node test/smoke-spa-expect.js synthetic | sed -n "s/^EDITOR_SEO='\(.*\)'$/\1/p")
+[ -n "$EDITOR_SEO" ] || { echo "could not read EDITOR_SEO from the fixtures"; exit 2; }
 
 node test/spa-server.js --fixtures synthetic --port-file "$OUT/spa.port" > "$OUT/spa-server.log" 2>&1 &
 pids="$pids $!"
@@ -140,6 +144,23 @@ ab open "$BASE/device" >/dev/null 2>&1 || fail device "could not open"
 wait_for "document.querySelectorAll('#two-thirds .tab-nav li').length === 2" device "the device tabs"
 settle
 shot device
+
+# --- the Pd editor route -----------------------------------------------------------------
+# Signed out, so read-only (no Save button). The canvas is focused on mount; blur it so no focus ring is drawn.
+ab open "$BASE/patch/$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$EDITOR_SEO")/editor" >/dev/null 2>&1 \
+  || fail pd-editor "could not open"
+wait_for "document.querySelectorAll('.pd-editor-page .pde-editor .pde-boxes .pde-box').length > 0" pd-editor "the editor's boxes"
+ab eval "if (document.activeElement) document.activeElement.blur()" >/dev/null 2>&1 || true
+settle
+shot pd-editor
+
+# --- the Pd editor in the patch page's Code tab --------------------------------
+ab open "$BASE/patch/$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$EDITOR_SEO")#Code" >/dev/null 2>&1 \
+  || fail patch-source-pd "could not open"
+wait_for "document.querySelectorAll('#github-files .pde-editor .pde-boxes .pde-box').length > 0" patch-source-pd "the editor's boxes"
+ab eval "if (document.activeElement) document.activeElement.blur()" >/dev/null 2>&1 || true
+settle
+shot patch-source-pd
 
 if [ "$MODE" = update ]; then
   echo "visual baseline updated in $BASELINE"

@@ -1891,3 +1891,18 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
 .compare-parameter-name {
     min-width: 80px;
 }
+
+/* "New Pd patch" tile: a button that looks like the "Create patch" tile. */
+button.new-pd-patch-tile {
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    box-sizing: content-box;
+    background:url(../images/patch-background.png);
+    background-size: 102%;
+    background-position: center center;
+}
+
+.new-pd-patch-dialog .error {
+    color: #c00;
+}

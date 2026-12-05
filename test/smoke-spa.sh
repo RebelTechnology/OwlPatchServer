@@ -1,8 +1,9 @@
 #!/bin/sh
 # Browser smoke of the built SPA against the fixture mock: the patch lists (latest,
 # popular, an author, a tag, search), a patch page with every tab, the web audio preview,
-# the sources (C++, multi-file, Pd, gen), the not-found page, the device page, and the Vite
-# dev server. Fails on page errors, console errors, missing content and wrong counts.
+# the sources (C++, multi-file, Pd, gen, a stored Pd file), the Pd editor route
+# (/patch/<seoName>/editor, read-only when signed out), the not-found page, the device page, and
+# the Vite dev server. Fails on page errors, console errors, missing content and wrong counts.
 #
 #   test/smoke-spa.sh            (from the repo root or anywhere; builds spa/dist if missing)
 #
@@ -369,6 +370,53 @@ for old in Device:Play:2 Emulate:Play:2 Source:Code:3; do
   wait_for "location.hash === '#$newname' && location.search === '?ref=old'" "the URL to become ?ref=old#$newname"
   check_errors
 done
+
+# --- the Pd editor route (docs/pd-editor-route.md, sections 3 and 4) ----------------------
+# A Pd patch whose files the API stores (/api/patch/<id>/files/<name>, with an ETag), over the synthetic set:
+# its Source tab opens the stored file in the Pd editor (D33 (1)), read-only for a signed-out user, laid out
+# as the C++ view (D34 (2)): the button row above the file tabs, the editor in the tab content, without the
+# editor's canvas tabs (D34 (5)) or a link to the full page (D34 (4)); the About tab has no "Open in editor";
+# /patch/<seoName>/editor mounts the editor on the file, read-only too, with its
+# canvas tabs (short titles, D34 (1)), with no page or console errors.
+step="patch $SYN_EDITOR_SEO, Source of a stored file in the editor (synthetic)"
+visit "patch/$(enc "$SYN_EDITOR_SEO")#Code" "$SYNBASE"
+wait_for "document.querySelectorAll('#github-files .tab-content .pde-editor .pde-boxes .pde-box').length > 0" "the editor's boxes in the Source tab"
+expect_text '#github-files .tab-nav' "$SYN_EDITOR_FILE"
+expect_text '#git-code > .pd-editor-toolbar-slot .pd-editor-toolbar' "Read only"
+[ "$(ab eval "[...document.querySelectorAll('#git-code .pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" 2>&1)" = "\"Run\"" ] \
+  || fail "the signed-out Source tab editor shows a Save or Compile button, or no Run button (docs/pd-editor-run.md, L2)"
+[ "$(ab eval "!!(document.querySelector('#git-code > .pd-editor-toolbar-slot').compareDocumentPosition(document.querySelector('#github-files > .tab-nav')) & Node.DOCUMENT_POSITION_FOLLOWING)" 2>&1)" = "true" ] \
+  || fail "the Source tab's editor row is not above the file tabs"
+[ "$(ab eval "document.querySelectorAll('#github-files .pd-editor-toolbar, #github-files .pde-tablist').length" 2>&1)" = "0" ] \
+  || fail "the Source tab shows the editor's row or canvas tabs under the file tabs"
+expect_text '#github-files .pde-crumbs' "${SYN_EDITOR_FILE%.pd}"
+[ "$(ab eval "document.querySelectorAll('#github-files .tab-content svg:not(.pde-editor svg)').length" 2>&1)" = "0" ] \
+  || fail "the Source tab still shows the pd-fileutils drawing for a stored Pd file"
+[ "$(ab eval "document.querySelectorAll('#git-code a[href$=\"/editor\"]').length" 2>&1)" = "0" ] \
+  || fail "the Source tab still links to the full-page editor"
+ab screenshot "$OUT/source-tab-editor.png" >/dev/null 2>&1
+check_errors
+
+step="patch $SYN_EDITOR_SEO, no Open in editor on the About tab (synthetic)"
+visit "patch/$(enc "$SYN_EDITOR_SEO")" "$SYNBASE"
+wait_for "document.querySelectorAll('.white-box2').length > 0" "the patch page"
+[ "$(ab eval "document.querySelectorAll('.open-in-editor').length" 2>&1)" = "0" ] \
+  || fail "the About tab still shows Open in editor"
+check_errors
+
+step="editor route $SYN_EDITOR_SEO (synthetic)"
+visit "patch/$(enc "$SYN_EDITOR_SEO")/editor" "$SYNBASE"
+wait_for "document.querySelectorAll('.pd-editor-page .pde-editor .pde-boxes .pde-box').length > 0" "the editor's boxes"
+expect_text '.pd-editor-page h5' "$SYN_EDITOR_NAME"
+expect_text '.pd-editor-page .pde-tablist' "${SYN_EDITOR_FILE%.pd}"
+[ "$(ab eval "document.querySelector('.pd-editor-page .pde-tablist [role=tab]').getAttribute('title')" 2>&1)" = "\"$SYN_EDITOR_FILE\"" ] \
+  || fail "the route page's canvas tab has not the file name as its tooltip"
+expect_text '.pd-editor-toolbar' "Read only"
+[ "$(ab eval "[...document.querySelectorAll('.pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" 2>&1)" = "\"Run\"" ] \
+  || fail "the signed-out editor shows a Save or Compile button, or no Run button (docs/pd-editor-run.md, L2)"
+expect_text '.pd-editor-page' "Back to the patch page"
+ab screenshot "$OUT/pd-editor.png" >/dev/null 2>&1
+check_errors
 
 step="patch not found"
 visit "patch/no-such-patch-fixture"

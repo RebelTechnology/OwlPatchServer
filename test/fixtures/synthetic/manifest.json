@@ -96,6 +96,22 @@
    "fetchedAt": "2026-11-18"
   },
   {
+   "request": "/api/patch/5a0000000000000000000003",
+   "file": "api/patch-synthetic_pd_delay.json",
+   "status": 200,
+   "kind": "synthetic patch detail by id, pd",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/5a0000000000000000000003/files/delay.pd",
+   "file": "sources/delay.pd",
+   "status": 200,
+   "kind": "synthetic stored patch file",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8",
+   "etag": "\"931dbc9f41b291ab77d0e0bceceec482b77230f33d420bab9977221b8f4bf7dd\""
+  },
+  {
    "request": "/api/patches/",
    "file": "api/patches.json",
    "status": 200,
@@ -141,14 +157,6 @@
   {
    "request": "/wp-content/uploads/patch-files/5a0000000000000000000002/tremolo.dsp",
    "file": "sources/tremolo.dsp",
-   "status": 200,
-   "kind": "synthetic patch source",
-   "fetchedAt": "2026-11-18",
-   "contentType": "text/plain; charset=utf-8"
-  },
-  {
-   "request": "/wp-content/uploads/patch-files/5a0000000000000000000003/delay.pd",
-   "file": "sources/delay.pd",
    "status": 200,
    "kind": "synthetic patch source",
    "fetchedAt": "2026-11-18",

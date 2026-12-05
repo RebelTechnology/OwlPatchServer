@@ -1,7 +1,7 @@
 #!/bin/sh
 # visual-regression check. The built SPA, served on the synthetic fixtures, must
 # look unchanged across the dependency upgrades: /patches/latest, a patch page's Source,
-# Emulate (preview) and Device tabs, and the device page, compared against the committed
+# Emulate (preview) and Device tabs, the device page and the Pd editor route, compared against the committed
 # baseline in test/visual-baseline/ with a small per-pixel tolerance. Fails with which view
 # differs and writes the diff image to test/out/visual/. See test/visual.sh.
 set -eu

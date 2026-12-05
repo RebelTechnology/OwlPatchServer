@@ -311,6 +311,7 @@ class CreateAndEditPatchPage extends Component {
                   {isSavingPatch ? 'Saving . . .': 'Save'}
                   {isSavingPatch ? <i className="loading-spinner"></i> : null}
                 </button>
+                { CompilationTypeSelector.hasDeviceBuild(compilationType) ? (
                 <button
                   disabled={ (isSavingPatch || isCompiling )}
                   className="btn-large"
@@ -318,6 +319,7 @@ class CreateAndEditPatchPage extends Component {
                   {isSavingPatch ? 'Saving . . .' : ( isCompiling ? 'Compiling . . .' : 'Save and Compile')}
                   {isSavingPatch || isCompiling ? <i className="loading-spinner"></i> : null}
                 </button>
+                ) : null }
                 <button
                   className="btn-large"
                   onClick={(e) => this.handleCancelClick(e)} >
