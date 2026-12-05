@@ -102,3 +102,15 @@ describe('owlState platform', () => {
     expect(s.platform).toBe('OWL3');
   });
 });
+
+describe('owlState usage', () => {
+  it('keeps the CPU and memory of the status message per device, for the target', () => {
+    let s = connected(connected(start(), 'a', 'OWL-MIDI-1'), 'b', 'OWL-MIDI-2');
+    s = owlState(s, { type: 'OWL_PATCH_STATUS_RECEIVED', connectionId: 'a', status: [], usage: { cpu: 38, mem: 12345 } });
+    expect(s.usage).toBe(null); // the target is b
+    s = owlState(s, { type: 'SELECT_TARGET_DEVICE', targetId: 'a' });
+    expect(s.usage).toEqual({ cpu: 38, mem: 12345 });
+    s = owlState(s, { type: 'OWL_PATCH_STATUS_RECEIVED', connectionId: 'a', status: ['STATUS', 'x'], usage: null });
+    expect(s.usage).toBe(null);
+  });
+});

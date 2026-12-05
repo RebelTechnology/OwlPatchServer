@@ -60,6 +60,12 @@ const matchCondition = (values, condition) => {
       if (op === '$ne') {
         return !values.some(value => same(value, condition.$ne));
       }
+      if (op === '$gte') {
+        return values.some(value => value >= condition.$gte);
+      }
+      if (op === '$lte') {
+        return values.some(value => value <= condition.$lte);
+      }
       if (op === '$in') {
         return values.some(value => condition.$in.some(candidate => same(value, candidate)));
       }

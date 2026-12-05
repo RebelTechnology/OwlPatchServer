@@ -11,6 +11,7 @@ const errorResponse = require('../lib/error-response');
 const queue = require('../lib/build-queue');
 const { describeBuilds, sysexFile } = require('../lib/patch-build');
 const fs = require('fs');
+const counters = require('../lib/counters');
 
 /**
  * Convenience function for validating and normalizing the build format.
@@ -96,11 +97,12 @@ router.get('/:id', requireValidPatchId, function (req, res) {
       if (!patch) {
         throw { status: 404, public: true, message: 'Patch not found.' };
       }
+      const served = result => { counters.count(req.db, patch._id, 'loads'); return result; }; // a build is served
       if (format === 'sysex' && platform !== DEFAULT_PLATFORM && !fs.existsSync(sysexFile(patch, platform))) {
         return missingBuild(req, res, patch, platform); // queue it for a signed-in user, else the usual 404
       }
       if (format !== 'sysex') {
-        return downloadBuild(patch, patchModel, stream, format, res, platform);
+        return served(downloadBuild(patch, patchModel, stream, format, res, platform));
       }
       // Say which platform and compiler made the build (the last good build; see GET /patch/:id `builds`).
       return new BuildModel(req.db).getForPatch(patch._id).then(records => {
@@ -111,7 +113,7 @@ router.get('/:id', requireValidPatchId, function (req, res) {
           res.setHeader('X-Build-Compiler-Image', made.compilerImage || '');
           res.setHeader('X-Build-Compiled-At', new Date(made.compiledAt).toISOString());
         }
-        return downloadBuild(patch, patchModel, stream, format, res, platform);
+        return served(downloadBuild(patch, patchModel, stream, format, res, platform));
       });
     })
     .catch(error => errorResponse(error, res));

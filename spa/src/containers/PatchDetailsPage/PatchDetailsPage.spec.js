@@ -14,7 +14,7 @@ vi.mock('containers', () => ({
 vi.mock('components', () => {
   const Stub = () => <div />;
   return { Tag: Stub, PatchStats: () => <div id="about" />, PatchTileSmall: Stub,
-           PatchSoundcloud: Stub, PatchDetailsTile: Stub };
+           PatchSoundcloud: Stub, PatchDetailsTile: Stub, RunBadges: Stub };
 });
 vi.mock('actions', () => {
   const a = () => ({ type: 'NOOP' });

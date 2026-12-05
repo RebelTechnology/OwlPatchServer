@@ -10,6 +10,7 @@ const errorResponse = require('../lib/error-response');
 const patchBuild = require('../lib/patch-build');
 const patchFiles = require('../lib/patch-files');
 const policy = require('../lib/policy');
+const counters = require('../lib/counters');
 const publishCheck = require('../lib/publish-check');
 const { publicProfile } = require('../lib/profile');
 const { isValidPatchId, requireValidPatchId } = require('../lib/ids');
@@ -207,6 +208,7 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
     })
     .then(processPatch(req.db, user))
     .then(patch => {
+      counters.count(req.db, updatedPatch._id, 'stores');
       const response = {
         message: 'Patch updated.',
         patch: patch, // send updated patch back to the client so patch state is updated

@@ -10,7 +10,7 @@ import {
   setPatchStarAndSendToSever
 } from 'actions';
 import classNames from 'classnames';
-import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchDetailsTile } from 'components';
+import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchDetailsTile, RunBadges } from 'components';
 import { PatchPreview, PatchCode } from 'containers';
 import customHistory from '../../customHistory';
 import withRouter from '../../lib/withRouter';
@@ -477,6 +477,8 @@ class PatchDetailsPage extends Component {
                       editMode={editMode}
                     />
                   }
+
+                  <RunBadges patch={patch} />
 
                   <PatchStats
                     isSaving={patchDetails.isSaving}

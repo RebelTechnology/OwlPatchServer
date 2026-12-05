@@ -10,6 +10,7 @@ const errorResponse = require('../lib/error-response');
 const config = require('../lib/config');
 const patchFiles = require('../lib/patch-files');
 const policy = require('../lib/policy');
+const counters = require('../lib/counters');
 const { DEFAULT_LICENCE } = require('../lib/licence');
 const { requireUser } = require('../middleware/session');
 
@@ -111,6 +112,7 @@ router.post('/', requireUser('Access denied.'), (req, res) => {
           process.stderr.write(`could not move the uploaded files to patch ${patch._id}: ${e.message}\n`);
         }
       }
+      counters.count(req.db, patch._id, 'stores');
       return res.status(200).json({
         message: 'New patch saved.',
         patch: patch,
