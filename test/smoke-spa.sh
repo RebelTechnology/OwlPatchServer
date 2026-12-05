@@ -314,24 +314,20 @@ wait_for "window.__owlPatchAudio.stats.blocks > 10 && window.__owlPatchAudio.sta
 ab eval "window.__meterSeen = null; window.__owlPatchAudio.onMeter(m => { window.__meterSeen = m; }); window.__owlPatchAudio.update(0, 1); window.__owlPatchAudio.update(80, 1); window.__owlPatchAudio.processMidi(0x90, 60, 100); 1" >/dev/null 2>&1 || fail "could not drive the worklet patch"
 wait_for "window.__meterSeen && window.__meterSeen.peak.out[0] > 0.05 && window.__meterSeen.rms.out[0] > 0.01" "meter data from the worklet"
 wait_for "window.__owlPatchAudio.getParameter(0) === 1 && (window.__owlPatchAudio.getButtons() & 16) !== 0" "the parameter and button to reach the worklet patch"
-# The Play tab's displays: each draws non-zero data from the worklet, and collapsing stops it.
+# The Play tab's displays: one at a time (VU meter bars, scope, frequency graph), a click steps to
+# the next, and the one not shown has no canvas and requests no frames.
 step="patch $SYN_WEB_SEO, Play displays (synthetic)"
-for d in meter scope spectrum; do
-  wait_for "(c => c && Number(c.dataset.draws) > 2 && Number(c.dataset.signal) > 0.01)(document.getElementById('play-$d-canvas'))" "the $d display to draw non-zero data"
-done
+shown='[...document.querySelectorAll(".play-display canvas")].map(c => c.id).join()'
+wait_for "(c => c && Number(c.dataset.draws) > 2 && Number(c.dataset.signal) > 0.01)(document.getElementById('play-meter-canvas'))" "the VU meter bars to draw non-zero data"
+[ "$(ab eval "$shown" 2>&1)" = '"play-meter-canvas"' ] || fail "the VU meter is not the only display shown at first"
 ab screenshot "$OUT/play-displays-shown.png" >/dev/null 2>&1
-for d in meter scope spectrum; do
-  [ "$(ab eval "document.querySelector('#play-$d .play-display-toggle').getAttribute('aria-expanded')" 2>&1)" = '"true"' ] || fail "$d display is not expanded at first"
-  ab click "#play-$d .play-display-toggle" >/dev/null 2>&1 || fail "could not collapse the $d display"
-  wait_for "document.getElementById('play-$d-canvas') === null && document.querySelector('#play-$d .play-display-toggle').getAttribute('aria-expanded') === 'false'" "the $d display to collapse"
+for d in scope spectrum; do
+  ab click ".play-displays canvas" >/dev/null 2>&1 || fail "could not click through to the $d display"
+  wait_for "(c => c && Number(c.dataset.draws) > 2 && Number(c.dataset.signal) > 0.01)(document.getElementById('play-$d-canvas'))" "the $d display to draw non-zero data"
+  [ "$(ab eval "$shown" 2>&1)" = "\"play-$d-canvas\"" ] || fail "more than the $d display is shown"
 done
-# Hidden: no canvas, no worklet subscription (the worklet is told to stop), and nothing draws.
-ab eval "window.__rafCount = 0; const r = window.requestAnimationFrame; window.requestAnimationFrame = f => { window.__rafCount++; return r(f); }; 1" >/dev/null 2>&1
-sleep 1
-[ "$(ab eval "window.__rafCount" 2>&1)" = "0" ] || fail "something requested animation frames while every display was hidden"
-ab screenshot "$OUT/play-displays-hidden.png" >/dev/null 2>&1
-ab click '#play-meter .play-display-toggle' >/dev/null 2>&1
-wait_for "(c => c && Number(c.dataset.draws) > 1)(document.getElementById('play-meter-canvas'))" "the meter to draw again when shown"
+ab click ".play-displays canvas" >/dev/null 2>&1
+wait_for "document.getElementById('play-meter-canvas') !== null && document.getElementById('play-spectrum-canvas') === null" "the click after the frequency graph to return to the VU meter"
 ab eval "navigator.userAgent" 2>/dev/null | sed 's/^/browser: /'
 ab find role button click --name "Stop Audio" >/dev/null 2>&1 || fail "could not stop the audio"
 expect_text '.patch-preview-buttons' "Start Audio"

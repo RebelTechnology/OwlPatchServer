@@ -2,10 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { fftMagnitudes } from 'lib/fft';
 
-// The Play tab's displays: VU meter, audio scope and frequency graph. Each can be shown or hidden
-// by clicking its header or the display. A hidden display renders no canvas, draws nothing, has no
-// requestAnimationFrame pending, and has dropped its worklet subscription (the worklet only sends
-// meter and scope data while something is subscribed).
+// The Play tab's displays: VU meter, audio scope and frequency graph. One is shown at a time, and a
+// click on it (or on its title) steps to the next. A display that is not shown is not mounted: it
+// draws nothing, has no requestAnimationFrame pending, and has dropped its worklet subscription
+// (the worklet only measures and sends meter and scope data while something is subscribed).
 //
 // Each canvas counts its draws in data-draws and records the strongest value it drew in
 // data-signal, for the browser checks.
@@ -148,14 +148,15 @@ export const drawSpectrum = (ctx, scope) => {
   return strongest;
 };
 
-// One collapsible display. subscribe(cb) returns an unsubscribe function; draw(ctx, data) returns
-// the strongest value drawn.
-export const Display = ({ id, title, instance, subscribe, draw, initiallyShown = true }) => {
-  const [shown, setShown] = useState(initiallyShown);
+// One display: a button with its title that steps to the next display, and the canvas, which does
+// the same when clicked. subscribe(cb) returns an unsubscribe function; draw(ctx, data) returns the
+// strongest value drawn. Only the display shown is mounted: a display that is not shown has no
+// canvas, no frame pending and no subscription, so the worklet is told to stop measuring for it.
+export const Display = ({ id, title, instance, subscribe, draw, onNext }) => {
   const canvasRef = useRef(null);
 
   useEffect(() => {
-    if(!shown || !instance){
+    if(!instance){
       return undefined;
     }
     let latest = null;
@@ -184,29 +185,26 @@ export const Display = ({ id, title, instance, subscribe, draw, initiallyShown =
         window.cancelAnimationFrame(frame);
       }
     };
-  }, [shown, instance, subscribe, draw]);
+  }, [instance, subscribe, draw]);
 
-  const toggle = () => setShown(s => !s);
   return (
     <div className="play-display" id={id}>
       <button
         type="button"
         className="play-display-toggle"
-        aria-expanded={shown}
+        title="Click to show the next display"
         aria-controls={id + '-canvas'}
-        onClick={toggle}>
+        onClick={onNext}>
         {title}
       </button>
-      { shown &&
-        <canvas
-          id={id + '-canvas'}
-          ref={canvasRef}
-          width={WIDTH}
-          height={HEIGHT}
-          aria-label={title}
-          onClick={toggle}
-          style={{display: 'block', cursor: 'pointer', maxWidth: '100%'}} />
-      }
+      <canvas
+        id={id + '-canvas'}
+        ref={canvasRef}
+        width={WIDTH}
+        height={HEIGHT}
+        aria-label={title}
+        onClick={onNext}
+        style={{display: 'block', cursor: 'pointer', maxWidth: '100%'}} />
     </div>
   );
 };
@@ -217,19 +215,28 @@ Display.propTypes = {
   instance: PropTypes.object,
   subscribe: PropTypes.func.isRequired,
   draw: PropTypes.func.isRequired,
-  initiallyShown: PropTypes.bool,
+  onNext: PropTypes.func.isRequired,
 };
 
 const subscribeMeter = (instance, cb) => instance.onMeter(cb);
 const subscribeScope = (instance, cb) => instance.onScope(cb);
 
-const PlayDisplays = ({ instance }) => (
-  <div className="play-displays" style={{marginBottom: 15}}>
-    <Display id="play-meter" title="VU meter" instance={instance} subscribe={subscribeMeter} draw={drawMeter} />
-    <Display id="play-scope" title="Scope" instance={instance} subscribe={subscribeScope} draw={drawScope} />
-    <Display id="play-spectrum" title="Frequency" instance={instance} subscribe={subscribeScope} draw={drawSpectrum} />
-  </div>
-);
+export const DISPLAYS = [
+  { id: 'play-meter', title: 'VU meter', subscribe: subscribeMeter, draw: drawMeter },
+  { id: 'play-scope', title: 'Scope', subscribe: subscribeScope, draw: drawScope },
+  { id: 'play-spectrum', title: 'Frequency', subscribe: subscribeScope, draw: drawSpectrum },
+];
+
+const PlayDisplays = ({ instance }) => {
+  const [index, setIndex] = useState(0);
+  const next = () => setIndex(i => (i + 1) % DISPLAYS.length);
+  const d = DISPLAYS[index];
+  return (
+    <div className="play-displays" style={{marginBottom: 15}}>
+      <Display key={d.id} {...d} instance={instance} onNext={next} />
+    </div>
+  );
+};
 
 PlayDisplays.propTypes = { instance: PropTypes.object };
 

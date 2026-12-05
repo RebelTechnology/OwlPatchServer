@@ -131,26 +131,47 @@ describe('PlayDisplays', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows all three displays at first, subscribed, with aria-expanded true', () => {
+  const IDS = ['play-meter', 'play-scope', 'play-spectrum'];
+  const shownIds = container => IDS.filter(id => container.querySelector(`#${id}-canvas`));
+
+  it('shows only the VU meter at first, and subscribes only for it', () => {
     const { container } = setup();
-    ['play-meter', 'play-scope', 'play-spectrum'].forEach(id => {
-      expect(toggle(container, id).getAttribute('aria-expanded')).toBe('true');
-      expect(container.querySelector(`#${id}-canvas`)).not.toBeNull();
-    });
+    expect(shownIds(container)).toEqual(['play-meter']);
+    expect(container.querySelectorAll('canvas')).toHaveLength(1);
     expect(instance.meter.size).toBe(1);
-    expect(instance.scope.size).toBe(2);
+    expect(instance.scope.size).toBe(0);
   });
 
-  it('draws each display from its data', () => {
+  it('a click on the display steps meter, scope, frequency graph, and round to the meter', () => {
+    const { container } = setup();
+    const seen = [];
+    for(let i = 0; i < 4; i++){
+      fireEvent.click(container.querySelector('canvas'));
+      seen.push(shownIds(container));
+    }
+    expect(seen).toEqual([['play-scope'], ['play-spectrum'], ['play-meter'], ['play-scope']]);
+  });
+
+  it('a click on the title steps too', () => {
+    const { container } = setup();
+    fireEvent.click(toggle(container, 'play-meter'));
+    expect(shownIds(container)).toEqual(['play-scope']);
+  });
+
+  it('draws the display shown from its data', () => {
     const { container } = setup();
     act(() => { instance.pushMeter(METER); instance.pushScope(SCOPE); });
     runFrames();
     expect(Number(container.querySelector('#play-meter-canvas').dataset.signal)).toBeCloseTo(0.5);
+    fireEvent.click(container.querySelector('canvas'));
+    act(() => { instance.pushScope(SCOPE); });
+    runFrames();
     expect(Number(container.querySelector('#play-scope-canvas').dataset.signal)).toBeGreaterThan(0.4);
+    fireEvent.click(container.querySelector('canvas'));
+    act(() => { instance.pushScope(SCOPE); });
+    runFrames();
     expect(Number(container.querySelector('#play-spectrum-canvas').dataset.signal)).toBeGreaterThan(0.3);
-    ['play-meter', 'play-scope', 'play-spectrum'].forEach(id => {
-      expect(container.querySelector(`#${id}-canvas`).dataset.draws).toBe('1');
-    });
+    expect(container.querySelector('#play-spectrum-canvas').dataset.draws).toBe('1');
   });
 
   it('coalesces data into one frame, and has no frame pending without data', () => {
@@ -160,61 +181,48 @@ describe('PlayDisplays', () => {
     expect(raf).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ['play-meter', 'meter'],
-    ['play-scope', 'scope'],
-    ['play-spectrum', 'scope'],
-  ])('%s hides on a header click and on a canvas click, stops drawing and unsubscribes', (id, kind) => {
+  it('only the display shown is subscribed: stepping moves the subscription, nothing else is measured', () => {
     const { container } = setup();
-    const before = instance[kind].size;
-    fireEvent.click(toggle(container, id));
-    expect(toggle(container, id).getAttribute('aria-expanded')).toBe('false');
-    expect(container.querySelector(`#${id}-canvas`)).toBeNull();
-    expect(instance[kind].size).toBe(before - 1);
-
-    fireEvent.click(toggle(container, id)); // shown again
-    expect(container.querySelector(`#${id}-canvas`)).not.toBeNull();
-    expect(instance[kind].size).toBe(before);
-    fireEvent.click(container.querySelector(`#${id}-canvas`)); // the display itself hides it
-    expect(container.querySelector(`#${id}-canvas`)).toBeNull();
-    expect(instance[kind].size).toBe(before - 1);
+    fireEvent.click(container.querySelector('canvas')); // scope
+    expect(instance.meter.size).toBe(0);
+    expect(instance.scope.size).toBe(1);
+    fireEvent.click(container.querySelector('canvas')); // frequency graph
+    expect(instance.meter.size).toBe(0);
+    expect(instance.scope.size).toBe(1);
+    fireEvent.click(container.querySelector('canvas')); // meter
+    expect(instance.meter.size).toBe(1);
+    expect(instance.scope.size).toBe(0);
   });
 
-  it('a hidden display does no drawing and requests no frames', () => {
+  it('data for a display that is not shown requests no frame and draws nothing', () => {
     const { container } = setup();
-    ['play-meter', 'play-scope', 'play-spectrum'].forEach(id => fireEvent.click(toggle(container, id)));
-    expect(instance.meter.size).toBe(0);
-    expect(instance.scope.size).toBe(0);
+    fireEvent.click(container.querySelector('canvas')); // scope; the meter is hidden
     raf.mockClear();
     ctx.fillRect.mockClear();
-    ctx.stroke.mockClear();
-    act(() => { instance.pushMeter(METER); instance.pushScope(SCOPE); });
+    act(() => { instance.pushMeter(METER); });
     runFrames();
     expect(raf).not.toHaveBeenCalled();
-    expect(drawCalls()).toBe(0);
+    expect(ctx.fillRect).not.toHaveBeenCalled();
+    fireEvent.click(container.querySelector('canvas')); // frequency graph
+    act(() => { instance.pushMeter(METER); });
+    expect(raf).not.toHaveBeenCalled();
   });
 
-  it('hiding with a frame pending cancels it, so nothing draws afterwards', () => {
+  it('stepping away with a frame pending cancels it, so nothing draws afterwards', () => {
     const { container } = setup();
     act(() => { instance.pushMeter(METER); });
     expect(frames.length).toBe(1);
-    fireEvent.click(toggle(container, 'play-meter'));
+    fireEvent.click(container.querySelector('canvas'));
     expect(caf).toHaveBeenCalled();
     ctx.fillRect.mockClear();
     runFrames();
     expect(ctx.fillRect).not.toHaveBeenCalled();
   });
 
-  it('the scope and frequency graph share onScope: it stays subscribed until both are hidden', () => {
-    const { container } = setup();
-    fireEvent.click(toggle(container, 'play-scope'));
-    expect(instance.scope.size).toBe(1);
-    ctx.fillRect.mockClear();
-    act(() => { instance.pushScope(SCOPE); });
-    runFrames();
-    expect(container.querySelector('#play-spectrum-canvas').dataset.draws).toBe('1');
-    fireEvent.click(toggle(container, 'play-spectrum'));
-    expect(instance.scope.size).toBe(0);
+  it('subscribes nothing without an instance', () => {
+    const { container } = render(<PlayDisplays />);
+    expect(container.querySelector('canvas')).not.toBeNull();
+    expect(instance.meter.size + instance.scope.size).toBe(0);
   });
 
   it('unsubscribes everything on unmount', () => {
