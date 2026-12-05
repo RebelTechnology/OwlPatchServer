@@ -450,9 +450,10 @@ wait_for "!!window.owlRack && owlRack.slots().map(s => s.kind).join() === 'playe
 expect_text '#rack-page' "Search the library"
 ab fill '.rack-search input' 'Synthetic Rack' >/dev/null 2>&1 || fail "no search box"
 wait_for "document.querySelectorAll('ul.rack-results li').length === 2" "the two Synthetic Rack patches in the search"
-ab click 'ul.rack-results li[data-seo-name="Synthetic_Rack_Gain"] button' >/dev/null 2>&1 || fail "no Add for Synthetic Rack Gain"
-wait_for "owlRack.slots().filter(s => s.patch).length === 1" "Synthetic Rack Gain in the rack"
-ab click 'ul.rack-results li[data-seo-name="Synthetic_Rack_Button"] button' >/dev/null 2>&1 || fail "no Add for Synthetic Rack Button"
+# Both Adds are pressed in one go: once the rack has a device the search box is hidden (issue74).
+ab eval "['Synthetic_Rack_Gain', 'Synthetic_Rack_Button'].forEach(n => document.querySelector('ul.rack-results li[data-seo-name=' + n + '] button').click())" >/dev/null 2>&1 || fail "no Add for the Synthetic Rack patches"
+wait_for "owlRack.slots().filter(s => s.patch).length === 2" "both Synthetic Rack patches in the rack"
+wait_for "!document.querySelector('.rack-search')" "the search box hidden once the rack has devices"
 wait_for "owlRack.slots().map(s => s.patch || s.kind).join() === 'player,Synthetic_Rack_Gain,Synthetic_Rack_Button,speaker'" "the row player, Gain, Button, speaker"
 ab eval "$(cat "$ROOT/test/preview/audio-hook.js")" >/dev/null 2>&1 || fail "could not put in the audio hook"
 ab click '.rack-host [data-part="play"]' >/dev/null 2>&1 || fail "no Play"
