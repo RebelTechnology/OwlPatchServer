@@ -23,6 +23,10 @@ export const MIN_OCTAVES = 2;
 export const MAX_OCTAVES = 7;
 export const TOTAL_OCTAVES = 8;
 export const DEFAULT_OCTAVES = 5;
+// The octave transpose range, in octaves either way.
+export const MAX_OCTAVE_SHIFT = 3;
+
+const transposeStyle = { width: 28, height: 22, padding: 0, fontSize: 10, cursor: 'pointer' };
 
 export const octavesForWidth = width => (
   width > 0
@@ -320,11 +324,11 @@ class MidiKeyboard extends Component {
       octaveShift
     } = this.state;
 
-    if(octaveShift === -3 && (amount < 0)){
+    if(octaveShift === -MAX_OCTAVE_SHIFT && (amount < 0)){
       return;
     }
 
-    if(octaveShift === 3 && (amount > 0)){
+    if(octaveShift === MAX_OCTAVE_SHIFT && (amount > 0)){
       return;
     }
 
@@ -563,6 +567,7 @@ class MidiKeyboard extends Component {
       mode,
       pitchBend,
       modulation,
+      octaveShift,
       sustain,
       heldNotes,
       octaves
@@ -580,7 +585,32 @@ class MidiKeyboard extends Component {
         </button>
         { expanded &&
           <div className="midi-keyboard-body" style={{display: 'flex', alignItems: 'stretch'}}>
-            <div className="midi-keyboard-controls" style={{display: 'flex', alignItems: 'center', padding: '0 6px'}}>
+            <div className="midi-keyboard-controls" style={{display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 6px'}}>
+              <div role="group" aria-label="Octave transpose" className="midi-keyboard-transpose"
+                style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 4}}>
+                <button
+                  type="button"
+                  aria-label="Octave down"
+                  title="Transpose down an octave (Z)"
+                  disabled={octaveShift <= -MAX_OCTAVE_SHIFT}
+                  style={transposeStyle}
+                  onClick={() => this.shiftOctave(-1)}>
+                  &#9664;
+                </button>
+                <span className="midi-keyboard-transpose-value" aria-live="polite" title="Octave transpose" style={{fontSize: 11, minWidth: 24, textAlign: 'center'}}>
+                  {octaveShift > 0 ? '+' : ''}{octaveShift}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Octave up"
+                  title="Transpose up an octave (X)"
+                  disabled={octaveShift >= MAX_OCTAVE_SHIFT}
+                  style={transposeStyle}
+                  onClick={() => this.shiftOctave(1)}>
+                  &#9654;
+                </button>
+              </div>
+              <div style={{display: 'flex', alignItems: 'center'}}>
               <Wheel
                 label="Pitch bend"
                 caption="Pitch"
@@ -598,6 +628,7 @@ class MidiKeyboard extends Component {
                 value={modulation}
                 onChange={v => this.handleModulation(v)}
               />
+              </div>
             </div>
             <div ref={el => this.setKeysEl(el)} className="midi-keyboard-keys" style={{flex: 1, minWidth: 0}}>
               <svg

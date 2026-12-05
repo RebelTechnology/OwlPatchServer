@@ -607,3 +607,77 @@ describe('MidiKeyboard octaves by width', () => {
     expect(container.querySelector('svg g[id="octave-3"]')).not.toBeNull();
   });
 });
+
+describe('MidiKeyboard octave transpose', () => {
+  let processMidi;
+
+  const setup = () => {
+    const store = configureStore([])({
+      owlState: { isConnected: true },
+      webAudioPatch: { instance: { processMidi } },
+    });
+    return render(<Provider store={store}><MidiKeyboard /></Provider>);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    processMidi = vi.fn();
+  });
+
+  const shown = container => container.querySelector('.midi-keyboard-transpose-value').textContent;
+
+  it('sits above the wheels, down on the left and up on the right', () => {
+    const { container, getByLabelText, queryByText } = setup();
+    const controls = container.querySelector('.midi-keyboard-controls');
+    const transpose = container.querySelector('.midi-keyboard-transpose');
+    const wheels = controls.querySelectorAll('.midi-keyboard-wheel');
+    expect(wheels.length).toBe(2);
+    expect(controls.firstElementChild).toBe(transpose);
+    const down = getByLabelText('Octave down');
+    const up = getByLabelText('Octave up');
+    expect(down.compareDocumentPosition(up) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(transpose.contains(down) && transpose.contains(up)).toBe(true);
+    expect(transpose.compareDocumentPosition(wheels[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(queryByText(/octave shift/i)).toBeNull();
+  });
+
+  it('transposes by octaves within plus and minus three', () => {
+    const { container, getByLabelText } = setup();
+    const down = getByLabelText('Octave down');
+    const up = getByLabelText('Octave up');
+    expect(shown(container)).toBe('0');
+    for(let i = 0; i < 5; i++){ fireEvent.click(up); }
+    expect(shown(container)).toBe('+3');
+    expect(up.disabled).toBe(true);
+    for(let i = 0; i < 8; i++){ fireEvent.click(down); }
+    expect(shown(container)).toBe('-3');
+    expect(down.disabled).toBe(true);
+    expect(up.disabled).toBe(false);
+  });
+
+  it('plays the computer keys and the shown keys in the transposed octave', () => {
+    const { container, getByLabelText } = setup();
+    fireEvent.keyDown(document, { code: 'KeyA' });
+    fireEvent.keyUp(document, { code: 'KeyA' });
+    expect(processMidi).toHaveBeenLastCalledWith(0x80, 48, 100);
+    fireEvent.click(getByLabelText('Octave up'));
+    fireEvent.keyDown(document, { code: 'KeyA' });
+    expect(processMidi).toHaveBeenLastCalledWith(0x90, 60, 100);
+    fireEvent.keyUp(document, { code: 'KeyA' });
+    fireEvent.click(getByLabelText('Octave down'));
+    fireEvent.click(getByLabelText('Octave down'));
+    fireEvent.keyDown(document, { code: 'KeyA' });
+    expect(processMidi).toHaveBeenLastCalledWith(0x90, 36, 100);
+    fireEvent.keyUp(document, { code: 'KeyA' });
+    expect(shown(container)).toBe('-1');
+  });
+
+  it('keeps the Z and X keys as shortcuts for the same control', () => {
+    const { container } = setup();
+    fireEvent.keyUp(document, { code: 'KeyX' });
+    fireEvent.keyUp(document, { code: 'KeyX' });
+    expect(shown(container)).toBe('+2');
+    fireEvent.keyUp(document, { code: 'KeyZ' });
+    expect(shown(container)).toBe('+1');
+  });
+});

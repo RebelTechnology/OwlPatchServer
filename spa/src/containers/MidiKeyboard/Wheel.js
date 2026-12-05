@@ -6,7 +6,7 @@ import PropTypes from 'prop-types';
 // leaves it as it is, and dragging the full wheel height covers the whole range. The arrow keys, Page
 // and Home/End move it too. onRelease is called when the pointer or key is let go, so the
 // parent can spring the value back (pitch bend) or leave it (modulation).
-const WHEEL_HEIGHT = 110;
+const WHEEL_HEIGHT = 90;
 
 class Wheel extends Component {
 
