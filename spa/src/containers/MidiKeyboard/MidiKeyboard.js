@@ -1,6 +1,7 @@
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import Note from './Note/Note';
+import Wheel from './Wheel';
 import * as owl from 'lib/owlCmd';
 import { createKeyTone, TONE_WAVEFORMS } from 'lib/keyTone';
 import { connect } from 'react-redux';
@@ -14,6 +15,55 @@ export const KEY_MODES = [
   { id: 'saw', label: 'Saw' },
 ];
 
+// Octaves on the keyboard: as many as fit the width, about OCTAVE_WIDTH pixels each.
+// The computer keys play notes 48-62 shifted by the octave shift, so at least two octaves
+// are shown, and the shown range moves up and down with the shift to keep them on screen.
+export const OCTAVE_WIDTH = 200;
+export const MIN_OCTAVES = 2;
+export const MAX_OCTAVES = 7;
+export const TOTAL_OCTAVES = 8;
+export const DEFAULT_OCTAVES = 5;
+
+export const octavesForWidth = width => (
+  width > 0
+    ? Math.max(MIN_OCTAVES, Math.min(MAX_OCTAVES, Math.round(width / OCTAVE_WIDTH)))
+    : DEFAULT_OCTAVES
+);
+
+export const firstOctave = (count, octaveShift) => (
+  Math.max(0, Math.min(TOTAL_OCTAVES - count, 4 + octaveShift - count))
+);
+
+const modeIconStyle = selected => ({
+  width: 28,
+  height: 28,
+  padding: 2,
+  lineHeight: 0,
+  cursor: 'pointer',
+  borderRadius: 4,
+  border: selected ? '2px solid #e19758' : '1px solid #999',
+  background: selected ? '#fbe9d9' : '#fff',
+});
+
+// Small icons for the keyboard modes: a MIDI connector, a sine wave and a sawtooth wave.
+const ModeIcon = ({ mode }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"
+    fill="none" stroke="#333" strokeWidth="1.6" strokeLinejoin="round">
+    {mode === 'midi' && (
+      <g>
+        <circle cx="10" cy="10" r="8" />
+        <circle cx="5.5" cy="9" r="1" fill="#333" stroke="none" />
+        <circle cx="14.5" cy="9" r="1" fill="#333" stroke="none" />
+        <circle cx="7" cy="5.5" r="1" fill="#333" stroke="none" />
+        <circle cx="13" cy="5.5" r="1" fill="#333" stroke="none" />
+        <circle cx="10" cy="4.5" r="1" fill="#333" stroke="none" />
+      </g>
+    )}
+    {mode === 'sine' && <path d="M1 10 C4 0 7 0 10 10 S16 20 19 10" />}
+    {mode === 'saw' && <path d="M1 15 L10 5 L10 15 L19 5" />}
+  </svg>
+);
+
 class MidiKeyboard extends Component {
 
   constructor(props){
@@ -23,7 +73,9 @@ class MidiKeyboard extends Component {
       mode: 'midi',
       mouseIsDown: false,
       notesDown: [],
+      heldNotes: [],
       octaveShift: 0,
+      octaves: DEFAULT_OCTAVES,
       expanded: true,
       pitchBend: PITCH_BEND_CENTRE,
       modulation: 0,
@@ -47,6 +99,7 @@ class MidiKeyboard extends Component {
 
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.handleKeyUp = this.handleKeyUp.bind(this);
+    this.measure = this.measure.bind(this);
 
   }
 
@@ -80,7 +133,31 @@ class MidiKeyboard extends Component {
     return this.tone;
   }
 
+  holdNote(note){
+    this.setState(({ heldNotes }) => ({
+      heldNotes: heldNotes.indexOf(note) === -1 ? [...heldNotes, note] : heldNotes
+    }));
+  }
+
+  releaseHeldNote(note){
+    if(this.state.heldNotes.indexOf(note) === -1){
+      return;
+    }
+    this.setState(({ heldNotes }) => ({
+      heldNotes: heldNotes.filter(n => n !== note)
+    }));
+    this.handleNoteOff(note);
+  }
+
+  releaseAllHeldNotes(){
+    const { heldNotes } = this.state;
+    this.setState({ heldNotes: [] });
+    heldNotes.forEach(note => this.handleNoteOff(note));
+  }
+
   setMode(mode){
+    // held notes are released in the mode they were played in
+    this.releaseAllHeldNotes();
     this.tone && this.tone.allOff();
     this.tone = null;
     this.setState({ mode });
@@ -334,15 +411,55 @@ class MidiKeyboard extends Component {
     this.startListengingToKeyboardEvents();
   }
 
+  // Count the octaves that fit the width of the keys' container.
+  measure(){
+    if(!this.keysEl){
+      return;
+    }
+    const octaves = octavesForWidth(this.keysEl.clientWidth);
+    if(octaves !== this.state.octaves){
+      this.setState({ octaves });
+    }
+  }
+
+  setKeysEl(el){
+    if(el === this.keysEl){
+      return;
+    }
+    this.resizeObserver && this.resizeObserver.disconnect();
+    this.resizeObserver = null;
+    this.keysEl = el;
+    if(el){
+      this.measure();
+      if(typeof ResizeObserver !== 'undefined'){
+        this.resizeObserver = new ResizeObserver(this.measure);
+        this.resizeObserver.observe(el);
+      }
+    }
+  }
+
+  componentDidMount(){
+    window.addEventListener('resize', this.measure);
+  }
+
+  visibleOctaves(){
+    const { octaves, octaveShift } = this.state;
+    const first = firstOctave(octaves, octaveShift);
+    return Array.from({ length: octaves }, (_, i) => first + i);
+  }
+
   renderOctave(octaveNumber){
     const {
       whiteKeyList,
       blackKeyList,
       mouseIsDown,
-      notesDown
+      notesDown,
+      heldNotes,
+      octaves,
+      octaveShift
     } = this.state;
 
-    const transform = `translate(${560 * octaveNumber}, 0)`;
+    const transform = `translate(${560 * (octaveNumber - firstOctave(octaves, octaveShift))}, 0)`;
 
     return (
       <g key={octaveNumber} transform={transform} id={`octave-${octaveNumber}`}>
@@ -354,6 +471,9 @@ class MidiKeyboard extends Component {
               key={i}
               noteIsDown={noteIsDown}
               mouseIsDown={mouseIsDown}
+              held={heldNotes.indexOf(note) > -1}
+              onHold={() => this.holdNote(note)}
+              onRelease={() => this.releaseHeldNote(note)}
               isWhiteKey
               onNoteOn={() => this.handleNoteOn(note)}
               onNoteOff={() => this.handleNoteOff(note)}
@@ -369,6 +489,9 @@ class MidiKeyboard extends Component {
               key={i}
               noteIsDown={noteIsDown}
               mouseIsDown={mouseIsDown}
+              held={heldNotes.indexOf(note) > -1}
+              onHold={() => this.holdNote(note)}
+              onRelease={() => this.releaseHeldNote(note)}
               onNoteOn={() => this.handleNoteOn(note)}
               onNoteOff={() => this.handleNoteOff(note)}
               x={key.x}
@@ -384,10 +507,10 @@ class MidiKeyboard extends Component {
       expanded,
       mode,
       pitchBend,
-      modulation
+      modulation,
+      heldNotes,
+      octaves
     } = this.state;
-
-    const release = () => this.releasePitchBend();
 
     return (
       <div className="midi-keyboard">
@@ -398,64 +521,63 @@ class MidiKeyboard extends Component {
           onClick={() => this.toggleExpanded()}>
           {expanded ? 'Hide keyboard' : 'Show keyboard'}
         </button>
-        <span role="radiogroup" aria-label="Keyboard mode" className="midi-keyboard-mode" style={{marginLeft: 10}}>
-          {KEY_MODES.map(m => (
-            <label key={m.id} style={{marginRight: 8}}>
-              <input
-                type="radio"
-                name="midi-keyboard-mode"
-                value={m.id}
-                checked={mode === m.id}
-                onChange={() => this.setMode(m.id)}
-              />
-              {m.label}
-            </label>
-          ))}
-        </span>
+        <button
+          type="button"
+          className="midi-keyboard-release"
+          style={{marginLeft: 10}}
+          disabled={heldNotes.length === 0}
+          title="Release the held notes (shift-click a key to hold it)"
+          onClick={() => this.releaseAllHeldNotes()}>
+          Release
+        </button>
         { expanded &&
           <div className="midi-keyboard-body" style={{display: 'flex', alignItems: 'stretch'}}>
-            <div className="midi-keyboard-controls" style={{display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 10px', minWidth: 130}}>
-              <label style={{display: 'block'}}>
-                Pitch
-                <input
-                  type="range"
-                  aria-label="Pitch bend"
-                  min={0}
-                  max={PITCH_BEND_MAX}
-                  value={pitchBend}
-                  style={{width: '100%'}}
-                  onChange={e => this.handlePitchBend(e.target.value)}
-                  onMouseUp={release}
-                  onTouchEnd={release}
-                  onKeyUp={release}
-                  onBlur={release}
-                  onPointerUp={release}
-                />
-              </label>
-              <label style={{display: 'block'}}>
-                Mod
-                <input
-                  type="range"
-                  aria-label="Modulation"
-                  min={0}
-                  max={127}
-                  value={modulation}
-                  style={{width: '100%'}}
-                  onChange={e => this.handleModulation(e.target.value)}
-                />
-              </label>
+            <div className="midi-keyboard-controls" style={{display: 'flex', alignItems: 'center', padding: '0 6px'}}>
+              <Wheel
+                label="Pitch bend"
+                caption="Pitch"
+                min={0}
+                max={PITCH_BEND_MAX}
+                value={pitchBend}
+                onChange={v => this.handlePitchBend(v)}
+                onRelease={() => this.releasePitchBend()}
+              />
+              <Wheel
+                label="Modulation"
+                caption="Mod"
+                min={0}
+                max={127}
+                value={modulation}
+                onChange={v => this.handleModulation(v)}
+              />
             </div>
-            <svg
-              style={{cursor: 'pointer', width: '100%', flex: 1}}
-              viewBox="0 0 2800 400"
-              height="140"
-              onMouseDown={e => this.handleMidiKeyboardMouseDown(e)}
-              onMouseUp={() => this.handleMidiKeyboardMouseUp()}>
-              <defs></defs>
+            <div ref={el => this.setKeysEl(el)} className="midi-keyboard-keys" style={{flex: 1, minWidth: 0}}>
+              <svg
+                style={{cursor: 'pointer', width: '100%', display: 'block'}}
+                viewBox={`0 0 ${560 * octaves} 400`}
+                onMouseDown={e => this.handleMidiKeyboardMouseDown(e)}
+                onMouseUp={() => this.handleMidiKeyboardMouseUp()}>
+                <defs></defs>
 
-                {[0,1,2,3,4].map((octave) => this.renderOctave(octave))}
+                {this.visibleOctaves().map((octave) => this.renderOctave(octave))}
 
-            </svg>
+              </svg>
+            </div>
+            <div role="group" aria-label="Keyboard mode" className="midi-keyboard-mode" style={{display: 'flex', flexDirection: 'column', justifyContent: 'space-between', marginLeft: 6}}>
+              {KEY_MODES.map(m => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={'midi-keyboard-mode-icon' + (mode === m.id ? ' selected' : '')}
+                  aria-label={m.label}
+                  aria-pressed={mode === m.id}
+                  title={m.label}
+                  style={modeIconStyle(mode === m.id)}
+                  onClick={() => this.setMode(m.id)}>
+                  <ModeIcon mode={m.id} />
+                </button>
+              ))}
+            </div>
           </div>
         }
       </div>
@@ -463,6 +585,8 @@ class MidiKeyboard extends Component {
   }
 
   componentWillUnmount(){
+    window.removeEventListener('resize', this.measure);
+    this.resizeObserver && this.resizeObserver.disconnect();
     this.tone && this.tone.allOff();
     this.stopListengingToKeyboardEvents();
   }
