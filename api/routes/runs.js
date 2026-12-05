@@ -10,12 +10,13 @@ const errorResponse = require('../lib/error-response');
 const { describeBuilds, PLATFORMS } = require('../lib/patch-build');
 const { isValidPatchId, requireValidPatchId } = require('../lib/ids');
 const { requireUser } = require('../middleware/session');
+const { runsRateLimit } = require('../lib/runs-rate-limit');
 
 /**
  * POST /runs   { patchId, platform?, device, firmware?, cpu?, mem?, result: 'works'|'fails', note? }
- * Signed-in users only. The compiler fields and the time are filled in here. 201 { success, result: run }.
+ * Signed-in users only, at most RUNS_RATE_LIMIT per user per window (429 above). The compiler fields and the time are filled in here. 201 { success, result: run }.
  */
-router.post('/', requireUser('Access denied.'), (req, res) => Promise.resolve()
+router.post('/', requireUser('Access denied.'), runsRateLimit, (req, res) => Promise.resolve()
   .then(() => {
     if (!isValidPatchId(req.body.patchId)) {
       throw { public: true, status: 400, type: 'not_valid', field: 'patchId', message: 'Invalid patch ID.' };

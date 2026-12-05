@@ -472,6 +472,12 @@ Signed-in users only (`401 "Access denied."`). Body `{ patchId, platform?, devic
   from the device's status message (`CPU: 38% Memory: 12345`).
 - `result`: `works` or `fails`. `note`: at most 500 characters.
 
+Rate limit: each user may send at most `RUNS_RATE_LIMIT` (default 60) requests per `RUNS_RATE_WINDOW_SECONDS` (default
+3600, so 60 an hour). The window starts at the user's first request and every request counts, valid or not. Above the limit
+the answer is `429 { success: false, status: 429, message, retryAfter }` with a `Retry-After` header (whole seconds until
+the window ends); other users are unaffected. A new window starts after that. Counts are kept in memory by
+`lib/runs-rate-limit.js`, so an API restart clears them. `RUNS_RATE_LIMIT=0` turns the limit off.
+
 Text is trimmed and has no control characters other than newlines; anything else is `400 { type: "not_valid", field }`.
 The server fills in `compilerImage`, `compilerCommit` and `buildCompiledAt` from the build record of the patch and
 platform (a build without a record counts as the OWL2 build with the old pinned image, as in `builds`), and `at`. Any
@@ -732,6 +738,7 @@ Environment variables (`api/example.env` has the full list and comments).
 | `COMPILE_TIMEOUT`, `COMPILER_CLIENT_TIMEOUT` | The compiler's time-out (180 s, set it to the service's) and the API's (default + 30 s; must be longer). |
 | `BUILD_QUEUE_CONCURRENCY`, `BUILD_QUEUE_RETRY_SECONDS`, `BUILD_QUEUE_MAX_ATTEMPTS`, `BUILD_QUEUE_FAILURE_COOLDOWN` | On-demand OWL3 builds: simultaneous compiles (1, at most 2), wait after a busy compiler (60), attempts (5), seconds before a failed patch is queued again (600). |
 | `BACKGROUND_BUILDS`, `BACKGROUND_BUILD_WINDOW`, `BACKGROUND_BUILD_PER_NIGHT`, `BACKGROUND_BUILD_IDLE_MINUTES`, `BACKGROUND_BUILD_TICK_SECONDS`, `BACKGROUND_BUILD_RETRY_DAYS` | The background OWL3 queue: off, `02:00-06:00` UTC, 20, 10, 60, 30. |
+| `RUNS_RATE_LIMIT`, `RUNS_RATE_WINDOW_SECONDS` | `POST /runs` requests allowed per user per window (60; 0 is no limit) and the window's length (3600). |
 | `SYSEX_PATH`, `JS_PATH`, `C_PATH`, `JS_BUILD_TYPE` | Where builds are stored (`JS_BUILD_TYPE` `min`, the default, or `js`). |
 | `GITHUB_API_URL` | GitHub's API, for GitHub-hosted sources (default `https://api.github.com`; tests point it at a stub). |
 
