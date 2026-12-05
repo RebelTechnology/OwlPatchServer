@@ -84,4 +84,15 @@ const visibleFilter = user => {
   return { $or: filter };
 };
 
-module.exports = { chooseAuthor, needsKnownUsers, restrictServerOwnedFields, visibleFilter };
+/**
+ * (d) Who may create, change and delete collections, and see unpublished ones.  [the collection policy]
+ *
+ * Administrators and editors (`users.isEditor`, set in the database; no login claim sets it). Everybody else,
+ * anonymous included, sees published collections only.
+ *
+ * @param {?Object} user - null when anonymous
+ * @return {boolean}
+ */
+const canEditCollections = user => !!user && (!!user.isAdmin || !!user.isEditor);
+
+module.exports = { canEditCollections, chooseAuthor, needsKnownUsers, restrictServerOwnedFields, visibleFilter };

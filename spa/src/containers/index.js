@@ -1,5 +1,8 @@
 export { default as AuthorPage } from './AuthorPage/AuthorPage';
 export { default as App } from './App/App';
+export { default as CollectionsPage } from './CollectionsPage/CollectionsPage';
+export { default as CollectionPage } from './CollectionPage/CollectionPage';
+export { default as EditCollectionPage } from './EditCollectionPage/EditCollectionPage';
 export { default as CreateAndEditPatchPage } from './CreateAndEditPatchPage/CreateAndEditPatchPage';
 export { default as DevicePage } from './DevicePage/DevicePage';
 export { default as Dialog } from './Dialog/Dialog';

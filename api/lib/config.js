@@ -115,6 +115,9 @@ const config = {
     maxFileBytes: int('UPLOAD_MAX_FILE_BYTES', 256000),
     maxFiles: int('UPLOAD_MAX_FILES', 20),
     maxAvatarBytes: int('UPLOAD_MAX_AVATAR_BYTES', 200000),
+    // Collection media (lib/collection-media.js); the proxy's body limit is 10 MB.
+    maxCollectionImageBytes: int('UPLOAD_MAX_COLLECTION_IMAGE_BYTES', 2000000),
+    maxCollectionAudioBytes: int('UPLOAD_MAX_COLLECTION_AUDIO_BYTES', 8000000),
     tmpMaxAgeSeconds: int('UPLOAD_TMP_MAX_AGE_SECONDS', 24 * 3600),
   },
   // Where builds are stored and served from (lib/patch-build.js): the same layout as the PHP builder's.
@@ -211,6 +214,8 @@ const configSchema = joi.object().keys({
     maxFileBytes: joi.number().integer().min(1).required(),
     maxFiles: joi.number().integer().min(1).required(),
     maxAvatarBytes: joi.number().integer().min(1).required(),
+    maxCollectionImageBytes: joi.number().integer().min(1).required(),
+    maxCollectionAudioBytes: joi.number().integer().min(1).required(),
     tmpMaxAgeSeconds: joi.number().integer().min(60).required(),
   }).required(),
   builds: joi.object().keys({
