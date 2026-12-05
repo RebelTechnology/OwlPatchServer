@@ -10,7 +10,7 @@ vi.mock('lib/webMidiInput', () => ({ midiIsAvailable: () => true, enableMidi: ()
 vi.mock('lib', () => ({ webAudio: { webAudioApiIsAvailable: () => true } }));
 vi.mock('containers', () => ({
   PatchParameters: () => <div className="params" />,
-  OwlControl: () => <div className="owl-control" />, MidiKeyboard: () => <div className="midi-keyboard" />,
+  OwlControl: () => <div className="owl-control" />, MidiKeyboard: ({ emulatorOnly }) => <div className="midi-keyboard" data-emulator-only={String(!!emulatorOnly)} />,
   // The meter, scope and frequency graph of the Play tab.
   PlayDisplays: () => <div className="play-displays"><canvas className="vu-meter" /><canvas className="scope" /></div>,
 }));
@@ -56,6 +56,35 @@ describe('PatchPreview tabs', () => {
     expect(container.querySelector('.play-buttons .toggle-sound')).not.toBeNull();
     expect(container.querySelector('.compare .params')).not.toBeNull();
     expect(container.querySelector('.connect-device, .toggle-midi, .record-start')).toBeNull();
+  });
+
+  it('the Compare tab has SOUND, the audio input mini player, the parameters and the keyboard, and not meters, MIDI, CONNECT, SHARE or RECORD (issue69)', () => {
+    const { container } = show({ showingCompare: true });
+    expect(container.querySelector('.play-buttons .toggle-sound')).not.toBeNull();
+    expect(container.querySelector('.audio-input-selector')).not.toBeNull();
+    expect(container.querySelector('.compare .params')).not.toBeNull();
+    const keyboard = container.querySelector('.midi-keyboard');
+    expect(keyboard).not.toBeNull();
+    // the keyboard plays into the emulated patches only: there is no device on this tab
+    expect(keyboard.getAttribute('data-emulator-only')).toBe('true');
+    expect(container.querySelector('.play-displays, canvas')).toBeNull();
+    expect(container.querySelector('.toggle-midi, .connect-device')).toBeNull();
+    expect(container.querySelector('.share-button, .share-link, .share-row')).toBeNull();
+    expect(container.querySelector('.record-clip, .record-start')).toBeNull();
+    expect([...container.querySelectorAll('button')].map(b => b.textContent.trim())).not.toContain('SHARE');
+  });
+
+  it('the Compare tab shows the audio input only while the sound is on, like the Play tab', () => {
+    const off = { webAudioPatch: { isReady: true, isPlaying: false, instance } };
+    expect(show({ showingCompare: true }, off).container.querySelector('.audio-input-selector')).toBeNull();
+    cleanup();
+    expect(show({ showingPlay: true }, off).container.querySelector('.audio-input-selector')).toBeNull();
+  });
+
+  it('the Play tab keeps its keyboard for the device too', () => {
+    const { container } = show({ showingPlay: true });
+    expect(container.querySelector('.midi-keyboard').getAttribute('data-emulator-only')).toBe('false');
+    expect(container.querySelector('.audio-input-selector')).not.toBeNull();
   });
 
   it('shows neither tab on About or Code', () => {

@@ -476,16 +476,6 @@ class PatchPreview extends Component {
     );
   }
 
-  // The Compare tab has no row of buttons for it: SHARE goes with its link.
-  renderShare(){
-    return (
-      <div className="share-row">
-        { this.renderShareButton() }
-        { this.renderShareLink() }
-      </div>
-    );
-  }
-
   // Empty unless the patch failed to load or to play.
   renderPlayMessage(){
     const { patchJavaScript } = this.props;
@@ -571,7 +561,8 @@ class PatchPreview extends Component {
     )
   }
 
-  // The A/B compare: sound on, a second patch, and a switch between the two. No meters, scope or graphs.
+  // The A/B compare: sound on, the audio input, the parameters and the keyboard, played into both patches, a second patch, and a switch
+  // between the two. No meters, MIDI or CONNECT, SHARE or RECORD.
   renderCompareTab() {
     const { patch, webAudioPatch } = this.props;
 
@@ -587,9 +578,11 @@ class PatchPreview extends Component {
           onChange={this.handleCompareChange}
           sideA={this.renderParameters()} />
 
-        { this.renderShare() }
+        <MidiKeyboard emulatorOnly />
 
         { this.renderAudioInput() }
+
+        { this.renderPlayMessage() }
       </div>
     )
   }
