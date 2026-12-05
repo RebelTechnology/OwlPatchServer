@@ -3,6 +3,8 @@ import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import { PatchParameters, OwlControl, MidiKeyboard, PlayDisplays } from 'containers';
 import { webAudio } from 'lib';
+import * as owl from 'lib/owlCmd';
+import { parseShareParams, buildShareUrl, sendAllParameters, shareableParameters } from 'lib/shareLink';
 import * as webMidi from 'lib/webMidiInput';
 import PlayButtons from './PlayButtons';
 import MyDevices from './MyDevices';
@@ -22,8 +24,15 @@ import {
 class PatchPreview extends Component {
   constructor(props){
     super(props);
+    // A shared link carries knob values and an audio input. They are applied to the page; sound and MIDI stay
+    // off until the user enables them.
+    const shared = parseShareParams(typeof window !== 'undefined' ? window.location.search : '', null);
+    this.pendingInput = !!shared.input && shared.input !== 'none';
     this.state = {
-      audioSelectValue: 'none',
+      audioSelectValue: shared.input || 'none',
+      paramValues: shared.values,
+      shareUrl: '',
+      shareMessage: '',
       pushButtonLedColour: '#ececec',
       showMidiKeyboard: false,
       soundRequested: false,
@@ -87,7 +96,10 @@ class PatchPreview extends Component {
   }
 
   handleChangeAudioSource(e){
-    const audioSelectValue = e.target.value;
+    this.applyAudioSource(e.target.value);
+  }
+
+  applyAudioSource(audioSelectValue){
     this.setState({audioSelectValue});
 
     if(audioSelectValue === 'none'){
@@ -100,8 +112,11 @@ class PatchPreview extends Component {
       return;
     }
 
-    this.audioNode.load();
-    this.audioNode.play();
+    if(this.audioNode){
+      this.audioNode.load();
+      const playing = this.audioNode.play();
+      if(playing && playing.catch) playing.catch(() => {});
+    }
     this.props.webAudioPatch.instance.useFileInput(this.audioNode);
   }
 
@@ -110,6 +125,12 @@ class PatchPreview extends Component {
     instance = instance || webAudioPatch.instance;
     if(instance){
       instance.connectToOutput({outputs: patch.outputs});
+
+      // The values that were set before the sound was enabled (a shared link, or the knobs).
+      const { paramValues } = this.state;
+      shareableParameters(this.props.parameters).forEach(p => {
+        if(paramValues[p.id] !== undefined) instance.update(p.id, paramValues[p.id] / 100);
+      });
 
       webAudioPatchParameters.forEach( (param, i) => {
         param.value = instance.getParameter(i) * 100;
@@ -184,6 +205,51 @@ class PatchPreview extends Component {
     const { webAudioPatch: {isReady} } = this.props;
     const { webAudioPatch: {isReady: willBeReady} } = nextProps;
     return !isReady && willBeReady;
+  }
+
+  handleParamValue(id, percent){
+    this.setState(state => state.paramValues[id] === percent ? null : { paramValues: { ...state.paramValues, [id]: percent } });
+  }
+
+  // Send every parameter value to the target device (the newest connection, or the one picked).
+  syncParametersToDevice(){
+    if(!this.props.owlState.isConnected) return;
+    sendAllParameters(this.props.parameters, this.state.paramValues, owl.setParameter);
+  }
+
+  componentDidUpdate(prevProps){
+    const { owlState, webAudioPatch } = this.props;
+    // A device that connected: send it everything.
+    const known = (prevProps.owlState.connections || []);
+    const added = (owlState.connections || []).some(c => !known.some(k => k.id === c.id && k.connectedMidiInputPort === c.connectedMidiInputPort));
+    if(added && this.props.detailsState.showingPlay) this.syncParametersToDevice();
+
+    // The audio input of a shared link is applied once the sound is on.
+    if(this.pendingInput && webAudioPatch.isPlaying && !prevProps.webAudioPatch.isPlaying){
+      this.pendingInput = false;
+      this.applyAudioSource(this.state.audioSelectValue);
+    }
+  }
+
+  currentShareUrl(){
+    const { patch, parameters } = this.props;
+    return buildShareUrl({
+      origin: window.location.origin,
+      seoName: patch.seoName,
+      parameters,
+      values: this.state.paramValues,
+      input: this.state.audioSelectValue
+    });
+  }
+
+  handleShare(){
+    const shareUrl = this.currentShareUrl();
+    const done = shareMessage => { if(!this.unmounted) this.setState({ shareUrl, shareMessage }); };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(shareUrl).then(() => done('Link copied to the clipboard'), () => done('Copy the link above'));
+    } else {
+      done('Copy the link above');
+    }
   }
 
   UNSAFE_componentWillReceiveProps(nextProps){
@@ -263,6 +329,7 @@ class PatchPreview extends Component {
       }
       this.midi = midi;
       this.setState({ midiEnabled: true });
+      this.syncParametersToDevice();
     }, err => {
       console.error(err);
       window.alert('Web MIDI could not be enabled: ' + (err && err.message ? err.message : err));
@@ -315,7 +382,18 @@ class PatchPreview extends Component {
           onChangeParameters={params => this.props.onChangeParameters(params)}
           isSaving={isSaving}
           parameters={parameters}
+          values={this.state.paramValues}
+          onValueChange={(id, percent) => this.handleParamValue(id, percent)}
         />
+
+        <div className="share-link">
+          <button className="share-button" onClick={() => this.handleShare()}>Share</button>
+          { this.state.shareUrl && (
+            <input className="share-url" type="text" readOnly value={this.state.shareUrl}
+              onFocus={e => e.target.select()} aria-label="Link to this patch with these settings" />
+          )}
+          { this.state.shareMessage && <span className="share-message">{this.state.shareMessage}</span> }
+        </div>
 
         <MidiKeyboard />
 

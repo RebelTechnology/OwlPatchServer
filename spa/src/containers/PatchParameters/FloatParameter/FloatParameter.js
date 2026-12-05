@@ -54,7 +54,15 @@ class FloatParameter extends Component {
       this.props.param.value = this.perc_to_midi(val);
 
     this.setState({ value: val });
-    this.props.onParamValueChange(this.perc_to_midi(val));
+    this.props.onParamValueChange(this.perc_to_midi(val), val);
+  }
+
+  // A value set from outside (a shared link) replaces the shown one when it changes.
+  static getDerivedStateFromProps(props, state) {
+    if (props.value !== undefined && props.value !== state.propValue) {
+      return { value: props.value, propValue: props.value };
+    }
+    return null;
   }
 
   handlePointerDown = (e) => {
@@ -106,7 +114,7 @@ class FloatParameter extends Component {
     if (this.props.param)
       this.setState({ value: this.midi_to_perc(this.props.param.value) });
 
-    return (this.state.value !== nextState.value) || (nextProps.active !== this.state.active);
+    return (this.state.value !== nextState.value) || (nextProps.value !== this.props.value) || (nextProps.active !== this.state.active);
   }
 
   getParameterValueAsRotationDegrees(val) {
@@ -218,10 +226,10 @@ FloatParameter.propTypes = {
   onDelete: PropTypes.func,
   isSaving: PropTypes.bool,
   param: PropTypes.object,
+  value: PropTypes.number,
 }
 
 FloatParameter.defaultProps = {
-  value: 0,
   min: 0,
   max: 100,
   onParamValueChange: () => {},
