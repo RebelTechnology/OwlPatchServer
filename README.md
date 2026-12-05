@@ -5,6 +5,9 @@ devices, at `patch.rebeltech.org`. It replaces the patch library pages of
 www.rebeltech.org, with no WordPress or PHP.
 
 - `spa/`: the React single page app (history from OwlServer `web/owlspa`).
+  Its Rack page (`/rack`) is the rack component of owl-gen-patches, vendored in
+  `spa/src/vendor/owl-rack/` (GPL-3.0; `SOURCE` names the commit; refresh it with
+  `spa/scripts/vendor-rack.sh <owl-gen-patches worktree>`, never by editing the copy).
 - `api/`: the Node API (history from OwlServer `web/api`).
 - `compiler/`: the patch compiler service, built on OwlProgram.
 - `deploy/`: docker compose and nginx.

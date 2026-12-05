@@ -14,6 +14,7 @@ import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchPreviewAudio, Pa
 import { PatchPreview, PatchCode } from 'containers';
 import customHistory from '../../customHistory';
 import { useParams } from 'react-router-dom';
+import AddToRack from '../RackPage/AddToRack';
 import withRouter from '../../lib/withRouter';
 import { TABS, tabFromHash, isLegacyTabHash } from '../../lib/patchTabs';
 import { canKeepClip } from '../../lib/clipRecorder';
@@ -397,6 +398,7 @@ class PatchDetailsPage extends Component {
       parameters,
       tags,
       showingAbout,
+      showingPlay,
       showingCode,
       showingEdit,
       sourceVisited,
@@ -471,6 +473,8 @@ class PatchDetailsPage extends Component {
                 canKeepClip={keepClip}
                 onPreviewKept={url => this.setState({ keptPreviewUrl: url })}
                 patch={patch} />
+
+              { showingPlay && !editMode && <AddToRack patch={patch} /> }
 
               {showingAbout && (
                 <div>

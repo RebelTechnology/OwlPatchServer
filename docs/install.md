@@ -50,6 +50,22 @@ npm run preview    # serve the built SPA
 The SPA talks to `/api`, so point a dev proxy or the dev API at it; the local
 dev stack above provides the API.
 
+### The Rack page against a local stack
+
+The Rack page (`/rack`) plays library patches' web builds in the browser. To try it
+with real builds, all on 127.0.0.1 (no production data or API):
+
+```sh
+OPL_SESSION=mine test/rack-browser.sh   # the preview stack, headless Chrome, torn down after
+```
+
+It builds the SPA, brings up `test/preview-stack.sh` (Mongo, the API, the compiler
+with no network and a single-origin front door; six patches compiled), checks the
+Rack page in headless Chrome (search, Add, the rack kept when the nav bar leaves the page and comes back, a device per module, Play: finite and not
+silent, the start values, the link, the MIDI keyboard patched to a device's USB, the sequencer's MIDI out playing a library patch, a library patch on the generic device, an empty device from Add passing its input through, a module's device and patch changed in place from its menus and the library search, the link reopening it, a patch page's (Play tab) Add to rack appending its patch to the kept rack) and stops everything. Results: `build/rack-browser/`. It needs
+docker, node, python3 and a Chrome (Playwright's Chrome for Testing in
+`~/.cache/ms-playwright`, or `CHROME=<path>`).
+
 ### Running the API on its own
 
 ```sh

@@ -1,0 +1,99 @@
+/* owl-gen-patches web page (DEL6): the rack (rack-component.js) and its page (rack.html, rack.js). GPLv3,
+   owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md). --mm: CSS px per millimetre, set by rack-component.js so that the row fits the page (Fit).
+   The component's panes (rack-component.js, D199) are a div, not the page's main: .rack-main has main's box. */
+.rack-main { display: block; max-width: 1240px; margin: 0 auto; padding: 22px 20px 30px; }
+/* the page's own bar entries (rack.js: Copy link, the file tools) go in the component's bar as its own children */
+.bar .rack-tools { display: contents; }
+button.rack-play { min-width: 76px; border-color: var(--accent); color: var(--accent); cursor: pointer; font-weight: 600; }
+button.rack-play.on { background: var(--accent); color: #04121c; }
+.rack-master-val { font-family: var(--mono); min-width: 56px; }
+.rack-note { max-width: 1240px; margin: 8px auto 0; padding: 0 20px; box-sizing: border-box; }
+.rack-view { overflow-x: auto; padding-bottom: 8px; border-radius: 6px; }
+/* a rack file dragged over the row (D167) */
+.rack-view.drop { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.bar .file-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.bar .file-tools button { cursor: pointer; }
+.bar .file-tools label[hidden] { display: none; }
+/* the row (D151): one SVG of the panels at their places and the cable layer, the header strips over it (HTML, each
+   as wide as its panel, above it), the Add column at its end; rack-component.js lays them out in CSS px (--mm per mm) */
+.rack-row { position: relative; min-height: 120px; margin-top: 6px; }
+.rack-svg { position: absolute; left: 0; top: 0; overflow: visible; display: block; user-select: none; }
+.rack-svg svg.rack-panel { overflow: visible; }
+.rack-heads .rack-col { position: absolute; }
+.rack-row .panel-host { position: absolute; left: 0; top: 0; visibility: hidden; }
+/* the header strip: name, patch menu, route switch, move, remove; as wide as its panel, wrapping */
+.rack-head { width: var(--pw); box-sizing: border-box; padding: 4px 5px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--card); font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+.rack-col.focused .rack-head { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.head-top { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.rack-head button, .rack-head select { font-size: 12px; padding: 2px 5px; cursor: pointer; max-width: 100%; }
+.rack-head select { width: 100%; }
+.rack-head .head-name { font-weight: 650; flex: 1 1 auto; text-align: left; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; min-width: 3em; }
+.rack-col.focused .head-name { color: var(--accent); }
+.rack-head button[disabled] { opacity: .35; cursor: default; }
+.rack-head .routes { font-size: 12px; gap: 6px; flex-wrap: wrap; }
+.rack-head label { color: var(--muted); display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.rack-head input[type=range] { width: 100%; }
+.rack-head .head-val { font-family: var(--mono); min-width: 56px; }
+.mod-wave { stroke-linejoin: round; }
+.head-meter { display: flex; flex-direction: column; gap: 2px; }
+.head-meter .meter { width: 100%; height: 4px; }
+/* the CPU shares (rack-cpu.js, D157): a device's in its header, the rack's in the bar */
+.head-cpu { font: 11px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.rack-cpu { font: 13px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.rack-cpu.over { color: var(--warn); }
+/* the Add column at the row's right end */
+/* + Add device in the bar (D180): its menu drops down over the page */
+.add-box { position: relative; display: inline-block; }
+.add-box button { cursor: pointer; }
+.add-box .add-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 150px; display: flex;
+  flex-direction: column; gap: 3px; padding: 6px; background: var(--panel, #161a20); border: 1px solid var(--line);
+  border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+.add-box .add-menu[hidden] { display: none; }
+.add-box .add-menu button { font-size: 13px; text-align: left; }
+.add-box .add-menu button:disabled { opacity: .45; cursor: default; }
+.add-box .add-menu .add-sep { border-top: 1px solid var(--line); margin: 3px 0; }
+.add-box .add-why { margin-left: 8px; font-size: 12px; color: var(--muted); }
+.add-box .add-why[hidden] { display: none; }
+/* the player and the speaker (rack-component.js): small panels of the page's own */
+.mod-face { fill: #252a32; stroke: #000; stroke-width: .5; }
+.mod-title { font: 650 3.6px var(--font); fill: #e2e8f0; letter-spacing: .12em; }
+.mod-label { font: 2.6px var(--font); fill: #cbd5e1; }
+.mod-sym { fill: none; stroke: #94a3b8; stroke-width: .6; }
+/* the player's symbol is its Play/Stop button */
+.mod-play, .mod-mute { cursor: pointer; outline: none; }
+.mod-hit { fill: transparent; stroke: none; }
+.mod-play:hover .mod-sym, .mod-play:focus-visible .mod-sym,
+.mod-mute:hover .mod-sym, .mod-mute:focus-visible .mod-sym { stroke: var(--accent); stroke-width: .8; }
+.mod-play.on .mod-sym { fill: var(--accent); stroke: var(--accent); }
+/* the speaker's symbol is its mute button: crossed out while muted */
+.mod-x { fill: none; stroke: #ef4444; stroke-width: 1; stroke-linecap: round; display: none; }
+.mod-mute.on .mod-x { display: inline; }
+.mod-mute.on .mod-sym { stroke: #64748b; }
+.mod-meter-bg { fill: #10141a; stroke: #3a414d; stroke-width: .3; }
+.mod-meter { fill: #22c55e; }
+/* the keyboard's keys (D205): white and black, lit while held */
+.mod-keys { outline: none; cursor: pointer; touch-action: none; }
+.mod-key.white { fill: #f1f5f9; stroke: #0f172a; stroke-width: .3; }
+.mod-key.black { fill: #0f172a; stroke: #000; stroke-width: .3; }
+.mod-key.down { fill: var(--accent); }
+.mod-keys:focus-visible .mod-key.white { stroke: var(--accent); stroke-width: .5; }
+/* the sequencer's steps (D208): a bar per note, a box per gate (filled while on), the step playing lit; the steps past
+   its length dimmed; the step the arrow keys edit outlined while focused */
+.mod-steps { outline: none; cursor: pointer; touch-action: none; }
+.mod-step-bg { fill: #10141a; stroke: #3a414d; stroke-width: .3; }
+.mod-step-bg.sel { stroke: var(--accent); stroke-width: .6; }
+.mod-step-bar { fill: #38bdf8; pointer-events: none; }
+.mod-step-gate { fill: #10141a; stroke: #94a3b8; stroke-width: .35; }
+.mod-step-gate.on { fill: #f59e0b; stroke: #f59e0b; }
+.mod-step-led { fill: #3a1d1d; stroke: #000; stroke-width: .2; }
+.mod-step-led.now { fill: #ef4444; }
+.mod-steps .past { opacity: .35; }
+svg.module .jack-nut { fill: #b9bec6; }
+svg.module .jack.out .jack-nut { fill: #e2e5ea; stroke: #8a1222; }
+.rack-cables { max-width: 1240px; margin-top: 18px; }
+.rack-cables h2, .rack-info h2 { margin: 0 0 6px; font-size: 18px; }
+.rack-info { margin-top: 18px; max-width: 900px; }
+.legend-box ul.legend { max-width: none; margin: 4px 0 12px; }
+.rack-cables table.cables td:nth-child(2) { font-family: inherit; }

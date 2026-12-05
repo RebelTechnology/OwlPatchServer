@@ -1,5 +1,5 @@
 {
- "count": 9,
+ "count": 11,
  "result": [
   {
    "_id": "5a0000000000000000000002",
@@ -173,6 +173,40 @@
    "creationTimeUtc": 1768132800000,
    "published": false,
    "description": "Synthetic fixture: a private patch.",
+   "downloadCount": 0,
+   "starList": []
+  },
+  {
+   "_id": "5a000000000000000000000b",
+   "name": "Synthetic Rack Button",
+   "author": {
+    "name": "Synthetic Author Two"
+   },
+   "tags": [
+    "Synthetic",
+    "Rack"
+   ],
+   "seoName": "Synthetic_Rack_Button",
+   "creationTimeUtc": 1767268800000,
+   "published": true,
+   "description": "Synthetic fixture: a tone, loud while button A is held, with a real web build.",
+   "downloadCount": 0,
+   "starList": []
+  },
+  {
+   "_id": "5a000000000000000000000a",
+   "name": "Synthetic Rack Gain",
+   "author": {
+    "name": "Synthetic Author Two"
+   },
+   "tags": [
+    "Synthetic",
+    "Rack"
+   ],
+   "seoName": "Synthetic_Rack_Gain",
+   "creationTimeUtc": 1767355200000,
+   "published": true,
+   "description": "Synthetic fixture: a gain stage, with a real web build.",
    "downloadCount": 0,
    "starList": []
   },

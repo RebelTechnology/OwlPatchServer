@@ -2,7 +2,8 @@
 'use strict';
 // Writes the SYNTHETIC fixture set: api/*.json and manifest.json in this directory, from
 // the patch table below, with the shapes the live API returns (api/routes/*.js). The sources
-// (sources/) and the web build (builds/) are hand-written files; this script only lists them.
+// (sources/) and synthetic-gain.js (builds/) are hand-written files, builds/rack-*.min.js are written by
+// make-builds.sh (the compiler); this script only lists them.
 //
 //   node test/fixtures/synthetic/make.js
 //
@@ -75,6 +76,19 @@ const patches = [
     files: ['SyntheticGainPatch.hpp'], tags: ['Synthetic', 'Private'], creationTimeUtc: day(11), published: false,
     description: 'Synthetic fixture: a private patch.', instructions: '',
     parameters: [float(0, 'Gain')], inputs: 1, outputs: 1, downloadCount: 0, starList: [] },
+  // Real web builds, compiled by make-builds.sh (owl-gen-patches docs/rack-library.md D193): the Rack page's
+  // checks play them in the rack's worklet. A web build only (no SysEx), so the smoke's choices do not change.
+  { _id: '5a000000000000000000000a', name: 'Synthetic Rack Gain', author: TWO, compilationType: 'cpp',
+    files: ['SyntheticRackGainPatch.hpp'], tags: ['Synthetic', 'Rack'], creationTimeUtc: day(2),
+    description: 'Synthetic fixture: a gain stage, with a real web build.', instructions: 'A sets the gain.',
+    parameters: [float(0, 'Gain')], inputs: 2, outputs: 2, downloadCount: 0, starList: [],
+    builds: { js: 'rack-gain.min.js' } },
+  { _id: '5a000000000000000000000b', name: 'Synthetic Rack Button', author: TWO, compilationType: 'cpp',
+    files: ['SyntheticRackButtonPatch.hpp'], tags: ['Synthetic', 'Rack'], creationTimeUtc: day(1),
+    description: 'Synthetic fixture: a tone, loud while button A is held, with a real web build.',
+    instructions: 'A sets the pitch; hold button A.',
+    parameters: [float(0, 'Pitch'), button(80, 'Tone'), { id: 80, name: 'Gate', io: 'output', type: 'bool' }],
+    inputs: 2, outputs: 2, downloadCount: 0, starList: [], builds: { js: 'rack-button.min.js' } },
 ];
 
 for (const p of patches) {

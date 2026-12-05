@@ -1,0 +1,126 @@
+/* The Rack page (RackPage.js) in the patch library's design (issue120; owl-gen-patches docs/rack-library.md
+   section 12a): put in the document after the rack's own styles, scoped to .owl-rack-page with them (scopeCss.js,
+   D203), so that a rule here wins over the vendored rule it repeats. The vendored files stay as they are
+   (spa/scripts/vendor-rack.sh, 14-rack-vendor); every value below is the library's (public/site/patch-library/
+   css/app-style.css and the Shopkeeper theme), named where it comes from. */
+
+/* the page: the library's light page, its body font, its text and greys. The rack's theme variables carry the
+   library's colours to everything round the devices: the bar, the header strips, the menus, the tables */
+:root {
+  --bg: #f4f4f4;        /* body, .content-area */
+  --card: #fff;         /* .white-box, .tab-content */
+  --line: #d3d3d3;      /* .white-box, .tab-nav borders */
+  --text: #231f20;      /* .parameter-value, .tag span */
+  --muted: #909090;     /* .parameter-label, #patch-counter */
+  --accent: #ed7800;    /* the library's orange: buttons' edge, links (.white-box a), the search text */
+  --warn: #c0392b;
+  --panel: #fff;
+  --lib-button: #e19758; --lib-button-hover: #433540; --lib-button-off: #e1b48e; --lib-dots: #b7b7b7;
+  --lib-head: 'montserrat', sans-serif;
+  display: block; background: transparent; color: var(--text); font-family: inherit; font-size: 14px;
+  line-height: 1.5; border-radius: 0; padding: 0 0 20px; margin: 0; text-align: left; accent-color: var(--accent);
+}
+/* the devices' drawings stay as the rack draws them: the panels, the player, speaker, keyboard and sequencer, and the
+   cables keep the rack's own theme (the vendored style.css's :root values) */
+.rack-svg, .rack-row .panel-host {
+  --bg: #0f1115; --card: #171a21; --line: #2a2f3a; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
+  --warn: #f87171; --panel: #161a20;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* the title tile (the library's DevicePageTile, as the device page's Device Status) */
+.rack-title-tile h2 { margin: 0 0 6px; font-size: 12px; }
+.rack-intro { max-width: 900px; margin: 0 auto; }
+
+/* the search: the library's search box (SearchInput.module.css) and its counter (#patch-counter) */
+.rack-search { margin: 20px 0 0; text-align: center; }
+.rack-search input { height: auto; }
+.rack-search .note { display: block; color: var(--muted); font: 10px var(--lib-head); text-transform: uppercase;
+  margin: -8px 0 12px; }
+
+/* the results: a white box (.white-box2) with the patch stats' dotted rows; each patch's name as the tiles' */
+ul.rack-results { list-style: none; margin: 0 0 20px; padding: 0 20px; max-height: 260px; overflow-y: auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: 5px; }
+ul.rack-results li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 5px;
+  border-top: 1px dotted var(--lib-dots); }
+ul.rack-results li:first-child { border-top: none; }
+.rack-result-name { font-weight: 600; color: var(--text); }
+ul.rack-results button { margin-left: auto; }
+ul.rack-results button[data-act="load"] { margin-left: 0; }
+.rack-pick, .rack-link-note, .rack-add-note { text-align: center; }
+.rack-pick button { margin-left: 8px; }
+
+/* the buttons: the library's (app-style.css, general buttons); the vendored rules would draw the rack's dark ones */
+button, .rack-head button, .add-box .add-menu button, .mapping td.val button.hold, .cable-tools button,
+table.cables button, button.rack-play {
+  color: #fff; background: var(--lib-button); border: none; border-bottom: 2px solid var(--accent); border-radius: 0;
+  font-family: var(--lib-head); font-weight: 400; text-transform: uppercase; letter-spacing: normal;
+  height: 24px; padding: 0 10px; line-height: 22px; cursor: pointer; min-width: 0;
+}
+button:hover, .rack-head button:hover, .add-box .add-menu button:hover, button.rack-play:hover,
+.mapping td.val button.hold:hover { color: #fff; background: var(--lib-button-hover); border-color: var(--accent); }
+button:disabled, button:disabled:hover, .rack-head button[disabled] { color: #fff; background: var(--lib-button-off);
+  opacity: 1; cursor: default; }
+button.rack-play { min-width: 90px; font-weight: 400; }
+button.rack-play.on { background: var(--lib-button-hover); border-bottom-color: var(--text); }
+.rack-head button { padding: 0 6px; height: 22px; line-height: 20px; }
+/* the cables' Colour and Remove fit their fixed columns (D174) */
+table.cables button { padding: 0 6px; text-transform: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.mapping td.val button.hold[aria-pressed="true"] { background: #ff453a; border-bottom-color: #b3261e; color: #fff; }
+/* selects and fields: white, the library's grey edge */
+select, .rack-host input[type=number], .rack-host input[type=text] { background: #fff; color: var(--text);
+  border: 1px solid var(--line); border-radius: 2px; font-family: inherit; }
+.rack-head select { height: auto; }
+
+/* the bar (Play, + Add device, CPU, status): a strip between the patch stats' dotted rules */
+.bar { position: static; max-width: none; margin: 0; padding: 10px 0; background: transparent;
+  border-top: 1px dotted var(--lib-dots); border-bottom: 1px dotted var(--lib-dots); }
+.bar label, .rack-cpu, .status { font-size: 12px; }
+.status { font-family: var(--lib-head); text-transform: uppercase; color: var(--accent); }
+.status.bad { color: var(--warn); }
+.rack-note { max-width: none; padding: 0; text-align: center; }
+.add-box .add-menu { background: #fff; border-color: var(--line); border-radius: 5px; box-shadow: 0 2px 2px 0 rgba(0,0,0,.16), 0 0 0 1px rgba(0,0,0,.08); }
+
+/* the row's box, and the header strips over the panels: white cards with the library's edge */
+.rack-main { max-width: none; margin: 0; padding: 14px 0 0; }
+.rack-head { border-radius: 5px; color: var(--text); }
+.rack-head label { color: var(--muted); }
+/* a strip's name is a button that focuses its device: drawn as a title (the tiles' .patch-title weight), not as a
+   library button; the focused device's in the orange */
+.rack-head button.head-name, .rack-head button.head-name:hover { background: transparent; border: none; color: var(--text);
+  font: 700 13px 'Ubuntu', sans-serif; text-transform: none; padding: 0 2px; }
+.rack-head button.head-name:hover, .rack-col.focused .rack-head button.head-name { color: var(--accent); }
+.meter, .head-meter .meter { background: var(--line); }
+
+/* the cables and the focused device: white boxes (.white-box2), headed as the library's labels (h2, .parameter-label) */
+.rack-cables, .rack-info { max-width: none; margin: 20px 0 0; padding: 20px; background: var(--card);
+  border: 1px solid var(--line); border-radius: 5px; }
+.rack-cables h2, .rack-info h2 { margin: 0 0 10px; padding: 0; font: 400 12px var(--lib-head); text-transform: uppercase;
+  color: var(--muted); }
+/* the focused device's name: as a patch's title on its tile and page (.patch-title) */
+.info h2[data-part="modelName"] { display: inline-block; margin: 0 0 10px; padding: 8px 10px; background: var(--text);
+  color: #fff; font: 700 18px 'Ubuntu', sans-serif; text-transform: none; }
+.desc { color: var(--text); }
+.note { color: var(--muted); }
+
+/* the tables: the patch stats' (dotted rules, small grey upper-case heads) */
+table.mapping { font-size: 13px; }
+.mapping th { color: var(--muted); font: 400 10px var(--lib-head); text-transform: uppercase; padding: 5px 8px;
+  border-bottom: 1px dotted var(--lib-dots); background: transparent; }
+.mapping td { border-bottom: 1px dotted var(--lib-dots); color: var(--text); background: transparent; font-size: 13px;
+  line-height: 1.4; }
+.mapping tr.none td { color: var(--muted); }
+.mapping tr.hl td, ul.legend li.hl { background: rgba(237,120,0,.12); }
+.mapping td.val.ctl:hover, .mapping td.val.ctl.drag { background: rgba(237,120,0,.16); }
+ul.legend li b { color: var(--accent); }
+
+/* narrow screens (the library's 680 px step): the boxes and the tables give their padding to the columns */
+@media only screen and (max-width: 680px) {
+  .rack-cables, .rack-info { padding: 10px 6px; }
+  ul.rack-results { padding: 0 8px; }
+  .mapping th, .mapping td { padding: 4px 3px; overflow-wrap: anywhere; }
+  .mapping th { font-size: 9px; }
+  table.mapping:not(.cables) th:nth-child(2) { width: 6.5em; }
+  table.mapping:not(.cables) th:nth-child(4) { width: 6.5em; }
+}

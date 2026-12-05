@@ -119,7 +119,7 @@ settle() { ab wait --fn "document.fonts && document.fonts.status === 'loaded'" >
 
 # --- latest list -------------------------------------------------------------------------
 ab open "$BASE/patches/latest" >/dev/null 2>&1 || fail latest "could not open"
-wait_for "document.querySelectorAll('.patch-tile').length === 8" latest "the patch tiles"
+wait_for "document.querySelectorAll('.patch-tile').length === 10" latest "the patch tiles"
 settle
 shot latest
 

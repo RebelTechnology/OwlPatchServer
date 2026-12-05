@@ -26,6 +26,22 @@
    "contentType": "application/javascript; charset=utf-8"
   },
   {
+   "request": "/api/builds/5a000000000000000000000a?format=js&download=0",
+   "file": "builds/rack-gain.min.js",
+   "status": 200,
+   "kind": "synthetic web build",
+   "fetchedAt": "2026-11-18",
+   "contentType": "application/javascript; charset=utf-8"
+  },
+  {
+   "request": "/api/builds/5a000000000000000000000b?format=js&download=0",
+   "file": "builds/rack-button.min.js",
+   "status": 200,
+   "kind": "synthetic web build",
+   "fetchedAt": "2026-11-18",
+   "contentType": "application/javascript; charset=utf-8"
+  },
+  {
    "request": "/api/patch/?seoName=no-such-patch-fixture",
    "file": "api/patch-not-found.json",
    "status": 404,
@@ -84,6 +100,20 @@
   {
    "request": "/api/patch/?seoName=Synthetic_Private_Draft",
    "file": "api/patch-synthetic_private_draft.json",
+   "status": 200,
+   "kind": "synthetic patch detail, cpp",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Synthetic_Rack_Button",
+   "file": "api/patch-synthetic_rack_button.json",
+   "status": 200,
+   "kind": "synthetic patch detail, cpp",
+   "fetchedAt": "2026-11-18"
+  },
+  {
+   "request": "/api/patch/?seoName=Synthetic_Rack_Gain",
+   "file": "api/patch-synthetic_rack_gain.json",
    "status": 200,
    "kind": "synthetic patch detail, cpp",
    "fetchedAt": "2026-11-18"
@@ -221,6 +251,22 @@
   {
    "request": "/wp-content/uploads/patch-files/5a0000000000000000000009/SyntheticGainPatch.hpp",
    "file": "sources/SyntheticGainPatch.hpp",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a000000000000000000000a/SyntheticRackGainPatch.hpp",
+   "file": "sources/SyntheticRackGainPatch.hpp",
+   "status": 200,
+   "kind": "synthetic patch source",
+   "fetchedAt": "2026-11-18",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "request": "/wp-content/uploads/patch-files/5a000000000000000000000b/SyntheticRackButtonPatch.hpp",
+   "file": "sources/SyntheticRackButtonPatch.hpp",
    "status": 200,
    "kind": "synthetic patch source",
    "fetchedAt": "2026-11-18",
