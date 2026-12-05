@@ -17,10 +17,21 @@ fail() { echo "52-testserver: $*" >&2; exit 1; }
 
 PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
 
-# stubs: docker only logs; tunnel create stays in the foreground and registers itself, list prints its row
+# stubs: docker logs its calls and plays the containers (marker files "exists" and "running", and a detached
+# HTTP server standing for the app container, which docker rm and stop end and docker start starts again);
+# tunnel create stays in the foreground and registers itself, list prints its row
 cat > "$out/bin/docker" <<EOF
 #!/bin/sh
 echo "docker \$*" >> "$out/docker.calls"
+serve() { python3 -m http.server "\$(cat "$out/port")" --bind 127.0.0.1 >/dev/null 2>&1 </dev/null 9>&- & echo \$! > "$out/http.pid"; touch "$out/running"; }
+unserve() { [ -f "$out/http.pid" ] && kill "\$(cat "$out/http.pid")" 2>/dev/null; rm -f "$out/http.pid" "$out/running"; }
+case "\$1" in
+  inspect) [ -f "$out/exists" ] || exit 1
+           case "\$*" in *State.Running*) if [ -f "$out/running" ]; then echo true; else echo false; fi ;; *) echo abc123 ;; esac ;;
+  rm) unserve; rm -f "$out/exists" ;;
+  stop) unserve ;;
+  start) [ -f "$out/exists" ] && serve ;;
+esac
 exit 0
 EOF
 cat > "$out/bin/tunnel" <<EOF
@@ -34,9 +45,11 @@ esac
 EOF
 cat > "$out/bin/serve" <<EOF
 #!/bin/sh
-echo "\$TESTSERVER_COMMIT" > "\$TESTSERVER_STATE/ready"
 echo "serve \$PREVIEW_WEB_PORT \$TESTSERVER_COMMIT" >> "$out/serve.calls"
-exec python3 -m http.server "\$PREVIEW_WEB_PORT" --bind 127.0.0.1
+echo "\$PREVIEW_WEB_PORT" > "$out/port"
+touch "$out/exists"
+docker start testserver-app
+echo "\$TESTSERVER_COMMIT" > "\$TESTSERVER_STATE/ready"
 EOF
 chmod +x "$out/bin/"*
 PATH="$out/bin:$PATH"; export PATH
@@ -78,7 +91,22 @@ tail -n 1 "$out/e4" | grep -qx 'ensure: OK' || fail "ensure after a new commit n
 [ "$(wc -l < "$out/serve.calls")" = 2 ] || fail "ensure did not restart on a new commit"
 [ "$(cat "$out/state/ready")" = "$c2" ] || fail "not serving the new commit"
 [ "$(wc -l < "$out/tunnel.calls")" = 1 ] || fail "the restart created another tunnel"
-grep -q 'rm -f testserver-compiler testserver-mongo' "$out/docker.calls" || fail "stop/restart did not remove the containers"
+grep -q 'rm -f testserver-app testserver-compiler testserver-mongo' "$out/docker.calls" || fail "stop/restart did not remove the containers"
+
+# the server belongs to no process of the session: the starting script has exited, yet the server answers
+sleep 1
+[ ! -f "$out/state/server.pid" ] || fail "the starting script's pid file is left behind"
+curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$PORT/" || fail "the server stopped with the starting script"
+
+# docker restarted and left the containers stopped: ensure --safe starts them again, without serving again
+"$out/bin/docker" stop testserver-app
+curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null && fail "the stubbed container did not stop"
+"$TS" status >/dev/null 2>&1 && fail "status succeeded with the containers stopped"
+"$TS" ensure --safe > "$out/e7" 2>&1 || { cat "$out/e7"; fail "ensure --safe with stopped containers failed"; }
+tail -n 1 "$out/e7" | grep -qx 'ensure: OK' || { cat "$out/e7"; fail "ensure --safe with stopped containers not OK"; }
+[ "$(wc -l < "$out/serve.calls")" = 2 ] || fail "ensure rebuilt the server instead of starting the stopped containers"
+grep -q '^docker start testserver-mongo testserver-compiler testserver-app' "$out/docker.calls" || fail "ensure did not docker start the containers"
+curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$PORT/" || fail "the server does not answer after its containers were started"
 
 # --safe from nothing starts what is missing
 "$TS" stop > "$out/st" 2>&1 || { cat "$out/st"; fail "stop failed"; }
@@ -95,4 +123,30 @@ TESTSERVER_SERVE_CMD=false TESTSERVER_WAIT=5 "$TS" ensure > "$out/e6" 2>&1 && fa
 tail -n 1 "$out/e6" | grep -q '^ensure: FAILED' || { cat "$out/e6"; fail "failed ensure did not end in 'ensure: FAILED'"; }
 
 grep -v '^ *#' "$TS" | grep -q -- '--allow' && fail "bin/testserver passes --allow"
+
+# the containers' options (test/testserver-containers.sh) with docker recording its calls
+"$TS" stop >/dev/null 2>&1
+cat > "$out/bin/docker" <<EOF
+#!/bin/sh
+echo "docker \$*" >> "$out/opts.calls"
+EOF
+mkdir -p "$out/opts-state"
+( . "$ROOT/test/testserver-containers.sh"
+  TS_NAME=ts TS_PORT=8750 TS_ROOT=/site TS_STATE="$out/opts-state" TS_OUT=/site/build TS_COMPILER_IMAGE=opl-compiler:x \
+    TS_SECRET=s TS_COMPILE_TIMEOUT=60
+  ts_start_compiler && ts_start_mongo && ts_start_app ) > "$out/opts.out" 2>&1 || { cat "$out/opts.out"; fail "starting the containers failed"; }
+for c in ts-mongo ts-compiler ts-app; do
+  grep -E "^docker (run|create) .*--name $c " "$out/opts.calls" | grep -q -- '--restart unless-stopped' \
+    || fail "container $c has no --restart unless-stopped"
+done
+[ "$(grep -cE '^docker (run|create) ' "$out/opts.calls")" = 3 ] || fail "expected three containers"
+grep -E '^docker (run|create) ' "$out/opts.calls" | grep -- '-p ' | grep -qv -- '-p 127.0.0.1:' && fail "a published port is not bound to 127.0.0.1"
+grep -E '^docker (run|create) ' "$out/opts.calls" | grep -q -- '-p 127.0.0.1:8750:8750' || fail "the web port is not published as 127.0.0.1:8750:8750"
+grep -E '^docker (run|create) ' "$out/opts.calls" | grep -qE -- '--privileged|--network host|-p [0-9]+:|-p 0\.0\.0\.0' && fail "a container is privileged, on the host network or published beyond loopback"
+grep -E '^docker (run|create) ' "$out/opts.calls" | grep -qE -- '-v [A-Za-z0-9_.-]+:' && fail "a named volume is used"
+grep -q 'network create --internal ts-compiler-net' "$out/opts.calls" || fail "the compiler's network is not internal"
+grep -E '^docker run .*--name ts-compiler ' "$out/opts.calls" | grep -q -- '--network ts-compiler-net' || fail "the compiler is not on the internal network"
+grep -q 'network connect ts-compiler-net ts-app' "$out/opts.calls" || fail "the app is not connected to the compiler's network"
+grep -E '^docker run .*--name ts-mongo ' "$out/opts.calls" | grep -q -- "-v $out/opts-state/mongo:/data/db" || fail "mongo's data is not a bind mount in the state dir"
+grep -q 'start ts-app' "$out/opts.calls" || fail "the app container is not started"
 echo "52-testserver: ok"

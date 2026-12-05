@@ -8,7 +8,8 @@
 //
 //   node test/preview-frontdoor.js <listen port> <api port> <oidc port> [--dist DIR]
 //
-// Binds 127.0.0.1 only. All methods pass through to /api and /oidc; static serving is GET/HEAD
+// Binds 127.0.0.1 only (FRONTDOOR_HOST sets another address: bin/testserver's container binds 0.0.0.0 inside it
+// and publishes the port on 127.0.0.1). All methods pass through to /api and /oidc; static serving is GET/HEAD
 // only. It is the same idea as test/flow-server.js with the extra /oidc proxy; it is a new file so
 // it does not change the cycle-4 flow server.
 
@@ -154,6 +155,6 @@ const server = http.createServer((req, res) => {
   return sendFile(res, path.join(dist, 'index.html'), req.method === 'HEAD');
 });
 
-server.listen(listen, '127.0.0.1', () => process.stdout.write(`LISTENING ${server.address().port}\n`));
+server.listen(listen, process.env.FRONTDOOR_HOST || '127.0.0.1', () => process.stdout.write(`LISTENING ${server.address().port}\n`));
 process.on('SIGTERM', () => server.close(() => process.exit(0)));
 process.on('SIGINT', () => server.close(() => process.exit(0)));

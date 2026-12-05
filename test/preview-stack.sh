@@ -56,15 +56,9 @@ preview_stack_cleanup() {
 
 _preview_die() { echo "preview-stack: $*" >&2; return 1; }
 
-preview_stack_prepare() {
-  PREVIEW_ROOT=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd) || PREVIEW_ROOT=$(pwd)
-  command -v docker >/dev/null 2>&1 || { _preview_die "docker not found"; return 1; }
-  command -v node >/dev/null 2>&1 || { _preview_die "node not found"; return 1; }
-  command -v python3 >/dev/null 2>&1 || { _preview_die "python3 not found"; return 1; }
-
-  rm -rf "$PREVIEW_OUT"
-  mkdir -p "$PREVIEW_OUT/uploads" "$PREVIEW_OUT/build" "$PREVIEW_OUT/build-js" "$PREVIEW_OUT/build-c" || { _preview_die "mkdir"; return 1; }
-
+# The build steps the stack needs: the SPA, the API's dependencies, the compiler image (sets PREVIEW_IMAGE).
+# Needs PREVIEW_ROOT and PREVIEW_OUT (created). Also used by test/testserver-serve.sh.
+_preview_build() {
   if [ ! -s "$PREVIEW_ROOT/spa/dist/index.html" ]; then
     echo "== building the SPA"
     (cd "$PREVIEW_ROOT/spa" && { [ -d node_modules ] || npm ci --no-audit --no-fund --prefer-offline; } && npm run build) \
@@ -78,6 +72,18 @@ preview_stack_prepare() {
   PREVIEW_IMAGE=$("$PREVIEW_ROOT/compiler/build.sh" 2> "$PREVIEW_OUT/image.log" | tail -n 1)
   [ -n "$PREVIEW_IMAGE" ] || { tail -n 30 "$PREVIEW_OUT/image.log"; _preview_die "compiler image build failed"; return 1; }
   echo "$PREVIEW_IMAGE"
+}
+
+preview_stack_prepare() {
+  PREVIEW_ROOT=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd) || PREVIEW_ROOT=$(pwd)
+  command -v docker >/dev/null 2>&1 || { _preview_die "docker not found"; return 1; }
+  command -v node >/dev/null 2>&1 || { _preview_die "node not found"; return 1; }
+  command -v python3 >/dev/null 2>&1 || { _preview_die "python3 not found"; return 1; }
+
+  rm -rf "$PREVIEW_OUT"
+  mkdir -p "$PREVIEW_OUT/uploads" "$PREVIEW_OUT/build" "$PREVIEW_OUT/build-js" "$PREVIEW_OUT/build-c" || { _preview_die "mkdir"; return 1; }
+
+  _preview_build || return 1
 
   _preview_ports=$(python3 -c '
 import socket
@@ -210,7 +216,7 @@ preview_stack_real_patches() {
     _preview_die "loading the real patches failed"; return 1
   fi
   grep '^SUMMARY' "$PREVIEW_OUT/live-migrate.log"
-  API_URL="http://127.0.0.1:$_preview_api_port" MONGO_URL="$_preview_mongo_url" SESSION_SECRET="$_preview_secret" \
+  API_URL="${_preview_api_url:-http://127.0.0.1:$_preview_api_port}" MONGO_URL="$_preview_mongo_url" SESSION_SECRET="$_preview_secret" \
     API_DIR="$PREVIEW_ROOT/api" node "$PREVIEW_ROOT/test/preview/seed-real.js" build "$_sel" \
     || { _preview_die "compiling the real patches failed"; return 1; }
   rm -rf "$_staged"
