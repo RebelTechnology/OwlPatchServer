@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup, act } from '@testing-library/react';
-import PlayDisplays from './PlayDisplays';
+import PlayDisplays, { drawMeter, WIDTH, HEIGHT } from './PlayDisplays';
 import { fftMagnitudes } from 'lib/fft';
 
 // A webAudio instance that records subscriptions and lets the test push data.
@@ -40,6 +40,63 @@ describe('fftMagnitudes', () => {
 
   it('rejects lengths that are not a power of two', () => {
     expect(() => fftMagnitudes(new Float32Array(1000))).toThrow();
+  });
+});
+
+// Records the filled rectangles with the fill style in force.
+const recordingCtx = () => {
+  const rects = [];
+  const ctx = {
+    fillStyle: '',
+    fillRect: (x, y, w, h) => rects.push({ x, y, w, h, fill: ctx.fillStyle }),
+    beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+  };
+  return { ctx, rects };
+};
+
+describe('drawMeter (vertical bars)', () => {
+  const barsOf = rects => rects.filter(r => r.fill !== '#231f20' && r.w < WIDTH);
+  const coloured = rects => barsOf(rects).filter(r => r.fill !== '#676565');
+  const peaks = rects => barsOf(rects).filter(r => r.fill === '#676565');
+
+  it('draws one bar per channel: four for stereo in and out', () => {
+    const { ctx, rects } = recordingCtx();
+    drawMeter(ctx, METER);
+    expect(peaks(rects)).toHaveLength(4);
+    expect(coloured(rects)).toHaveLength(4);
+    const xs = peaks(rects).map(r => r.x);
+    expect(new Set(xs).size).toBe(4);
+    expect([...xs].sort((a, b) => a - b)).toEqual(xs);
+  });
+
+  it('draws two bars for a mono patch, one input and one output', () => {
+    const { ctx, rects } = recordingCtx();
+    drawMeter(ctx, { peak: { in: [0.1], out: [0.5] }, rms: { in: [0.05], out: [0.3] } });
+    expect(peaks(rects)).toHaveLength(2);
+    expect(coloured(rects)).toHaveLength(2);
+  });
+
+  it('grows the bars upward from a common baseline, with the level on a -60 to 0 dB scale', () => {
+    const { ctx, rects } = recordingCtx();
+    const strongest = drawMeter(ctx, { peak: { in: [1, 0.1], out: [0.001, 0] }, rms: { in: [0.5, 0.05], out: [0.0005, 0] } });
+    expect(strongest).toBe(1);
+    const bars = peaks(rects);
+    const bottoms = bars.map(r => r.y + r.h);
+    bottoms.forEach(b => expect(b).toBeCloseTo(bottoms[0]));
+    expect(bottoms[0]).toBeLessThan(HEIGHT);
+    expect(bars.every(r => r.h > r.w || r.h >= 0)).toBe(true);
+    // 0 dB is the tallest bar, -20 dB is a third lower, -60 dB (0.001) is empty.
+    expect(bars[0].h).toBeGreaterThan(bars[1].h);
+    expect(bars[1].h / bars[0].h).toBeCloseTo(40 / 60, 2);
+    expect(bars[2].h).toBeCloseTo(0, 5);
+    // The RMS bar is never taller than its peak bar.
+    coloured(rects).forEach((r, i) => expect(r.h).toBeLessThanOrEqual(bars[i].h + 1e-9));
+  });
+
+  it('marks a clipping channel red', () => {
+    const { ctx, rects } = recordingCtx();
+    drawMeter(ctx, { peak: { in: [1, 0], out: [0.5, 0] }, rms: { in: [0.5, 0], out: [0.3, 0] } });
+    expect(coloured(rects)[0].fill).toBe('#c00');
   });
 });
 
