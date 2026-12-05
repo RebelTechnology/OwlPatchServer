@@ -9,6 +9,7 @@
 // None of this is live data: every name says "Synthetic" and every file says so in a comment.
 // test/fixtures/serve.js serves this set while the real snapshot (test/fixtures/api/) is absent.
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -40,7 +41,9 @@ const patches = [
     description: 'Synthetic fixture: a Faust tremolo.', instructions: 'A sets the rate, B the depth.',
     parameters: [float(0, 'Rate'), float(1, 'Depth')], inputs: 1, outputs: 1,
     downloadCount: 3, starList: stars(1), builds: { sysex: true } },
-  { _id: '5a0000000000000000000003', name: 'Synthetic Pd Delay', author: TWO, compilationType: 'pd',
+  // Stored in the API's own file storage (github: /api/patch/<id>/files/<name>), as a patch saved through the
+  // new API is, so the Pd editor route (/patch/<seoName>/editor) can open it over the fixtures.
+  { _id: '5a0000000000000000000003', name: 'Synthetic Pd Delay', author: TWO, compilationType: 'pd', stored: true,
     files: ['delay.pd'], tags: ['Synthetic', 'Delay'], creationTimeUtc: day(8),
     description: 'Synthetic fixture: a Pure Data delay.', instructions: '',
     parameters: [float(0, 'Time')], inputs: 1, outputs: 2, downloadCount: 0, starList: [],
@@ -86,12 +89,19 @@ const summary = p => ({
   downloadCount: p.downloadCount, starList: p.starList,
 });
 
+// A source's `github` entry: the API's stored-file path (api/lib/patch-files.js) for a stored patch, else the
+// legacy WordPress upload URL.
+const sourceUrl = (p, f) => (p.stored ? `/api/patch/${p._id}/files/${f}` : UPLOADS + p._id + '/' + f);
+
+// The strong ETag the API gives a stored file: the sha256 of its bytes (api/lib/patch-files.js etagOf).
+const etagOf = file => `"${crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, 'sources', file))).digest('hex')}"`;
+
 // GET /api/patch/?seoName=: the whole document plus the build info (api/lib/patch-build.js).
 const detail = p => {
   const d = {
     _id: p._id, name: p.name, seoName: p.seoName, author: p.author, description: p.description,
     instructions: p.instructions, parameters: p.parameters, inputs: p.inputs, outputs: p.outputs,
-    soundcloud: [], github: p.files.map(f => UPLOADS + p._id + '/' + f), tags: p.tags,
+    soundcloud: [], github: p.files.map(f => sourceUrl(p, f)), tags: p.tags,
     compilationType: p.compilationType, published: p.published, creationTimeUtc: p.creationTimeUtc,
     downloadCount: p.downloadCount, starList: p.starList,
   };
@@ -137,12 +147,23 @@ write('api/tags.json', { success: true, count: tags.length, result: tags }, '/ap
 for (const p of patches) {
   write(`api/patch-${p.seoName.toLowerCase()}.json`, { success: true, result: detail(p) },
     '/api/patch/?seoName=' + encodeURIComponent(p.seoName), 'patch detail, ' + p.compilationType);
+  // GET /api/patch/:id, which the editor's host (host-owlps storage.open) reads; the same document.
+  if (p.stored) {
+    entries.push({ request: '/api/patch/' + p._id, file: `api/patch-${p.seoName.toLowerCase()}.json`, status: 200,
+      kind: 'synthetic patch detail by id, ' + p.compilationType, fetchedAt: DATE });
+  }
 }
 write('api/patch-not-found.json', { message: 'Patch not found.', status: 404 },
   '/api/patch/?seoName=no-such-patch-fixture', 'patch detail, not found', { status: 404 });
 
 for (const p of patches) {
   for (const f of p.files) {
+    if (p.stored) {
+      // GET /api/patch/:id/files/:name (api/routes/patch.js): plain text with the strong ETag of the bytes.
+      entries.push({ request: sourceUrl(p, f), file: 'sources/' + f, status: 200, kind: 'synthetic stored patch file',
+        fetchedAt: DATE, contentType: 'text/plain; charset=utf-8', etag: etagOf(f) });
+      continue;
+    }
     entries.push({ request: '/wp-content/uploads/patch-files/' + p._id + '/' + f, file: 'sources/' + f, status: 200,
       kind: 'synthetic patch source', fetchedAt: DATE, contentType: 'text/plain; charset=utf-8' });
   }

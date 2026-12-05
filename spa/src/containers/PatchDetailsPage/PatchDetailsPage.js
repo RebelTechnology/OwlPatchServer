@@ -54,8 +54,11 @@ class PatchDetailsPage extends Component {
       editMode: false,
       soundcloud,
       parameters,
-      tags
+      tags,
+      sourceVisited: false,
+      sourceUnsaved: false
     };
+    this.handleSourceUnsavedChange = sourceUnsaved => this.setState({ sourceUnsaved });
   }
 
   patchIsCached(patchSeoName){
@@ -274,6 +277,7 @@ class PatchDetailsPage extends Component {
       showingPlay,
       showingEdit,
       activeTab,
+      sourceVisited: this.state.sourceVisited || !!showingCode,
     });
 
     // The query string stays with the page.
@@ -395,6 +399,7 @@ class PatchDetailsPage extends Component {
       showingAbout,
       showingCode,
       showingEdit,
+      sourceVisited,
     } = this.state;
 
     const patch = patchDetails.patches[patchSeoName];
@@ -506,12 +511,16 @@ class PatchDetailsPage extends Component {
                 </div>
               )}
 
-              {showingCode && (
-                <PatchCode
-                  onCompileClick={(e) => this.handleCompileClick(e,patch)}
-                  canEdit={canEdit}
-                  patch={patch}
-                  fileUrls={patch.github} />
+              {(showingCode || sourceVisited) && (
+                // Kept mounted (hidden) once shown, so the Pd editor's unsaved edits survive a tab change.
+                <div className="patch-source-tab" style={showingCode ? {} : {display: 'none'}}>
+                  <PatchCode
+                    onCompileClick={(e) => this.handleCompileClick(e,patch)}
+                    onUnsavedChange={this.handleSourceUnsavedChange}
+                    canEdit={canEdit}
+                    patch={patch}
+                    fileUrls={patch.github} />
+                </div>
               )}
             </div>
           </div>

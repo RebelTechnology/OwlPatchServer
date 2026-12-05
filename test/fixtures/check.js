@@ -6,6 +6,7 @@
 // patch has a detail, no file is over 1 MB, and the mock server answers manifest requests
 // and refuses everything but GET and HEAD.
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -82,6 +83,10 @@ if (pending) {
 const snapshot = checkSet('snapshot', DIR, ['api', 'live'], !pending, 15);
 const synthetic = checkSet('synthetic', path.join(DIR, 'synthetic'), ['api', 'sources', 'builds'], true, 8);
 if (!synthetic.manifest.synthetic) fail('synthetic/manifest.json is not marked "synthetic": true');
+// The Pd editor route's smoke and visual view (test/smoke-spa.sh, test/visual.sh) open a stored Pd patch.
+if (!synthetic.manifest.entries.some(e => /^\/api\/patch\/[^/?]+\/files\/[^/]+\.pd$/.test(e.request) && e.etag)) {
+  fail('synthetic: no stored .pd patch file with an ETag (the editor route needs one)');
+}
 if (snapshot.manifest.synthetic) fail('manifest.json (the live snapshot) is marked synthetic');
 
 function request(port, method, urlPath) {
@@ -89,7 +94,7 @@ function request(port, method, urlPath) {
     const req = http.request({ host: '127.0.0.1', port, method, path: urlPath }, res => {
       const chunks = [];
       res.on('data', c => chunks.push(c));
-      res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'],
+      res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'], etag: res.headers.etag,
         body: Buffer.concat(chunks).toString('utf8') }));
     });
     req.on('error', reject);
@@ -131,6 +136,13 @@ async function checkServer(set, expectedSet) {
     if (source) {
       const r = await request(port, 'GET', source.request);
       if (r.status !== 200 || !/^text\/plain/.test(r.type || '')) fail(`${label}: ${source.request} gave ${r.status} ${r.type}`);
+    }
+    // A stored patch file (GET /api/patch/:id/files/:name) answers with the API's strong ETag, the sha256 of its
+    // bytes, which the Pd editor's host needs to open it.
+    for (const e of server.manifest.entries.filter(x => /^\/api\/patch\/[^/?]+\/files\//.test(x.request))) {
+      const r = await request(port, 'GET', e.request);
+      const want = `"${crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, e.file))).digest('hex')}"`;
+      if (r.status !== 200 || r.etag !== want) fail(`${label}: ${e.request} gave ${r.status} with ETag ${r.etag}, expected ${want}`);
     }
   } finally {
     server.close();

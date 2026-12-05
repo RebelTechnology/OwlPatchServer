@@ -43,7 +43,32 @@ describe('CompilationTypeSelector', () => {
   it('renders an option for each compilation type', () => {
     const { container } = renderDefault();
     const options = [...container.querySelectorAll('option')];
-    expect(options.map(o => o.value)).to.deep.equal(['cpp', 'pd', 'heavy', 'faust', 'gen', 'maximilian', 'soul']);
+    expect(options.map(o => o.value)).to.deep.equal(['cpp', 'pd', 'heavy', 'faust', 'gen', 'maximilian', 'soul', 'pdlang']);
+  });
+
+  it('offers pdlang, which has no device build, and says so when it is selected', () => {
+    const { container, rerender } = renderDefault();
+    expect(container.querySelector('.no-device-build')).to.equal(null);
+    rerender(<CompilationTypeSelector compilationType="pdlang" onCompilationTypeChange={ sinon.spy() }/>);
+    expect(container.querySelector('select').value).to.equal('pdlang');
+    expect(container.querySelector('.no-device-build').textContent).to.contain('no device build');
+  });
+
+  it('tells which types have a device build', () => {
+    expect(CompilationTypeSelector.hasDeviceBuild('pdlang')).to.be.false;
+    expect(CompilationTypeSelector.hasDeviceBuild('PDLANG')).to.be.false;
+    ['cpp', 'pd', 'heavy', 'faust', 'gen', 'maximilian', 'soul', undefined].forEach(type => {
+      expect(CompilationTypeSelector.hasDeviceBuild(type), String(type)).to.be.true;
+    });
+  });
+
+  it('never infers pdlang from a file name: a .pd main file is pd (Heavy)', () => {
+    const onCompilationTypeChange = sinon.spy();
+    render(
+      <CompilationTypeSelector onCompilationTypeChange={ onCompilationTypeChange }
+        mainSourceFile={ {name: 'Main.pd', path: 'Main.pd', mainFile: true, timeStamp: 1} } />
+    );
+    expect(onCompilationTypeChange.calledWith('pd')).to.be.true;
   });
 
   it('selects the correct option onload', () => {

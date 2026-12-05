@@ -67,11 +67,14 @@ function createHandler(set) {
       return res.end(JSON.stringify({ success: false, message: 'Not in the fixtures: ' + req.url, status: 404 }));
     }
     const body = fs.readFileSync(path.join(dir, entry.file));
-    res.writeHead(entry.status || 200, {
+    const headers = {
       'Content-Type': entry.contentType || 'application/json; charset=utf-8',
       'Content-Length': body.length,
       'Access-Control-Allow-Origin': '*',
-    });
+    };
+    // A stored patch file carries the API's strong ETag (GET /api/patch/:id/files/:name).
+    if (entry.etag) headers.ETag = entry.etag;
+    res.writeHead(entry.status || 200, headers);
     res.end(req.method === 'HEAD' ? undefined : body);
   };
   handler.set = name;
