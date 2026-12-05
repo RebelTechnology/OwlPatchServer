@@ -306,7 +306,7 @@ curl -sS -o /dev/null -D - -H 'Accept-Encoding: gzip' "http://127.0.0.1:8080/pdl
 
 Run mode in the Pd editor compiles a patch in the browser with pdlang built for WebAssembly (26 MB). It is not in
 the repository: `scripts/build-pdlang-wasm.sh [--cached-only] [output-dir]` (default `build/pdlang`) builds it from
-the newest commit of the `pdlang-loop` branch of the pdlang repo and writes the install layout:
+a pinned commit of the pdlang repo (`PINNED_COMMIT` in the script, issue83) and writes the install layout:
 
 ```
 version.json                    {"version": "<pdlang commit>"}   (what /pdlang/version.json serves, no-store)
@@ -321,13 +321,16 @@ Copy the contents of the output directory into `DATA_DIR/pdlang/` (the `web` con
 
 - The pdlang repo is read only: the script clones the commit into scratch and runs that commit's
   `research/wasm-compiler/build.sh` in pdlang's container (`pdlang-ci:c32`, then `pdlang-wasmc:spike`). It never
-  builds in the pdlang worktree. `PDLANG_REPO` and `PDLANG_BRANCH` name another clone or branch.
+  builds in the pdlang worktree. `PDLANG_REPO` names another clone; `PDLANG_COMMIT` names another commit, or `tip` for the
+  tip of `PDLANG_BRANCH` (default `pdlang-loop`).
 - The first build takes about 15 minutes and 5 GB (LLVM for wasm32, then cargo) and needs the network; the result is
   cached outside the work tree by commit (`PDLANG_WASM_CACHE`, default `$XDG_CACHE_HOME/opl/pdlang-wasm`, 26 MB per
   commit), and the build tree (`PDLANG_WASM_WORK`, default under `$TMPDIR`) keeps LLVM, so a later commit takes a few
   minutes. A cached commit only compresses and installs. `--cached-only` never builds (exit 77 when not cached).
 - If the commit's own `pdlang-wasm.patch` no longer applies, the build fails at that step; `PDLANG_WASM_PATCH` names a
-  refreshed copy, and the pdlang loop needs to refresh its own.
+  refreshed copy, and the pdlang loop needs to refresh its own. The pin is `45d79221`, the newest `pdlang-loop` commit
+  whose patch applies: the tip `fc569d17` changed the driver's command thread (`2b583a05`) and the patch's context in
+  `crates/pdlang-driver/src/lib.rs` no longer matches. Move the pin once the pdlang loop has refreshed the patch.
 - Checks: `ci/quick.d/17-pdlang-wasm-script.sh` (the script with the build stubbed) and
   `ci/full.d/76-pdlang-wasm-build.sh` (the real build, from the cache when present).
 

@@ -2,7 +2,7 @@
 # scripts/build-pdlang-wasm.sh [--cached-only] [<output-dir>]   (issue40)
 #
 # Builds the in-browser pdlang compiler (pdlang.wasm and pdlang.js, pdlang built for wasm32-unknown-emscripten)
-# from the newest commit of the pdlang repo's branch pdlang-loop, and writes it in the layout that
+# from a pinned commit of the pdlang repo (PDLANG_COMMIT, see below), and writes it in the layout that
 # docs/install.md ("Installing the in-browser compiler") says the operator copies into DATA_DIR/pdlang/:
 #
 #   <output-dir>/version.json                   {"version": "<pdlang commit>"}, what the SPA's Run reads
@@ -26,7 +26,9 @@
 #   --cached-only          never build: exit 77 when the cache has no artefact for the newest commit
 #   PDLANG_REPO            the pdlang clone to read (default /home/klamart/workplace/pdlang-10km/central/pdlang,
 #                          or $LOOP_ROOT/../pdlang-10km/central/pdlang when that exists)
-#   PDLANG_BRANCH          the branch whose tip is built (default pdlang-loop)
+#   PDLANG_COMMIT          the pdlang commit to build. Default: the pin below (issue83). "tip" builds the tip of
+#                          PDLANG_BRANCH instead.
+#   PDLANG_BRANCH          the branch whose tip is built with PDLANG_COMMIT=tip (default pdlang-loop)
 #   PDLANG_WASM_CACHE      the artefact cache (default ${XDG_CACHE_HOME:-~/.cache}/opl/pdlang-wasm)
 #   PDLANG_WASM_WORK       the build tree (default ${TMPDIR:-/tmp}/opl-pdlang-wasm-work): under TMPDIR because
 #                          pdlang's ci/container.sh bind-mounts it
@@ -42,6 +44,11 @@
 # Exit: 0 written, 1 build failed, 2 usage or a missing prerequisite, 77 (--cached-only) not cached.
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -eu
+# The pinned pdlang commit (issue83): the newest pdlang-loop commit whose research/wasm-compiler/pdlang-wasm.patch
+# applies. The tip (fc569d17) moved the driver's command thread in crates/pdlang-driver/src/lib.rs (2b583a05, the
+# --help groups) and the patch's context at lib.rs:68 no longer matches. Move the pin when the pdlang loop refreshes
+# its patch (or set PDLANG_WASM_PATCH to a refreshed copy and PDLANG_COMMIT=tip).
+PINNED_COMMIT=45d79221d8b157ac49c3cc40b76ab1951c886e13
 here=$(cd "$(dirname "$0")/.." && pwd -P)
 say() { echo "build-pdlang-wasm: $*"; }
 die() { echo "build-pdlang-wasm: $*" >&2; exit "${2:-2}"; }
@@ -64,7 +71,12 @@ if [ -z "$repo" ]; then
 fi
 [ -n "$repo" ] && [ -d "$repo" ] || die "no pdlang clone found (set PDLANG_REPO)"
 branch=${PDLANG_BRANCH:-pdlang-loop}
-commit=$(git -C "$repo" rev-parse --verify -q "refs/heads/$branch^{commit}") || die "$repo has no branch $branch"
+want=${PDLANG_COMMIT:-$PINNED_COMMIT}
+if [ "$want" = tip ]; then
+  commit=$(git -C "$repo" rev-parse --verify -q "refs/heads/$branch^{commit}") || die "$repo has no branch $branch"
+else
+  commit=$(git -C "$repo" rev-parse --verify -q "$want^{commit}") || die "$repo has no commit $want"
+fi
 case "$commit" in *[!0-9a-f]*|"") die "unexpected commit '$commit'" 1 ;; esac
 [ "${#commit}" -eq 40 ] || die "unexpected commit '$commit'" 1
 
