@@ -1,6 +1,7 @@
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import Note from './Note/Note';
+import Wheel from './Wheel';
 import * as owl from 'lib/owlCmd';
 import { createKeyTone, TONE_WAVEFORMS } from 'lib/keyTone';
 import { connect } from 'react-redux';
@@ -417,8 +418,6 @@ class MidiKeyboard extends Component {
       modulation
     } = this.state;
 
-    const release = () => this.releasePitchBend();
-
     return (
       <div className="midi-keyboard">
         <button
@@ -430,36 +429,24 @@ class MidiKeyboard extends Component {
         </button>
         { expanded &&
           <div className="midi-keyboard-body" style={{display: 'flex', alignItems: 'stretch'}}>
-            <div className="midi-keyboard-controls" style={{display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 10px', minWidth: 130}}>
-              <label style={{display: 'block'}}>
-                Pitch
-                <input
-                  type="range"
-                  aria-label="Pitch bend"
-                  min={0}
-                  max={PITCH_BEND_MAX}
-                  value={pitchBend}
-                  style={{width: '100%'}}
-                  onChange={e => this.handlePitchBend(e.target.value)}
-                  onMouseUp={release}
-                  onTouchEnd={release}
-                  onKeyUp={release}
-                  onBlur={release}
-                  onPointerUp={release}
-                />
-              </label>
-              <label style={{display: 'block'}}>
-                Mod
-                <input
-                  type="range"
-                  aria-label="Modulation"
-                  min={0}
-                  max={127}
-                  value={modulation}
-                  style={{width: '100%'}}
-                  onChange={e => this.handleModulation(e.target.value)}
-                />
-              </label>
+            <div className="midi-keyboard-controls" style={{display: 'flex', alignItems: 'center', padding: '0 6px'}}>
+              <Wheel
+                label="Pitch bend"
+                caption="Pitch"
+                min={0}
+                max={PITCH_BEND_MAX}
+                value={pitchBend}
+                onChange={v => this.handlePitchBend(v)}
+                onRelease={() => this.releasePitchBend()}
+              />
+              <Wheel
+                label="Modulation"
+                caption="Mod"
+                min={0}
+                max={127}
+                value={modulation}
+                onChange={v => this.handleModulation(v)}
+              />
             </div>
             <svg
               style={{cursor: 'pointer', width: '100%', flex: 1}}

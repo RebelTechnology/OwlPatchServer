@@ -31,49 +31,116 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     processMidi = vi.fn();
   });
 
-  it('sends 14-bit pitch bend to the emulator and the device', () => {
-    const { getByLabelText } = setup();
-    fireEvent.change(getByLabelText('Pitch bend'), { target: { value: '12345' } });
-    // 12345 = 0x3039: LSB 0x39, MSB 0x60
-    expect(processMidi).toHaveBeenCalledWith(0xE0, 0x39, 0x60);
-    expect(owl.sendPitchBend).toHaveBeenCalledWith(12345);
+  // jsdom has no layout: the wheel is 100px tall from y=100 (top, max) to y=200 (bottom, min).
+  const rectSpy = () => vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => (
+    { top: 100, bottom: 200, height: 100, left: 0, right: 30, width: 30, x: 0, y: 100 }
+  ));
+  const drag = (el, y, pointerType = 'mouse') => {
+    fireEvent.pointerDown(el, { clientY: y, pointerId: 1, pointerType });
+  };
+
+  it('draws pitch bend and modulation as vertical wheels', () => {
+    const { getByRole, container } = setup();
+    ['Pitch bend', 'Modulation'].forEach(name => {
+      const wheel = getByRole('slider', { name });
+      expect(wheel.getAttribute('aria-orientation')).toBe('vertical');
+    });
+    expect(container.querySelectorAll('input[type="range"]').length).toBe(0);
+    expect(getByRole('slider', { name: 'Pitch bend' }).getAttribute('aria-valuenow')).toBe('8192');
+    expect(getByRole('slider', { name: 'Modulation' }).getAttribute('aria-valuenow')).toBe('0');
   });
 
-  it('springs pitch bend back to centre (8192) on release', () => {
-    const { getByLabelText } = setup();
-    const bend = getByLabelText('Pitch bend');
-    fireEvent.change(bend, { target: { value: '16383' } });
-    fireEvent.pointerUp(bend);
-    expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x00, 0x40);
+  it('sends the full 14-bit pitch bend range to the emulator and the device', () => {
+    const spy = rectSpy();
+    const { getByRole } = setup();
+    const bend = getByRole('slider', { name: 'Pitch bend' });
+    drag(bend, 100);
+    expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x7F, 0x7F);
+    expect(owl.sendPitchBend).toHaveBeenLastCalledWith(16383);
+    fireEvent.pointerMove(bend, { clientY: 200, pointerId: 1 });
+    expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x00, 0x00);
+    expect(owl.sendPitchBend).toHaveBeenLastCalledWith(0);
+    fireEvent.pointerMove(bend, { clientY: 150, pointerId: 1 });
+    // halfway: 8192 (0x2000): LSB 0, MSB 0x40
     expect(owl.sendPitchBend).toHaveBeenLastCalledWith(8192);
-    expect(bend.value).toBe('8192');
+    expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x00, 0x40);
+    spy.mockRestore();
   });
 
-  it('sends modulation as CC1 to the emulator and the device', () => {
-    const { getByLabelText } = setup();
-    fireEvent.change(getByLabelText('Modulation'), { target: { value: '64' } });
-    expect(processMidi).toHaveBeenCalledWith(0xB0, 1, 64);
-    expect(owl.sendControlChange).toHaveBeenCalledWith(1, 64);
+  it('springs pitch bend back to centre (8192) on release, for mouse and touch', () => {
+    const spy = rectSpy();
+    const { getByRole } = setup();
+    const bend = getByRole('slider', { name: 'Pitch bend' });
+    ['mouse', 'touch'].forEach(type => {
+      drag(bend, 100, type);
+      expect(bend.getAttribute('aria-valuenow')).toBe('16383');
+      fireEvent.pointerUp(bend, { pointerId: 1, pointerType: type });
+      expect(processMidi).toHaveBeenLastCalledWith(0xE0, 0x00, 0x40);
+      expect(owl.sendPitchBend).toHaveBeenLastCalledWith(8192);
+      expect(bend.getAttribute('aria-valuenow')).toBe('8192');
+    });
+    spy.mockRestore();
+  });
+
+  it('keeps the pitch bend wheel in place while it is not dragged', () => {
+    const spy = rectSpy();
+    const { getByRole } = setup();
+    const bend = getByRole('slider', { name: 'Pitch bend' });
+    fireEvent.pointerMove(bend, { clientY: 100, pointerId: 1 });
+    expect(owl.sendPitchBend).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('holds the modulation value after release and sends it as CC1 to the emulator and the device', () => {
+    const spy = rectSpy();
+    const { getByRole } = setup();
+    const mod = getByRole('slider', { name: 'Modulation' });
+    drag(mod, 100 + 100 * (1 - 64 / 127), 'touch');
+    expect(processMidi).toHaveBeenLastCalledWith(0xB0, 1, 64);
+    expect(owl.sendControlChange).toHaveBeenLastCalledWith(1, 64);
+    fireEvent.pointerUp(mod, { pointerId: 1, pointerType: 'touch' });
+    expect(mod.getAttribute('aria-valuenow')).toBe('64');
+    expect(owl.sendControlChange).toHaveBeenCalledTimes(1);
+    drag(mod, 100);
+    expect(owl.sendControlChange).toHaveBeenLastCalledWith(1, 127);
+    fireEvent.pointerMove(mod, { clientY: 500, pointerId: 1 });
+    expect(owl.sendControlChange).toHaveBeenLastCalledWith(1, 0);
+    spy.mockRestore();
+  });
+
+  it('moves the wheels with the arrow keys and springs pitch bend back on key up', () => {
+    const { getByRole } = setup();
+    const bend = getByRole('slider', { name: 'Pitch bend' });
+    fireEvent.keyDown(bend, { key: 'ArrowUp' });
+    expect(Number(bend.getAttribute('aria-valuenow'))).toBeGreaterThan(8192);
+    fireEvent.keyUp(bend, { key: 'ArrowUp' });
+    expect(bend.getAttribute('aria-valuenow')).toBe('8192');
+    const mod = getByRole('slider', { name: 'Modulation' });
+    fireEvent.keyDown(mod, { key: 'End' });
+    fireEvent.keyUp(mod, { key: 'End' });
+    expect(mod.getAttribute('aria-valuenow')).toBe('127');
   });
 
   it('does not send to the device when none is connected', () => {
-    const { getByLabelText } = setup(false);
-    fireEvent.change(getByLabelText('Modulation'), { target: { value: '10' } });
-    expect(processMidi).toHaveBeenCalledWith(0xB0, 1, 10);
+    const spy = rectSpy();
+    const { getByRole } = setup(false);
+    drag(getByRole('slider', { name: 'Modulation' }), 100);
+    expect(processMidi).toHaveBeenCalledWith(0xB0, 1, 127);
     expect(owl.sendControlChange).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('collapses and expands the keyboard with its controls', () => {
-    const { container, getByRole, queryByLabelText } = setup();
+    const { container, getByRole, queryByRole } = setup();
     expect(container.querySelector('svg')).not.toBeNull();
-    expect(queryByLabelText('Pitch bend')).not.toBeNull();
+    expect(queryByRole('slider', { name: 'Pitch bend' })).not.toBeNull();
     fireEvent.click(getByRole('button', { name: /keyboard/i }));
     expect(container.querySelector('svg')).toBeNull();
-    expect(queryByLabelText('Pitch bend')).toBeNull();
-    expect(queryByLabelText('Modulation')).toBeNull();
+    expect(queryByRole('slider', { name: 'Pitch bend' })).toBeNull();
+    expect(queryByRole('slider', { name: 'Modulation' })).toBeNull();
     fireEvent.click(getByRole('button', { name: /keyboard/i }));
     expect(container.querySelector('svg')).not.toBeNull();
-    expect(queryByLabelText('Modulation')).not.toBeNull();
+    expect(queryByRole('slider', { name: 'Modulation' })).not.toBeNull();
   });
 });
 
