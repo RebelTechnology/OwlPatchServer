@@ -1,6 +1,7 @@
 const initialState = {
   isFetching: false,
-  loadedPatch: null
+  loadedPatch: null,
+  error: ''
 };
 
 const patchJavaScript = (state = initialState, action) => {
@@ -9,7 +10,8 @@ const patchJavaScript = (state = initialState, action) => {
       return {
         ...state,
         isFetching: true,
-        loadedPatch: null
+        loadedPatch: null,
+        error: ''
       }
     case 'LOADED_PATCH_JAVASCRIPT':
       return {
@@ -17,6 +19,9 @@ const patchJavaScript = (state = initialState, action) => {
         isFetching: false,
         loadedPatch: action.patchId
       }
+    case 'FAILED_PATCH_JAVASCRIPT':
+      return { ...initialState, error: action.message };
+
     case 'RESET_PATCH_JAVASCRIPT':
       return initialState;
 

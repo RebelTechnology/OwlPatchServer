@@ -68,11 +68,18 @@ describe('PatchPreview tabs', () => {
 describe('Play tab controls', () => {
   const labels = c => [...c.querySelectorAll('.play-buttons > button, .play-buttons .record-start')].map(b => b.textContent.trim());
 
-  it('are SOUND, CONNECT and RECORD without a device, and SOUND, MIDI and RECORD with one', () => {
-    expect(labels(show({ showingPlay: true }).container)).toEqual(['SOUND', 'CONNECT', 'RECORD']);
+  it('are SOUND, CONNECT, RECORD and SHARE without a device, and SOUND, MIDI, RECORD and SHARE with one (issue67)', () => {
+    expect(labels(show({ showingPlay: true }).container)).toEqual(['SOUND', 'CONNECT', 'RECORD', 'SHARE']);
     cleanup();
     const connected = { owlState: { isConnected: true, connections: [{ id: 'i1', connectedMidiInputPort: {} }] } };
-    expect(labels(show({ showingPlay: true }, connected).container)).toEqual(['SOUND', 'MIDI', 'RECORD']);
+    expect(labels(show({ showingPlay: true }, connected).container)).toEqual(['SOUND', 'MIDI', 'RECORD', 'SHARE']);
+  });
+
+  it('has SHARE right after RECORD and the message box right after SHARE, all in the one row (issue67, issue68)', () => {
+    const row = show({ showingPlay: true }).container.querySelector('.play-buttons');
+    const kids = [...row.children].map(k => k.className.split(' ')[0]);
+    expect(kids).toEqual(['toggle-sound', 'connect-device', 'record-clip', 'share-button', 'play-message']);
+    expect(row.querySelector('.record-clip').nextElementSibling.textContent).toBe('SHARE');
   });
 
   it('SOUND switches the sound output off and on', () => {

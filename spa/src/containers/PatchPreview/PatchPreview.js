@@ -47,6 +47,7 @@ class PatchPreview extends Component {
       pushButtonLedColour: '#ececec',
       showMidiKeyboard: false,
       soundRequested: false,
+      playError: '',
       midiEnabled: false
     };
   }
@@ -54,7 +55,7 @@ class PatchPreview extends Component {
   handleTestPatchButtonClick(){
     const { patch, patch: {jsAvailable}, fetchPatchJavaScriptFile } = this.props;
     if(webAudio.webAudioApiIsAvailable() && jsAvailable){
-      this.setState({ soundRequested: true });
+      this.setState({ soundRequested: true, playError: '' });
       fetchPatchJavaScriptFile(patch);
     }
   }
@@ -88,7 +89,14 @@ class PatchPreview extends Component {
 
     if (!detailsState.showingPlay && !detailsState.showingCompare) return;
 
-    const patchInstance = webAudio.initPatchAudio();
+    let patchInstance;
+    try {
+      patchInstance = webAudio.initPatchAudio();
+    } catch (err) {
+      console.error(err);
+      this.failToPlay('The sound could not be started', err);
+      return;
+    }
 
     // The patch runs in an AudioWorklet: it is ready once the worklet has loaded it.
     patchInstance.ready.then(() => {
@@ -98,8 +106,15 @@ class PatchPreview extends Component {
       });
     }, err => {
       console.error(err);
+      if(!this.unmounted) this.failToPlay('The patch failed to load in the browser', err);
       this.props.resetWebAudioPatch();
     });
+  }
+
+  // The message box beside SHARE says why the patch did not load or play, in plain words.
+  failToPlay(what, err){
+    const reason = err && err.message ? ': ' + err.message : '';
+    this.setState({ soundRequested: false, playError: what + reason + '.' });
   }
 
   initAudioDomNode(audioNode){
@@ -135,7 +150,14 @@ class PatchPreview extends Component {
     const { webAudioPatch, webAudioPatchParameters, patch } = this.props;
     instance = instance || webAudioPatch.instance;
     if(instance){
-      instance.connectToOutput({outputs: patch.outputs});
+      if(this.state.playError) this.setState({ playError: '' });
+      try {
+        instance.connectToOutput({outputs: patch.outputs});
+      } catch (err) {
+        console.error(err);
+        this.failToPlay('The sound could not be started', err);
+        return;
+      }
 
       // The values that were set before the sound was enabled (a shared link, or the knobs).
       const { paramValues } = this.state;
@@ -268,6 +290,12 @@ class PatchPreview extends Component {
     }
 
     // The audio input of a shared link is applied once the sound is on.
+    // The patch's build did not load: SOUND is not waiting any more, and the message box says so.
+    if(this.props.patchJavaScript && this.props.patchJavaScript.error
+        && this.props.patchJavaScript.error !== (prevProps.patchJavaScript || {}).error && this.state.soundRequested){
+      this.setState({ soundRequested: false });
+    }
+
     if(this.pendingInput && webAudioPatch.isPlaying && !prevProps.webAudioPatch.isPlaying){
       this.pendingInput = false;
       this.applyAudioSource(this.state.audioSelectValue);
@@ -403,10 +431,14 @@ class PatchPreview extends Component {
     }
   }
 
-  renderShare(){
+  renderShareButton(){
+    return <button className="share-button" onClick={() => this.handleShare()}>SHARE</button>;
+  }
+
+  // The link and what was done with it, below the buttons.
+  renderShareLink(){
     return (
       <div className="share-link">
-        <button className="share-button" onClick={() => this.handleShare()}>Share</button>
         { this.state.shareUrl && (
           <input className="share-url" type="text" readOnly value={this.state.shareUrl}
             onFocus={e => e.target.select()} aria-label="Link to this patch with these settings" />
@@ -414,6 +446,23 @@ class PatchPreview extends Component {
         { this.state.shareMessage && <span className="share-message">{this.state.shareMessage}</span> }
       </div>
     );
+  }
+
+  // The Compare tab has no row of buttons for it: SHARE goes with its link.
+  renderShare(){
+    return (
+      <div className="share-row">
+        { this.renderShareButton() }
+        { this.renderShareLink() }
+      </div>
+    );
+  }
+
+  // Empty unless the patch failed to load or to play.
+  renderPlayMessage(){
+    const { patchJavaScript } = this.props;
+    const message = this.state.playError || (patchJavaScript && patchJavaScript.error) || '';
+    return <div className="play-message" role="status" aria-live="polite">{message}</div>;
   }
 
   renderParameters(){
@@ -460,6 +509,8 @@ class PatchPreview extends Component {
             patchId={patch._id}
             onKept={url => this.props.onPreviewKept(url)} />
         )}
+        { !soundOnly && this.renderShareButton() }
+        { !soundOnly && this.renderPlayMessage() }
       </PlayButtons>
     );
   }
@@ -471,13 +522,13 @@ class PatchPreview extends Component {
       <div>
         { this.renderPlayButtons(false) }
 
+        { this.renderShareLink() }
+
         <TargetDevicePicker />
 
         <MyDevices />
 
         { this.renderParameters() }
-
-        { this.renderShare() }
 
         <MidiKeyboard />
 
