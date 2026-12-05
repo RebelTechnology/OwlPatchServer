@@ -120,7 +120,8 @@ class PatchParameters extends Component {
         return (
           <FloatParameter
             active={patchIsActive || deviceIsConnected}
-            onParamValueChange={ v => this.sendValue({ ...p, value: (p.value || v) })}
+            value={this.props.values ? (this.props.values[p.id] || 0) : undefined}
+            onParamValueChange={ (v, percent) => { this.props.onValueChange(p.id, percent); this.sendValue({ ...p, value: (p.value || v) }); }}
             key={i}
             id={p.id}
             io={p.io}
@@ -199,7 +200,8 @@ PatchParameters.propTypes = {
 };
 
 PatchParameters.defaultProps = {
-  onChangeParameters: () => {}
+  onChangeParameters: () => {},
+  onValueChange: () => {}
 };
 
 const mapStateToProps = ({ owlState: { param } }) => {
