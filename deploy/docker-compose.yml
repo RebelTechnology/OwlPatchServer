@@ -71,6 +71,13 @@ services:
       COMPILER_URL: http://compiler:8080
       COMPILER_URL_OWL3: http://compiler-owl3:8080
       COMPILE_TIMEOUT: ${COMPILE_TIMEOUT:-180}
+      # The background OWL3 queue (docs/api.md, "Build queue"). OFF by default: set BACKGROUND_BUILDS=1 in
+      # deploy/.env to build the missing OWL3 builds, one at a time, in the window below (UTC, may pass
+      # midnight), at most BACKGROUND_BUILD_PER_NIGHT compiles per window, and only when no request has
+      # been seen for BACKGROUND_BUILD_IDLE_MINUTES and no on-demand build waits.
+      BACKGROUND_BUILDS: ${BACKGROUND_BUILDS:-0}
+      BACKGROUND_BUILD_WINDOW: ${BACKGROUND_BUILD_WINDOW:-02:00-06:00}
+      BACKGROUND_BUILD_PER_NIGHT: ${BACKGROUND_BUILD_PER_NIGHT:-20}
     volumes:
       - ${DATA_DIR:?set DATA_DIR}/patch-files:/data/patch-files
       - ${DATA_DIR}/build:/data/build

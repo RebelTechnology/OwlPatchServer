@@ -31,6 +31,15 @@ describe('PlayButtons', () => {
     ]);
   });
 
+  it('keeps Connect usable after a device is connected, so a second one can be connected', () => {
+    const onConnectDevice = vi.fn();
+    const { container } = render(<PlayButtons deviceConnected onConnectDevice={onConnectDevice} />);
+    const button = container.querySelector('.connect-device');
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(onConnectDevice).toHaveBeenCalledTimes(1);
+  });
+
   it('shows each state once enabled', () => {
     const { container, rerender } = render(<PlayButtons soundLoading deviceConnecting />);
     expect(labels(container)).toEqual([
@@ -38,7 +47,7 @@ describe('PlayButtons', () => {
     ]);
     rerender(<PlayButtons soundEnabled midiEnabled deviceConnected />);
     expect(labels(container)).toEqual([
-      ['Sound enabled', true], ['MIDI enabled', true], ['Device connected', true]
+      ['Sound enabled', true], ['MIDI enabled', true], ['Connect another device', false]
     ]);
   });
 });

@@ -637,11 +637,18 @@ function sendProgramFromUrl(url) {
 
 		r.responseType = "arraybuffer";
 		r.onload = function (oEvent) {
+			if (r.status !== 200) {
+				reject(new Error('The build is not available (status ' + r.status + ').'));
+				return;
+			}
 			const arrayBuffer = r.response; // Note: not r.responseText
 			if (arrayBuffer) {
 				const data = new Uint8Array(arrayBuffer);
 				resolve(sendProgramData(data));
 			}
+		};
+		r.onerror = function () {
+			reject(new Error('The build could not be downloaded.'));
 		};
 
 		r.open("GET", url, true);
@@ -649,8 +656,9 @@ function sendProgramFromUrl(url) {
 	});
 };
 
-export function loadPatchOnDevice(patchId) {
-	const url = API_END_POINT + '/builds/' + patchId + '?format=sysex&amp;download=1';
+// The SysEx build of a patch for a platform (OWL2 when none is given), sent to the target device.
+export function loadPatchOnDevice(patchId, platform) {
+	const url = API_END_POINT + '/builds/' + patchId + '?format=sysex&download=1' + (platform ? '&platform=' + platform : '');
 	return sendProgramFromUrl(url);
 };
 
@@ -673,17 +681,15 @@ export function storeResourceOnDevice(file) {
 		}));
 };
 
-export function storePatchInDeviceSlot(patchId, slot) {
-	return loadPatchOnDevice(patchId).then(function() {
+export function storePatchInDeviceSlot(patchId, slot, platform) {
+	return loadPatchOnDevice(patchId, platform).then(function() {
 		return storeProgramInDeviceSlot(slot);
 	});
 };
 
-export function loadAndRunPatchOnDevice(patchId) {
-	return loadPatchOnDevice(patchId).then(function() {
+export function loadAndRunPatchOnDevice(patchId, platform) {
+	return loadPatchOnDevice(patchId, platform).then(function() {
 		sendProgramRun();
-	}, function(err) {
-		console.error(err);
 	});
 };
 

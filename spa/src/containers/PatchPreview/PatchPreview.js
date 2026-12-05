@@ -6,6 +6,7 @@ import { webAudio } from 'lib';
 import * as webMidi from 'lib/webMidiInput';
 import PlayButtons from './PlayButtons';
 import MyDevices from './MyDevices';
+import BuildStatus from './BuildStatus';
 import TargetDevicePicker from './TargetDevicePicker';
 import classNames from 'classnames';
 import { AUDIO_FILE_INPUTS, audioFileInput } from './audioInputs';
@@ -318,6 +319,8 @@ class PatchPreview extends Component {
         <MidiKeyboard />
 
         { this.renderPlaySection() }
+
+        <BuildStatus patch={patch} />
 
         <OwlControl patch={patch} storeButton loadButton connectButton={false} />
       </div>

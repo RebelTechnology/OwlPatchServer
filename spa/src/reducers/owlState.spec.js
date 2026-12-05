@@ -90,3 +90,15 @@ describe('owlState connections', () => {
     expect(owlState(s, { type: 'SELECT_TARGET_DEVICE', targetId: 'zz' })).toBe(s);
   });
 });
+
+describe('owlState platform', () => {
+  it('keeps the platform the user chose for the target device only', () => {
+    let s = connected(start(), 'a', 'OWL-MIDI-1');
+    s = owlState(s, { type: 'SET_DEVICE_PLATFORM', platform: 'OWL3' });
+    expect(s.platform).toBe('OWL3');
+    s = connected(s, 'b', 'OWL-MIDI-2');
+    expect(s.platform).toBe(null);
+    s = owlState(s, { type: 'SELECT_TARGET_DEVICE', targetId: 'a' });
+    expect(s.platform).toBe('OWL3');
+  });
+});

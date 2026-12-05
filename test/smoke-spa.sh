@@ -194,6 +194,11 @@ expect_text '.patch-library' "$ABOUT_NAME"
 expect_text "$TAB:nth-child(1)" "About"
 for p in $(echo "$ABOUT_PARAMS" | tr ' |' '_ '); do expect_text '.white-box2' "$(echo "$p" | tr '_' ' ')"; done
 [ -n "$ABOUT_SYSEX" ] && expect_text '.white-box2' "SysEx"
+# The served build is labelled with its compiler; an anonymous user never sees a failed compile.
+if [ -n "$ABOUT_SYSEX" ]; then
+  expect_text '.white-box2' "with OwlProgram v24.1"
+  expect_no_text '.white-box2' "compile failed"
+fi
 check_errors
 
 step="patch $ABOUT_SEO, Play"
@@ -215,8 +220,9 @@ step="patch $ABOUT_SEO, Play, my devices"
 ab cookies set mock_user 1 >/dev/null 2>&1 || ab eval "document.cookie = 'mock_user=1; path=/'" >/dev/null 2>&1
 visit "patch/$(enc "$ABOUT_SEO")"
 wait_for "document.querySelectorAll('$TAB').length === 3" "the three patch tabs"
-ab eval "(() => { const sent = { o1: 0, o2: 0 }; const mk = (n, id) => ({ id, name: n, state: 'connected' }); const out = id => ({ id, name: 'OWL-MIDI-' + id.slice(1), state: 'connected', send: () => { sent[id]++; } }); const access = { inputs: new Map([['p2', mk('OWL-MIDI-2', 'p2')]]), outputs: new Map([['o2', out('o2')]]), onstatechange: null }; window.__midi = { sent, access, addFirst: () => { access.inputs.set('p1', mk('OWL-MIDI-1', 'p1')); access.outputs.set('o1', out('o1')); if (access.onstatechange) access.onstatechange({}); } }; navigator.requestMIDIAccess = () => Promise.resolve(access); return 1; })()" >/dev/null 2>&1 || fail "could not stub Web MIDI"
+ab eval "(() => { const sent = { o1: 0, o2: 0 }; const mk = (n, id) => ({ id, name: n, state: 'connected' }); const out = id => { const o = { id, name: 'OWL-MIDI-' + id.slice(1), state: 'connected', send: d => { sent[id]++; if (d && d[0] === 0xF0) window.__midi.sysex++; } }; Object.setPrototypeOf(o, window.MIDIOutput.prototype); return o; }; const access = { inputs: new Map([['p2', mk('OWL-MIDI-2', 'p2')]]), outputs: new Map([['o2', out('o2')]]), onstatechange: null }; window.__midi = { sent, sysex: 0, access, addFirst: () => { access.inputs.set('p1', mk('OWL-MIDI-1', 'p1')); access.outputs.set('o1', out('o1')); if (access.onstatechange) access.onstatechange({}); } }; navigator.requestMIDIAccess = () => Promise.resolve(access); return 1; })()" >/dev/null 2>&1 || fail "could not stub Web MIDI"
 ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
+ab eval "window.MIDIOutput = window.MIDIOutput || class {}; 1" >/dev/null 2>&1
 wait_for "document.querySelectorAll('.my-device').length === 2" "the two devices of the user"
 wait_for "[...document.querySelectorAll('.my-device')].map(li => li.querySelector('.my-device-name').textContent + ':' + li.querySelector('.my-device-connect').disabled).join('|') === 'OWL-MIDI-1:true|OWL-MIDI-2:false'" "Connect disabled for the device that is not detected only"
 expect_no_text '.white-box2' "Target device"
@@ -236,7 +242,9 @@ expect_no_text '.white-box2' "Target device"
 step="patch $ABOUT_SEO, Play, a second device"
 ab eval "window.__midi.addFirst(); 1" >/dev/null 2>&1
 wait_for "!document.querySelector('.my-device:nth-child(1) .my-device-connect').disabled" "OWL-MIDI-1 to be detected"
-ab click '.my-device:nth-child(1) .my-device-connect' >/dev/null 2>&1 || fail "no Connect button on OWL-MIDI-1"
+# The main button stays usable with a device connected, and connects the next OWL-* port.
+[ "$(ab eval "document.querySelector('.connect-device').textContent.trim() + ':' + document.querySelector('.connect-device').disabled" 2>&1)" = '"Connect another device:false"' ] || fail "the main Connect button is not usable after the first device"
+ab click '.connect-device' >/dev/null 2>&1 || fail "no main Connect button"
 wait_for "document.querySelectorAll('.target-device option').length === 2" "the target device picker with two devices"
 wait_for "[...document.querySelectorAll('.my-device-connect')].every(b => b.textContent === 'Connected')" "both devices to show Connected"
 wait_for "document.getElementById('target-device-select').selectedOptions[0].textContent === 'OWL-MIDI-1'" "the new device to be the target"
@@ -246,6 +254,38 @@ ab select '#target-device-select' p2 >/dev/null 2>&1 || fail "could not choose a
 ab eval "window.__midi.mark = { o1: window.__midi.sent.o1, o2: window.__midi.sent.o2 }; 1" >/dev/null 2>&1
 wait_for "window.__midi.sent.o2 > window.__midi.mark.o2" "the stats requests to reach the target, OWL-MIDI-2"
 [ "$(ab eval "String(window.__midi.sent.o1 === window.__midi.mark.o1)" 2>&1)" = '"true"' ] || fail "the stats requests also went to the device that is not the target"
+check_errors
+# Load on a device that does not say what it is asks OWL2 or OWL3, and an OWL3 build that does not exist is
+# compiled first: the Play tab shows it compiling, polls the status, and uploads the build when it is ready.
+step="patch $ABOUT_SEO, Play, platform question and OWL3 build"
+ab eval "window.__midi.sysex = 0; 1" >/dev/null 2>&1
+ab find role button click --name "Load" >/dev/null 2>&1 || fail "no Load button"
+wait_for "document.querySelectorAll('.platform-question').length === 1" "the platform question"
+expect_text '.platform-question' "OWL3"
+ab screenshot "$OUT/play-platform-question.png" >/dev/null 2>&1
+ab click '.platform-owl3' >/dev/null 2>&1 || fail "no OWL3 answer"
+wait_for "document.querySelectorAll('.platform-question').length === 0" "the question to go"
+wait_for "!!document.querySelector('.build-status.compiling')" "the compiling state"
+expect_text '.build-status' "Compiling this patch for OWL3"
+ab screenshot "$OUT/play-compiling.png" >/dev/null 2>&1
+wait_for "!!document.querySelector('.build-status.ready')" "the OWL3 build to be ready"
+wait_for "window.__midi.sysex >= 2" "the build to be sent to the device"
+ab eval "fetch('/api/_mock/builds').then(r=>r.json()).then(l=>l.join('\\n'))" > "$OUT/builds.log" 2>&1
+grep -q 'status?platform=OWL3' "$OUT/builds.log" || fail "the status endpoint was not polled"
+grep -q 'download=1&platform=OWL3' "$OUT/builds.log" || fail "the OWL3 build was not the one uploaded"
+check_errors
+# The patch page labels the build and shows the author the failed compile with its log.
+step="patch $ABOUT_SEO, About, build label and failure"
+if [ -n "$ABOUT_SYSEX" ]; then
+  ab click "$TAB:nth-child(1)" >/dev/null 2>&1 || fail "no About tab"
+  expect_text '.white-box2' "with OwlProgram v24.1"
+  expect_text '.white-box2' "The latest OWL2 compile failed"
+  expect_text '.white-box2' "The build above is the last good one"
+  ab click '.build-failure summary' >/dev/null 2>&1 || fail "no compiler log"
+  expect_text '.build-failure-log' "error: expected"
+  ab screenshot "$OUT/patch-build-label.png" >/dev/null 2>&1
+  ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
+fi
 check_errors
 # Recording by port name waits a few seconds; let it finish before the device is forgotten.
 sleep 4

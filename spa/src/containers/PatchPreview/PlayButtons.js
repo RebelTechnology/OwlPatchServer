@@ -24,8 +24,8 @@ const PlayButtons = ({
     <button
       className="connect-device"
       onClick={onConnectDevice}
-      disabled={deviceConnected || deviceConnecting}>
-      {deviceConnected ? 'Device connected' : deviceConnecting ? 'Connecting ... ' : 'Connect to Device'}
+      disabled={deviceConnecting}>
+      {deviceConnected ? 'Connect another device' : deviceConnecting ? 'Connecting ... ' : 'Connect to Device'}
     </button>
   </div>
 );
