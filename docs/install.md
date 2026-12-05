@@ -88,6 +88,35 @@ The full production reference — networks, isolation, nginx routing, security
 headers — is in `deploy/README.md`. Terminating TLS and pointing DNS at the
 stack is deployment-specific and left to the operator.
 
+## Installing the in-browser compiler
+
+Run mode in the Pd editor compiles a patch in the browser with pdlang built for WebAssembly (26 MB). It is not in
+the repository: `scripts/build-pdlang-wasm.sh [--cached-only] [output-dir]` (default `build/pdlang`) builds it from
+the newest commit of the `pdlang-loop` branch of the pdlang repo and writes the install layout:
+
+```
+version.json                    {"version": "<pdlang commit>"}   (what /pdlang/version.json serves, no-store)
+<commit>/pdlang.wasm.gz         gzip -9 (about 10 MB)
+<commit>/pdlang.wasm.br         brotli 11 (about 7 MB)
+<commit>/pdlang.js              the Emscripten factory
+<commit>/SHA256SUMS             sha256sum -c
+```
+
+Copy the contents of the output directory into `DATA_DIR/pdlang/` (the `web` container mounts it read-only at
+`/pdlang/`). One version is installed at a time. Without it, Run says the in-browser compiler is not installed.
+
+- The pdlang repo is read only: the script clones the commit into scratch and runs that commit's
+  `research/wasm-compiler/build.sh` in pdlang's container (`pdlang-ci:c32`, then `pdlang-wasmc:spike`). It never
+  builds in the pdlang worktree. `PDLANG_REPO` and `PDLANG_BRANCH` name another clone or branch.
+- The first build takes about 15 minutes and 5 GB (LLVM for wasm32, then cargo) and needs the network; the result is
+  cached outside the work tree by commit (`PDLANG_WASM_CACHE`, default `$XDG_CACHE_HOME/opl/pdlang-wasm`, 26 MB per
+  commit), and the build tree (`PDLANG_WASM_WORK`, default under `$TMPDIR`) keeps LLVM, so a later commit takes a few
+  minutes. A cached commit only compresses and installs. `--cached-only` never builds (exit 77 when not cached).
+- If the commit's own `pdlang-wasm.patch` no longer applies, the build fails at that step; `PDLANG_WASM_PATCH` names a
+  refreshed copy, and the pdlang loop needs to refresh its own.
+- Checks: `ci/quick.d/17-pdlang-wasm-script.sh` (the script with the build stubbed) and
+  `ci/full.d/76-pdlang-wasm-build.sh` (the real build, from the cache when present).
+
 ## The compiler image
 
 `compiler/build.sh OWL2|OWL3` pulls that platform's pinned OwlProgram image
