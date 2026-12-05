@@ -134,3 +134,8 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   'NoneType' and 'int'`). OwlProgram's own templates, before v24.1, skipped it. Fixed in OwlProgram a402cef
   "Docker: let hvcc's OWL generator build [r Channel-A] parameters" (branch `patch-library`, for the operator to
   publish); compile matrix B records the four patches it hits as `imageBug` until a published image has it.
+- With the compiler on OwlProgram v24.1, no in-browser preview started: the v24.1 web builds call `TextDecoder`
+  (and `TextEncoder`, `performance`) unconditionally, and the AudioWorkletGlobalScope that runs the preview has
+  none of them ("TextDecoder is not defined"). The worklet now defines minimal UTF-8 versions where the scope lacks
+  them. Fixed in c39d908 "Preview worklet: give v24.1 web builds TextDecoder, TextEncoder and performance"
+  (`ci/full.d/73-preview.sh`).
