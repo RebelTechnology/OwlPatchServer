@@ -14,6 +14,7 @@ const mapMeToCurrentUser = (me) => {
     ID: me.wpUserId,
     display_name: me.displayName,
     isAdmin: !!me.isAdmin,
+    isEditor: !!me.isEditor,
     blurb: me.blurb || '',
     website: me.website || '',
     soundcloud: me.soundcloud || '',

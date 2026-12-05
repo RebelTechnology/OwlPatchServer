@@ -13,6 +13,11 @@
 //                                        load (there is no OIDC provider here)
 //   /api/me with the cookie mock_user=1  a signed-in user, and /api/me/devices (GET, POST, DELETE) as an
 //                                        in-memory list that starts with two devices (for the Play tab)
+//   /api/me with the cookie mock_user=editor   a signed-in editor (isEditor), who may use the collections routes below
+//   /api/collections*                    the collections API (docs/api.md) as an in-memory store, starting empty:
+//                                        GET for everybody (drafts only for the editor), POST/PUT/DELETE and
+//                                        /collections/media uploads for the editor cookie; an upload is not
+//                                        stored, it answers one fixed image or audio file
 //   /api/logout (POST)                   204, the session-end stub
 //   /api/login*                          the OIDC chooser targets; not exercised headless, answered
 //                                        with 204 so a stray navigation does not 404
@@ -62,17 +67,82 @@ const devices = [
   { id: 'dev2', key: 'port:OWL-MIDI-2', name: 'OWL-MIDI-2', createdAt: '2026-01-01T00:00:00.000Z', lastConnectedAt: '2026-01-01T00:00:00.000Z' },
 ];
 
+// The collections API (docs/api.md, "Collections"): enough of it, in memory, for the browser checks.
+const collections = [];
+const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const MOCK_PNG = '/api/collections/media/0123456789abcdef.png';
+const MOCK_MP3 = '/api/collections/media/0123456789abcdef.mp3';
+
+function handleCollections(req, res, p, editor) {
+  const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  const media = p.match(/^\/api\/collections\/media(?:\/(.+))?$/);
+  if (media && req.method === 'GET') {
+    if (media[1] === '0123456789abcdef.png') { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(PNG_1X1); }
+    if (media[1] === '0123456789abcdef.mp3') { res.writeHead(200, { 'Content-Type': 'audio/mpeg' }); return res.end(Buffer.alloc(64)); }
+    return json(404, { success: false, status: 404, message: 'File not found.' });
+  }
+  if (req.method !== 'GET' && !editor) return json(401, { success: false, status: 401, message: 'Access denied.' });
+  if (media && req.method === 'POST') {
+    return req.on('data', () => {}).on('end', () => json(200, { files: [ { name: 'x', path: MOCK_PNG, kind: 'image', type: 'image/png', err: false, msg: 'File uploaded successfully.' } ] }));
+  }
+  const slug = (p.match(/^\/api\/collections\/([^/]+)$/) || [])[1];
+  const read = cb => { let body = ''; req.on('data', d => { body += d; }); req.on('end', () => { try { cb(JSON.parse(body || '{}')); } catch (e) { json(400, { success: false, status: 400, message: 'Bad JSON.' }); } }); };
+  const fields = body => ({ title: String(body.title || '').trim(), narrative: String(body.narrative || '') /* kept as sent: the SPA must not render HTML itself */, cover: body.cover || null, published: body.published === true });
+  const full = c => Object.assign({}, c, { author: { wordpressId: 7, name: 'Mock Editor' }, patches: [] });
+  if (!slug) {
+    if (req.method === 'GET') {
+      const items = collections.filter(c => c.published || editor).map(c => ({ slug: c.slug, title: c.title, summary: c.narrative.split(/\n\s*\n/)[0].slice(0, 200), cover: c.cover, author: { wordpressId: 7, name: 'Mock Editor' }, published: c.published, patchCount: (c.narrative.match(/^\s*\{\{patch:/gm) || []).length }));
+      return json(200, { success: true, count: items.length, result: items });
+    }
+    if (req.method === 'POST') {
+      return read(body => {
+        const f = fields(body);
+        if (!f.title) return json(400, { success: false, status: 400, field: 'title', message: 'A title is required.' });
+        const made = Object.assign({ slug: body.slug || f.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }, f);
+        if (collections.some(c => c.slug === made.slug)) return json(400, { success: false, status: 400, field: 'slug', message: 'Slug already taken.' });
+        collections.push(made);
+        return json(200, { success: true, result: full(made) });
+      });
+    }
+    return json(405, { success: false, message: 'Method not allowed.' });
+  }
+  const found = collections.find(c => c.slug === slug);
+  if (!found || (req.method === 'GET' && !found.published && !editor)) return json(404, { success: false, status: 404, message: 'Collection not found.' });
+  if (req.method === 'GET') {
+    const names = (found.narrative.match(/^\s*\{\{patch:\s*(.*?)\s*\}\}\s*$/gm) || []).map(l => l.replace(/^\s*\{\{patch:\s*|\s*\}\}\s*$/g, ''));
+    const get = path => new Promise(resolve => mock({ method: 'GET', url: path, headers: {} }, { writeHead() {}, setHeader() {}, end: body => resolve(body ? JSON.parse(body) : {}) }));
+    return get('/api/patches/').then(list => json(200, { success: true, result: Object.assign(full(found), { patches: names, patchCards: names.map(n => (list.result || []).find(x => x.published && (x.seoName === n || x.name === n))).filter(Boolean) }) }));
+  }
+  if (req.method === 'PUT') {
+    return read(body => {
+      const f = fields(body);
+      if (!f.title) return json(400, { success: false, status: 400, field: 'title', message: 'A title is required.' });
+      Object.assign(found, f);
+      return json(200, { success: true, result: full(found) });
+    });
+  }
+  if (req.method === 'DELETE') {
+    collections.splice(collections.indexOf(found), 1);
+    return json(200, { success: true });
+  }
+  return json(405, { success: false, message: 'Method not allowed.' });
+}
+
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://localhost');
   const p = u.pathname;
 
   // The current user: no OIDC provider here, so always "not logged in".
-  const signedIn = /(^|;\s*)mock_user=1(;|$)/.test(req.headers.cookie || '');
+  const editor = /(^|;\s*)mock_user=editor(;|$)/.test(req.headers.cookie || '');
+  const signedIn = editor || /(^|;\s*)mock_user=1(;|$)/.test(req.headers.cookie || '');
   if (p === '/api/me') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify(signedIn
-      ? { loggedIn: true, id: 'u1', wpUserId: 7, displayName: 'Mock User', isAdmin: false }
+      ? { loggedIn: true, id: 'u1', wpUserId: 7, displayName: editor ? 'Mock Editor' : 'Mock User', isAdmin: false, isEditor: editor }
       : { loggedIn: false }));
+  }
+  if (p === '/api/collections' || p.startsWith('/api/collections/')) {
+    return handleCollections(req, res, p, editor);
   }
   // The user's devices, for the signed-in mock user only.
   const device = p.match(/^\/api\/me\/devices(?:\/([^/]+))?$/);

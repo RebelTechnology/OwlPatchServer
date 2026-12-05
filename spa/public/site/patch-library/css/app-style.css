@@ -1531,3 +1531,155 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     color: #0b5fa5;
     text-decoration: underline;
 }
+
+/* Collections: /collections, /collections/<slug> and the edit page */
+#collections-page, #collection-page, #collection-edit-page {
+    padding: 0 15px;
+    box-sizing: border-box;
+}
+#collections-title, #collection-title {
+    color: #222;
+    text-transform: none;
+}
+#collections-page a, #collection-page a, #collection-edit-page a {
+    color: #0b5fa5;
+}
+.collection-tile {
+    display: flex;
+    gap: 15px;
+    margin: 15px 0;
+    padding: 12px;
+    background: #fff;
+    border: 1px solid #ddd;
+    text-decoration: none;
+}
+.collection-tile-cover {
+    width: 160px;
+    height: 100px;
+    object-fit: cover;
+    flex: none;
+}
+.collection-tile-text {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.collection-tile-title {
+    font-size: 20px;
+    color: #222;
+}
+.collection-tile-summary, .collection-tile-meta {
+    color: #555;
+}
+.collection-draft {
+    color: #b00020;
+    font-size: 14px;
+}
+#collection-cover, .collection-preview-cover {
+    max-width: 100%;
+    max-height: 360px;
+    object-fit: cover;
+}
+.collection-text {
+    overflow-wrap: anywhere;
+}
+.collection-text img {
+    max-width: 100%;
+}
+.collection-text pre {
+    overflow-x: auto;
+    background: #f4f4f4;
+    padding: 10px;
+}
+.collection-patch-card {
+    display: block;
+    margin: 15px 0;
+    padding: 12px;
+    background: #fff;
+    border: 1px solid #ddd;
+    text-decoration: none;
+}
+.collection-patch-card span {
+    display: block;
+}
+.collection-patch-name {
+    font-size: 18px;
+    color: #222;
+}
+.collection-patch-author, .collection-patch-description {
+    color: #555;
+}
+.collection-patch-missing {
+    color: #777;
+    font-style: italic;
+}
+.collection-video {
+    position: relative;
+    padding-bottom: 56.25%;
+    height: 0;
+    margin: 15px 0;
+}
+.collection-video iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+.collection-audio {
+    display: block;
+    width: 100%;
+    margin: 15px 0;
+}
+#collection-form label {
+    display: block;
+    margin: 10px 0;
+}
+#collection-form input[type="text"] {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+}
+#collection-editor {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+}
+#collection-editor > div {
+    flex: 1 1 50%;
+    min-width: 0;
+}
+#collection-input-narrative {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: monospace;
+}
+#collection-preview {
+    padding: 10px;
+    background: #fff;
+    border: 1px solid #ddd;
+}
+.collection-help {
+    color: #555;
+    font-size: 13px;
+}
+.collection-error {
+    color: #b00020;
+}
+.collection-message {
+    color: #2a7a2a;
+}
+@media (max-width: 800px) {
+    #collection-editor {
+        flex-direction: column;
+    }
+}
+#collections-page h2#collections-title,
+#collection-page h2#collection-title,
+#collection-edit-page > h2,
+#collection-preview h2#collection-preview-title {
+    color: #222;
+    font-size: 28px;
+    text-transform: none;
+}

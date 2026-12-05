@@ -342,7 +342,7 @@ gets `401 "You are not authorized to edit collections."`, anonymous `401 "Access
 `X-Requested-With`. Errors for a bad field are `400` with `field`.
 
 Fields: `title` (required, at most 120 characters); `slug` (on create only, else made from the title; lowercase
-letters, digits and single hyphens, at most 60, not `media`, unique: `400` on `slug` when taken; never changes);
+letters, digits and single hyphens, at most 60, not `media` or `new`, unique: `400` on `slug` when taken; never changes);
 `narrative` (markdown, at most 50000 characters); `cover` (`null`, or the `path` of an uploaded image); `published`
 (boolean, default `false`; a `PUT` without it unpublishes); `patches` is read-only, the names embedded in the narrative.
 
