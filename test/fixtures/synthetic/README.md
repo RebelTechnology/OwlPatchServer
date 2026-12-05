@@ -14,6 +14,7 @@ Nothing here comes from rebeltech.org. Every patch and author name says "Synthet
 | `api/` | `/api/patches/` (9 patches, one private), the list per author, `/api/authors/`, `/api/tags/`, one `/api/patch/?seoName=` per patch, and a not-found answer. |
 | `sources/` | The patch sources, served at `/wp-content/uploads/patch-files/<patchId>/<file>` as uploaded sources are on the live site. Hand-written. |
 | `builds/synthetic-gain.js` | A stand-in for an Emscripten web build (`/api/builds/<id>?format=js`): the globals and `WEB_*` functions `spa/src/lib/webAudio.js` calls, producing a test tone. Hand-written. It runs in the AudioWorklet; the checks read blocks processed and the output peak from `window.__owlPatchAudio.stats`. |
+| `builds/synthetic-delay.js` | The same kind of stand-in for Synthetic Pd Delay, a second web patch for the A/B compare checks (a 220 Hz tone with a tremolo). Its name sorts after Synthetic Gain, so the checks that take the first web patch still get Synthetic Gain. |
 
 The set covers every compilation type (cpp, faust, pd, heavy, gen, soul, maximilian), a
 multi-file patch whose name has quotes and a non-ASCII character, a private patch, an author

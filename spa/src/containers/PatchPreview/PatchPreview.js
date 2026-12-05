@@ -4,12 +4,13 @@ import { connect } from 'react-redux';
 import { PatchParameters, OwlControl, MidiKeyboard, PlayDisplays } from 'containers';
 import { webAudio } from 'lib';
 import * as owl from 'lib/owlCmd';
-import { parseShareParams, buildShareUrl, sendAllParameters, shareableParameters } from 'lib/shareLink';
+import { parseShareParams, parseCompareParams, buildShareUrl, sendAllParameters, shareableParameters } from 'lib/shareLink';
 import * as webMidi from 'lib/webMidiInput';
 import PlayButtons from './PlayButtons';
 import MyDevices from './MyDevices';
 import BuildStatus from './BuildStatus';
 import RecordClip from './RecordClip';
+import Compare from './Compare';
 import ReportRun from './ReportRun';
 import TargetDevicePicker from './TargetDevicePicker';
 import classNames from 'classnames';
@@ -29,9 +30,13 @@ class PatchPreview extends Component {
     // off until the user enables them.
     const shared = parseShareParams(typeof window !== 'undefined' ? window.location.search : '', null);
     this.pendingInput = !!shared.input && shared.input !== 'none';
+    // ... and maybe the second patch of an A/B compare, which starts once the sound is on.
+    this.sharedCompare = parseCompareParams(typeof window !== 'undefined' ? window.location.search : '');
+    this.handleCompareChange = compare => { if(!this.unmounted) this.setState({ compare }); };
     this.state = {
       audioSelectValue: shared.input || 'none',
       paramValues: shared.values,
+      compare: null,
       shareUrl: '',
       shareMessage: '',
       pushButtonLedColour: '#ececec',
@@ -232,6 +237,14 @@ class PatchPreview extends Component {
     }
   }
 
+  // The compare to put in a shared link: the one that runs, else the one the opened link asked for.
+  currentCompare(){
+    const { compare } = this.state;
+    if(compare && compare.status !== 'off' && compare.other) return { seoName: compare.other.seoName, side: compare.side };
+    if(!this.props.webAudioPatch.isPlaying && this.sharedCompare) return this.sharedCompare;
+    return null;
+  }
+
   currentShareUrl(){
     const { patch, parameters } = this.props;
     return buildShareUrl({
@@ -239,7 +252,8 @@ class PatchPreview extends Component {
       seoName: patch.seoName,
       parameters,
       values: this.state.paramValues,
-      input: this.state.audioSelectValue
+      input: this.state.audioSelectValue,
+      compare: this.currentCompare()
     });
   }
 
@@ -267,6 +281,11 @@ class PatchPreview extends Component {
     }
   }
 
+  compareRunning(){
+    const { compare } = this.state;
+    return !!compare && compare.status === 'active';
+  }
+
   renderPlaySection(){
     const {
       webAudioPatch,
@@ -289,7 +308,7 @@ class PatchPreview extends Component {
           </button>
         )}
 
-        { webAudioPatch.isReady && webAudioPatch.instance && (
+        { webAudioPatch.isReady && webAudioPatch.instance && !this.compareRunning() && (
           <RecordClip
             instance={webAudioPatch.instance}
             soundOn={!!webAudioPatch.isPlaying}
@@ -384,17 +403,25 @@ class PatchPreview extends Component {
 
         <MyDevices />
 
-        <PatchParameters
-          stopAudio={_ => this.stopPatchAudio()}
-          patchIsActive={webAudioPatch.isPlaying}
-          deviceIsConnected={owlState.isConnected}
-          editMode={editMode}
-          onChangeParameters={params => this.props.onChangeParameters(params)}
-          isSaving={isSaving}
-          parameters={parameters}
-          values={this.state.paramValues}
-          onValueChange={(id, percent) => this.handleParamValue(id, percent)}
-        />
+        <Compare
+          instance={webAudioPatch.instance}
+          patch={patch}
+          soundOn={!!webAudioPatch.isPlaying && !!webAudioPatch.instance}
+          initial={this.sharedCompare}
+          onChange={this.handleCompareChange}
+          sideA={(
+          <PatchParameters
+            stopAudio={_ => this.stopPatchAudio()}
+            patchIsActive={webAudioPatch.isPlaying}
+            deviceIsConnected={owlState.isConnected}
+            editMode={editMode}
+            onChangeParameters={params => this.props.onChangeParameters(params)}
+            isSaving={isSaving}
+            parameters={parameters}
+            values={this.state.paramValues}
+            onValueChange={(id, percent) => this.handleParamValue(id, percent)}
+          />
+          )} />
 
         <div className="share-link">
           <button className="share-button" onClick={() => this.handleShare()}>Share</button>
