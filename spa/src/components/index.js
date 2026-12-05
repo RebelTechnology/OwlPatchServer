@@ -10,6 +10,7 @@ export { default as PatchDetailsTile } from './PatchDetailsTile/PatchDetailsTile
 export { default as PatchSoundcloud } from './PatchSoundcloud/PatchSoundcloud';
 export { default as PatchStats } from './PatchStats/PatchStats';
 export { default as PatchTileSmall } from './PatchTileSmall/PatchTileSmall';
+export { default as PublishChecklist } from './PublishChecklist/PublishChecklist';
 export { default as StarCounter } from './StarCounter/StarCounter';
 export { default as SubFilterButton } from './SubFilterButton/SubFilterButton';
 export { default as Tag } from './Tag/Tag';

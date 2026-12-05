@@ -399,6 +399,22 @@ const patchFieldValidators = {
     }
   },
 
+  // Free form (an SPDX identifier when one fits, see docs/api.md). Empty or missing is "not specified".
+  licence: {
+    required: false,
+    validate(val) {
+      if (typeof val !== 'string') {
+        throw new PatchFieldValidationError('licence');
+      }
+      if (val.length > 100) {
+        throw new PatchFieldValidationError('licence', 'This field should be at most 100 characters long.');
+      }
+    },
+    sanitize(val) {
+      return val.trim();
+    }
+  },
+
   published: {
     required: false,
     // no validation needed

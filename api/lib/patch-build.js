@@ -292,6 +292,14 @@ const compilerLabel = (image, commit) => {
 };
 
 /**
+ * Whether a SysEx build exists on disk, for any platform.
+ *
+ * @param {{seoName: string}} patch
+ * @return {boolean}
+ */
+const hasSysexBuild = patch => PLATFORMS.some(platform => fs.existsSync(sysexFile(patch, platform)));
+
+/**
  * What the API tells about the builds of a patch, per platform.
  *
  * `builds[platform]` is the last good build with its compiler: `{ compiledAt, compilerImage, compilerCommit,
@@ -340,6 +348,7 @@ module.exports = {
   compilationTypeOf,
   targetsFor,
   describeBuilds,
+  hasSysexBuild,
   compilerLabel,
   sysexFile,
   PLATFORMS,

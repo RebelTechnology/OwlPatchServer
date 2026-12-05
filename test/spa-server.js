@@ -24,6 +24,9 @@
 //                                        come from the fixtures. /api/_mock/builds lists the requests as JSON.
 //   /api/patch/?seoName=...              the fixture, plus `builds` (an OWL2 build made with OwlProgram v24.1) and,
 //                                        for the signed-in mock user, `buildFailures` (a failed OWL2 compile with a log)
+//   /api/patch/?seoName=Publish_Draft, Publish_Ready and PUT /api/patch/<id> (signed-in mock user only): two private
+//                                        patches of that user for the publish-checklist smoke, in memory. A PUT
+//                                        that publishes is checked with the API's own api/lib/publish-check.js
 //   /api/logout (POST)                   204, the session-end stub
 //   /api/login*                          the OIDC chooser targets; not exercised headless, answered
 //                                        with 204 so a stray navigation does not 404
@@ -72,6 +75,50 @@ const devices = [
   { id: 'dev1', key: 'port:OWL-MIDI-1', name: 'OWL-MIDI-1', firmware: 'OWL Modular v21.2', createdAt: '2026-01-01T00:00:00.000Z', lastConnectedAt: '2026-01-02T00:00:00.000Z' },
   { id: 'dev2', key: 'port:OWL-MIDI-2', name: 'OWL-MIDI-2', createdAt: '2026-01-01T00:00:00.000Z', lastConnectedAt: '2026-01-01T00:00:00.000Z' },
 ];
+
+// Two private patches owned by the mock user (wpUserId 7), for test/smoke-publish.sh. `Publish_Draft` fails every
+// publish check; `Publish_Ready` passes them all (it has a SysEx build). PUT checks a publish like the real API.
+const publishCheck = require('../api/lib/publish-check');
+const mockPatch = (id, seoName, extra) => Object.assign({
+  _id: id, name: seoName, seoName, author: { wordpressId: 7, name: 'Mock User' }, published: false, tags: [], starList: [],
+  github: [], description: '', instructions: '', inputs: 2, outputs: 2, compilationType: 'cpp', downloadCount: 0,
+  creationTimeUtc: 1700000000000, parameters: publishCheck.DEFAULT_PARAMETERS.map(x => Object.assign({}, x)),
+  sysExAvailable: false, jsAvailable: false, cAvailable: false, builds: {},
+}, extra);
+const mockPatches = {
+  Publish_Draft: mockPatch('0123456789abcdef01234567', 'Publish_Draft', {}),
+  Publish_Ready: mockPatch('0123456789abcdef01234568', 'Publish_Ready', {
+    description: 'A ready patch', instructions: 'Turn the knobs',
+    parameters: [ { id: 0, name: 'Cutoff', io: 'input', type: 'float' } ],
+    sysExAvailable: true, builds: { OWL2: { compiler: 'OwlProgram v24.1' } },
+  }),
+};
+
+function handleMockPatch(req, res, p, u, signedIn) {
+  const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  const seo = u.searchParams.get('seoName');
+  if (req.method === 'GET' && p === '/api/patch/' && mockPatches[seo]) {
+    return json(200, { success: true, result: mockPatches[seo] });
+  }
+  const id = (p.match(/^\/api\/patch\/([0-9a-f]{24})$/) || [])[1];
+  const found = id && Object.values(mockPatches).find(x => x._id === id);
+  if (req.method === 'PUT' && found) {
+    if (!signedIn) return json(401, { success: false, status: 401, message: 'Access denied (1).' });
+    let body = '';
+    req.on('data', d => { body += d; });
+    return req.on('end', () => {
+      let data;
+      try { data = JSON.parse(body).patch; } catch (e) { return json(400, { success: false, message: 'Bad JSON.' }); }
+      if (!found.published && publishCheck.wantsPublished(data.published)) {
+        const error = publishCheck.refusal(data, { hasSysex: found.sysExAvailable });
+        if (error) { delete error.public; return json(error.status, Object.assign({ success: false }, error)); }
+      }
+      Object.assign(found, data, { published: !!data.published && data.published != '0' });
+      return json(200, { success: true, message: 'Patch updated.', patch: found, _id: found._id, seoName: found.seoName });
+    });
+  }
+  return null;
+}
 
 // The collections API (docs/api.md, "Collections"): enough of it, in memory, for the browser checks.
 const collections = [];
@@ -199,6 +246,9 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify(signedIn
       ? { loggedIn: true, id: 'u1', wpUserId: 7, displayName: editor ? 'Mock Editor' : 'Mock User', isAdmin: false, isEditor: editor }
       : { loggedIn: false }));
+  }
+  if ((p === '/api/patch/' || p.startsWith('/api/patch/')) && handleMockPatch(req, res, p, u, signedIn) !== null) {
+    return;
   }
   if (p === '/api/collections' || p.startsWith('/api/collections/')) {
     return handleCollections(req, res, p, editor);

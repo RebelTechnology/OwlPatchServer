@@ -10,6 +10,7 @@ const errorResponse = require('../lib/error-response');
 const patchBuild = require('../lib/patch-build');
 const patchFiles = require('../lib/patch-files');
 const policy = require('../lib/policy');
+const publishCheck = require('../lib/publish-check');
 const { publicProfile } = require('../lib/profile');
 const { isValidPatchId, requireValidPatchId } = require('../lib/ids');
 const { requireUser } = require('../middleware/session');
@@ -60,6 +61,29 @@ const processPatch = (db, user) => result => {
  * Whether the user may change the patch: the owner (`author.wordpressId` is their wpUserId) or an admin.
  */
 const canEdit = (user, patch) => user.isAdmin || (!!patch.author && !!patch.author.wordpressId && patch.author.wordpressId === user.wpUserId);
+
+/**
+ * Refuses (422, every failing check listed) a change from private to published unless the patch passes the
+ * publish checks. Only for a caller who may edit the patch (anyone else gets the usual 401 later); a patch that is
+ * already published, or stays private, is not checked.
+ */
+const checkPublishable = (patchModel, user, candidate) => {
+  if (!publishCheck.wantsPublished(candidate.published) || !/^[0-9a-f]{24}$/i.test(String(candidate._id))) {
+    return null;
+  }
+  return patchModel.getById(candidate._id).then(existing => {
+    if (!existing || existing.published || !canEdit(user, existing)) {
+      return null;
+    }
+    const error = publishCheck.refusal(
+      { description: candidate.description, instructions: candidate.instructions, parameters: candidate.parameters },
+      { hasSysex: patchBuild.hasSysexBuild({ seoName: candidate.seoName }) });
+    if (error) {
+      throw error;
+    }
+    return null;
+  });
+};
 
 /**
  * Retrieves a patch by its SEO name.
@@ -138,6 +162,7 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
 
   Promise.resolve()
     .then(() => updatedPatch.generateSeoName()) // throws a validation error if the name is not a valid string
+    .then(() => checkPublishable(patchModel, user, updatedPatch)) // private -> published needs the publish checks (DEL10)
     .then(() => updatedPatch.validate()) // will throw an error if patch is not valid
     .then(() => patchModel.patchNameTaken(updatedPatch.name, updatedPatch.seoName, updatedPatch._id))
     .then(nameAlreadyTaken => {
