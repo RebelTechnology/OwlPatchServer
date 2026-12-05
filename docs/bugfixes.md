@@ -139,3 +139,7 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   none of them ("TextDecoder is not defined"). The worklet now defines minimal UTF-8 versions where the scope lacks
   them. Fixed in c39d908 "Preview worklet: give v24.1 web builds TextDecoder, TextEncoder and performance"
   (`ci/full.d/73-preview.sh`).
+- Load and Store on a device sent whatever the build URL answered as the program: a 404 or 202 body (no build
+  yet) went to the device as SysEx, and the URL carried `&amp;` instead of `&`. The download now rejects unless
+  the answer is 200 and the failure is shown in the error dialog. Fixed in 66bb4bd "SPA: OWL3 builds on demand,
+  platform question, second device via the main button" (`spa/src/lib/owlCmd.spec.js`, `test/smoke-spa.sh`).

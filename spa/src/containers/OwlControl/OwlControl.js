@@ -4,13 +4,36 @@ import { connect } from 'react-redux';
 
 import * as owl from 'lib/owlCmd';
 
-import { connectToOwl, loadAndRunPatchOnDevice, storePatchInDeviceSlot } from 'actions';
+import { connectToOwl, loadAndRunPatchOnDevice, storePatchInDeviceSlot, setDevicePlatform } from 'actions';
+import { devicePlatform } from 'lib/devicePlatform';
+import PlatformQuestion from './PlatformQuestion';
 
 import { askSlotsStore } from 'utils';
 
 import styles from './OwlControl.module.css';
 
 class OwlControl extends Component {
+
+  constructor(props){
+    super(props);
+    this.state = { askPlatformFor: null };
+  }
+
+  // Load and Store need the build for the device's platform. When the device does not say, ask first.
+  withPlatform(action){
+    if(devicePlatform(this.props.owlState)){
+      this[action]();
+    } else {
+      this.setState({ askPlatformFor: action });
+    }
+  }
+
+  choosePlatform(platform){
+    const action = this.state.askPlatformFor;
+    this.setState({ askPlatformFor: null });
+    this.props.setDevicePlatform(platform);
+    if(action) this[action]();
+  }
 
   connectToOwl(){
     if(navigator.requestMIDIAccess){
@@ -72,7 +95,7 @@ class OwlControl extends Component {
       <div className="owl-device-control" style={style}>
         { loadButton && isConnected && (
           <button
-            onClick={() => this.loadAndRunPatchOnDevice()}
+            onClick={() => this.withPlatform('loadAndRunPatchOnDevice')}
             disabled={patchIsLoading}>
             {patchIsLoading ? 'Loading ... ' : 'Load'}
             {patchIsLoading && <i className="loading-spinner"></i> }
@@ -81,11 +104,15 @@ class OwlControl extends Component {
 
         { storeButton && isConnected && (
           <button
-            onClick={() => this.handleStorePatchButtonClick()}
+            onClick={() => this.withPlatform('handleStorePatchButtonClick')}
             disabled={patchIsStoring}>
             {patchIsStoring ? 'Storing ... ' : 'Store'}
             {patchIsStoring && <i className="loading-spinner"></i> }
           </button>
+        )}
+
+        { this.state.askPlatformFor && isConnected && (
+          <PlatformQuestion onChoose={p => this.choosePlatform(p)} />
         )}
 
         { connectButton && !isConnected && (
@@ -138,4 +165,4 @@ const mapStateToProps = ({ owlState }) => {
   }
 }
 
-export default connect(mapStateToProps, { connectToOwl, loadAndRunPatchOnDevice, storePatchInDeviceSlot })(OwlControl);
+export default connect(mapStateToProps, { connectToOwl, loadAndRunPatchOnDevice, storePatchInDeviceSlot, setDevicePlatform })(OwlControl);

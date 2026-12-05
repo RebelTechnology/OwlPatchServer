@@ -86,7 +86,7 @@ describe('commands go to the target device', () => {
   const fakeXhr = () => {
     vi.stubGlobal('XMLHttpRequest', class {
       open() {}
-      send() { this.response = new Uint8Array([0xF0, 0x7D, 0x7F, 0x01, 0x02, 0xF7]).buffer; this.onload({}); }
+      send() { this.status = 200; this.response = new Uint8Array([0xF0, 0x7D, 0x7F, 0x01, 0x02, 0xF7]).buffer; this.onload({}); }
     });
   };
 

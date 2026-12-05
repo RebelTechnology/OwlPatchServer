@@ -428,6 +428,16 @@ Anonymous. Downloads a build of a patch. Query:
 Anonymous. `?platform=OWL3` (the default) or `OWL2`. `{ platform, state }`: `ready` (the build file exists), the job's
 state and fields as above, or `none`. `400 "Invalid platform."`, `404 "Patch not found."`. The SPA polls this after a 202.
 
+**How the SPA uses it.** The SPA picks the build for the connected device's platform: `OWL3` when the device's
+firmware string or port name says Genius, Xibeca or OWL3, `OWL2` when it says Pedal, Modular, Magus, Wizard,
+Alchemist, Witch, Lich, OWL1 or OWL2, and otherwise it asks the user (the answer is kept for that connection). Load
+and Store download `GET /builds/:id?format=sysex&platform=<platform>&download=1`. For a signed-in user with an
+OWL3 device and a patch whose `builds` has no `OWL3`, the Play tab asks for `platform=OWL3` (the 202 queues the
+compile), shows that it is compiling, waits `Retry-After` seconds between polls of `GET /builds/:id/status`, and
+uploads when the state is `ready`; a `failed` state or the `404 "The OWL3 build failed."` is shown as the failure.
+Anonymous users never make that request. No API field is needed for the patch page: it labels each build from
+`builds.<platform>.compiler` and shows `buildFailures` (author and admin only) with the log.
+
 ### Build queue
 
 Two things start compiles on their own, both in `api/lib` and both OWL3-only, and both leave the compiler's own limit

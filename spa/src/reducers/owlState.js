@@ -12,7 +12,9 @@ const initialDevice = {
   programError: null,
   presets: [],
   resources: [],
-  uuid: null
+  uuid: null,
+  // The build platform the user said this device is (OWL2 or OWL3), when its names do not tell.
+  platform: null
 };
 const deviceFields = Object.keys(initialDevice);
 
@@ -69,6 +71,8 @@ const deviceReducer = (device, action) => {
           { name: action.name, slot: action.slot, size: action.size }
         ]
       };
+    case 'SET_DEVICE_PLATFORM':
+      return { platform: action.platform };
     case 'DEVICE_UUID_RECEIVED':
       return { uuid: action.uuid };
     case 'OWL_FIRMWARE_VERSION_RECEIVED':

@@ -18,6 +18,12 @@
 //                                        GET for everybody (drafts only for the editor), POST/PUT/DELETE and
 //                                        /collections/media uploads for the editor cookie; an upload is not
 //                                        stored, it answers one fixed image or audio file
+//   /api/builds/:id?platform=OWL3       for the signed-in mock user: 202 with Retry-After: 1 and a job, then 200 with a
+//                                        small file once /api/builds/:id/status has answered `compiling` once and then
+//                                        `ready` (the on-demand OWL3 build, docs/api.md); anonymous: 404. OWL2 builds
+//                                        come from the fixtures. /api/_mock/builds lists the requests as JSON.
+//   /api/patch/?seoName=...              the fixture, plus `builds` (an OWL2 build made with OwlProgram v24.1) and,
+//                                        for the signed-in mock user, `buildFailures` (a failed OWL2 compile with a log)
 //   /api/logout (POST)                   204, the session-end stub
 //   /api/login*                          the OIDC chooser targets; not exercised headless, answered
 //                                        with 204 so a stray navigation does not 404
@@ -128,6 +134,59 @@ function handleCollections(req, res, p, editor) {
   return json(405, { success: false, message: 'Method not allowed.' });
 }
 
+// The on-demand OWL3 build: per patch id, how often its status was asked.
+const owl3Jobs = {};
+const buildRequests = [];
+const MOCK_SYSEX = Buffer.from([0xF0, 0x7D, 0x7F, 0x01, 0x02, 0xF7]);
+
+function handleBuilds(req, res, u, signedIn) {
+  const json = (status, body, headers) => { res.writeHead(status, Object.assign({ 'Content-Type': 'application/json' }, headers)); res.end(JSON.stringify(body)); };
+  const p = u.pathname;
+  if (p === '/api/_mock/builds') return json(200, buildRequests);
+  const m = p.match(/^\/api\/builds\/([^/]+)(\/status)?$/);
+  if (!m || String(u.searchParams.get('platform') || 'OWL2').toUpperCase() !== 'OWL3') return false;
+  const id = decodeURIComponent(m[1]);
+  buildRequests.push(req.method + ' ' + req.url);
+  const job = owl3Jobs[id];
+  if (m[2]) {
+    if (!job) return json(200, { platform: 'OWL3', state: 'none' });
+    job.polls++;
+    if (job.polls >= 2) job.ready = true;
+    return json(200, { platform: 'OWL3', state: job.ready ? 'ready' : 'compiling', attempts: 1 }, { 'Retry-After': '1' });
+  }
+  if (job && job.ready) {
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'X-Build-Platform': 'OWL3', 'Content-Length': MOCK_SYSEX.length });
+    return res.end(MOCK_SYSEX);
+  }
+  if (!signedIn) return json(404, { success: false, status: 404, message: 'Build file not available for this patch (in sysex format, OWL3).' });
+  if (!job) owl3Jobs[id] = { polls: 0, ready: false };
+  return json(202, { success: true, status: 202, message: 'The OWL3 build is queued.', build: { platform: 'OWL3', state: 'queued', attempts: 0 } }, { 'Retry-After': '1' });
+}
+
+// The single-patch response with a build record, and a failed compile for the signed-in user (the author).
+function withBuilds(req, res, signedIn) {
+  let status = 200;
+  let headers = {};
+  mock(req, {
+    writeHead(s, h) { status = s; headers = h || {}; },
+    setHeader() {},
+    end(body) {
+      let out = body;
+      try {
+        const json = JSON.parse(body);
+        if (json.result && !Array.isArray(json.result) && json.result.sysExAvailable) {
+          json.result.builds = json.result.builds || { OWL2: { compiledAt: '2026-01-01T00:00:00.000Z', compiler: 'OwlProgram v24.1', compilerImage: 'ghcr.io/rebeltechnology/owlprogram:v24.1-owl2' } };
+          if (signedIn) json.result.buildFailures = { OWL2: { failedAt: '2026-01-02T00:00:00.000Z', compiler: 'OwlProgram v24.1', log: 'Source/Gain.hpp:12:3: error: expected ; before }' } };
+          out = JSON.stringify(json);
+          delete headers['Content-Length'];
+        }
+      } catch (e) { /* not JSON: pass it on */ }
+      res.writeHead(status, headers);
+      res.end(req.method === 'HEAD' ? undefined : out);
+    }
+  });
+}
+
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://localhost');
   const p = u.pathname;
@@ -144,6 +203,8 @@ const server = http.createServer((req, res) => {
   if (p === '/api/collections' || p.startsWith('/api/collections/')) {
     return handleCollections(req, res, p, editor);
   }
+  if (req.method === 'GET' && (p.startsWith('/api/builds/') || p === '/api/_mock/builds') && handleBuilds(req, res, u, signedIn) !== false) return;
+  if (req.method === 'GET' && p === '/api/patch/' && u.searchParams.get('seoName')) return withBuilds(req, res, signedIn);
   // The user's devices, for the signed-in mock user only.
   const device = p.match(/^\/api\/me\/devices(?:\/([^/]+))?$/);
   if (device) {

@@ -66,3 +66,5 @@ export { default as updateCompilationType } from './updateCompilationType';
 export { default as updatePatchSourceCodeFile } from './updatePatchSourceCodeFile';
 export { default as updatePatchName } from './updatePatchName';
 export { saveProfile, uploadAvatar, removeAvatar } from './saveProfile';
+export { default as setDevicePlatform } from './setDevicePlatform';
+export { default as prepareDeviceBuild } from './prepareDeviceBuild';
