@@ -180,7 +180,10 @@ Create a patch. Body `{ patch: {…}, fileUploadToken?: <string> }`.
 - Missing `name` → `untitled-<hex>`. Missing `patch` entirely creates such an unnamed draft.
 - Default values and field cleaning as in the table above; unknown fields are dropped. **The server owns
   `downloadCount` and `starList`:** both are ignored on create (empty on the stored patch, not validated), whatever the
-  body sends. `published` is still taken from the body. See "Policy (b)".
+  body sends. `published` is still taken from the body, but a truthy `published` is refused (below). See "Policy (b)".
+- **`published: true` is refused (issue33).** A new patch has no build, so it can never pass the publish checks: the
+  request gets the same `422 { type: "publish_checks", failures: [...] }` as `PUT` (`api/lib/publish-check.js`), after
+  field validation, and nothing is stored. The SPA creates patches private. `forkOf` in the body is ignored.
 - `fileUploadToken`: the token answered by `POST /uploads`. The files uploaded under it (by this user) move to the new
   patch's directory, and the entries of `github` that name them (`/api/patch/tmp-…/files/<name>`, alone or on a
   RebelTech host) are rewritten to `/api/patch/<new id>/files/<name>`. A token with no files is harmless; a malformed
@@ -225,8 +228,7 @@ not exist yet and never blocks publishing.
 
 The same function is `api/lib/publish-check.js` and, for the edit page's checklist, `spa/src/lib/publishCheck.js`;
 `api/test/publish-check-sync.test.js` runs the same cases through both. The check uses the SPA's `sysExAvailable`
-and `builds` to know about builds. **Not covered yet:** `POST /patches` still accepts `published: true` (a new
-patch has no build, so it could never pass); the SPA always creates patches private.
+and `builds` to know about builds. `POST /patches` applies the same check to `published: true` (issue33).
 
 #### Patch licence (DEL18)
 
@@ -238,6 +240,32 @@ patches. Its output is not applied anywhere. Once the operator has approved a CS
 separate step: for each approved row set `licence` to `proposed_licence` on the patch `patch_id`, in the migrated
 database (for example `db.patches.updateOne({ _id: ObjectId(patch_id), licence: { $exists: false } }, { $set: {
 licence } })`), skipping `unknown` rows, which stay "not specified". Nothing in the repo does this.
+
+### Related patches and forks (DEL16)
+
+Two fields are added to the patch as `GET /patch/:id` and `?seoName=` return it: `forkCount` (how many patches were
+forked from this one, private forks included) and, on a fork, `forkOf: { _id, seoName, name, author: { wordpressId,
+name } | null }` (the original as it is now; `author` is null when it was deleted). Stored, `forkOf` is
+`{ id, seoName, name }`. It is server-owned: set by the fork route only, kept on `PUT`, ignored in a `POST`/`PUT` body.
+
+#### `GET /patch/:id/related[?limit=6]`
+
+"More like this". Published patches that share a tag with the patch (compared without regard to case) or have the same
+author, never the patch itself and never a private patch (not even the caller's own). Ranked by score, 2 per shared tag
+plus 1 for the same author; a tie goes to the patch with more stars, then the newer one, then the name. `limit` is 1 to
+24 (6 by default; anything else gives 6). `200 { success, count, result: [<summary> + sharedTags, sameAuthor] }`, where a
+summary is as in `GET /patches` with the author's display name. `404` for an unknown id, `400` for a malformed one.
+Anonymous callers may use it.
+
+#### `POST /patch/:id/fork`
+
+Signed in only (`401 "Access denied (1)."`). Copies the patch to the caller: sources (the files stored by this API are
+copied to the new patch's directory and their `github` URLs rewritten; GitHub URLs are kept), `description`,
+`instructions`, `parameters`, `tags`, `licence` and the other technical fields. The copy is **private**, owned by the
+caller, with the name `<name> (fork)` (`(fork 2)`, ... when taken), `forkOf` set, no stars and no downloads. Its OWL2 build
+is queued as for any on-demand build (`docs/api.md`, "Build queue"). A private patch can be forked by its owner or an
+admin only (`404` for anyone else, as for an unknown id).
+`200 { success, message, _id, seoName, patch }`.
 
 ### `DELETE /patch/:id`
 

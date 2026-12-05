@@ -143,3 +143,10 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   yet) went to the device as SysEx, and the URL carried `&amp;` instead of `&`. The download now rejects unless
   the answer is 200 and the failure is shown in the error dialog. Fixed in 66bb4bd "SPA: OWL3 builds on demand,
   platform question, second device via the main button" (`spa/src/lib/owlCmd.spec.js`, `test/smoke-spa.sh`).
+- `POST /patches` accepted `published: true`, which skipped the publish checks that `PUT` applies (a new patch has no
+  build). It now answers the same `422 publish_checks`. Fixed with DEL16 "Related patches and fork"
+  (`api/test/patches-write.test.js`, "refuses published: true").
+- Opening another patch from a patch page (a link in More like this, or from a fork to its original) changed only the
+  route parameter: the page kept the old patch's state and did not fetch the new one, and a cached patch was never
+  refetched, so its fork count stayed stale. The page is now mounted afresh per patch and always fetches. Fixed with
+  DEL16 (`test/smoke-fork.sh`).

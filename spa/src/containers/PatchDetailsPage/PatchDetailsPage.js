@@ -10,9 +10,10 @@ import {
   setPatchStarAndSendToSever
 } from 'actions';
 import classNames from 'classnames';
-import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchDetailsTile, RunBadges } from 'components';
+import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchDetailsTile, PatchFork, RelatedPatches, RunBadges } from 'components';
 import { PatchPreview, PatchCode } from 'containers';
 import customHistory from '../../customHistory';
+import { useParams } from 'react-router-dom';
 import withRouter from '../../lib/withRouter';
 import { TABS, tabFromHash, isLegacyTabHash } from '../../lib/patchTabs';
 import { publishChecks, hasSysexBuild } from '../../lib/publishCheck';
@@ -448,6 +449,8 @@ class PatchDetailsPage extends Component {
               }
             </ul>
 
+            <PatchFork patch={patch} signedIn={!!currentUser.ID} />
+
             <div className="white-box2">
               <PatchPreview
                 onCompileClick={(e) => this.handleCompileClick(e,patch)}
@@ -486,6 +489,8 @@ class PatchDetailsPage extends Component {
                     patch={patch}
                     isSaving={patchDetails.isSaving}
                   />
+
+                  <RelatedPatches patchId={patch._id} />
                 </div>
               )}
 
@@ -515,7 +520,8 @@ class PatchDetailsPage extends Component {
     this.openTabFromHash(this.props.location ? this.props.location.hash : window.location.hash, true);
 
     const { fetchPatchDetails, routeParams: {patchSeoName}, availableTags } = this.props;
-    if(patchSeoName && !this.patchIsCached(patchSeoName)){
+    // Always fetched, a cached patch too: its fork count and builds change without this page knowing (DEL16).
+    if(patchSeoName){
       this.props.fetchPatchDetails(patchSeoName);
     }
 
@@ -531,7 +537,7 @@ const mapStateToProps = ({ patchDetails, currentUser, tags }) => ({
     availableTags: tags
 });
 
-export default withRouter(connect(mapStateToProps, {
+const ConnectedPatchDetailsPage = withRouter(connect(mapStateToProps, {
   fetchPatchDetails,
   fetchTags,
   deletePatch,
@@ -539,3 +545,12 @@ export default withRouter(connect(mapStateToProps, {
   setPatchStarAndSendToSever,
   serverUpdatePatch
 })(PatchDetailsPage));
+
+// A link from one patch to another (More like this, a fork and its original) changes only the route parameter, which
+// would keep this page's state and not fetch the new patch: the page is mounted afresh for each patch.
+const KeyedPatchDetailsPage = props => {
+  const { patchSeoName } = useParams();
+  return <ConnectedPatchDetailsPage key={patchSeoName} {...props} />;
+};
+
+export default KeyedPatchDetailsPage;

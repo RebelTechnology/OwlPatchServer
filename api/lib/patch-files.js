@@ -218,6 +218,32 @@ const adoptTmp = (tmpDir, patchId, github) => {
   };
 };
 
+/**
+ * Copies the files of one patch to another (a fork, DEL16) and returns the `github` list with the URLs of the
+ * original's files pointing at the copy's. Other URLs (GitHub) are kept. `copy()` performs the copy.
+ *
+ * @return {{github: Array<string>, copy: Function}}
+ */
+const forkFiles = (fromId, toId, github) => {
+  const from = new RegExp(`^((?:https?://[^/]+)?)/api/patch/${fromId}/files/`);
+  return {
+    github: (github || []).map(url => (typeof url === 'string' ? url.replace(from, `$1/api/patch/${toId}/files/`) : url)),
+    copy() {
+      const source = dirPath(fromId);
+      if (!fs.existsSync(source)) {
+        return;
+      }
+      const target = dirPath(toId);
+      fs.mkdirSync(target, { recursive: true, mode: 0o775 });
+      fs.readdirSync(source).forEach(name => {
+        if (isValidName(name)) {
+          fs.copyFileSync(path.join(source, name), path.join(target, name));
+        }
+      });
+    },
+  };
+};
+
 /** Removes tmp directories not touched for UPLOAD_TMP_MAX_AGE_SECONDS. */
 const purgeStaleTmp = () => {
   const limit = Date.now() - config.uploads.tmpMaxAgeSeconds * 1000;
@@ -253,5 +279,6 @@ module.exports = {
   filePath,
   removeDir,
   adoptTmp,
+  forkFiles,
   purgeStaleTmp,
 };
