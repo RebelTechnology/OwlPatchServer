@@ -204,8 +204,8 @@ check_errors
 
 step="patch $ABOUT_SEO, Play"
 ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
-# SOUND, CONNECT (MIDI once a device is connected) and RECORD; sound stays off until clicked.
-wait_for "[...document.querySelectorAll('.play-buttons button')].map(b => b.textContent.trim()).join('|') === 'SOUND|CONNECT|RECORD'" "the three Play buttons"
+# SOUND, CONNECT (MIDI once a device is connected), RECORD and SHARE; sound stays off until clicked.
+wait_for "[...document.querySelectorAll('.play-buttons button')].map(b => b.textContent.trim()).join('|') === 'SOUND|CONNECT|RECORD|SHARE'" "the four Play buttons"
 [ "$(ab eval "document.querySelector('.toggle-sound').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "SOUND is on at the start"
 check_errors
 
