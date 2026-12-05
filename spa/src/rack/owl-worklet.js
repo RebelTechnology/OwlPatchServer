@@ -433,9 +433,9 @@ class OwlProcessor extends AudioWorkletProcessor {
     this.source = new Source(sampleRate);
     this.useInput = false;
     this.src = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
-    // set once a player has been loaded, and kept when it is removed (issue84): a rack that has had a player never
-    // hears the rack's own source on an input with no cable; only the patch page, which has none, does (D127)
-    this.hadPlayer = false;
+    // the device input channels a removed module's cable fed ("slot:ch", issue87): the module is gone from the audio
+    // path and the input stays silent, not on the rack's own source
+    this.cut = new Set();
     this.mix = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
     this.gain = M.pow(10, -6 / 20);
     this.dc = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
@@ -474,7 +474,7 @@ class OwlProcessor extends AudioWorkletProcessor {
       if (!feeds.has(k.to.b)) feeds.set(k.to.b, [[], []]);
       feeds.get(k.to.b)[k.to.ch].push({ b: k.from.b, ch: k.from.ch });
     }
-    this.plan = { run, feeds, player: this.hadPlayer || run.some(([, r]) => r.kind === "player"), speaker: run.some(([, r]) => r.kind === "speaker"),
+    this.plan = { run, feeds, player: run.some(([, r]) => r.kind === "player"), speaker: run.some(([, r]) => r.kind === "speaker"),
       sources: new Set(audio.map((k) => k.from.b)) };
     return this.plan;
   }
@@ -609,7 +609,6 @@ class OwlProcessor extends AudioWorkletProcessor {
     this.drop(slot);
     const two = () => [new Float32Array(BLOCK), new Float32Array(BLOCK)];
     // a new player starts on the rack's source (the last `source` without a slot), until the page gives it its own
-    if (m.module === "player") this.hadPlayer = true;
     const own = new Source(sampleRate);
     own.kind = this.source.kind;
     this.place(slot, m.module === "player" ? { kind: "player", out: two(), peak: [0, 0], gain: 1, source: own, useInput: this.useInput }
@@ -692,6 +691,9 @@ class OwlProcessor extends AudioWorkletProcessor {
   /** Remove a slot's record and its cables, restoring what they drove in the other slots; returns the cables. */
   drop(slot) {
     const gone = this.cables.filter((k) => k.from.b === slot || k.to.b === slot);
+    // what the slot fed with audio goes silent; what fed the slot, and the slot itself, are forgotten
+    for (const k of gone) if (k.audio && k.from.b === slot && k.to.b !== slot) this.cut.add(`${k.to.b}:${k.to.ch}`);
+    for (const x of [...this.cut]) if (x.startsWith(`${slot}:`)) this.cut.delete(x);
     // a keyboard's notes still held end on the builds its cables reached (D205)
     this.releaseMidi(gone);
     if (gone.length) this.cables = this.cables.filter((k) => !gone.includes(k));
@@ -820,9 +822,9 @@ class OwlProcessor extends AudioWorkletProcessor {
         const p = b.p;
         for (let c = 0; c < 2; c++) {
           const dst = p.view(p.bufs[c]);
-          // an input channel with audio cables hears them; one without, the source, unless the rack has a player
+          // an input channel with audio cables hears them; one without, the source, unless the rack has a player or a removed module fed it
           if (feeds && feeds[c].length) this.gather(dst, feeds[c], true);
-          else if (plan.player) dst.fill(0);
+          else if (plan.player || this.cut.has(`${s}:${c}`)) dst.fill(0);
           else dst.set(this.src[c]);
         }
         // the MIDI its cables brought since its last block (D205), before this block
