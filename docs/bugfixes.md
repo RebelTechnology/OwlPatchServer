@@ -171,3 +171,17 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   background), so only the heading showed. Each related patch is now a tile in the patch title's own colours (white on
   `#231f20`). Fixed with issue91 (`test/smoke-related-colours.sh`, in the quick gate: fails when a related patch's text
   colour equals its background or its contrast is under 4.5:1, and saves a screenshot of the About tab).
+
+- Rack: a removed Player still played its sound on the test server. The issue84 and issue87 fixes silenced the inputs
+  a removed module's cables fed, but only when the worklet had known the module: it cut the inputs on the `unload`
+  message. A Player removed before the audio started (Play not yet pressed, or a rack opened from a link without one)
+  was never loaded into the worklet, so no input was cut and every device input with no cable fell back to the rack's
+  own test signal (the bass line), which is the Player's sound. The rack page now tells the worklet its rack is one of
+  modules (`modules {on}`, sent when the audio starts): a device input with no cable is silent whatever the row holds;
+  the patch page, which does not send it, still hears the source. Fixed with issue92 (`test/rack-browser.mjs`, built SPA
+  in Chrome: the Player removed while playing and before the audio starts, the speaker measured silent after;
+  `test/rack-worklet.mjs`, in the quick gate).
+- Rack: the keyboard's Saw, Sine and Square outputs ignored the note's velocity (always the full level). Their level now
+  scales with the velocity of the note held (the last note on; the earlier note's again when the last is let go); the
+  MIDI outs are unchanged. Fixed with issue93 (`test/rack-worklet.mjs`: each output at velocity 40 against 127, and the
+  MIDI events as played).
