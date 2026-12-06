@@ -324,16 +324,13 @@ function audioChannel(j) {
   return /L$/.test(j.id) ? 0 : /R$/.test(j.id) ? 1 : "LR";
 }
 
-// the modules' jacks: the player's outs carry the source, the speaker's ins are the master; the LFO's out
-// has three outs: `out`, a unipolar CV of 0 to 10 V, `bipolar`, a CV of -5 to +5 V (the same signal less
-// half the range), and `gate`, high (5 V) for the first half of the cycle
-const LFO_VOLTS = 10, LFO_GATE_VOLTS = 5;
+// the modules' jacks: the player's outs carry the source, the speaker's ins are the master; the LFO has one out
+// for each shape (sine, saw, triangle, square, random), each a CV of 0 to 10 V
+const LFO_VOLTS = 10;
 const MODULE_JACKS = {
   player: { outL: { signal: "audio", dir: "out", ch: 0 }, outR: { signal: "audio", dir: "out", ch: 1 } },
   speaker: { inL: { signal: "audio", dir: "in", ch: 0 }, inR: { signal: "audio", dir: "in", ch: 1 } },
-  lfo: { out: { signal: "cv", dir: "out", pid: null, bit: null, vmax: LFO_VOLTS },
-    bipolar: { signal: "cv", dir: "out", pid: null, bit: null, vmax: LFO_VOLTS / 2, bipolar: true },
-    gate: { signal: "gate", dir: "out", pid: null, bit: null, vmax: LFO_GATE_VOLTS } },
+  lfo: Object.fromEntries(["sine", "saw", "triangle", "square", "random"].map((shape) => [shape, { signal: "cv", dir: "out", pid: null, bit: null, vmax: LFO_VOLTS, shape }])),
   // the keyboard's MIDI out, carrying every event it plays, and its tones: mono audio
   // outs, `ch` the index of the keyboard's buffer
   keyboard: { midi: { signal: "midi", dir: "out" },
@@ -348,9 +345,6 @@ const MODULE_JACKS = {
 const SEQ_STEPS = 16, SEQ_NOTE_MAX = 48, SEQ_MIDI_BASE = 36, SEQ_VELOCITY = 100;
 // the most MIDI events a build's queue holds between two of its blocks (a later one is dropped)
 const MIDI_QUEUE = 256;
-// the most quanta of an LFO's trace kept between two meter messages
-const LFO_TRACE_MAX = 4096;
-const LFO_SHAPES = ["sine", "triangle", "saw", "square", "random"];
 // the keyboard's tones: their peak level (-6 dBFS), the level ramp (s) and the pitch bend's range
 // (semitones)
 const KB_LEVEL = 0.5, KB_RAMP = 0.005, KB_BEND = 2;
@@ -374,16 +368,16 @@ function kbHz(kb) {
   return 440 * M.pow(2, ((kb.top & 127) - 69 + kb.bend) / 12);
 }
 
-/** An LFO's value, 0..1, at phase `ph` (0..1) for `shape`; the random shape moves from the point `from` to the point
- * `held` (smooth random: the cosine between them, reaching `held` as the phase wraps). */
-function lfoValue(shape, ph, held, from) {
-  switch (shape) {
-    case "triangle": return ph < 0.5 ? 2 * ph : 2 - 2 * ph;
-    case "saw": return ph;
-    case "square": return ph < 0.5 ? 1 : 0;
-    case "random": return from + (held - from) * (0.5 - 0.5 * M.cos(M.PI * ph));
-    default: return 0.5 - 0.5 * M.cos(2 * M.PI * ph);
-  }
+/** An LFO's values, 0..1, at phase `ph` (0..1), one for each shape; the random shape moves from the point `from` to the
+ * point `held` (smooth random: the cosine between them, reaching `held` as the phase wraps). */
+function lfoValues(ph, held, from) {
+  return {
+    sine: 0.5 - 0.5 * M.cos(2 * M.PI * ph),
+    saw: ph,
+    triangle: ph < 0.5 ? 2 * ph : 2 - 2 * ph,
+    square: ph < 0.5 ? 1 : 0,
+    random: from + (held - from) * (0.5 - 0.5 * M.cos(M.PI * ph)),
+  };
 }
 
 /**
@@ -533,11 +527,10 @@ class OwlProcessor extends AudioWorkletProcessor {
       if (!b || b.kind !== "player" || !isFin(m.db)) return undefined;
       b.gain = M.pow(10, m.db / 20);
     } else if (m.type === "lfo") {
-      // an LFO's speed (Hz, 0.01..20) and shape
+      // an LFO's speed (Hz, 0.01..20)
       const b = this.slots.get(slot);
       if (!b || b.kind !== "lfo") return undefined;
       if (isFin(m.hz)) b.hz = M.min(20, M.max(0.01, m.hz));
-      if (LFO_SHAPES.includes(m.shape)) b.shape = m.shape;
     } else if (m.type === "seq") {
       // a sequencer's clock, length and steps
       const b = this.slots.get(slot);
@@ -642,7 +635,7 @@ class OwlProcessor extends AudioWorkletProcessor {
     const own = new Source(sampleRate);
     own.kind = this.source.kind;
     this.place(slot, m.module === "player" ? { kind: "player", out: two(), peak: [0, 0], gain: 1, source: own, useInput: this.useInput }
-      : m.module === "lfo" ? { kind: "lfo", hz: 0.5, shape: "sine", ph: 0, from: 0.5, held: 0.5, value: 0, high: false, peak: [0, 0], trace: { out: [], bipolar: [], gate: [] } }
+      : m.module === "lfo" ? { kind: "lfo", hz: 0.5, ph: 0, from: 0.5, held: 0.5, values: lfoValues(0, 0.5, 0.5), peak: [0, 0] }
       : m.module === "keyboard" ? { kind: "keyboard", notes: new Map(), sent: 0, peak: [0, 0],
         // its tones: the buffers of Saw, Sine and Square; the phase, the level ramp, the note (`top`, kept
         // after its note off for the ramp down) and the bend in semitones
@@ -836,15 +829,9 @@ class OwlProcessor extends AudioWorkletProcessor {
         // has been moving to becoming the one it moves from
         b.ph += b.hz * n / sampleRate;
         if (b.ph >= 1) { b.ph -= M.floor(b.ph); b.from = b.held; b.held = M.random(); }
-        b.value = lfoValue(b.shape, b.ph, b.held, b.from);
-        b.high = b.ph < 0.5;
-        b.peak = [M.max(b.peak[0], b.value), M.max(b.peak[1], b.value)];
-        // each out's volts this quantum, for the header's traces (sent with the next meter message)
-        if (b.trace.out.length < LFO_TRACE_MAX) {
-          b.trace.out.push(b.value * LFO_VOLTS);
-          b.trace.bipolar.push(b.value * LFO_VOLTS - LFO_VOLTS / 2);
-          b.trace.gate.push(b.high ? LFO_GATE_VOLTS : 0);
-        }
+        b.values = lfoValues(b.ph, b.held, b.from);
+        // its meters: the sine and the saw as they are now
+        b.peak = [b.values.sine, b.values.saw];
         continue;
       } else if (b.kind === "sequencer") {
         this.sequence(s, b, n);
@@ -928,12 +915,11 @@ class OwlProcessor extends AudioWorkletProcessor {
     let cpuSum = 0;
     for (const [s, b] of run) {
       if (b.kind !== "build") {
-        slots[s] = b.kind === "lfo" ? { kind: b.kind, peak: b.peak.slice(), trace: b.trace }
+        slots[s] = b.kind === "lfo" ? { kind: b.kind, peak: b.peak.slice() }
           : b.kind === "keyboard" ? { kind: b.kind, peak: b.peak.slice(), notes: b.notes.size, sent: b.sent }
           : b.kind === "sequencer" ? { kind: b.kind, peak: b.peak.slice(), step: b.step, steps: b.steps, high: b.high, notes: b.notes.size, sent: b.sent }
           : { kind: b.kind, peak: b.peak.slice() };
         b.peak = [0, 0];
-        if (b.kind === "lfo") b.trace = { out: [], bipolar: [], gate: [] };
         continue;
       }
       const M = b.p.Module;
@@ -1123,7 +1109,7 @@ class OwlProcessor extends AudioWorkletProcessor {
         // an empty device's CV or gate out: its paired in's last block, the gate at the out's level
         const x = rec.thru[rec.pairs[k.from.jack]];
         volts = r.signal === "gate" ? (x ? r.vmax || 0 : 0) : r.signal === "cv" && x ? M.min(x, isFin(r.vmax) ? r.vmax : x) : 0;
-      } else if (rec.kind === "lfo") volts = r.signal === "gate" ? (rec.high ? r.vmax : 0) : r.bipolar ? rec.value * LFO_VOLTS - LFO_VOLTS / 2 : outVolts(rec.value, r.vmax);
+      } else if (rec.kind === "lfo") volts = outVolts(rec.values[r.shape], r.vmax);
       else if (rec.kind === "sequencer") volts = r.signal === "gate" ? (rec.high ? r.vmax : 0) : r.signal === "cv" ? outVolts(rec.value, r.vmax) : 0;
       else if (r.signal === "gate") volts = r.bit !== null && (rec.p.Module._WEB_getButtons() & (1 << r.bit)) ? r.vmax || 0 : 0;
       else if (r.pid !== null) volts = outVolts(rec.p.Module._WEB_getParameter(r.pid), r.vmax);

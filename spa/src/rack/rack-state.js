@@ -6,7 +6,7 @@
 // The state, in the JSON file's shape (docs/patching-multi.md, JSON export and import):
 //
 //   {devices: [{device: "Lich", patch: "offset-spline-random", route: "gen", vals: {A: 0.42, cvAi: 0.5}}, ...],
-//    players: [{source: "bass", db: 0}], speaker: true, lfos: [{shape: "sine", hz: 0.5}], keyboards: [{octave: 0, velocity: 100}],
+//    players: [{source: "bass", db: 0}], speaker: true, lfos: [{hz: 0.5}], keyboards: [{octave: 0, velocity: 100}],
 //    sequencers: [{loop: "arp", seed: 1, bpm: 120, length: 16, notes: [12, 15, ...], gates: "xxxxxxxxxxxxxxxx"}],
 //    cables: [{from: {dev: 0, jack: "cv1o"}, to: {dev: 1, jack: "cvAi"}, color: 0},
 //             {from: {dev: "player", jack: "outL"}, to: {dev: 0, jack: "in", ch: 0}, color: 1}, ...]}
@@ -16,7 +16,7 @@
 //   attenuator by its jack's id); `patch: null` an empty device (D212: no patch, its ins passed to its
 //   outs; only its attenuators in `vals`), written `rack=Genius` (the device alone) in the link;
 // - players: the row's players, left to right at its start (D181: up to MAX_MODULES), each with its source and
-//   level in dB; lfos: its LFOs after them, each {shape, hz}; speaker: whether the row has the
+//   level in dB; lfos: its LFOs after them, each {hz} (an older state's `shape` only decides where its cables go); speaker: whether the row has the
 //   speaker (one, at its end); keyboards: its MIDI keyboards after the LFOs, each {octave, velocity};
 //   sequencers: its sequencers after the keyboards, each its loop (SEQ_LOOPS), seed (the random walk's),
 //   BPM, length (8 or 16) and its 16 steps: `notes` (semitones above 0 V, 0..48) and `gates` ("x" on, "." off; the
@@ -28,16 +28,16 @@
 // The link:
 //
 //   #v=2&rack=Lich:offset-spline-random:gen,Genius:zdf-diode-ladder&cables=p.outL-0.inL.0,0.cv1o-1.cvAi.4,...
-//       &vals=0.A:0.42,1.A:0.3[&modules=speaker][&players=bass:0,drums:-6][&lfo=sine:0.5,saw:2][&keys=0:100,-1:64]
+//       &vals=0.A:0.42,1.A:0.3[&modules=speaker][&players=bass:0,drums:-6][&lfo=0.5,2][&keys=0:100,-1:64]
 //       [&seq=arp:120:16:1,walk:90:8:4711:<32 hex digits>]
 //
 // - rack: each device `device:patch[:route]`, or `device` alone for an empty device; cables: `n.jack[/L|R]` ends (n a device's number, `p` the player, `s`
 //   the speaker; /L or /R a stereo end's channel) and the colour; vals: `n.key:value`; modules: written only when
 //   one is missing (`player`, `speaker` or `none`); players: each player's `source:db`, when the row has more than
-//   one or one off its default (bass, 0 dB); lfo: each LFO's `shape:hz`; keys: each keyboard's `octave:velocity`
+//   one or one off its default (bass, 0 dB); lfo: each LFO's speed in Hz (an older link's `shape:hz` reads too); keys: each keyboard's `octave:velocity`
 //; seq: each sequencer's `loop:bpm:length:seed`, and its steps only when they are not its loop's: two
 //   hex digits a step, its note x 2 + its gate. A cable end of the second player is `p1`, of the third LFO `l2`,
-//   of a keyboard `k` (`k.midi`, its MIDI out, D205; `k.sine`, its Sine out, D216), of a sequencer `q` (`q.pitch`). An LFO's outs are `l.out` (unipolar), `l.bipolar` and `l.gate`. An older link's `pdb` (the one
+//   of a keyboard `k` (`k.midi`, its MIDI out, D205; `k.sine`, its Sine out, D216), of a sequencer `q` (`q.pitch`). An LFO's outs are `l.sine`, `l.saw`, `l.triangle`, `l.square` and `l.random`; an older link's `l.out`, `l.bipolar` and `l.gate` read as the out of its shape (the gate: the square). An older link's `pdb` (the one
 //   player's level) reads too, and its `k.A` and `k.B` (the keyboard's two MIDI outs) read as `k.midi`.
 // - A rack of one device, both modules and the default audio chain (player -> device -> speaker, D141) is written
 //   in phase 1's form (web/hash.js: device, patch, route, cables and vals unprefixed), the chain left implied; and a
@@ -53,9 +53,10 @@ export const MAX_DEVICES = 4;
 export const MODULE_JACKS = {
   player: { outL: { dir: "out", ch: 0, name: "Out L" }, outR: { dir: "out", ch: 1, name: "Out R" } },
   speaker: { inL: { dir: "in", ch: 0, name: "In L" }, inR: { dir: "in", ch: 1, name: "In R" } },
-  // the LFO: a unipolar CV (0 to 10 V; `out`, as it was when the LFO had only this one), a bipolar CV (-5 to +5 V) and a gate
-  lfo: { out: { dir: "out", name: "Unipolar", signal: "cv" }, bipolar: { dir: "out", name: "Bipolar", signal: "cv" },
-    gate: { dir: "out", name: "Gate", signal: "gate" } },
+  // the LFO: an out for each shape, each a CV of 0 to 10 V
+  lfo: { sine: { dir: "out", name: "Sine", signal: "cv" }, saw: { dir: "out", name: "Saw", signal: "cv" },
+    triangle: { dir: "out", name: "Triangle", signal: "cv" }, square: { dir: "out", name: "Square", signal: "cv" },
+    random: { dir: "out", name: "Random", signal: "cv" } },
   // the MIDI keyboard: one MIDI out (a USB-C socket), carrying every note it plays; its tones:
   // three mono audio outs
   keyboard: { midi: { dir: "out", name: "MIDI", signal: "midi" },
@@ -115,8 +116,8 @@ const isLoop = (q) => { const l = seqLoop(q.loop, q.seed); return l.notes.every(
  *. */
 export const KEY_OCTAVE = { min: -3, max: 3, init: 0 };
 export const KEY_VELOCITY = { min: 1, max: 127, init: 100 };
-/** The LFO module's shapes, its speed range (Hz) and default; the player's level range (dB). */
-export const LFO_SHAPES = ["sine", "triangle", "saw", "square", "random"];
+/** The LFO module's shapes (an out each), its speed range (Hz) and default; the player's level range (dB). */
+export const LFO_SHAPES = ["sine", "saw", "triangle", "square", "random"];
 export const LFO_HZ = { min: 0.01, max: 20, init: 0.5 };
 export const PLAYER_DB = { min: -40, max: 6 };
 /** The player's sources (the page's menu; "mic" and "file" are the page's input, D181) and the most of each module. */
@@ -178,6 +179,13 @@ export function defaultChain(device, devices) {
 
 /** A cable end on a keyboard's MIDI A or B, as the keyboard had two MIDI outs, moved to its one (`midi`). */
 const oldMidi = (e) => (e && typeof e === "object" && e.dev === "keyboard" && (e.jack === "A" || e.jack === "B") ? { ...e, jack: "midi" } : e);
+/** A cable end on an older LFO's unipolar, bipolar or gate out, moved to the out of the LFO's shape (`shapes`, the
+ * LFOs' in the row's order) or, for the gate, the square's. */
+const oldLfo = (e, shapes) => {
+  if (!e || typeof e !== "object" || e.dev !== "lfo") return e;
+  const shape = shapes[nOf(e)] || "sine";
+  return e.jack === "out" || e.jack === "bipolar" ? { ...e, jack: shape } : e.jack === "gate" ? { ...e, jack: "square" } : e;
+};
 const sameEnd = (a, b) => a.dev === b.dev && nOf(a) === nOf(b) && a.jack === b.jack && (a.ch ?? null) === (b.ch ?? null);
 const sameCable = (a, b) => sameEnd(a.from, b.from) && sameEnd(a.to, b.to) && a.color === b.color;
 
@@ -212,16 +220,18 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
     }
     out.players.push({ source: source || "bass", db });
   }
-  // the LFOs, or an older state's one `lfo`: a bad shape or speed replaced by the default with a note
+  // the LFOs, or an older state's one `lfo`: a bad speed replaced by the default with a note. An older state's LFO had
+  // one shape at a time, on its unipolar and bipolar outs, and a gate: its cables go to the out of that shape, and
+  // the gate's to the square's (`oldLfo`)
+  const oldShapes = [];
   const lfos = Array.isArray(src.lfos) ? src.lfos : src.lfo !== undefined && src.lfo !== null && src.lfo !== false ? [src.lfo] : [];
   for (const [i, l0] of lfos.entries()) {
     if (out.lfos.length >= MAX_MODULES) { note(`the row holds at most ${MAX_MODULES} LFOs: LFO ${i + 1} is left out with its cables`); break; }
     const l = l0 && typeof l0 === "object" ? l0 : {};
-    const shape = LFO_SHAPES.includes(l.shape) ? l.shape : "sine";
-    if (l.shape !== undefined && shape !== l.shape) note(`LFO ${i + 1} has no shape ${JSON.stringify(l.shape)}: it is a sine`);
+    oldShapes.push(LFO_SHAPES.includes(l.shape) ? l.shape : "sine");
     const ok = typeof l.hz === "number" && Number.isFinite(l.hz) && l.hz >= LFO_HZ.min && l.hz <= LFO_HZ.max;
     if (l.hz !== undefined && !ok) note(`LFO ${i + 1}'s speed ${JSON.stringify(l.hz)} is not ${LFO_HZ.min} to ${LFO_HZ.max} Hz: it is ${LFO_HZ.init} Hz`);
-    out.lfos.push({ shape, hz: ok ? +hzText(l.hz) : LFO_HZ.init });
+    out.lfos.push({ hz: ok ? +hzText(l.hz) : LFO_HZ.init });
   }
   // the keyboards: an octave or velocity out of its range replaced by the default with a note
   for (const [i, k0] of (Array.isArray(src.keyboards) ? src.keyboards : []).entries()) {
@@ -296,7 +306,7 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
   const kept = [];
   for (const k0 of cables) {
     // a cable of an older rack on the keyboard's MIDI A or B (it had two MIDI outs) is on its one MIDI out now
-    const k = k0 && typeof k0 === "object" ? { ...k0, ...Object.fromEntries(["from", "to"].map((side) => [side, oldMidi(k0[side])])) } : k0;
+    const k = k0 && typeof k0 === "object" ? { ...k0, ...Object.fromEntries(["from", "to"].map((side) => [side, oldLfo(oldMidi(k0[side]), oldShapes)])) } : k0;
     const text = k && k.from && k.to ? `${endText(k.from)} to ${endText(k.to)}` : JSON.stringify(k);
     if (!k || !k.from || !k.to) { note(`cable ${text} is not from-to: left out`); continue; }
     // the ends: renumbered past a dropped device; a dropped device's cables go with it (its note says so)
@@ -415,7 +425,9 @@ export function parseRack(text, { colors = 7 } = {}) {
   }
   if (fields.has("lfo")) {
     state.lfos = listed(fields, "lfo").map((x) => {
-      const [shape, hz] = x.split(":");
+      // an older link's `shape:hz`: the shape only moves its cables
+      const [a, b] = x.split(":");
+      const [shape, hz] = b === undefined && !LFO_SHAPES.includes(a) ? [undefined, a] : [a, b];
       return { shape, hz: hz === undefined || hz === "" ? undefined : Number(hz) };
     });
   }
@@ -486,7 +498,7 @@ export function formatRack(state, devices) {
   const player = state.players.length > 0;
   if (!player || !state.speaker) parts.push(`modules=${player ? "player" : state.speaker ? "speaker" : "none"}`);
   if (state.players.length > 1 || (player && !isDefaultPlayer(state.players[0]))) parts.push(`players=${state.players.map((p) => `${p.source}:${p.db}`).join(",")}`);
-  if (state.lfos.length) parts.push(`lfo=${state.lfos.map((l) => `${l.shape}:${hzText(l.hz)}`).join(",")}`);
+  if (state.lfos.length) parts.push(`lfo=${state.lfos.map((l) => hzText(l.hz)).join(",")}`);
   if (keys.length) parts.push(`keys=${keys.map((k) => `${k.octave}:${k.velocity}`).join(",")}`);
   if (seqs.length) parts.push(`seq=${seqs.map((q) => `${q.loop}:${q.bpm}:${q.length}:${q.seed}${isLoop(q) ? "" : `:${stepsText(q)}`}`).join(",")}`);
   if (cables.length) parts.push(`cables=${cables.map((k) => `${endText(k.from)}-${endText(k.to)}.${k.color}`).join(",")}`);
@@ -514,7 +526,7 @@ export function toFile(state) {
     format: FILE_FORMAT, version: FILE_VERSION,
     devices: state.devices.map((d) => ({ device: d.device, patch: d.patch, ...(d.route ? { route: d.route } : {}), vals: { ...(d.vals || {}) } })),
     players: state.players.map((p) => ({ source: p.source, db: p.db })), speaker: !!state.speaker,
-    lfos: state.lfos.map((l) => ({ shape: l.shape, hz: l.hz })),
+    lfos: state.lfos.map((l) => ({ hz: l.hz })),
     ...((state.keyboards || []).length ? { keyboards: state.keyboards.map((k) => ({ octave: k.octave, velocity: k.velocity })) } : {}),
     ...((state.sequencers || []).length ? { sequencers: state.sequencers.map((q) => ({ loop: q.loop, seed: q.seed, bpm: q.bpm, length: q.length,
       notes: [...q.notes], gates: q.gates.map((g) => (g ? "x" : ".")).join("") })) } : {}),
