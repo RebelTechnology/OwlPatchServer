@@ -30,13 +30,15 @@ API side and the hardware sample are still to come (see "Not done yet").
 ## The images: one per platform
 
 OwlProgram's libraries are built for one platform, so each platform has its own image and its own
-compiler service. `image.conf` pins, by digest, the tags OwlProgram's `docker-publish.yml` built from
-the `v24.1` release (`a17e2531`, 2026-11-28):
+compiler service. `image.conf` pins two local images (issue122), by image id: the tags OwlProgram's
+`docker-publish.yml` built from the `v24.1` release (`a17e2531`, 2026-11-28; `OWLPROGRAM_BASE_*` in
+`image.conf`) with hvcc's two c2owl templates replaced by the upstream fix `be7acce4` (docs/install.md,
+"The compiler image", says how to rebuild them):
 
 | Platform | Image | Compiler image | Service (compose) |
 |---|---|---|---|
-| OWL2 | `ghcr.io/rebeltechnology/owlprogram:v24.1-owl2@sha256:7d6eb683…eb0f` | `opl-compiler:0.2.0-owl2` | `compiler` |
-| OWL3 | `ghcr.io/rebeltechnology/owlprogram:v24.1-owl3@sha256:31bd8553…7aa5` | `opl-compiler:0.2.0-owl3` | `compiler-owl3` |
+| OWL2 | `owlprogram-local:v24.1-hvccfix-owl2` (`sha256:c0473d14…8167`) | `opl-compiler:0.2.0-owl2` | `compiler` |
+| OWL3 | `owlprogram-local:v24.1-hvccfix-owl3` (`sha256:8992b1e7…e436`) | `opl-compiler:0.2.0-owl3` | `compiler-owl3` |
 
 The Dockerfile takes `OWL_PLATFORM`, `OWLPROGRAM_IMAGE` and `OWLPROGRAM_COMMIT` as build arguments
 and keeps them in the environment; the service passes `PLATFORM=<platform>` to make (OwlProgram's
@@ -57,9 +59,9 @@ What changed with v24.1, for the service and its checks:
   and `fabric` are gone). `/root` is `0700` in the image, so the Dockerfile gives others search
   permission on it (`o+x`, no listing) so that `owl` can run hvcc.
 - hvcc 0.17.3's OWL generator fails on classic `[r Channel-A]` parameters (`c2owl: unsupported
-  operand type(s) for -: 'NoneType' and 'int'`): most Pd patches in the library. OwlProgram commit
-  `a402cef` (branch `patch-library`) fixes it; until a published image has it, matrix B records the
-  four Pd and Heavy patches it hits as `imageBug` (`test/fixtures/B/README.md`).
+  operand type(s) for -: 'NoneType' and 'int'`): most Pd patches in the library. The local images
+  have hvcc's upstream fix (see above), so matrix B builds those patches; `imageBug` in
+  `test/fixtures/B/patches.json` stays available for a patch that fails only on the pinned image.
 - The web build exports `HEAP32` and `HEAPF32` but not `HEAPU32`, and uses `TextDecoder`,
   `TextEncoder` and `performance`: `webjs.js` writes pointers through `HEAP32` (as the SPA's audio
   worklet does) and gives its VM those globals.

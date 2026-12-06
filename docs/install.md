@@ -338,8 +338,28 @@ Copy the contents of the output directory into `DATA_DIR/pdlang/` (the `web` con
 
 ## The compiler image
 
-`compiler/build.sh OWL2|OWL3` pulls that platform's pinned OwlProgram image
-(`compiler/image.conf`, by digest) if it is missing and builds
-`opl-compiler:<version>-owl2|-owl3` on top. Never build OwlProgram's own
+`compiler/build.sh OWL2|OWL3` builds `opl-compiler:<version>-owl2|-owl3` on that
+platform's OwlProgram image (`compiler/image.conf`). Never build OwlProgram's own
 Dockerfile. `deploy/up.sh` builds both as part of the stack (services `compiler`
 and `compiler-owl3`).
+
+The two images are local, not published: `owlprogram-local:v24.1-hvccfix-owl2` and
+`owlprogram-local:v24.1-hvccfix-owl3`, pinned in `image.conf` **by image id**
+(`sha256:c0473d14…8167` and `sha256:8992b1e7…e436`; no registry digest exists).
+They are the published v24.1 images (OwlProgram `a17e2531`) with hvcc's two
+c2owl templates (`HeavyOwl.hpp`, `HeavyOwlConstants.h`) replaced by the upstream fix
+Wasted-Audio/hvcc `be7acce47f108570aed432459f011cd838941d49` ("c2owl: build
+parameters without a default value", #489; in no release, v0.18.0 lacks it). That
+lets hvcc build the classic `[r Channel-A]` parameters most Pd patches use. Nothing
+else differs. `build.sh` does not pull them: if one is missing on a host, it stops
+and says so. To make them there, pull the two base images named in `image.conf`
+(`OWLPROGRAM_BASE_OWL2`, `OWLPROGRAM_BASE_OWL3`, by digest) and, from the
+directory holding the Dockerfile and the two templates
+(`$LOOP_ROOT/.10km/owlprogram-hvcc-fix`):
+
+    docker build --build-arg BASE=<OWLPROGRAM_BASE_OWL2> -t owlprogram-local:v24.1-hvccfix-owl2 .
+    docker build --build-arg BASE=<OWLPROGRAM_BASE_OWL3> -t owlprogram-local:v24.1-hvccfix-owl3 .
+
+A rebuild gets a new id (layer timestamps): check it with matrix B
+(`compiler/test/compile-matrix.sh B`, and `OPL_PLATFORM=OWL3`), then pin it. Moving
+to a published image once OwlProgram carries the fix means pinning its digest again.
