@@ -37,8 +37,8 @@
 //   one or one off its default (bass, 0 dB); lfo: each LFO's `shape:hz`; keys: each keyboard's `octave:velocity`
 //   (D205); seq: each sequencer's `loop:bpm:length:seed`, and its steps only when they are not its loop's (D208): two
 //   hex digits a step, its note x 2 + its gate. A cable end of the second player is `p1`, of the third LFO `l2` (D181),
-//   of a keyboard `k` (`k.A`, its MIDI out A, D205; `k.sine`, its Sine out, D216), of a sequencer `q` (`q.pitch`). An older link's `pdb` (the one
-//   player's level) reads too.
+//   of a keyboard `k` (`k.midi`, its MIDI out, D205; `k.sine`, its Sine out, D216), of a sequencer `q` (`q.pitch`). An LFO's outs are `l.out` (unipolar), `l.bipolar` and `l.gate`. An older link's `pdb` (the one
+//   player's level) reads too, and its `k.A` and `k.B` (the keyboard's two MIDI outs) read as `k.midi`.
 // - A rack of one device, both modules and the default audio chain (player -> device -> speaker, D141) is written
 //   in phase 1's form (web/hash.js: device, patch, route, cables and vals unprefixed), the chain left implied; and a
 //   hash without `rack` (phase 1's, or a v1 link) is read as that rack. So every one-device link reads on both pages.
@@ -53,10 +53,12 @@ export const MAX_DEVICES = 4;
 export const MODULE_JACKS = {
   player: { outL: { dir: "out", ch: 0, name: "Out L" }, outR: { dir: "out", ch: 1, name: "Out R" } },
   speaker: { inL: { dir: "in", ch: 0, name: "In L" }, inR: { dir: "in", ch: 1, name: "In R" } },
-  lfo: { out: { dir: "out", name: "Out", signal: "cv" } },
-  // the MIDI keyboard (G6a, D205): two MIDI outs, each carrying every note it plays; its tones (issue125, D216): three
-  // mono audio outs
-  keyboard: { A: { dir: "out", name: "MIDI A", signal: "midi" }, B: { dir: "out", name: "MIDI B", signal: "midi" },
+  // the LFO: a unipolar CV (0 to 10 V; `out`, as it was when the LFO had only this one), a bipolar CV (-5 to +5 V) and a gate
+  lfo: { out: { dir: "out", name: "Unipolar", signal: "cv" }, bipolar: { dir: "out", name: "Bipolar", signal: "cv" },
+    gate: { dir: "out", name: "Gate", signal: "gate" } },
+  // the MIDI keyboard (G6a, D205): one MIDI out (a USB-C socket), carrying every note it plays; its tones (issue125, D216):
+  // three mono audio outs
+  keyboard: { midi: { dir: "out", name: "MIDI", signal: "midi" },
     saw: { dir: "out", name: "Saw" }, sine: { dir: "out", name: "Sine" }, square: { dir: "out", name: "Square" } },
   // the sequencer (G6b, D208): a clock in, a pitch out (1 V/octave), a gate out and a MIDI out
   sequencer: { clock: { dir: "in", name: "Clock", signal: "gate" }, pitch: { dir: "out", name: "Pitch", signal: "cv" },
@@ -174,6 +176,8 @@ export function defaultChain(device, devices) {
   return cables;
 }
 
+/** A cable end on a keyboard's MIDI A or B, as the keyboard had two MIDI outs, moved to its one (`midi`). */
+const oldMidi = (e) => (e && typeof e === "object" && e.dev === "keyboard" && (e.jack === "A" || e.jack === "B") ? { ...e, jack: "midi" } : e);
 const sameEnd = (a, b) => a.dev === b.dev && nOf(a) === nOf(b) && a.jack === b.jack && (a.ch ?? null) === (b.ch ?? null);
 const sameCable = (a, b) => sameEnd(a.from, b.from) && sameEnd(a.to, b.to) && a.color === b.color;
 
@@ -290,7 +294,9 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
     ...(Array.isArray(src.cables) ? src.cables : [])];
   const endText = (e) => (e && typeof e === "object" ? `${isModule(e.dev) ? `${e.dev}${nOf(e) ? ` ${nOf(e) + 1}` : ""}` : `device ${e.dev}`} ${e.jack}` : "?");
   const kept = [];
-  for (const k of cables) {
+  for (const k0 of cables) {
+    // a cable of an older rack on the keyboard's MIDI A or B (it had two MIDI outs) is on its one MIDI out now
+    const k = k0 && typeof k0 === "object" ? { ...k0, ...Object.fromEntries(["from", "to"].map((side) => [side, oldMidi(k0[side])])) } : k0;
     const text = k && k.from && k.to ? `${endText(k.from)} to ${endText(k.to)}` : JSON.stringify(k);
     if (!k || !k.from || !k.to) { note(`cable ${text} is not from-to: left out`); continue; }
     // the ends: renumbered past a dropped device; a dropped device's cables go with it (its note says so)

@@ -6,7 +6,7 @@
 // document and the window are removed by destroy(). web/rack.html's page script (rack.js) is its first user.
 // The body of createRack is rack.js's former module body, not indented again (D198).
 // GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
-import { DEVICES, deviceOf, renderDevice, format, focusOn, keyOf, POT_DEFAULT, valueOf, usbA, usbB, deco } from "./devices.js";
+import { DEVICES, deviceOf, renderDevice, format, focusOn, keyOf, POT_DEFAULT, valueOf, usbA, usbB, usbC, deco } from "./devices.js";
 import { byId, idName, paramName } from "./names.js";
 import { clamp, defaultOf, defaults, fromBuild, routeView, PALETTE, svgEl, jackRoles, jackName, buildSpec, cablePath, plug,
   arcPath, DOES, BITS, holdButton, valueControl } from "./patching.js";
@@ -57,18 +57,21 @@ const MODULES = {
     jacks: [{ id: "outL", name: "Out L", ch: 0, x: 8.5, y: 111 }, { id: "outR", name: "Out R", ch: 1, x: 21.5, y: 111 }] },
   speaker: { title: "Speaker", w: 30, h: EURO_H, dir: "in",
     jacks: [{ id: "inL", name: "In L", ch: 0, x: 8.5, y: 111 }, { id: "inR", name: "In R", ch: 1, x: 21.5, y: 111 }] },
-  // the LFO (D178): a CV out of 0 to 10 V, its speed and shape in its header
-  lfo: { title: "LFO", w: 30, h: EURO_H, dir: "out", jacks: [{ id: "out", name: "Out", signal: "cv", x: 15, y: 111 }] },
-  // the MIDI keyboard (G6a, D205): two octaves and a top C, played with the mouse, touch or the computer's keys; two
-  // MIDI outs, A and B, each carrying every note; its octave shift and velocity in its header, octave buttons under
+  // the LFO (D178): three outs, a unipolar CV of 0 to 10 V, a bipolar CV of -5 to +5 V and a gate; its speed, shape and
+  // tap tempo in its header, a trace of each out in place of a meter. `label` is what is printed over a jack.
+  lfo: { title: "LFO", w: 30, h: EURO_H, dir: "out",
+    jacks: [{ id: "out", name: "Unipolar", label: "0-10V", signal: "cv", x: 5.5, y: 111 }, { id: "bipolar", name: "Bipolar", label: "+-5V", signal: "cv", x: 15, y: 111 },
+      { id: "gate", name: "Gate", label: "GATE", signal: "gate", x: 24.5, y: 111 }] },
+  // the MIDI keyboard (G6a, D205): two octaves and a top C, played with the mouse, touch or the computer's keys; one
+  // MIDI out, a USB-C socket, carrying every note; its octave shift and velocity in its header, octave buttons under
   // its keys (issue126, D219). 18HP. Its tones
   // (issue125, D216): three mono audio outs, Saw, Sine and Square, one voice (last-note priority) the worklet plays
-  // from its notes, left of the MIDI outs in the jack row. The MIDI outs (issue124, D218) are USB sockets drawn as the
-  // Genius draws its own (`usb`: devices.js usbA, usbB, at the Genius's sizes), centred on the jack's place.
+  // from its notes, left of the MIDI out in the jack row. The MIDI out is a USB-C socket (`usb`: devices.js usbC),
+  // centred on the jack's place.
   keyboard: { title: "Keyboard", w: 91.4, h: EURO_H, dir: "out",
     jacks: [{ id: "saw", name: "Saw", signal: "audio", x: 12.7, y: 111 }, { id: "sine", name: "Sine", signal: "audio", x: 26.7, y: 111 },
       { id: "square", name: "Square", signal: "audio", x: 40.7, y: 111 },
-      { id: "A", name: "MIDI A", signal: "midi", x: 62.7, y: 111, usb: "A" }, { id: "B", name: "MIDI B", signal: "midi", x: 78.7, y: 111, usb: "B" }] },
+      { id: "midi", name: "MIDI", signal: "midi", x: 70.7, y: 111, usb: "C" }] },
   // the sequencer (G6b, D208): 16 steps (a note and a gate each), edited on its panel; a clock in (a gate: one step a
   // rising edge), a pitch out (1 V/octave), a gate out and a MIDI out; its loop, length and BPM in its header. 20HP.
   sequencer: { title: "Sequencer", w: 101.6, h: EURO_H, dir: "out",
@@ -176,13 +179,14 @@ const PARTS_HTML = `
  * The rack component (docs/rack-library.md section 6): draws the rack inside `host` and returns the rack, an
  * EventTarget with the methods below. Options: `catalogue` ({list, describe, code}, required), `workletUrl`,
  * `devices` (the Add menu's devices, in order), `costs` (rack-cost.json's content, or null), `limit` (the CPU limit),
- * `context` (an AudioContext to use), `parts` ({bar, cables, info}: false hides that pane), `media` (matchMedia),
+ * `context` (an AudioContext to use), `parts` ({bar, cables, info}: false hides that pane), `media` (matchMedia), `now` (a clock in ms, for the LFO's tap tempo; default performance.now),
  * `ids` (give the parts their names as ids: one rack on the page). Events: `change` ({now}), `status` ({text,
  * bad}), `notice` ({text}), `focus` ({slot}), `cpu` ({share, limit}), `error` ({message}).
  */
 export function createRack(host, options = {}) {
 const catalogue = options.catalogue;
 if (!catalogue || typeof catalogue.describe !== "function" || typeof catalogue.code !== "function") throw new Error("createRack: a catalogue with describe() and code() is needed");
+const tapNow = options.now || (() => performance.now());
 const media = options.media || ((q) => window.matchMedia(q));
 const workletUrl = options.workletUrl || new URL("./owl-worklet.js", import.meta.url).href;
 const offered = (options.devices || DEVICE_ORDER).filter((d) => DEVICES[d]);
@@ -544,7 +548,7 @@ function addDevice(device, pick = null, values = null) {
 
 /** Add a player (after the players, at the left end) or the speaker (at the right end), the first of them patched to
  * the nearest device; or an LFO (after the players and LFOs), unpatched (D178); or a keyboard (after the players, LFOs
- * and keyboards), its MIDI A patched to the first free USB socket (keyboardUsb, issue89); or a sequencer (after them all), unpatched (D208). Up to MAX_MODULES players, LFOs,
+ * and keyboards), its MIDI out patched to the first free USB socket (keyboardUsb, issue89); or a sequencer (after them all), unpatched (D208). Up to MAX_MODULES players, LFOs,
  * keyboards and sequencers, one speaker (D181). */
 function addModule(kind) {
   const same = modulesOf(kind);
@@ -572,13 +576,13 @@ function addModule(kind) {
 }
 
 /**
- * The cable a keyboard `kb` just added takes (issue89): from its MIDI A to the first free USB socket of the row's
+ * The cable a keyboard `kb` just added takes (issue89): from its MIDI out to the first free USB socket of the row's
  * devices, in row order (on each device its USB A, a host socket, before its USB B; a socket with any cable at it is
  * taken), through the rules a drag's cable takes; null when no device has one free. Only an Add: a restored rack or
  * link keeps its own cables.
  */
 function keyboardUsb(kb) {
-  const from = { build: kb.slot, jack: "A" };
+  const from = { build: kb.slot, jack: "midi" };
   for (const d of devicesIn()) {
     const usb = Object.values(d.roles).filter((r) => r.signal === "midi" && r.dir === "in" && r.c && r.c.usb).sort((a, b) => (a.id < b.id ? -1 : 1));
     for (const r of usb) {
@@ -964,6 +968,19 @@ function header(s) {
     show();
     lab.append("Speed ", inp, val);
     h.appendChild(lab);
+    // tap tempo: the speed follows the time between taps (one cycle a tap)
+    const tap = document.createElement("button");
+    tap.type = "button";
+    tap.dataset.act = "tap";
+    tap.textContent = "Tap";
+    tap.setAttribute("aria-label", "Tap tempo: set the LFO's speed by tapping");
+    tap.title = `tap tempo: the speed is one cycle a tap, from the time between the last taps (taps more than ${TAP_RESET / 1000} s apart start again)`;
+    tap.onclick = () => {
+      const hz = tapTempo(s);
+      if (hz === null) return;
+      s.hz = hz; inp.value = hzToPos(hz); show(); sendLfo(s); changed(false);
+    };
+    h.appendChild(tap);
   } else {
     const lab = document.createElement("label"), inp = document.createElement("input"), val = document.createElement("span");
     inp.type = "range"; inp.min = -40; inp.max = 6; inp.step = 0.5; inp.value = rack.gain; inp.dataset.act = "master";
@@ -982,8 +999,22 @@ function header(s) {
   // the slot's peaks (a build's outs, the player's outs, the speaker's ins), from the meter
   const m = document.createElement("span");
   m.className = "head-meter";
-  m.title = s.kind === "lfo" ? "the LFO's value, 0 to 10 V" : s.kind === "sequencer" ? "its pitch, 0 to 10 V, and its gate" : s.kind === "keyboard" ? "lit while a note is held" : "peak, -60..0 dBFS";
-  s.meters = [0, 1].map(() => { const o = document.createElement("span"), i = document.createElement("span"); o.className = "meter"; o.appendChild(i); m.appendChild(o); return i; });
+  m.title = s.kind === "sequencer" ? "its pitch, 0 to 10 V, and its gate" : s.kind === "keyboard" ? "the level of its audio outputs, -60..0 dBFS" : "peak, -60..0 dBFS";
+  if (s.kind === "lfo") {
+    // the LFO's outs as short scrolling traces, in place of a meter: unipolar, bipolar, gate
+    m.title = "the LFO's outs, a trace of each: unipolar (0 to 10 V), bipolar (-5 to +5 V) and gate";
+    const svg = svgEl("svg", { class: "head-trace", viewBox: `0 0 ${TRACE_W} ${TRACE_ROW * LFO_TRACES.length}`, preserveAspectRatio: "none",
+      width: "100%", height: LFO_TRACES.length * 11, role: "img", "aria-label": "The LFO's outs: unipolar, bipolar and gate" }, m);
+    s.traceEls = LFO_TRACES.map((t, i) => {
+      const y0 = (i * TRACE_ROW + TRACE_PAD + (TRACE_ROW - 2 * TRACE_PAD) * (1 - (0 - t.lo) / (t.hi - t.lo))).toFixed(2);
+      if (t.lo < 0) svgEl("line", { x1: 0, x2: TRACE_W, y1: y0, y2: y0, stroke: "currentColor", "stroke-opacity": 0.25, "stroke-width": 1, "vector-effect": "non-scaling-stroke" }, svg);
+      const path = svgEl("path", { d: "", fill: "none", stroke: "currentColor", "stroke-width": 1.2, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke", "data-out": t.id }, svg);
+      svgEl("title", {}, path).textContent = t.name;
+      return path;
+    });
+    s.trace = s.trace || { out: [], bipolar: [], gate: [] };
+    drawTrace(s);
+  } else s.meters = [0, 1].map(() => { const o = document.createElement("span"), i = document.createElement("span"); o.className = "meter"; o.appendChild(i); m.appendChild(o); return i; });
   h.appendChild(m);
   // a device's CPU share (D157)
   if (s.kind === "device") h.appendChild(cpuBadge(s));
@@ -1091,7 +1122,7 @@ function drawModule(s, host) {
   }
   // the panel's legend: the keyboard's over each of its two groups of outs (D216), audio and MIDI
   const legends = s.kind === "keyboard" ? [[26.7, "AUDIO OUT"], [70.7, "MIDI OUT"]]
-    : [[M.w / 2, s.kind === "speaker" ? "MASTER" : s.kind === "lfo" ? "CV" : s.kind === "sequencer" ? "" : "SOURCE"]];
+    : [[M.w / 2, s.kind === "speaker" ? "MASTER" : s.kind === "lfo" || s.kind === "sequencer" ? "" : "SOURCE"]];
   for (const [x, t] of legends) svgEl("text", { x, y: 95, "text-anchor": "middle", class: "mod-label" }, svg).textContent = t;
   for (const j of M.jacks) {
     if (j.usb) { usbSocket(svg, M, j); continue; }
@@ -1100,14 +1131,14 @@ function drawModule(s, host) {
     svgEl("circle", { cx: j.x, cy: j.y, r: 1.7, class: "jack-hole" }, g);
     svgEl("title", {}, g).textContent = `${M.title} ${j.name}`;
     const l = svgEl("text", { x: j.x, y: j.y - 4.6, "text-anchor": "middle", class: "mod-label" }, svg);
-    l.textContent = j.name.toUpperCase();
+    l.textContent = (j.label || j.name).toUpperCase();
   }
   s.svg = svg;
 }
 
 // a module's USB socket (issue124, D218): the Genius's sizes (devices.js: its USB A flat, the tongue at the top; its
 // USB B upright), mm
-const USB_SOCKET = { A: { w: 14.75, h: 7 }, B: { w: 13, h: 11 } };
+const USB_SOCKET = { A: { w: 14.75, h: 7 }, B: { w: 13, h: 11 }, C: { w: 9.5, h: 4 } };
 
 /** A module's MIDI out `j` drawn as a USB socket (issue124, D218): the shell, opening and tongue from devices.js's
  * usbA or usbB (the Genius's), then the jack's group over it, its box the socket's (style.css .jack-usb: the
@@ -1115,12 +1146,18 @@ const USB_SOCKET = { A: { w: 14.75, h: 7 }, B: { w: 13, h: 11 } };
  * its centre (attachJacks). */
 function usbSocket(svg, M, j) {
   const { w, h } = USB_SOCKET[j.usb], x = +(j.x - w / 2).toFixed(2), y = +(j.y - h / 2).toFixed(2), name = `${M.title} ${j.name}`;
-  for (const c of j.usb === "A" ? usbA(x, y, w, h, "top", name) : usbB(x, y, w, h, name)) deco(svg, c);
+  for (const c of j.usb === "A" ? usbA(x, y, w, h, "top", name) : j.usb === "C" ? usbC(x, y, w, h, name) : usbB(x, y, w, h, name)) deco(svg, c);
   const g = svgEl("g", { class: "jack usb" + ((j.dir || M.dir) === "out" ? " out" : "") }, svg);
   svgEl("rect", { x, y, width: w, height: h, rx: 0.6, class: "jack-usb" }, g);
   svgEl("title", {}, g).textContent = name;
-  const top = j.y - Math.max(...Object.values(USB_SOCKET).map((s) => s.h)) / 2;
-  svgEl("text", { x: j.x, y: +(top - 1.2).toFixed(2), "text-anchor": "middle", class: "mod-label" }, svg).textContent = j.name.toUpperCase();
+  svgEl("text", { x: j.x, y: +(j.y - 4.6).toFixed(2), "text-anchor": "middle", class: "mod-label" }, svg).textContent = (j.label || j.name).toUpperCase();
+}
+
+/** The smooth random shape through `points` (a point a cycle, reached at the end of it): at `t` (0..1 along them), the cosine
+ * between the two points it lies between. */
+function smoothRandom(points, t) {
+  const n = points.length - 1, k = Math.min(n - 1, Math.floor(t * n)), f = t * n - k;
+  return points[k] + (points[k + 1] - points[k]) * (0.5 - 0.5 * Math.cos(Math.PI * f));
 }
 
 /** The LFO's symbol: a cycle and a half of its shape, between x 7 and 23, y 28 (top) and 40. */
@@ -1130,10 +1167,49 @@ function drawLfoSym(s) {
   for (let i = 0; i <= 48; i++) {
     const ph = (i / 48) * 1.5 % 1, x = 7 + 16 * i / 48;
     const v = s.shape === "triangle" ? (ph < 0.5 ? 2 * ph : 2 - 2 * ph) : s.shape === "saw" ? ph : s.shape === "square" ? (ph < 0.5 ? 1 : 0)
-      : s.shape === "random" ? steps[Math.floor(i / 48 * 6 - 1e-9)] : 0.5 - 0.5 * Math.cos(2 * Math.PI * ph);
+      : s.shape === "random" ? smoothRandom(steps, i / 48) : 0.5 - 0.5 * Math.cos(2 * Math.PI * ph);
     pts.push(`${i ? "L" : "M"}${x.toFixed(2)},${(40 - 12 * v).toFixed(2)}`);
   }
   s.lfoSym.setAttribute("d", pts.join(" "));
+}
+
+// the LFO's header traces: one row each (the jack's id, name and range in volts; a range with a negative part has its 0 V line), TRACE_W points wide (the worklet's quanta, 2.7 ms each: about 1.4 s), TRACE_ROW high
+const LFO_TRACES = [{ id: "out", name: "Unipolar, 0 to 10 V", lo: 0, hi: 10 }, { id: "bipolar", name: "Bipolar, -5 to +5 V", lo: -5, hi: 5 },
+  { id: "gate", name: "Gate, 0 or 5 V", lo: 0, hi: 5 }];
+const TRACE_W = 512, TRACE_ROW = 10, TRACE_PAD = 1;
+// tap tempo: the taps kept, and the gap (ms) after which the next tap starts again
+const TAP_KEEP = 5, TAP_RESET = 4000;
+
+/** LFO `s`'s traces drawn from its `trace` (volts per quantum, newest last; fewer than TRACE_W are drawn from the right). */
+function drawTrace(s) {
+  if (!s.traceEls) return;
+  LFO_TRACES.forEach((t, i) => {
+    const v = s.trace[t.id], top = i * TRACE_ROW + TRACE_PAD, h = TRACE_ROW - 2 * TRACE_PAD;
+    s.traceEls[i].setAttribute("d", v.map((x, k) => `${k ? "L" : "M"}${TRACE_W - v.length + k},${(top + h * (1 - (x - t.lo) / (t.hi - t.lo))).toFixed(2)}`).join(" "));
+  });
+}
+
+/** The meter message's new quanta of LFO `s`'s outs onto its traces (the newest TRACE_W kept). */
+function addTrace(s, trace) {
+  if (!s.trace || !trace) return;
+  for (const t of LFO_TRACES) {
+    const add = Array.isArray(trace[t.id]) ? trace[t.id].filter((x) => Number.isFinite(x)) : [];
+    s.trace[t.id] = s.trace[t.id].concat(add).slice(-TRACE_W);
+  }
+  drawTrace(s);
+}
+
+/** A tap on LFO `s`'s tap tempo: its speed in Hz from the time between the last taps (one cycle a tap, within the LFO's range, three
+ * figures), or null for the first tap (or the first after a gap of TAP_RESET ms), which only starts the count. */
+function tapTempo(s) {
+  const t = tapNow();
+  if (!s.taps || !s.taps.length || t - s.taps[s.taps.length - 1] > TAP_RESET) s.taps = [];
+  s.taps.push(t);
+  s.taps = s.taps.slice(-TAP_KEEP);
+  if (s.taps.length < 2) return null;
+  const gap = (s.taps[s.taps.length - 1] - s.taps[0]) / (s.taps.length - 1);
+  if (!(gap > 0)) return null;
+  return Number(Math.min(LFO_HZ.max, Math.max(LFO_HZ.min, 1000 / gap)).toPrecision(3));
 }
 
 /** The LFO's speed and shape to the worklet. */
@@ -2314,6 +2390,7 @@ function message(m) {
       const s = slotOf(+id);
       if (!s) continue;
       s.peak = x.peak || [0, 0];
+      if (x.kind === "lfo" && s.kind === "lfo") addTrace(s, x.trace);
       // the sequencer's step playing (D208)
       if (x.kind === "sequencer" && s.kind === "sequencer" && x.step !== s.now) { s.now = x.step; showSteps(s); }
       if (x.kind !== "build" || s.kind !== "device") continue;
@@ -2430,6 +2507,7 @@ async function stop() {
   // stopped (issue 5e61da43): the meters at zero, the outputs at 0 or off, the cables' Level "-"
   for (const s of rack.row) {
     s.peak = [0, 0];
+    if (s.trace) { s.trace = { out: [], bipolar: [], gate: [] }; drawTrace(s); }
     if (s.kind !== "device") continue;
     s.buttons = 0; s.outValues = {}; s.effective = {};
     if (s.panel) s.panel.live(s.held);

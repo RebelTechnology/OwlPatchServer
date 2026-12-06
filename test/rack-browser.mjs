@@ -15,7 +15,7 @@
 //     value is its build's own, from the build's `ready`;
 //   - the link (/rack#...) names both devices and patches, and opening it in a fresh page rebuilds the row;
 //   - the MIDI keyboard (owl-gen-patches D205, issue90): SineSynth (a SOUL synth, silent until a note) added after
-//     CppTest (whose Gain at 0 silences what comes before it), a keyboard added and its MIDI out A patched to
+//     CppTest (whose Gain at 0 silences what comes before it), a keyboard added and its MIDI out patched to
 //     SineSynth's USB socket: silent, a key held sounds, let go it fades; the link has the keyboard and its cable;
 //   - the sequencer (owl-gen-patches D208, issue91): the keyboard's cable removed, a sequencer's MIDI out on
 //     SineSynth's USB socket: silent with every step's gate off, sounding on the bass line (its MIDI events counted),
@@ -362,10 +362,10 @@ try {
   const synth = await page.eval('owlRack.slots().find((s) => s.patch === "SineSynth").slot');
   const kb = await page.eval('owlRack.addModule("keyboard")');
   const dev = await page.eval(`owlRack.slots().find((s) => s.slot === ${synth}).device`);
-  // issue89: the Add patched the keyboard's MIDI A to the first free USB socket (the first device's: MaxiSine's);
+  // issue89: the Add patched the keyboard's MIDI out to the first free USB socket (the first device's: MaxiSine's);
   // that cable is taken off, to patch SineSynth's instead
   const autoCables = JSON.parse(await page.eval(`JSON.stringify(owlRack.cables().filter((c) => c.from.slot === ${kb}))`));
-  if (autoCables.length !== 1 || autoCables[0].from.jack !== 'A' || !/^usb/.test(autoCables[0].to.jack)) throw new Error(`the keyboard's Add cable: ${JSON.stringify(autoCables)}`);
+  if (autoCables.length !== 1 || autoCables[0].from.jack !== 'midi' || !/^usb/.test(autoCables[0].to.jack)) throw new Error(`the keyboard's Add cable: ${JSON.stringify(autoCables)}`);
   await page.eval(`owlRack.disconnect(${autoCables[0].uid})`);
   await page.eval(`owlRack.connect({ slot: ${kb}, jack: "A" }, { slot: ${synth}, jack: "usbB" })`);
   const midiCable = await page.eval(`owlRack.cables().some((c) => c.from.slot === ${kb} && c.from.jack === "A" && c.to.slot === ${synth} && c.to.jack === "usbB")`);
@@ -377,8 +377,8 @@ try {
   try { held = await waitLoud(page, 1e-3, (r) => `a key held: peak ${r.peak}, finite ${r.finite} (${r.ms} ms)`, null, 800); }
   finally { await page.eval(`owlRack.internal.api.key(${kb}, 0, false)`); }
   const after = await waitQuiet(page, held.peak / 10, 800, (r) => `the key let go: peak ${r.peak} (held ${held.peak}; ${r.ms} ms)`);
-  const href2 = await waitLink(page, '/keys=/.test(h) && /k\\.A/.test(h)', (h) => `the link has no keyboard or MIDI cable: ${h}`);
-  ok(`MIDI keyboard: ${ss}; keyboard out A to the ${dev}'s USB (SineSynth): before a key ${quiet.peak.toExponential(1)} (CppTest's Gain 0 on the meter +${tk0} ms, SineSynth loaded +${tss} ms, quiet 1000 ms by +${quiet.ms} ms), a key held ${held.peak.toFixed(3)} (sounding +${held.ms} ms), let go ${after.peak.toExponential(1)} (quiet 800 ms by +${after.ms} ms); the link ${href2.replace(site, '')}`);
+  const href2 = await waitLink(page, '/keys=/.test(h) && /k\\.midi/.test(h)', (h) => `the link has no keyboard or MIDI cable: ${h}`);
+  ok(`MIDI keyboard: ${ss}; keyboard MIDI out to the ${dev}'s USB (SineSynth): before a key ${quiet.peak.toExponential(1)} (CppTest's Gain 0 on the meter +${tk0} ms, SineSynth loaded +${tss} ms, quiet 1000 ms by +${quiet.ms} ms), a key held ${held.peak.toFixed(3)} (sounding +${held.ms} ms), let go ${after.peak.toExponential(1)} (quiet 800 ms by +${after.ms} ms); the link ${href2.replace(site, '')}`);
   await page.shot('rack-keyboard.png');
 
   // the sequencer (owl-gen-patches D208, issue91): the keyboard's cable off SineSynth, a sequencer's MIDI out on its USB
