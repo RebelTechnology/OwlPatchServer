@@ -151,7 +151,7 @@ expect_text '.collection-body' "<b>raw html</b>"
 expect_js "String(!!document.querySelector('#collection-edit-link'))" false "the edit link for the public"
 ab screenshot "$OUT/collection.png" >/dev/null 2>&1
 check_errors
-ab click 'a.collection-patch-card' >/dev/null 2>&1 || fail "could not follow the patch card"
+ab click 'a.collection-patch-card .collection-patch-name' >/dev/null 2>&1 || fail "could not follow the patch card"
 wait_for "document.querySelectorAll('.patch-library').length === 1" "the patch page"
 check_errors
 
