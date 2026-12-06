@@ -191,9 +191,13 @@ function throughPairs(spec) {
 // note off; the level scales with the note's velocity on OwlProgram's default velocity curve (velocityGain: velocity 127 is full level); KB_LEVEL (-6 dBFS) peak; saw and square band-limited by polyBLEP, all three from one phase. A keyboard
 // with no audio cable only advances its phase and its ramp once a quantum.
 //
+// The keyboard's CV out is the pitch of the note it plays (the last one held, kept after its note off), at 1 V/octave on the
+// sequencer's scale: MIDI note 36 (C2) is 0 V, held at 0 V from below it (limited to 0..10 V, as every CV out is); before its first
+// note it is 0 V. Its gate out is high (5 V) while a note is held.
+//
 // The sequencer: a module with its own clock (`seq {bpm}`: a step a sixteenth note, bpm / 15
 // steps a second, measured in quanta as the LFO is), or, while a gate cable reaches its clock in, one step on each
-// rising edge there. It runs `length` (8 or 16) of its 16 steps, each a note (semitones above 0 V, 0..48) and a gate
+// rising edge there. It runs its 16 steps, each a note (semitones above 0 V, 0..48) and a gate
 // on or off. Its pitch out is the step's note at 1 V/octave (note / 12 V, on the LFO's 0..10 V scale) and its gate out
 // is high (5 V) for the first half of a gated step (with the clock in: while the clock in is high); its MIDI out sends
 // a note on (MIDI note 36 + the step's note, velocity 100) as its gate goes high and the note off as it goes low.
@@ -209,7 +213,7 @@ function throughPairs(spec) {
 //   play {slot, on}                 a player's own output on or off (silent while off; the rack runs on, D175)
 //   level {slot, db}                a player's output level
 //   lfo {slot, hz, shape}           an LFO module's speed and shape (sine, triangle, saw, square, random; D178)
-//   seq {slot, bpm, length, notes, gates}  a sequencer's clock (BPM 20..300), length (8, 16) and steps; any
+//   seq {slot, bpm, length, notes, gates}  a sequencer's clock (BPM 20..300), length (16: a message with 8 is read, older racks sent it) and steps; any
 //                                   of them may be left out
 //   midi {slot, status, d1, d2}     a keyboard module's event: a channel message (status 0x80..0xef, its data
 //                                   bytes 0..127), queued for every build the keyboard's MIDI cables reach; its
@@ -334,6 +338,7 @@ const MODULE_JACKS = {
   // the keyboard's MIDI out, carrying every event it plays, and its tones: mono audio
   // outs, `ch` the index of the keyboard's buffer
   keyboard: { midi: { signal: "midi", dir: "out" },
+    cv: { signal: "cv", dir: "out", pid: null, bit: null, vmax: LFO_VOLTS }, gate: { signal: "gate", dir: "out", pid: null, bit: null, vmax: 5 },
     saw: { signal: "audio", dir: "out", ch: 0 }, sine: { signal: "audio", dir: "out", ch: 1 }, square: { signal: "audio", dir: "out", ch: 2 } },
   // the sequencer's clock in (a gate, 2 V), pitch out (CV, 1 V/octave on the LFO's 10 V scale), gate out (5 V) and
   // MIDI out
@@ -361,6 +366,11 @@ function blep(t, dt) {
   if (t < dt) { t /= dt; return t + t - t * t - 1; }
   if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; }
   return 0;
+}
+
+/** The keyboard's CV out (0..1 of the LFO's 10 V scale) for MIDI note `note`: 1 V/octave from MIDI note SEQ_MIDI_BASE, as the sequencer's pitch. */
+function keyCv(note) {
+  return M.min(1, M.max(0, ((note & 127) - SEQ_MIDI_BASE) / 12 / LFO_VOLTS));
 }
 
 /** A keyboard record's tone frequency: its latest held note's (else the last one's), moved by its bend, in Hz. */
@@ -636,7 +646,7 @@ class OwlProcessor extends AudioWorkletProcessor {
     own.kind = this.source.kind;
     this.place(slot, m.module === "player" ? { kind: "player", out: two(), peak: [0, 0], gain: 1, source: own, useInput: this.useInput }
       : m.module === "lfo" ? { kind: "lfo", hz: 0.5, ph: 0, from: 0.5, held: 0.5, values: lfoValues(0, 0.5, 0.5), peak: [0, 0] }
-      : m.module === "keyboard" ? { kind: "keyboard", notes: new Map(), sent: 0, peak: [0, 0],
+      : m.module === "keyboard" ? { kind: "keyboard", notes: new Map(), sent: 0, peak: [0, 0], cv: 0,
         // its tones: the buffers of Saw, Sine and Square; the phase, the level ramp, the note (`top`, kept
         // after its note off for the ramp down) and the bend in semitones
         out: [new Float32Array(BLOCK), new Float32Array(BLOCK), new Float32Array(BLOCK)], ph: 0, env: 0, top: 69, bend: 0, vel: 1 }
@@ -1110,6 +1120,7 @@ class OwlProcessor extends AudioWorkletProcessor {
         const x = rec.thru[rec.pairs[k.from.jack]];
         volts = r.signal === "gate" ? (x ? r.vmax || 0 : 0) : r.signal === "cv" && x ? M.min(x, isFin(r.vmax) ? r.vmax : x) : 0;
       } else if (rec.kind === "lfo") volts = outVolts(rec.values[r.shape], r.vmax);
+      else if (rec.kind === "keyboard") volts = r.signal === "gate" ? (rec.notes.size ? r.vmax : 0) : r.signal === "cv" ? outVolts(rec.cv, r.vmax) : 0;
       else if (rec.kind === "sequencer") volts = r.signal === "gate" ? (rec.high ? r.vmax : 0) : r.signal === "cv" ? outVolts(rec.value, r.vmax) : 0;
       else if (r.signal === "gate") volts = r.bit !== null && (rec.p.Module._WEB_getButtons() & (1 << r.bit)) ? r.vmax || 0 : 0;
       else if (r.pid !== null) volts = outVolts(rec.p.Module._WEB_getParameter(r.pid), r.vmax);
@@ -1167,12 +1178,12 @@ class OwlProcessor extends AudioWorkletProcessor {
     if (!Number.isInteger(st) || st < 0x80 || st > 0xef || !byte(d1) || !byte(d2)) return;
     const kind = st & 0xf0, note = (st & 0x0f) * 128 + d1;
     // last-note priority: a note on goes last in the held notes; the tone plays the last one held
-    if (kind === 0x90 && d2 > 0) { kb.notes.delete(note); kb.notes.set(note, velocityGain(d2)); kb.top = note; kb.vel = velocityGain(d2); }
+    if (kind === 0x90 && d2 > 0) { kb.notes.delete(note); kb.notes.set(note, velocityGain(d2)); kb.top = note; kb.vel = velocityGain(d2); kb.cv = keyCv(note); }
     else if (kind === 0x80 || kind === 0x90) {
       kb.notes.delete(note);
       let last = null;
       for (const k of kb.notes.keys()) last = k;
-      if (last !== null) { kb.top = last; kb.vel = kb.notes.get(last); }
+      if (last !== null) { kb.top = last; kb.vel = kb.notes.get(last); kb.cv = keyCv(last); }
     } else if (kind === 0xe0) kb.bend = (((d2 << 7) | d1) - 8192) / 8192 * KB_BEND;
     this.sendMidi(slot, kb, st, d1, d2);
   }

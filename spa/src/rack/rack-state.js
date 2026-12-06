@@ -19,7 +19,7 @@
 //   level in dB; lfos: its LFOs after them, each {hz} (an older state's `shape` only decides where its cables go); speaker: whether the row has the
 //   speaker (one, at its end); keyboards: its MIDI keyboards after the LFOs, each {octave, velocity};
 //   sequencers: its sequencers after the keyboards, each its loop (SEQ_LOOPS), seed (the random walk's),
-//   BPM, length (8 or 16) and its 16 steps: `notes` (semitones above 0 V, 0..48) and `gates` ("x" on, "." off; the
+//   BPM, `length` (always 16: an older state's 8 reads as 16) and its 16 steps: `notes` (semitones above 0 V, 0..48) and `gates` ("x" on, "." off; the
 //   clean state has a list of booleans). The file's older keys read too: `player` (a boolean), `playerDb`, `lfo`;
 // - cables: output to input; an end's `dev` is a device's number or "player" / "lfo" / "keyboard" / "sequencer" / "speaker", `n` the module's
 //   index among its kind when it is not the first; `ch` (0 left, 1 right)
@@ -37,7 +37,7 @@
 //   one or one off its default (bass, 0 dB); lfo: each LFO's speed in Hz (an older link's `shape:hz` reads too); keys: each keyboard's `octave:velocity`
 //; seq: each sequencer's `loop:bpm:length:seed`, and its steps only when they are not its loop's: two
 //   hex digits a step, its note x 2 + its gate. A cable end of the second player is `p1`, of the third LFO `l2`,
-//   of a keyboard `k` (`k.midi`, its MIDI out, D205; `k.sine`, its Sine out, D216), of a sequencer `q` (`q.pitch`). An LFO's outs are `l.sine`, `l.saw`, `l.triangle`, `l.square` and `l.random`; an older link's `l.out`, `l.bipolar` and `l.gate` read as the out of its shape (the gate: the square). An older link's `pdb` (the one
+//   of a keyboard `k` (`k.midi`, its MIDI out, D205; `k.sine`, its Sine out, D216; `k.cv` and `k.gate`, its pitch and gate), of a sequencer `q` (`q.pitch`). An LFO's outs are `l.sine`, `l.saw`, `l.triangle`, `l.square` and `l.random`; an older link's `l.out`, `l.bipolar` and `l.gate` read as the out of its shape (the gate: the square). An older link's `pdb` (the one
 //   player's level) reads too, and its `k.A` and `k.B` (the keyboard's two MIDI outs) read as `k.midi`.
 // - A rack of one device, both modules and the default audio chain (player -> device -> speaker, D141) is written
 //   in phase 1's form (web/hash.js: device, patch, route, cables and vals unprefixed), the chain left implied; and a
@@ -59,19 +59,19 @@ export const MODULE_JACKS = {
     random: { dir: "out", name: "Random", signal: "cv" } },
   // the MIDI keyboard: one MIDI out (a USB-C socket), carrying every note it plays; its tones:
   // three mono audio outs
-  keyboard: { midi: { dir: "out", name: "MIDI", signal: "midi" },
+  keyboard: { midi: { dir: "out", name: "MIDI", signal: "midi" }, cv: { dir: "out", name: "CV", signal: "cv" }, gate: { dir: "out", name: "Gate", signal: "gate" },
     saw: { dir: "out", name: "Saw" }, sine: { dir: "out", name: "Sine" }, square: { dir: "out", name: "Square" } },
   // the sequencer: a clock in, a pitch out (1 V/octave), a gate out and a MIDI out
   sequencer: { clock: { dir: "in", name: "Clock", signal: "gate" }, pitch: { dir: "out", name: "Pitch", signal: "cv" },
     gate: { dir: "out", name: "Gate", signal: "gate" }, midi: { dir: "out", name: "MIDI", signal: "midi" } },
 };
-/** The sequencer: its steps (16, `length` of them run), lengths, notes (semitones above 0 V: 0..4 V at
+/** The sequencer: its 16 steps, notes (semitones above 0 V: 0..4 V at
  * 1 V/octave), BPM (a step a sixteenth note), the random walk's seed and the built-in loops, in its menu's order. */
-export const SEQ_STEPS = 16, SEQ_LENGTHS = [8, 16];
+export const SEQ_STEPS = 16;
 export const SEQ_NOTE = { min: 0, max: 48 };
 export const SEQ_BPM = { min: 20, max: 300, init: 120 };
 export const SEQ_SEED = { min: 1, max: 99999, init: 1 };
-export const SEQ_LOOPS = ["arp", "bass", "gates", "walk"];
+export const SEQ_LOOPS = ["arp", "scale", "bass", "octaves", "acid", "gates", "pulse", "walk"];
 
 /** A seeded random source (mulberry32): the same `seed` gives the same numbers, 0..1, on every page. */
 export function seeded(seed) {
@@ -88,13 +88,20 @@ export function seeded(seed) {
 const PENTA = [0, 3, 5, 7, 10];
 const gatesOf = (text) => [...text].map((c) => c === "x");
 /**
- * A built-in loop's 16 steps: {notes, gates}. `arp` a C minor arpeggio over two octaves, every step gated; `bass`
- * a bass line on C with its rests; `gates` a gate pattern on one note (3-3-4-3-3, a sixteen-step clave); `walk` a random
- * walk on the C minor pentatonic scale, a step of up to two notes each, about one step in five a rest, from `seed`.
+ * A built-in pattern's 16 steps: {notes, gates}, all in C minor, note 0 being C2. `arp` an arpeggio of the C minor chord
+ * over two octaves, every step gated; `scale` the C natural minor scale up an octave and back, a rest to end; `bass` a
+ * syncopated funk bass line on C; `octaves` a driving pulse between C and the C above; `acid` a squelchy line of repeated
+ * low notes, octave jumps and a rest or two; `gates` a gate pattern on one note (3-3-4-3-3, a sixteen-step clave); `pulse` a
+ * four-on-the-floor gate on one note; `walk` a random walk on the C minor pentatonic scale, a step of up to two notes each,
+ * about one step in five a rest, from `seed`.
  */
 export function seqLoop(loop, seed = SEQ_SEED.init) {
-  if (loop === "bass") return { notes: [0, 0, 12, 0, 10, 0, 7, 10, 0, 0, 12, 0, 3, 5, 7, 10], gates: gatesOf("x.xxx.xxx.xxxxxx") };
+  if (loop === "scale") return { notes: [12, 14, 15, 17, 19, 20, 22, 24, 22, 20, 19, 17, 15, 14, 12, 12], gates: gatesOf("xxxxxxxxxxxxxxx.") };
+  if (loop === "bass") return { notes: [0, 0, 12, 0, 0, 10, 12, 0, 0, 0, 12, 0, 7, 5, 3, 5], gates: gatesOf("x.x..xx.x.x.x.xx") };
+  if (loop === "octaves") return { notes: [0, 12, 0, 12, 0, 12, 0, 12, 3, 15, 3, 15, 5, 17, 5, 17], gates: new Array(SEQ_STEPS).fill(true) };
+  if (loop === "acid") return { notes: [0, 0, 12, 0, 0, 15, 12, 10, 0, 0, 12, 0, 7, 7, 5, 3], gates: gatesOf("xx.xx.xxxx.xxx.x") };
   if (loop === "gates") return { notes: new Array(SEQ_STEPS).fill(24), gates: gatesOf("x..x..x...x..x..") };
+  if (loop === "pulse") return { notes: new Array(SEQ_STEPS).fill(12), gates: gatesOf("x...x...x...x...") };
   if (loop === "walk") {
     const r = seeded(seed), notes = [], gates = [];
     let i = 10;
@@ -362,7 +369,7 @@ function cleanSequencer(q0, what, note) {
   const seed = int(q.seed, SEQ_SEED) ? q.seed : SEQ_SEED.init;
   const bpmOk = typeof q.bpm === "number" && Number.isFinite(q.bpm) && q.bpm >= SEQ_BPM.min && q.bpm <= SEQ_BPM.max;
   if (q.bpm !== undefined && !bpmOk) note(`${what}'s BPM ${JSON.stringify(q.bpm)} is not ${SEQ_BPM.min} to ${SEQ_BPM.max}: it is ${SEQ_BPM.init}`);
-  if (q.length !== undefined && !SEQ_LENGTHS.includes(q.length)) note(`${what}'s length ${JSON.stringify(q.length)} is not 8 or 16: it is 16`);
+  if (q.length !== undefined && q.length !== 16) note(`${what} always plays its 16 steps: its length ${JSON.stringify(q.length)} is not used`);
   const l = seqLoop(loop, seed);
   let notes = l.notes, gates = l.gates;
   if (q.notes !== undefined || q.gates !== undefined) {
@@ -372,7 +379,7 @@ function cleanSequencer(q0, what, note) {
     if (okNotes && okGates) { notes = [...q.notes]; gates = g.map((x) => x === true || x === 1 || x === "x"); }
     else note(`${what}'s steps are not ${SEQ_STEPS} notes ${SEQ_NOTE.min} to ${SEQ_NOTE.max} and ${SEQ_STEPS} gates: it plays its loop's`);
   }
-  return { loop, seed, bpm: bpmOk ? Math.round(q.bpm) : SEQ_BPM.init, length: SEQ_LENGTHS.includes(q.length) ? q.length : 16, notes, gates };
+  return { loop, seed, bpm: bpmOk ? Math.round(q.bpm) : SEQ_BPM.init, length: 16, notes, gates };
 }
 
 // ---------------------------------------------------------------- the link

@@ -14,7 +14,9 @@
 // - one MIDI socket, drawn as USB-C and labelled MIDI, carrying the notes; a saved rack or a link with cables on its old
 //   MIDI A or B still loads, the cables on the new socket;
 // - its audio outs scale a note's velocity with OwlProgram's default velocity curve, gain = (m * v + b)^2;
-// - its header meter follows the level of its audio outs, with no cable on them too.
+// - its header meter follows the level of its audio outs, with no cable on them too;
+// - its CV out is the pitch of the note played, 1 V/octave from C2 as the sequencer's pitch out, and its gate out is high
+//   (5 V) while a key is held.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -321,7 +323,64 @@ await check('the keyboard header meter follows its output level', async () => {
   await rack.destroy();
 });
 
+await check('the keyboard\'s CV out is the pitch of the note played at 1 V/octave, on the sequencer\'s scale, and its gate out is high while a key is held', async () => {
+  const { rack } = await make(link('v=2&rack=Genius&keys=0:100&cables=k.cv-0.cvAi.0,k.gate-0.g1i.1'));
+  assert.deepEqual(rack.internal.cables.map((c) => [c.from.jack, c.to.jack]), [['cv', 'cvAi'], ['gate', 'g1i']], 'both outs patched');
+  const E = await start(rack);
+  const kb = rack.internal.row.find((x) => x.kind === 'keyboard').slot;
+  const [cv, gate] = E.cables;
+  const key = (i, on) => { rack.internal.api.key(kb, i, on); run(E, 4); };
+  run(E, 4);
+  assert.deepEqual([cv.volts, gate.volts], [0, 0], 'no key: 0 V, the gate low');
+  // the keyboard's lowest key is C4 (MIDI note 60); the scale's 0 V is C2 (MIDI note 36): two octaves, 2 V
+  key(0, true);
+  near(cv.volts, 2, 1e-9, 'C4: 2 V');
+  assert.equal(gate.volts, 5, 'the gate high');
+  key(7, true);
+  near(cv.volts, 2 + 7 / 12, 1e-9, 'G4 on top of it: the last note played, 2.583 V');
+  assert.equal(gate.volts, 5);
+  key(7, false);
+  near(cv.volts, 2, 1e-9, 'G4 let go: back to the C4 still held');
+  assert.equal(gate.volts, 5, 'the gate still high');
+  key(0, false);
+  assert.equal(gate.volts, 0, 'every key let go: the gate low');
+  near(cv.volts, 2, 1e-9, 'the pitch is held');
+  key(24, true);
+  near(cv.volts, 4, 1e-9, 'the top key, C6: 4 V');
+  key(24, false);
+  // the octave shift moves it a volt an octave
+  rack.internal.api.setOctave(kb, 1);
+  key(0, true);
+  near(cv.volts, 3, 1e-9, 'an octave up: 3 V');
+  key(0, false);
+  rack.internal.api.setOctave(kb, -3);
+  key(0, true);
+  near(cv.volts, 0, 1e-9, 'three octaves down, C1, below the scale: 0 V');
+  await rack.destroy();
+});
+
+await check('the keyboard\'s CV is the sequencer\'s pitch for the same note, and both gates are 5 V', async () => {
+  const E = newWorklet();
+  E.message({ type: 'load', id: 1, slot: 0, module: 'keyboard' });
+  E.message({ type: 'load', id: 2, slot: 1, module: 'sequencer' });
+  E.message({ type: 'load', id: 3, slot: 2, empty: true, name: 'No patch' });
+  E.message({ type: 'order', slots: [0, 1, 2] });
+  E.message({ type: 'seq', slot: 1, bpm: 60, length: 16, notes: new Array(16).fill(31), gates: new Array(16).fill(true) });
+  E.message({ type: 'cables', id: 4, builds: { 0: {}, 1: {}, 2: genius }, cables: [
+    { from: { build: 0, jack: 'cv' }, to: { build: 2, jack: 'cvAi' } }, { from: { build: 1, jack: 'pitch' }, to: { build: 2, jack: 'cvBi' } },
+    { from: { build: 0, jack: 'gate' }, to: { build: 2, jack: 'g1i' } }, { from: { build: 1, jack: 'gate' }, to: { build: 2, jack: 'g2i' } }] });
+  const answer = E.posts.filter((m) => m.type === 'cables').pop();
+  assert.equal(answer.cables.length, 4, `four cables: ${JSON.stringify(answer)}`);
+  E.message({ type: 'midi', slot: 0, status: 0x90, d1: 36 + 31, d2: 100 });
+  run(E, 8);
+  const [kcv, scv, kg, sg] = E.cables;
+  near(kcv.volts, 31 / 12, 1e-9, 'the keyboard\'s CV for MIDI note 67');
+  near(scv.volts, kcv.volts, 1e-9, 'the sequencer\'s pitch for note 31 is the same');
+  assert.equal(kg.volts, 5);
+  assert.equal(sg.volts, 5);
+});
+
 if (failures) { console.log(`rack-modules: ${failures} of ${checks} checks failed`); process.exit(1); }
-console.log(`rack-modules: ok (${checks} checks: the LFO's outs, smooth random, older cables and tap tempo; the keyboard's one USB-C MIDI socket, velocity curve and meter)`);
+console.log(`rack-modules: ok (${checks} checks: the LFO's outs, smooth random, older cables and tap tempo; the keyboard's one USB-C MIDI socket, velocity curve, meter, CV and gate outs)`);
 // the rack's audio timers keep node alive
 process.exit(0);
