@@ -103,7 +103,9 @@ wait_for "/64/.test(document.body.innerText)" "the knob value 64"
 expect_text '.toggle-sound' "SOUND"
 [ "$(ab eval "document.querySelector('.toggle-sound').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "SOUND is on in a shared link"
 expect_text '.connect-device' "CONNECT"
-[ "$(ab eval "String(document.querySelectorAll('audio').length)" 2>&1)" = '"0"' ] || fail "an audio input is shown before sound is enabled"
+# The mini player is on the Play tab with the sound off (issue99), and is not playing the shared input yet.
+[ "$(ab eval "String(document.querySelectorAll('.mini-player').length)" 2>&1)" = '"1"' ] || fail "the audio input player is not shown before sound is enabled"
+[ "$(ab eval "String(document.querySelector('.mini-player-track').classList.contains('playing'))" 2>&1)" = '"false"' ] || fail "the shared audio input plays before sound is enabled"
 ab click '.share-button' >/dev/null 2>&1
 wait_for "!!document.querySelector('.share-url')" "the link"
 got=$(ab eval "document.querySelector('.share-url').value" 2>&1)
