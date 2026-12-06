@@ -4,12 +4,12 @@
 // joined by their messages, as the page joins them. No browser, no audio device, no network; a few seconds.
 //
 // The LFO:
-// - three outs: `out`, a unipolar CV of 0 to 10 V, `bipolar`, a CV of -5 to +5 V, and `gate`, high (5 V) for the first
-//   half of the cycle: each one's range and shape measured on the cable's volts, for every shape;
-// - the Random shape is smooth random: it moves between random points, continuously, reaching each new point as the
+// - an out for each shape, sine, saw, triangle, square and random, each a CV of 0 to 10 V: each one's range and
+//   shape measured on the cable's volts; an older rack's cables on the unipolar, bipolar and gate outs load on the
+//   out of its shape (the gate: the square's);
+// - the Random out is smooth random: it moves between random points, continuously, reaching each new point as the
 //   cycle ends, where it used to hold each value as a step;
-// - the header has one scrolling trace for each out in place of a level meter, and each follows the signal;
-// - the tap tempo button sets the speed from the time between taps, and the LFO's speed follows.
+// - the tap tempo button, on the panel, sets the speed from the time between taps, and the LFO's speed follows.
 // The keyboard:
 // - one MIDI socket, drawn as USB-C and labelled MIDI, carrying the notes; a saved rack or a link with cables on its old
 //   MIDI A or B still loads, the cables on the new socket;
@@ -53,7 +53,7 @@ globalThis.AudioWorkletNode = class {
   }
   connect() {} disconnect() {}
 };
-const { createRack, parseRack } = await import(path.join(RACK, 'index.js'));
+const { createRack, parseRack, formatRack } = await import(path.join(RACK, 'index.js'));
 const catalogue = { list: async () => [], describe: async () => { throw new Error('none'); }, code: async () => '', refOf: () => ({}) };
 const DEVICES = ['Witch', 'Modular', 'Lich', 'Genius', 'Magus'];
 let clock = 0;
@@ -72,65 +72,73 @@ const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${
 let failures = 0, checks = 0;
 const check = async (what, fn) => {
   checks++;
-  try { await fn(); } catch (err) { failures++; console.log(`rack-modules: FAIL ${what}: ${err.stack.split('\n').slice(0, 4).join('\n  ')}`); }
+  try { await fn(); } catch (err) { failures++; console.log(`rack-modules: FAIL ${what}: ${err.stack.split('\n').slice(0, 14).join('\n  ')}`); }
 };
 
 // ---------------------------------------------------------------- the LFO's outs
 
 const { buildSpec } = await import(path.join(RACK, 'patching.js'));
 const { withMappings } = await import(path.join(RACK, 'rack-mapping.js'));
-// an empty Genius: CV ins A and B and a gate in 1 to patch the LFO's outs to
+// an empty Genius: a CV in A to patch an LFO's out to
 const genius = buildSpec('Genius', withMappings({ model: 'No patch', parameters: [], buttons: [], outputs: [] }, ['Genius']));
+const SHAPES = ['sine', 'saw', 'triangle', 'square', 'random'];
 
-/** A worklet with an LFO in slot 0 at `hz` and `shape`, its outs patched to an empty Genius's CV in A (unipolar), CV in B
- * (bipolar) and gate in 1; returns it and the cables' volts per quantum, {out, bipolar, gate}, over `quanta`. */
-function measure(shape, hz, quanta) {
+/** A worklet with an LFO in slot 0 at `hz`, its out `jack` patched to an empty Genius's CV in A; returns it and the
+ * cable's volts per quantum over `quanta`. */
+function measure(jack, hz, quanta) {
   const E = newWorklet();
   E.message({ type: 'load', id: 1, slot: 0, module: 'lfo' });
   E.message({ type: 'load', id: 2, slot: 1, empty: true, name: 'No patch' });
   E.message({ type: 'order', slots: [0, 1] });
-  E.message({ type: 'lfo', slot: 0, hz, shape });
-  const to = { out: 'cvAi', bipolar: 'cvBi', gate: 'g1i' };
-  E.message({ type: 'cables', id: 3, builds: { 0: {}, 1: genius }, cables: Object.entries(to).map(([jack, j]) => ({ from: { build: 0, jack }, to: { build: 1, jack: j } })) });
+  E.message({ type: 'lfo', slot: 0, hz });
+  E.message({ type: 'cables', id: 3, builds: { 0: {}, 1: genius }, cables: [{ from: { build: 0, jack }, to: { build: 1, jack: 'cvAi' } }] });
   const answer = E.posts.filter((m) => m.type === 'cables').pop();
-  assert.ok(answer && answer.cables.length === 3 && !answer.dropped.length, `the LFO's three cables: ${JSON.stringify(answer)}`);
-  const volts = { out: [], bipolar: [], gate: [] };
-  const at = (jack) => E.cables.findIndex((k) => k.from.jack === jack);
-  const idx = Object.fromEntries(Object.keys(to).map((j) => [j, at(j)]));
-  run(E, quanta, () => { for (const j of Object.keys(to)) volts[j].push(E.cables[idx[j]].volts); });
+  assert.ok(answer && answer.cables.length === 1 && !answer.dropped.length, `the LFO's ${jack} cable: ${JSON.stringify(answer)}`);
+  const volts = [];
+  run(E, quanta, () => volts.push(E.cables[0].volts));
   return { E, volts, rec: E.slots.get(0) };
 }
+const edges = (v, level) => v.filter((x, i) => i > 0 && x >= level && v[i - 1] < level).length;
 
-await check('the LFO has three outs: unipolar 0 to 10 V, bipolar -5 to +5 V and a gate, and the old Out is the unipolar', async () => {
-  const { volts } = measure('sine', 2, 1500);
-  near(Math.min(...volts.out), 0, 0.05, "the unipolar out's lowest");
-  near(Math.max(...volts.out), 10, 0.05, "the unipolar out's highest");
-  near(Math.min(...volts.bipolar), -5, 0.05, "the bipolar out's lowest");
-  near(Math.max(...volts.bipolar), 5, 0.05, "the bipolar out's highest");
-  assert.deepEqual([...new Set(volts.gate)].sort(), [0, 5], "the gate's levels");
-});
-
-await check('the three outs follow each shape: unipolar 0..10 V, bipolar the same less 5 V, gate high for the first half', async () => {
-  for (const shape of ['sine', 'triangle', 'saw', 'square', 'random']) {
-    const { volts } = measure(shape, 4, 1500); // 4 s at 4 Hz
-    near(Math.min(...volts.out), 0, shape === 'random' ? 10 : 0.2, `${shape}: unipolar lowest`);
-    if (shape !== 'random') near(Math.max(...volts.out), 10, 0.2, `${shape}: unipolar highest`);
-    volts.out.forEach((x, i) => { assert.ok(x >= -1e-9 && x <= 10 + 1e-9, `${shape}: unipolar ${x} outside 0..10`); near(volts.bipolar[i], x - 5, 1e-9, `${shape}: bipolar`); });
-    assert.ok(volts.gate.every((x) => x === 0 || x === 5), `${shape}: the gate is not 0 or 5 V`);
-    const high = volts.gate.filter((x) => x === 5).length / volts.gate.length;
-    near(high, 0.5, 0.03, `${shape}: the gate's high share`);
-    // one rising edge a cycle
-    const edges = volts.gate.filter((x, i) => x === 5 && i > 0 && volts.gate[i - 1] === 0).length;
-    near(edges, 16, 1, `${shape}: gate edges in 4 s at 4 Hz`);
-    if (shape === 'square') assert.ok(volts.out.every((x) => x === 0 || x === 10), 'square: the unipolar out is 0 or 10 V');
-    if (shape === 'saw') near(volts.out.filter((x, i) => i && x < volts.out[i - 1]).length, 16, 1, 'saw: its falls (one a cycle)');
+await check('the LFO has an out for each shape, sine, saw, triangle, square and random, and no unipolar, bipolar or gate out', async () => {
+  const { host, rack } = await make();
+  const lfo = await rack.addModule('lfo');
+  const s = rack.internal.row.find((x) => x.slot === lfo);
+  assert.deepEqual(Object.values(s.roles).map((r) => r.id), SHAPES, 'the jacks, in the order of the panel');
+  assert.ok(Object.values(s.roles).every((r) => r.signal === 'cv' && r.dir === 'out'), 'each a CV out');
+  const panel = host.querySelector('svg[data-module="lfo"]');
+  assert.equal(panel.querySelectorAll('g.jack').length, 5, 'five jacks on the panel');
+  for (const old of ['out', 'bipolar', 'gate']) assert.ok(!s.roles[old], `no ${old} out`);
+  // each shape's out carries it: a CV of 0 to 10 V
+  const hz = 4, q = 1500; // 4 s at 4 Hz: 16 cycles
+  const m = Object.fromEntries(SHAPES.map((k) => [k, measure(k, hz, q).volts]));
+  for (const k of SHAPES) {
+    assert.ok(m[k].every((x) => x >= -1e-9 && x <= 10 + 1e-9), `${k}: outside 0..10 V`);
+    near(Math.min(...m[k]), 0, k === 'random' ? 10 : 0.2, `${k}: lowest`);
+    if (k !== 'random') near(Math.max(...m[k]), 10, 0.2, `${k}: highest`);
   }
+  // sine: the raised cosine; its mean the middle, its steepest at the middle crossings
+  near(m.sine.reduce((a, b) => a + b) / q, 5, 0.1, 'sine: mean');
+  near(m.sine[0], 0, 0.1, 'sine: starts low');
+  assert.ok(new Set(m.sine.map((x) => x.toFixed(2))).size > 100, 'sine: a curve');
+  // saw: rises, one fall a cycle
+  near(m.saw.filter((x, i) => i && x < m.saw[i - 1]).length, 16, 1, 'saw: falls (one a cycle)');
+  assert.ok(m.saw.every((x, i) => !i || x >= m.saw[i - 1] || x < 0.5), 'saw: only rises between its falls');
+  // triangle: up and down, one peak a cycle, its rise as long as its fall
+  near(edges(m.triangle, 9.5), 16, 1, 'triangle: peaks');
+  near(m.triangle.filter((x, i) => i && x > m.triangle[i - 1]).length / q, 0.5, 0.03, 'triangle: the share rising');
+  // square: 0 or 10 V, high for half a cycle
+  assert.ok(m.square.every((x) => x === 0 || x === 10), 'square: 0 or 10 V');
+  near(m.square.filter((x) => x === 10).length / q, 0.5, 0.03, 'square: high half the time');
+  near(edges(m.square, 5), 16, 1, 'square: rising edges');
+  // the outs differ: two shapes are never the same signal
+  for (const [i, a] of SHAPES.entries()) for (const b of SHAPES.slice(i + 1)) assert.notDeepEqual(m[a], m[b], `${a} and ${b} are the same`);
 });
 
-await check('the Random shape moves smoothly between random points, reaching each at the LFO\'s speed', async () => {
+await check('the Random out moves smoothly between random points, reaching each at the LFO\'s speed', async () => {
   const hz = 2, quanta = 1500; // 4 s: 8 cycles, 8 points
-  const { volts, rec } = measure('random', hz, quanta);
-  const v = volts.out, steps = v.slice(1).map((x, i) => Math.abs(x - v[i]));
+  const { volts: v } = measure('random', hz, quanta);
+  const steps = v.slice(1).map((x, i) => Math.abs(x - v[i]));
   // continuous: no step between two quanta beyond the cosine's steepest slope (pi / 2 of the point's distance in a cycle, 10 V at most)
   const perQuantum = (hz * QUANTUM / 48000) * (Math.PI / 2) * 10;
   assert.ok(Math.max(...steps) <= perQuantum + 1e-6, `a jump of ${Math.max(...steps)} V between two quanta (at most ${perQuantum.toFixed(3)})`);
@@ -143,90 +151,62 @@ await check('the Random shape moves smoothly between random points, reaching eac
   for (const [a, b] of ends) near(a, b, perQuantum + 0.01, 'the value across a cycle boundary');
   // and it does move between points: the cycles' end values differ
   assert.ok(new Set(ends.map(([, b]) => b.toFixed(2))).size > 3, 'the points do not change');
-  assert.ok(rec.from !== undefined);
 });
 
-// ---------------------------------------------------------------- the LFO's header
-
-const traceOf = (host) => host.querySelectorAll('svg.head-trace path[data-out]');
-const pointsOf = (path_) => (path_.getAttribute('d').match(/[ML]/g) || []).length;
-const lastY = (path_) => +path_.getAttribute('d').split(' ').pop().split(',')[1];
-
-await check('the LFO header has a trace for each out, not a meter, and each follows the signal', async () => {
-  const { host, rack } = await make();
-  const lfo = await rack.addModule('lfo');
-  const head = host.querySelectorAll('.rack-head').find((h) => h.querySelector('select[data-act="shape"]'));
-  assert.ok(head, 'the LFO has a header');
-  assert.equal(head.querySelectorAll('.meter').length, 0, 'the LFO header still has a level meter');
-  assert.deepEqual(traceOf(head).map((p) => p.getAttribute('data-out')), ['out', 'bipolar', 'gate'], 'one trace for each out');
-  const E = await start(rack);
-  // a square LFO at 1 Hz: the traces' last points follow the signal as it goes high and low
-  const row = (r) => r.internal.row.find((s) => s.slot === lfo);
-  const s = row(rack);
-  s.shape = 'square'; s.hz = 1;
-  E.message({ type: 'lfo', slot: lfo, hz: 1, shape: 'square' });
-  const seen = { out: new Set(), bipolar: new Set(), gate: new Set() };
-  const hold = [];
-  for (let i = 0; i < 400; i++) { // 1.07 s
-    run(E, 1);
-    const [pOut, pBi, pGate] = traceOf(head);
-    if (i % 19 === 18) {
-      hold.push({ ph: E.slots.get(lfo).ph, y: [pOut, pBi, pGate].map(lastY) });
-      for (const [k, p] of Object.entries({ out: pOut, bipolar: pBi, gate: pGate })) seen[k].add(lastY(p).toFixed(2));
-    }
-  }
-  const [pOut, pBi, pGate] = traceOf(head);
-  for (const p of [pOut, pBi, pGate]) assert.ok(pointsOf(p) > 300, `a trace of ${pointsOf(p)} points`);
-  // the rows of the SVG: unipolar y 1..9, bipolar 11..19, gate 21..29; high at the top of each row, low at the bottom
-  assert.deepEqual([...seen.out].sort(), ['1.00', '9.00'], 'the unipolar trace is high and low');
-  assert.deepEqual([...seen.bipolar].sort(), ['11.00', '19.00'], 'the bipolar trace is high and low');
-  assert.deepEqual([...seen.gate].sort(), ['21.00', '29.00'], 'the gate trace is high and low');
-  // the three move together: unipolar and gate high at the same time, the bipolar the same as the unipolar
-  for (const { ph, y } of hold) {
-    const hi = ph < 0.5 || ph >= 1;
-    assert.ok(Math.abs(y[0] - (hi ? 1 : 9)) < 1.0 || Math.abs(ph - 0.5) < 0.1 || ph < 0.1, `the unipolar trace's end ${y[0]} at phase ${ph}`);
-  }
-  // a sine's trace is a curve: its points take many heights
-  s.shape = 'sine';
-  E.message({ type: 'lfo', slot: lfo, hz: 2, shape: 'sine' });
-  run(E, 600);
-  const ys = new Set(traceOf(head)[0].getAttribute('d').split(' ').map((q) => q.split(',')[1]));
-  assert.ok(ys.size > 20, `a sine trace with ${ys.size} heights`);
-  await rack.stop();
-  assert.equal(pointsOf(traceOf(head)[0]), 0, 'stopped: the trace is cleared');
+await check('an older rack\'s cables on the LFO\'s unipolar, bipolar and gate outs load on the out of its shape, the gate on the square', async () => {
+  const { rack } = await make(link('v=2&rack=Genius&lfo=saw:2&cables=l.out-0.cvAi.0,l.bipolar-0.cvBi.1,l.gate-0.g1i.2'));
+  assert.deepEqual(rack.internal.cables.map((c) => c.from.jack), ['saw', 'saw', 'square'], 'the old outs');
+  assert.deepEqual(rack.state().lfos, [{ hz: 2 }], 'the speed kept, no shape');
+  assert.match(formatRack(rack.state(), DEVICES), /&lfo=2(&|$)/, 'written as its speed');
   await rack.destroy();
+  // a file with a shape and an old out
+  const { validate } = await import(path.join(RACK, 'rack-state.js'));
+  const { DEVICES: D } = await import(path.join(RACK, 'devices.js'));
+  const v = validate({ devices: [{ device: 'Genius', patch: null }], lfos: [{ shape: 'triangle', hz: 1 }], cables: [{ from: { dev: 'lfo', jack: 'out' }, to: { dev: 0, jack: 'cvAi' }, color: 0 }] }, D, [], {});
+  assert.deepEqual(v.state.cables.map((c) => c.from.jack), ['triangle'], JSON.stringify(v.notes));
+  // a new link: the speed alone
+  const w = await make(link('v=2&rack=Genius&lfo=0.25,4&cables=l1.random-0.cvAi.0'));
+  assert.deepEqual(w.rack.state().lfos, [{ hz: 0.25 }, { hz: 4 }]);
+  const lfos = w.rack.slots().filter((x) => x.kind === 'lfo');
+  assert.deepEqual(w.rack.internal.cables.map((c) => [c.from.build, c.from.jack]), [[lfos[1].slot, 'random']], 'the second LFO\'s random out');
+  await w.rack.destroy();
 });
 
-await check('the tap tempo button sets the LFO speed from the time between taps', async () => {
+// ---------------------------------------------------------------- the LFO's panel
+
+await check('the LFO\'s tap tempo button, on its panel, sets the speed from the time between taps', async () => {
   const { host, rack } = await make();
   const lfo = await rack.addModule('lfo');
   const E = await start(rack);
-  // the header is drawn again as the rack starts: the button is found when it is tapped
-  const tap = { onclick: () => host.querySelector('button[data-act="tap"]').onclick() };
-  assert.ok(host.querySelector('button[data-act="tap"]'), 'the LFO has a tap button');
+  // the row is drawn again as the rack starts: the button is found when it is tapped
+  const tap = () => host.querySelector('g[data-act="tap"]').dispatchEvent(new Event('click'));
+  assert.ok(host.querySelector('svg[data-module="lfo"] g[data-act="tap"]'), 'the LFO\'s panel has a tap button');
+  assert.ok(!host.querySelector('.rack-head button[data-act="tap"]'), 'none in its header');
   const hzOf = () => rack.state().lfos[0].hz;
   assert.equal(hzOf(), 0.5, 'the default speed');
   clock = 10000;
-  tap.onclick();
+  tap();
   assert.equal(hzOf(), 0.5, 'one tap only starts the count');
-  clock += 500; tap.onclick();
+  clock += 500; tap();
   assert.equal(hzOf(), 2, 'two taps 500 ms apart: 2 Hz');
   assert.equal(E.slots.get(lfo).hz, 2, 'the worklet has the new speed');
-  clock += 250; tap.onclick(); clock += 250; tap.onclick();
+  clock += 250; tap(); clock += 250; tap();
   near(hzOf(), 3, 0.01, 'taps 500, 250 and 250 ms apart: the average, 3 Hz'); // 3 intervals in 1000 ms
-  // the LFO runs at it: one gate a cycle
-  let edges = 0, was = false;
-  run(E, 1500, () => { const hi = E.slots.get(lfo).high; if (hi && !was) edges++; was = hi; });
-  near(edges, 12, 1, 'gate edges in 4 s at 3 Hz');
+  // the LFO runs at it: a rising edge of the square out a cycle
+  let edgeCount = 0, was = false;
+  run(E, 1500, () => { const hi = E.slots.get(lfo).values.square === 1; if (hi && !was) edgeCount++; was = hi; });
+  near(edgeCount, 12, 1, 'square edges in 4 s at 3 Hz');
   // a gap starts the count again
-  clock += 6000; tap.onclick();
+  clock += 6000; tap();
   near(hzOf(), 3, 0.01, 'after a long gap one tap changes nothing');
-  clock += 1000; tap.onclick();
+  clock += 1000; tap();
   assert.equal(hzOf(), 1, 'then two taps 1 s apart: 1 Hz');
-  // the range holds: taps 10 ms apart are 20 Hz at most, 90 s apart are not taken as one count
-  clock += 10; tap.onclick();
+  // the range holds: taps 10 ms apart are 20 Hz at most
+  clock += 10; tap();
   assert.ok(hzOf() <= 20, 'at most 20 Hz');
-  assert.equal(host.querySelector('input[data-act="speed"]').value, String(Math.round(1000 * Math.log(hzOf() / 0.01) / Math.log(20 / 0.01))), 'the speed slider follows');
+  // the fader follows the speed
+  const fader = host.querySelector('g[data-act="speed"]');
+  assert.equal(fader.getAttribute('aria-valuenow'), String(Math.round(1000 * Math.log(hzOf() / 0.01) / Math.log(20 / 0.01))), 'the speed fader follows');
   await rack.destroy();
 });
 
@@ -342,6 +322,6 @@ await check('the keyboard header meter follows its output level', async () => {
 });
 
 if (failures) { console.log(`rack-modules: ${failures} of ${checks} checks failed`); process.exit(1); }
-console.log(`rack-modules: ok (${checks} checks: the LFO's outs, smooth random, traces and tap tempo; the keyboard's one USB-C MIDI socket, velocity curve and meter)`);
+console.log(`rack-modules: ok (${checks} checks: the LFO's outs, smooth random, older cables and tap tempo; the keyboard's one USB-C MIDI socket, velocity curve and meter)`);
 // the rack's audio timers keep node alive
 process.exit(0);

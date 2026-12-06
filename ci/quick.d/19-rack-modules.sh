@@ -1,5 +1,5 @@
 #!/bin/sh
-# The rack's LFO (three outs, smooth random, header traces, tap tempo) and keyboard (one USB-C MIDI socket, the default
+# The rack's LFO (an out for each shape, smooth random, older cables, tap tempo) and keyboard (one USB-C MIDI socket, the default
 # velocity curve, the header meter) modules, in node with the real worklet and the component over a stub DOM
 # (test/rack-modules.mjs). Offline, a few seconds.
 set -u

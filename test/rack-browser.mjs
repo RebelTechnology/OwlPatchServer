@@ -444,7 +444,7 @@ try {
   const genOn = await waitLoud(page, 1e-3, (r) => knobFail(g0, genQuiet.peak, g1, `${r.peak} (finite ${r.finite}, ${r.ms} ms)`));
   await keys('ArrowDown', 'ArrowDown', 100);
   const lfo = await page.eval('owlRack.addModule("lfo")');
-  await page.eval(`owlRack.connect({ slot: ${lfo}, jack: "out" }, { slot: ${cpp}, jack: "cvAi" })`);
+  await page.eval(`owlRack.connect({ slot: ${lfo}, jack: "sine" }, { slot: ${cpp}, jack: "cvAi" })`);
   // Gain's effective value on the meter, read until it has taken 4 values (or WAIT ms)
   const effs = new Set(), te0 = Date.now();
   while (effs.size < 4 && Date.now() - te0 < WAIT) {
@@ -544,7 +544,7 @@ try {
   await p3.waitFor('window.owlRack && owlRack.slots().some((s) => s.patch === "CppTest")', 'the changed link\'s row');
   const row6 = await p3.eval(ROW6), st6 = JSON.parse(await p3.eval('JSON.stringify(owlRack.state().devices)'));
   if (row6 !== kept6 || st6[0].vals.A !== 0.25) throw new Error(`the changed link opens ${row6} ${JSON.stringify(st6)}, not ${kept6}`);
-  const menus6 = await p3.eval('(() => { const c = owlRack.part("rack").querySelector(".rack-col[data-kind=\\"device\\"]"); return c.querySelector("[data-act=device]").value + ":" + c.querySelector("[data-act=patch] option:checked").textContent; })()');
+  const menus6 = await p3.eval('(() => { const c = owlRack.part("rack").querySelector(".rack-col[data-kind=\\"device\\"]"); return c.querySelector(".head-name").textContent + ":" + c.querySelector("[data-act=patch] option:checked").textContent; })()');
   if (menus6 !== 'Lich:CppTest') throw new Error(`the changed link's menus show ${menus6}`);
   ok(`slot change in place: the empty Genius made a Lich from its device menu (${devNote}); Search the library… then ${loadedOn} (sounding ${maxiOn.peak.toFixed(3)}), its ${ncab5} cables kept; MaxiSine's A at 0.25, then CppTest from its patch menu (${patchNote}); the link ${href6.replace(site, '')} opens the same row, its menus ${menus6}`);
   await page.shot('rack-slot-changed.png');

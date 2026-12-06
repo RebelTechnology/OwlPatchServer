@@ -11,7 +11,7 @@ import { byId, idName, paramName } from "./names.js";
 import { clamp, defaultOf, defaults, fromBuild, routeView, PALETTE, svgEl, jackRoles, jackName, buildSpec, cablePath, plug,
   arcPath, DOES, BITS, holdButton, valueControl } from "./patching.js";
 import { cpu, setBudget, refusal, cpuBadge, showCpu } from "./rack-cpu.js";
-import { MAX_DEVICES, MAX_MODULES, validate, fileText, fromFile, FILE_MAX, LFO_SHAPES, LFO_HZ, PLAYER_DB, KEY_OCTAVE, KEY_VELOCITY,
+import { MAX_DEVICES, MAX_MODULES, validate, fileText, fromFile, FILE_MAX, LFO_HZ, PLAYER_DB, KEY_OCTAVE, KEY_VELOCITY,
   SEQ_STEPS, SEQ_LENGTHS, SEQ_NOTE, SEQ_BPM, SEQ_SEED, SEQ_LOOPS, seqLoop } from "./rack-state.js";
 import { formatValue } from "./hash.js";
 import { meterColour } from "./meter.js";
@@ -58,11 +58,12 @@ const MODULES = {
     jacks: [{ id: "outL", name: "Out L", ch: 0, x: 8.5, y: 111 }, { id: "outR", name: "Out R", ch: 1, x: 21.5, y: 111 }] },
   speaker: { title: "Speaker", w: 30, h: EURO_H, dir: "in",
     jacks: [{ id: "inL", name: "In L", ch: 0, x: 8.5, y: 111 }, { id: "inR", name: "In R", ch: 1, x: 21.5, y: 111 }] },
-  // the LFO: three outs, a unipolar CV of 0 to 10 V, a bipolar CV of -5 to +5 V and a gate; its speed, shape and
-  // tap tempo in its header, a trace of each out in place of a meter. `label` is what is printed over a jack.
-  lfo: { title: "LFO", w: 30, h: EURO_H, dir: "out",
-    jacks: [{ id: "out", name: "Unipolar", label: "0-10V", signal: "cv", x: 5.5, y: 111 }, { id: "bipolar", name: "Bipolar", label: "+-5V", signal: "cv", x: 15, y: 111 },
-      { id: "gate", name: "Gate", label: "GATE", signal: "gate", x: 24.5, y: 111 }] },
+  // the LFO: an out for each shape, sine, saw, triangle, square and random, each a CV of 0 to 10 V, in two rows of three
+  // with its tap tempo button first (`tap`); its speed is the fader over its meters. `label` is what is printed over a jack.
+  lfo: { title: "LFO", w: 30, h: EURO_H, dir: "out", tap: { x: 5.5, y: 104 },
+    jacks: [{ id: "sine", name: "Sine", label: "SIN", signal: "cv", x: 15, y: 104 }, { id: "saw", name: "Saw", label: "SAW", signal: "cv", x: 24.5, y: 104 },
+      { id: "triangle", name: "Triangle", label: "TRI", signal: "cv", x: 5.5, y: 119 }, { id: "square", name: "Square", label: "SQR", signal: "cv", x: 15, y: 119 },
+      { id: "random", name: "Random", label: "RND", signal: "cv", x: 24.5, y: 119 }] },
   // the MIDI keyboard: two octaves and a top C, played with the mouse, touch or the computer's keys; one
   // MIDI out, a USB-C socket, carrying every note; its octave shift and velocity in its header, octave buttons under
   // its keys. 18HP. Its tones
@@ -94,7 +95,6 @@ const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", 
 const noteName = (n) => `${NOTE_NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
 // the sequencer's MIDI notes: its note 0 (0 V) is C2, MIDI note 36 (D208, as the worklet's SEQ_MIDI_BASE)
 const SEQ_MIDI_BASE = 36;
-const LFO_NAMES = { sine: "Sine", triangle: "Triangle", saw: "Saw", square: "Square", random: "Random" };
 /** An LFO speed's slider position (0..1000, log) and back. */
 const hzToPos = (hz) => Math.round(1000 * Math.log(hz / LFO_HZ.min) / Math.log(LFO_HZ.max / LFO_HZ.min));
 const posToHz = (x) => Number((LFO_HZ.min * Math.pow(LFO_HZ.max / LFO_HZ.min, x / 1000)).toPrecision(3));
@@ -353,7 +353,7 @@ function newModule(kind) {
   const M = MODULES[kind], roles = {};
   for (const j of M.jacks) roles[j.id] = { c: { ...j, kind: "jack", short: j.name }, id: j.id, signal: j.signal || "audio", dir: j.dir || M.dir, ch: j.ch, name: j.name, g: null };
   const s = { slot: rack.nextSlot++, kind, peak: [0, 0], roles, loaded: null, loadId: 0 };
-  if (kind === "lfo") { s.shape = "sine"; s.hz = LFO_HZ.init; }
+  if (kind === "lfo") s.hz = LFO_HZ.init;
   // the keyboard: its octave shift and velocity; `down` the notes it holds, `by` what holds each key (a pointer
   // id, or "key:<code>" for the computer's keys)
   if (kind === "keyboard") { s.octave = KEY_OCTAVE.init; s.velocity = KEY_VELOCITY.init; s.down = new Map(); }
@@ -689,6 +689,10 @@ function layoutRow() {
   rack.mm = k;
   host.style.setProperty("--mm", k.toFixed(3));
   for (const s of rack.row) s.col.style.setProperty("--pw", `${(panelSize(s).w * k).toFixed(1)}px`);
+  // the panel controls' strips: as tall as the tallest, none where no slot has any
+  for (const s of rack.row) { s.strip.style.minHeight = ""; s.strip.style.marginTop = ""; }
+  const strip = Math.max(0, ...rack.row.map((s) => s.strip.offsetHeight || 0));
+  if (strip) for (const s of rack.row) { s.strip.style.minHeight = `${strip}px`; s.strip.style.marginTop = "4px"; }
   const hh = rack.row.map((s) => s.col.offsetHeight);
   let w = 0, h = 0;
   if (!rack.narrow) {
@@ -758,6 +762,8 @@ function drawRow() {
     heads.appendChild(c);
     s.col = c;
     c.appendChild(header(s));
+    s.strip = panelControls(s);
+    c.appendChild(s.strip);
     // the panel is drawn in the page (its text measured there), then moved into the row's SVG
     const ph = document.createElement("div");
     ph.className = "panel-host";
@@ -801,19 +807,37 @@ function button(text, label, act, onclick) {
   return b;
 }
 
-/** A slot's header strip: its name (focuses it), the patch menu and the route switch, move left and right, remove. */
+// a header's three rows, CSS px high: the title and the remove button, the picker, the meter. Every header has the three
+// at these heights, so the headers are as tall as each other and the panels under them line up.
+const HEAD_ROWS = [24, 26, 16];
+
+/**
+ * A slot's header strip, three rows of one height in every slot: its title (the device's menu of devices; focuses it)
+ * with the move buttons (a device's) and remove; the picker (a device's patch, the player's source, the keyboard's octave,
+ * the sequencer's loop; none for the speaker and the LFO); the meter. What does not fit them is the slot's panel
+ * controls (panelControls).
+ */
 function header(s) {
   const h = document.createElement("div");
   h.className = "rack-head";
   const name = slotName(s);
   h.setAttribute("role", "group");
   h.setAttribute("aria-label", name);
-  const top = document.createElement("div");
-  top.className = "head-top";
-  const nb = button(name, s.kind === "device" ? `${name}: show its legend and tables` : name, "name", () => setFocus(s));
+  const rows = HEAD_ROWS.map((px, i) => {
+    const r = document.createElement("div");
+    r.className = `head-row head-row-${i + 1}`;
+    r.dataset.row = String(i + 1);
+    r.style.height = `${px}px`;
+    h.appendChild(r);
+    return r;
+  });
+  const [top, pick, meter] = rows;
+  top.classList.add("head-top");
+  const nb = button(name, s.kind === "device" ? `${name}: choose another device` : name, "name", () => { setFocus(s); if (s.kind === "device") toggleDeviceMenu(s); });
   nb.className = "head-name";
-  if (s.kind === "device") nb.setAttribute("aria-pressed", String(s.slot === rack.focus));
+  if (s.kind === "device") { nb.setAttribute("aria-pressed", String(s.slot === rack.focus)); nb.setAttribute("aria-haspopup", "menu"); nb.setAttribute("aria-expanded", "false"); }
   top.appendChild(nb);
+  s.nameBtn = nb;
   if (s.kind === "device") {
     const devs = devicesIn(), i = devs.indexOf(s);
     const l = button("◀", `Move ${name} left`, "left", () => moveSlot(s, -1)), r = button("▶", `Move ${name} right`, "right", () => moveSlot(s, 1));
@@ -821,22 +845,8 @@ function header(s) {
     top.append(l, r);
   }
   top.appendChild(button("×", `Remove ${name}`, "remove", () => removeSlot(s)));
-  h.appendChild(top);
+  if (s.kind === "device") top.appendChild(deviceMenu(s));
   if (s.kind === "device") {
-    // the device menu: the slot becomes another device in place, its patch, values and the cables its jacks
-    // still have kept (setDevice); a device the patch cannot play on (a screen patch, D202) is listed, disabled
-    const dev = document.createElement("select");
-    dev.dataset.act = "device";
-    dev.setAttribute("aria-label", `Device of ${name}`);
-    dev.title = "change the device: its patch, its values and the cables whose jacks it still has are kept";
-    for (const d of offered) {
-      const o = new Option(DEVICES[d].title, d), no = d === s.device ? null : deviceRefusal(s, d);
-      if (no) { o.disabled = true; o.title = no; }
-      dev.add(o);
-    }
-    dev.value = s.device;
-    dev.onchange = () => { const d = dev.value; dev.value = s.device; setDevice(s, d); };
-    h.appendChild(dev);
     const sel = document.createElement("select");
     sel.dataset.act = "patch";
     sel.setAttribute("aria-label", `Patch on ${name}`);
@@ -886,24 +896,7 @@ function header(s) {
       sel.value = mine;
       setPatch(s, e.ref).catch((err) => status(`could not load ${e.name}: ${err.message || err}`, true));
     };
-    h.appendChild(sel);
-    // the route switch: a spec with a build per route (this repository's models: Faust and Gen); a screen patch has
-    // one, its C++
-    if (s.spec.files && !s.spec.screen) {
-      const routes = document.createElement("span");
-      routes.className = "routes";
-      for (const [r, t] of [["faust", "Faust"], ["gen", "Gen"]]) {
-        const lab = document.createElement("label"), inp = document.createElement("input");
-        inp.type = "radio"; inp.name = `route-${s.slot}`; inp.value = r; inp.dataset.act = `route-${r}`;
-        inp.checked = s.route === r;
-        inp.disabled = !s.spec.files[r];
-        inp.setAttribute("aria-label", `${t} route on ${name}`);
-        inp.onchange = () => { if (inp.checked && !changeModel(s, s.spec, r)) for (const x of routes.querySelectorAll("input")) x.checked = x.value === s.route; };
-        lab.append(inp, ` ${t}${r === s.model.route && s.model.route_chosen ? " (chosen)" : ""}`);
-        routes.appendChild(lab);
-      }
-      h.appendChild(routes);
-    }
+    pick.appendChild(sel);
   } else if (s.kind === "player") {
     // the page's input loops (the patch page's source menu, on the player)
     const sel = document.createElement("select");
@@ -913,21 +906,9 @@ function header(s) {
       ["sine", "Sine 220 Hz"], ["noise", "Noise"], ["mic", "Microphone"], ["file", "Audio file..."]]) sel.add(new Option(t, v));
     sel.value = s.source;
     sel.onchange = () => setSource(s, sel.value);
-    h.appendChild(sel);
-    // the player's own level, as the speaker's volume
-    const lab = document.createElement("label"), inp = document.createElement("input"), val = document.createElement("span");
-    inp.type = "range"; inp.min = PLAYER_DB.min; inp.max = PLAYER_DB.max; inp.step = 0.5; inp.value = s.db; inp.dataset.act = "level";
-    inp.setAttribute("aria-label", "The player's level");
-    inp.title = "the player's level (double-click: 0 dB)";
-    val.className = "head-val";
-    const show = () => { val.textContent = `${(+inp.value).toFixed(1)} dB`; };
-    inp.oninput = () => { s.db = +inp.value; show(); post({ type: "level", slot: s.slot, db: s.db }); changed(false); };
-    inp.ondblclick = () => { inp.value = 0; inp.oninput(); };
-    show();
-    lab.append("Level ", inp, val);
-    h.appendChild(lab);
+    pick.appendChild(sel);
   } else if (s.kind === "keyboard") {
-    // the keyboard's octave shift and velocity
+    // the keyboard's octave shift
     const sel = document.createElement("select");
     sel.dataset.act = "octave";
     sel.setAttribute("aria-label", "The keyboard's octave");
@@ -936,7 +917,47 @@ function header(s) {
     sel.title = "the keyboard's octave (its panel's octave buttons, and the left and right arrows with its keys focused, shift it too)";
     sel.onchange = () => setOctave(s, +sel.value);
     s.octaveSel = sel;
-    h.appendChild(sel);
+    pick.appendChild(sel);
+  } else if (s.kind === "sequencer") {
+    seqPicker(s, pick);
+  }
+  // the slot's peaks (a build's outs, the player's outs, the speaker's ins; the LFO's sine and saw), from the meter
+  const m = document.createElement("span");
+  m.className = "head-meter";
+  m.title = s.kind === "sequencer" ? "its pitch, 0 to 10 V, and its gate" : s.kind === "keyboard" ? "the level of its audio outputs, -60..0 dBFS"
+    : s.kind === "lfo" ? "the LFO's sine and saw outs, 0 to 10 V" : "peak, -60..0 dBFS";
+  s.meters = [0, 1].map(() => { const o = document.createElement("span"), i = document.createElement("span"); o.className = "meter"; o.appendChild(i); m.appendChild(o); return i; });
+  meter.appendChild(m);
+  // a device's CPU share
+  if (s.kind === "device") meter.appendChild(cpuBadge(s));
+  return h;
+}
+
+/**
+ * A slot's panel controls: the strip under its header and over its panel that holds what the header's three rows have
+ * no room for. A device's route switch (a spec with a build per route: this repository's models, Faust and Gen; a
+ * screen patch has one, its C++), the keyboard's velocity, the sequencer's reseed, length and BPM; empty for the
+ * rest (layoutRow gives every strip the height of the tallest).
+ */
+function panelControls(s) {
+  const el = document.createElement("div");
+  el.className = "head-panel";
+  const name = slotName(s);
+  if (s.kind === "device" && s.spec.files && !s.spec.screen) {
+    const routes = document.createElement("span");
+    routes.className = "routes";
+    for (const [r, t] of [["faust", "Faust"], ["gen", "Gen"]]) {
+      const lab = document.createElement("label"), inp = document.createElement("input");
+      inp.type = "radio"; inp.name = `route-${s.slot}`; inp.value = r; inp.dataset.act = `route-${r}`;
+      inp.checked = s.route === r;
+      inp.disabled = !s.spec.files[r];
+      inp.setAttribute("aria-label", `${t} route on ${name}`);
+      inp.onchange = () => { if (inp.checked && !changeModel(s, s.spec, r)) for (const x of routes.querySelectorAll("input")) x.checked = x.value === s.route; };
+      lab.append(inp, ` ${t}${r === s.model.route && s.model.route_chosen ? " (chosen)" : ""}`);
+      routes.appendChild(lab);
+    }
+    el.appendChild(routes);
+  } else if (s.kind === "keyboard") {
     const lab = document.createElement("label"), inp = document.createElement("input"), val = document.createElement("span");
     inp.type = "range"; inp.min = KEY_VELOCITY.min; inp.max = KEY_VELOCITY.max; inp.step = 1; inp.value = s.velocity; inp.dataset.act = "velocity";
     inp.setAttribute("aria-label", "The keyboard's velocity");
@@ -947,80 +968,52 @@ function header(s) {
     inp.ondblclick = () => { inp.value = KEY_VELOCITY.init; inp.oninput(); };
     show();
     lab.append("Velocity ", inp, val);
-    h.appendChild(lab);
+    el.appendChild(lab);
   } else if (s.kind === "sequencer") {
-    seqHead(s, h);
-  } else if (s.kind === "lfo") {
-    // the LFO's shape and speed
-    const sel = document.createElement("select");
-    sel.dataset.act = "shape";
-    sel.setAttribute("aria-label", "The LFO's shape");
-    for (const k of LFO_SHAPES) sel.add(new Option(LFO_NAMES[k], k));
-    sel.value = s.shape;
-    sel.onchange = () => { s.shape = sel.value; sendLfo(s); drawLfoSym(s); changed(false); };
-    h.appendChild(sel);
-    const lab = document.createElement("label"), inp = document.createElement("input"), val = document.createElement("span");
-    inp.type = "range"; inp.min = 0; inp.max = 1000; inp.step = 1; inp.value = hzToPos(s.hz); inp.dataset.act = "speed";
-    inp.setAttribute("aria-label", "The LFO's speed");
-    inp.title = `the LFO's speed, ${LFO_HZ.min} to ${LFO_HZ.max} Hz (double-click: ${LFO_HZ.init} Hz)`;
-    val.className = "head-val";
-    const show = () => { val.textContent = hzLabel(s.hz); inp.setAttribute("aria-valuetext", hzLabel(s.hz)); };
-    inp.oninput = () => { s.hz = posToHz(+inp.value); show(); sendLfo(s); changed(false); };
-    inp.ondblclick = () => { inp.value = hzToPos(LFO_HZ.init); inp.oninput(); };
-    show();
-    lab.append("Speed ", inp, val);
-    h.appendChild(lab);
-    // tap tempo: the speed follows the time between taps (one cycle a tap)
-    const tap = document.createElement("button");
-    tap.type = "button";
-    tap.dataset.act = "tap";
-    tap.textContent = "Tap";
-    tap.setAttribute("aria-label", "Tap tempo: set the LFO's speed by tapping");
-    tap.title = `tap tempo: the speed is one cycle a tap, from the time between the last taps (taps more than ${TAP_RESET / 1000} s apart start again)`;
-    tap.onclick = () => {
-      const hz = tapTempo(s);
-      if (hz === null) return;
-      s.hz = hz; inp.value = hzToPos(hz); show(); sendLfo(s); changed(false);
-    };
-    h.appendChild(tap);
-  } else {
-    const lab = document.createElement("label"), inp = document.createElement("input"), val = document.createElement("span");
-    inp.type = "range"; inp.min = -40; inp.max = 6; inp.step = 0.5; inp.value = rack.gain; inp.dataset.act = "master";
-    inp.setAttribute("aria-label", "Master volume");
-    inp.title = "the master volume (double-click: -6 dB)";
-    val.className = "rack-master-val";
-    if (options.ids) { inp.id = "master"; val.id = "masterVal"; }
-    rack.masterInp = inp; rack.masterVal = val;
-    const show = () => { val.textContent = rack.muted ? "muted" : `${(+inp.value).toFixed(1)} dB`; };
-    inp.oninput = () => { rack.gain = +inp.value; show(); postGain(); };
-    inp.ondblclick = () => { inp.value = -6; inp.oninput(); };
-    show();
-    lab.append("Volume ", inp, val);
-    h.appendChild(lab);
+    seqControls(s, el);
   }
-  // the slot's peaks (a build's outs, the player's outs, the speaker's ins), from the meter
-  const m = document.createElement("span");
-  m.className = "head-meter";
-  m.title = s.kind === "sequencer" ? "its pitch, 0 to 10 V, and its gate" : s.kind === "keyboard" ? "the level of its audio outputs, -60..0 dBFS" : "peak, -60..0 dBFS";
-  if (s.kind === "lfo") {
-    // the LFO's outs as short scrolling traces, in place of a meter: unipolar, bipolar, gate
-    m.title = "the LFO's outs, a trace of each: unipolar (0 to 10 V), bipolar (-5 to +5 V) and gate";
-    const svg = svgEl("svg", { class: "head-trace", viewBox: `0 0 ${TRACE_W} ${TRACE_ROW * LFO_TRACES.length}`, preserveAspectRatio: "none",
-      width: "100%", height: LFO_TRACES.length * 11, role: "img", "aria-label": "The LFO's outs: unipolar, bipolar and gate" }, m);
-    s.traceEls = LFO_TRACES.map((t, i) => {
-      const y0 = (i * TRACE_ROW + TRACE_PAD + (TRACE_ROW - 2 * TRACE_PAD) * (1 - (0 - t.lo) / (t.hi - t.lo))).toFixed(2);
-      if (t.lo < 0) svgEl("line", { x1: 0, x2: TRACE_W, y1: y0, y2: y0, stroke: "currentColor", "stroke-opacity": 0.25, "stroke-width": 1, "vector-effect": "non-scaling-stroke" }, svg);
-      const path = svgEl("path", { d: "", fill: "none", stroke: "currentColor", "stroke-width": 1.2, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke", "data-out": t.id }, svg);
-      svgEl("title", {}, path).textContent = t.name;
-      return path;
-    });
-    s.trace = s.trace || { out: [], bipolar: [], gate: [] };
-    drawTrace(s);
-  } else s.meters = [0, 1].map(() => { const o = document.createElement("span"), i = document.createElement("span"); o.className = "meter"; o.appendChild(i); m.appendChild(o); return i; });
-  h.appendChild(m);
-  // a device's CPU share
-  if (s.kind === "device") h.appendChild(cpuBadge(s));
-  return h;
+  return el;
+}
+
+/** The device menu: the slot becomes another device in place, its patch, values and the cables its jacks still have
+ * kept (setDevice); a device the patch cannot play on (a screen patch, D202) is listed, disabled. Opened by the title. */
+function deviceMenu(s) {
+  const menu = document.createElement("div");
+  menu.className = "head-menu";
+  menu.hidden = true;
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", `Device of ${slotName(s)}`);
+  for (const d of offered) {
+    const no = d === s.device ? null : deviceRefusal(s, d);
+    const b = button(DEVICES[d].title, `${DEVICES[d].title}${no ? `: ${no}` : d === s.device ? " (this device)" : ""}`, `device-${d}`, () => { closeDeviceMenus(); setDevice(s, d); });
+    b.setAttribute("role", "menuitemradio");
+    b.setAttribute("aria-checked", String(d === s.device));
+    if (d === s.device) b.classList.add("current");
+    if (no) b.disabled = true;
+    menu.appendChild(b);
+  }
+  menu.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeDeviceMenus(); if (s.nameBtn) s.nameBtn.focus(); } });
+  s.menu = menu;
+  return menu;
+}
+
+/** Open or close slot `s`'s device menu (the others close). */
+function toggleDeviceMenu(s) {
+  const open = !!s.menu && s.menu.hidden;
+  closeDeviceMenus();
+  if (!s.menu || !open) return;
+  s.menu.hidden = false;
+  s.nameBtn.setAttribute("aria-expanded", "true");
+  const first = s.menu.querySelector("button:not(:disabled)");
+  if (first && first.focus) first.focus();
+}
+
+/** Close every device menu. */
+function closeDeviceMenus() {
+  for (const x of rack.row) {
+    if (x.menu) x.menu.hidden = true;
+    if (x.nameBtn) x.nameBtn.setAttribute("aria-expanded", "false");
+  }
 }
 
 /** "+ Add device" in the bar opens its menu: the devices, then the modules the row lacks. */
@@ -1096,9 +1089,7 @@ function drawModule(s, host) {
     s.playSym = g;
     showPlaySym(s);
   } else if (s.kind === "lfo") {
-    // the LFO's symbol: its shape, drawn
-    s.lfoSym = svgEl("path", { d: "", class: "mod-sym mod-wave" }, svg);
-    drawLfoSym(s);
+    drawTap(s, svg);
   } else if (s.kind === "keyboard") {
     drawKeys(s, svg);
     drawOctaveButtons(s, svg);
@@ -1122,10 +1113,10 @@ function drawModule(s, host) {
       return svgEl("rect", { x: x + 1, y: 90, width: 5, height: 0, class: "mod-meter" }, svg);
     });
   }
+  // the fader across the meters (the player's level, the speaker's master volume, the LFO's speed), its value under them
+  if (s.kind === "player" || s.kind === "speaker" || s.kind === "lfo") drawFader(s, svg, FADERS[s.kind](s));
   // the panel's legend: the keyboard's over each of its two groups of outs, audio and MIDI
-  const legends = s.kind === "keyboard" ? [[26.7, "AUDIO OUT"], [70.7, "MIDI OUT"]]
-    : [[M.w / 2, s.kind === "speaker" ? "MASTER" : s.kind === "lfo" || s.kind === "sequencer" ? "" : "SOURCE"]];
-  for (const [x, t] of legends) svgEl("text", { x, y: 95, "text-anchor": "middle", class: "mod-label" }, svg).textContent = t;
+  if (s.kind === "keyboard") for (const [x, t] of [[26.7, "AUDIO OUT"], [70.7, "MIDI OUT"]]) svgEl("text", { x, y: 95, "text-anchor": "middle", class: "mod-label" }, svg).textContent = t;
   for (const j of M.jacks) {
     if (j.usb) { usbSocket(svg, M, j); continue; }
     const g = svgEl("g", { class: "jack" + ((j.dir || M.dir) === "out" ? " out" : "") }, svg);
@@ -1155,51 +1146,8 @@ function usbSocket(svg, M, j) {
   svgEl("text", { x: j.x, y: +(j.y - 4.6).toFixed(2), "text-anchor": "middle", class: "mod-label" }, svg).textContent = (j.label || j.name).toUpperCase();
 }
 
-/** The smooth random shape through `points` (a point a cycle, reached at the end of it): at `t` (0..1 along them), the cosine
- * between the two points it lies between. */
-function smoothRandom(points, t) {
-  const n = points.length - 1, k = Math.min(n - 1, Math.floor(t * n)), f = t * n - k;
-  return points[k] + (points[k + 1] - points[k]) * (0.5 - 0.5 * Math.cos(Math.PI * f));
-}
-
-/** The LFO's symbol: a cycle and a half of its shape, between x 7 and 23, y 28 (top) and 40. */
-function drawLfoSym(s) {
-  if (!s.lfoSym) return;
-  const pts = [], steps = [0.15, 0.85, 0.4, 0.7, 0.25, 0.95];
-  for (let i = 0; i <= 48; i++) {
-    const ph = (i / 48) * 1.5 % 1, x = 7 + 16 * i / 48;
-    const v = s.shape === "triangle" ? (ph < 0.5 ? 2 * ph : 2 - 2 * ph) : s.shape === "saw" ? ph : s.shape === "square" ? (ph < 0.5 ? 1 : 0)
-      : s.shape === "random" ? smoothRandom(steps, i / 48) : 0.5 - 0.5 * Math.cos(2 * Math.PI * ph);
-    pts.push(`${i ? "L" : "M"}${x.toFixed(2)},${(40 - 12 * v).toFixed(2)}`);
-  }
-  s.lfoSym.setAttribute("d", pts.join(" "));
-}
-
-// the LFO's header traces: one row each (the jack's id, name and range in volts; a range with a negative part has its 0 V line), TRACE_W points wide (the worklet's quanta, 2.7 ms each: about 1.4 s), TRACE_ROW high
-const LFO_TRACES = [{ id: "out", name: "Unipolar, 0 to 10 V", lo: 0, hi: 10 }, { id: "bipolar", name: "Bipolar, -5 to +5 V", lo: -5, hi: 5 },
-  { id: "gate", name: "Gate, 0 or 5 V", lo: 0, hi: 5 }];
-const TRACE_W = 512, TRACE_ROW = 10, TRACE_PAD = 1;
 // tap tempo: the taps kept, and the gap (ms) after which the next tap starts again
 const TAP_KEEP = 5, TAP_RESET = 4000;
-
-/** LFO `s`'s traces drawn from its `trace` (volts per quantum, newest last; fewer than TRACE_W are drawn from the right). */
-function drawTrace(s) {
-  if (!s.traceEls) return;
-  LFO_TRACES.forEach((t, i) => {
-    const v = s.trace[t.id], top = i * TRACE_ROW + TRACE_PAD, h = TRACE_ROW - 2 * TRACE_PAD;
-    s.traceEls[i].setAttribute("d", v.map((x, k) => `${k ? "L" : "M"}${TRACE_W - v.length + k},${(top + h * (1 - (x - t.lo) / (t.hi - t.lo))).toFixed(2)}`).join(" "));
-  });
-}
-
-/** The meter message's new quanta of LFO `s`'s outs onto its traces (the newest TRACE_W kept). */
-function addTrace(s, trace) {
-  if (!s.trace || !trace) return;
-  for (const t of LFO_TRACES) {
-    const add = Array.isArray(trace[t.id]) ? trace[t.id].filter((x) => Number.isFinite(x)) : [];
-    s.trace[t.id] = s.trace[t.id].concat(add).slice(-TRACE_W);
-  }
-  drawTrace(s);
-}
 
 /** A tap on LFO `s`'s tap tempo: its speed in Hz from the time between the last taps (one cycle a tap, within the LFO's range, three
  * figures), or null for the first tap (or the first after a gap of TAP_RESET ms), which only starts the count. */
@@ -1214,17 +1162,126 @@ function tapTempo(s) {
   return Number(Math.min(LFO_HZ.max, Math.max(LFO_HZ.min, 1000 / gap)).toPrecision(3));
 }
 
-/** The LFO's speed and shape to the worklet. */
-function sendLfo(s) { post({ type: "lfo", slot: s.slot, hz: s.hz, shape: s.shape }); }
+/** The LFO's speed to the worklet. */
+function sendLfo(s) { post({ type: "lfo", slot: s.slot, hz: s.hz }); }
+
+/** LFO `s`'s tap tempo button, the first of the three in the top row of its jacks: the speed follows the time between
+ * taps (one cycle a tap). */
+function drawTap(s, svg) {
+  const { x, y } = MODULES.lfo.tap;
+  const g = svgEl("g", { class: "mod-tap", role: "button", tabindex: 0, "data-act": "tap", "aria-label": "Tap tempo: set the LFO's speed by tapping" }, svg);
+  svgEl("title", {}, g).textContent = `tap tempo: the speed is one cycle a tap, from the time between the last taps (taps more than ${TAP_RESET / 1000} s apart start again)`;
+  svgEl("rect", { x: x - 4.5, y: y - 4.5, width: 9, height: 9, class: "mod-hit" }, g);
+  svgEl("rect", { x: x - 3.4, y: y - 2.2, width: 6.8, height: 4.4, rx: 1, class: "mod-tap-face" }, g);
+  svgEl("text", { x, y: y - 4.6, "text-anchor": "middle", class: "mod-label" }, svg).textContent = "TAP";
+  const tap = () => {
+    const hz = tapTempo(s);
+    if (hz === null) return;
+    s.hz = hz; sendLfo(s); if (s.fader) s.fader.update(); changed(false);
+  };
+  g.addEventListener("click", tap);
+  g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); if (!e.repeat) tap(); } });
+  g.addEventListener("mousedown", (e) => e.preventDefault());
+}
+
+// ---------------------------------------------------------------- the faders
+
+// a module's fader, mm in its panel: the bar across both meters (x, w), the meters' top and bottom, and how far past
+// them the bar's hit area reaches
+const FADER = { x: 4.5, w: 21, top: 50, bottom: 90, reach: 2, bar: 2.4 };
+
+/** The faders by module: a bar across the module's two meters that works as one vertical slider over both, for the player's level
+ * (dB), the speaker's master volume (dB) and the LFO's speed (a log position, 0..1000). Each gives its `act` (the bar's
+ * data-act), the range and the step a pointer rounds to, the `key` step of the arrow keys, `get` and `set` the value, `def` the
+ * double-click's (`reset` instead, where it is not a position) and `text` the value written under the meters. */
+const FADERS = {
+  player: (s) => ({ act: "level", label: "The player's level", title: "the player's level: drag the bar (double-click: 0 dB)",
+    min: PLAYER_DB.min, max: PLAYER_DB.max, step: 0.5, key: 0.5, def: 0, get: () => s.db,
+    set: (v) => { s.db = v; post({ type: "level", slot: s.slot, db: s.db }); changed(false); }, text: (v) => `${v.toFixed(1)} dB` }),
+  speaker: () => ({ act: "master", label: "Master volume", title: "the master volume: drag the bar (double-click: -6 dB)",
+    min: -40, max: 6, step: 0.5, key: 0.5, def: -6, get: () => rack.gain,
+    set: (v) => { rack.gain = v; postGain(); }, text: (v) => (rack.muted ? "muted" : `${v.toFixed(1)} dB`) }),
+  lfo: (s) => ({ act: "speed", label: "The LFO's speed", title: `the LFO's speed, ${LFO_HZ.min} to ${LFO_HZ.max} Hz: drag the bar (double-click: ${LFO_HZ.init} Hz)`,
+    min: 0, max: 1000, step: 1, key: 10, def: hzToPos(LFO_HZ.init), get: () => hzToPos(s.hz),
+    set: (v) => { s.hz = posToHz(v); sendLfo(s); changed(false); }, reset: () => { s.hz = LFO_HZ.init; sendLfo(s); }, text: () => hzLabel(s.hz) }),
+};
+
+/** Draw module `s`'s fader `f` (FADERS) over its meters and keep it in `s.fader` ({update}): its bar at the value, as a
+ * slider (role, value and keys), and the value's text under the meters. A drag on the bars sets the value from the
+ * pointer's height over them; the arrow keys step it, Page up and down ten steps, Home and End its ends. */
+function drawFader(s, svg, f) {
+  const g = svgEl("g", { class: "mod-fader", role: "slider", tabindex: 0, "data-act": f.act, "aria-orientation": "vertical", "aria-label": f.label,
+    "aria-valuemin": String(f.min), "aria-valuemax": String(f.max) }, svg);
+  svgEl("title", {}, g).textContent = f.title;
+  const reach = FADER.reach, span = FADER.bottom - FADER.top;
+  const hit = svgEl("rect", { x: FADER.x, y: FADER.top - reach, width: FADER.w, height: span + 2 * reach, class: "mod-hit" }, g);
+  const bar = svgEl("rect", { x: FADER.x, y: 0, width: FADER.w, height: FADER.bar, rx: 0.6, class: "mod-fader-bar" }, g);
+  const text = svgEl("text", { x: MODULES[s.kind].w / 2, y: 95, "text-anchor": "middle", class: "mod-label mod-val", "data-act": `${f.act}-value` }, svg);
+  if (options.ids && s.kind === "speaker") { g.id = "master"; text.id = "masterVal"; }
+  const clamp = (v) => Math.min(f.max, Math.max(f.min, v));
+  const update = () => {
+    const v = clamp(f.get()), frac = (v - f.min) / (f.max - f.min);
+    bar.setAttribute("y", (FADER.bottom - frac * span - FADER.bar / 2).toFixed(2));
+    g.setAttribute("aria-valuenow", String(+v.toFixed(3)));
+    g.setAttribute("aria-valuetext", f.text(v));
+    text.textContent = f.text(v);
+  };
+  const apply = (v) => {
+    v = clamp(Math.round(v / f.step) * f.step);
+    if (v === clamp(f.get())) { update(); return; }
+    f.set(+v.toFixed(3));
+    update();
+  };
+  // the pointer's height over the bars, as a value: the hit area's box is the bars' span and `reach` mm over each end
+  const at = (e) => {
+    const r = hit.getBoundingClientRect ? hit.getBoundingClientRect() : null;
+    if (!r || !r.height) return null;
+    const mm = FADER.top - reach + (e.clientY - r.top) / r.height * (span + 2 * reach);
+    return f.min + clamp01((FADER.bottom - mm) / span) * (f.max - f.min);
+  };
+  let drag = null;
+  g.addEventListener("pointerdown", (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    const v = at(e);
+    if (v === null) return;
+    e.preventDefault();
+    focusOn(g);
+    try { g.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic event has no pointer to capture */ }
+    drag = e.pointerId;
+    apply(v);
+  });
+  g.addEventListener("pointermove", (e) => {
+    if (drag !== e.pointerId) return;
+    const v = at(e);
+    if (v !== null) apply(v);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) g.addEventListener(type, (e) => { if (drag === e.pointerId) { drag = null; changed(); } });
+  g.addEventListener("mousedown", (e) => e.preventDefault());
+  g.addEventListener("dblclick", (e) => { e.preventDefault(); if (f.reset) { f.reset(); update(); } else apply(f.def); changed(); });
+  g.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const v = f.get(), k = f.key * (e.shiftKey ? 10 : 1);
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") apply(v + k);
+    else if (e.key === "ArrowDown" || e.key === "ArrowLeft") apply(v - k);
+    else if (e.key === "PageUp") apply(v + 10 * f.key);
+    else if (e.key === "PageDown") apply(v - 10 * f.key);
+    else if (e.key === "Home") apply(f.min);
+    else if (e.key === "End") apply(f.max);
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  });
+  s.fader = { update };
+  update();
+}
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
 // ---------------------------------------------------------------- the sequencer
 
 /** The sequencer's clock, length and steps to the worklet. */
 function sendSeq(s) { post({ type: "seq", slot: s.slot, bpm: s.bpm, length: s.length, notes: s.notes.slice(), gates: s.gates.slice() }); }
 
-/** The sequencer's header: its loop (a new one replaces the steps), a new random walk (a new seed), its length and
- * BPM. */
-function seqHead(s, h) {
+/** The sequencer's picker (its header's second row): its loop (a new one replaces the steps). */
+function seqPicker(s, pick) {
   const sel = document.createElement("select");
   sel.dataset.act = "loop";
   sel.setAttribute("aria-label", "The sequencer's loop");
@@ -1232,17 +1289,22 @@ function seqHead(s, h) {
   for (const k of SEQ_LOOPS) sel.add(new Option(SEQ_NAMES[k], k));
   sel.value = s.loop;
   sel.onchange = () => setLoop(s, sel.value);
-  h.appendChild(sel);
+  pick.appendChild(sel);
+  s.loopSel = sel;
+}
+
+/** The sequencer's panel controls: a new random walk (a new seed), its length and BPM. */
+function seqControls(s, el) {
   const re = button("↻", "A new random walk", "reseed", () => setLoop(s, "walk", 1 + Math.floor(Math.random() * SEQ_SEED.max)));
   re.title = "a new random walk (a new seed; the link and the file keep it)";
-  h.appendChild(re);
+  el.appendChild(re);
   const len = document.createElement("select");
   len.dataset.act = "length";
   len.setAttribute("aria-label", "The sequencer's length");
   for (const n of SEQ_LENGTHS) len.add(new Option(`${n} steps`, String(n)));
   len.value = String(s.length);
   len.onchange = () => { s.length = +len.value; sendSeq(s); showSteps(s); changed(); };
-  h.appendChild(len);
+  el.appendChild(len);
   const lab = document.createElement("label"), inp = document.createElement("input"), val = document.createElement("span");
   inp.type = "range"; inp.min = SEQ_BPM.min; inp.max = SEQ_BPM.max; inp.step = 1; inp.value = s.bpm; inp.dataset.act = "bpm";
   inp.setAttribute("aria-label", "The sequencer's BPM");
@@ -1253,8 +1315,7 @@ function seqHead(s, h) {
   inp.ondblclick = () => { inp.value = SEQ_BPM.init; inp.oninput(); };
   show();
   lab.append(inp, val);
-  h.appendChild(lab);
-  s.loopSel = sel;
+  el.appendChild(lab);
 }
 
 /** Sequencer `s` plays loop `loop` (SEQ_LOOPS; the random walk from `seed`, else its own): its steps replaced. */
@@ -2392,7 +2453,6 @@ function message(m) {
       const s = slotOf(+id);
       if (!s) continue;
       s.peak = x.peak || [0, 0];
-      if (x.kind === "lfo" && s.kind === "lfo") addTrace(s, x.trace);
       // the sequencer's step playing
       if (x.kind === "sequencer" && s.kind === "sequencer" && x.step !== s.now) { s.now = x.step; showSteps(s); }
       if (x.kind !== "build" || s.kind !== "device") continue;
@@ -2490,8 +2550,7 @@ function setMuted(on) {
   rack.muted = !!on;
   postGain();
   for (const s of rack.row) if (s.muteSym) showMuted(s);
-  const val = rack.masterVal, inp = rack.masterInp;
-  if (val && inp) val.textContent = rack.muted ? "muted" : `${(+inp.value).toFixed(1)} dB`;
+  for (const s of rack.row) if (s.kind === "speaker" && s.fader) s.fader.update();
 }
 
 /** The speaker's symbol: its circles, crossed out while muted. */
@@ -2526,7 +2585,6 @@ async function stop() {
   // stopped: the meters at zero, the outputs at 0 or off, the cables' Level "-"
   for (const s of rack.row) {
     s.peak = [0, 0];
-    if (s.trace) { s.trace = { out: [], bipolar: [], gate: [] }; drawTrace(s); }
     if (s.kind !== "device") continue;
     s.buttons = 0; s.gated = 0; s.outValues = {}; s.effective = {};
     if (s.panel) s.panel.live(s.held, 0);
@@ -2616,7 +2674,7 @@ function rowState() {
     return { dev, ...(n > 0 ? { n } : {}), jack: e.jack, ...(stereo(roleOf(e)) ? { ch: e.ch } : {}) };
   };
   return { devices, players: modulesOf("player").map((s) => ({ source: s.source, db: s.db || 0 })), speaker: modulesOf("speaker").length > 0,
-    lfos: modulesOf("lfo").map((s) => ({ shape: s.shape, hz: s.hz })),
+    lfos: modulesOf("lfo").map((s) => ({ hz: s.hz })),
     keyboards: modulesOf("keyboard").map((s) => ({ octave: s.octave, velocity: s.velocity })),
     sequencers: modulesOf("sequencer").map((s) => ({ loop: s.loop, seed: s.seed, bpm: s.bpm, length: s.length, notes: s.notes.slice(), gates: s.gates.slice() })),
     cables: rack.cables.filter((k) => slotOf(k.from.build) && slotOf(k.to.build)).map((k) => ({ from: end(k.from), to: end(k.to), color: k.color })) };
@@ -2686,7 +2744,7 @@ function buildRow(st, notes, models) {
   rack.cables = [];
   const slots = [];
   for (const x of st.players || []) { const p = newModule("player"); p.db = x.db || 0; p.source = x.source || "bass"; rack.row.push(p); }
-  for (const x of st.lfos || []) { const l = newModule("lfo"); l.shape = x.shape; l.hz = x.hz; rack.row.push(l); }
+  for (const x of st.lfos || []) { const l = newModule("lfo"); l.hz = x.hz; rack.row.push(l); }
   for (const x of st.keyboards || []) { const k = newModule("keyboard"); k.octave = x.octave; k.velocity = x.velocity; rack.row.push(k); }
   for (const x of st.sequencers || []) {
     const q = newModule("sequencer");
@@ -2821,6 +2879,7 @@ function setDevice(s, device) {
 $("play").onclick = () => (rack.playing ? stop() : start());
 $("addDevice").onclick = () => openAddMenu($("addMenu").hidden);
 // the Add menu closes on a press outside it
+listen(document, "pointerdown", (e) => { if (!(e.target.closest && e.target.closest(".head-menu, .head-name"))) closeDeviceMenus(); });
 listen(document, "pointerdown", (e) => { if (!$("addMenu").hidden && !(e.target.closest && e.target.closest(".add-box") && root.contains(e.target))) openAddMenu(false); });
 $("file").onchange = () => {
   const f = $("file").files[0];

@@ -6,7 +6,6 @@
 .bar .rack-tools { display: contents; }
 /* the Sound / Stop button: the normal button colours in both states */
 button.rack-play { min-width: 76px; cursor: pointer; }
-.rack-master-val { font-family: var(--mono); min-width: 56px; }
 .rack-note { max-width: 1240px; margin: 8px auto 0; padding: 0 20px; box-sizing: border-box; }
 .rack-view { overflow-x: auto; padding-bottom: 8px; border-radius: 6px; }
 /* a rack file dragged over the row */
@@ -21,11 +20,27 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .rack-svg svg.rack-panel { overflow: visible; }
 .rack-heads .rack-col { position: absolute; }
 .rack-row .panel-host { position: absolute; left: 0; top: 0; visibility: hidden; }
-/* the header strip: name, patch menu, route switch, move, remove; as wide as its panel, wrapping */
+/* the header strip: three rows of one height in every slot (rack-component.js HEAD_ROWS sets them), as wide as its
+   panel: the title (its device menu, move, remove), the picker, the meter */
 .rack-head { width: var(--pw); box-sizing: border-box; padding: 4px 5px; border: 1px solid var(--line); border-radius: 6px;
   background: var(--card); font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
 .rack-col.focused .rack-head { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.head-top { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.head-row { box-sizing: border-box; display: flex; align-items: center; gap: 3px; min-width: 0; }
+.head-row-1 { position: relative; }
+.head-row-2, .head-row-3 { overflow: hidden; }
+.head-row-3 { gap: 6px; }
+.head-row select { min-width: 0; }
+/* the title's menu of devices, under the title row */
+.head-menu { position: absolute; left: 0; top: 100%; z-index: 30; min-width: 100%; box-sizing: border-box; display: flex; flex-direction: column;
+  gap: 3px; margin-top: 2px; padding: 6px; background: var(--panel, #161a20); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+.head-menu[hidden] { display: none; }
+.head-menu button { text-align: left; }
+.head-menu button.current { font-weight: 700; }
+/* the panel's controls, between the header and the panel: what the three rows have no room for */
+.head-panel { box-sizing: border-box; width: var(--pw); padding: 4px 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--card);
+  font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.head-panel:empty { padding: 0; border-color: transparent; background: transparent; }
 .rack-head button, .rack-head select { font-size: 12px; padding: 2px 5px; cursor: pointer; max-width: 100%; }
 .rack-head select { width: 100%; }
 .rack-head .head-name { font-weight: 650; flex: 1 1 auto; text-align: left; overflow: hidden; text-overflow: ellipsis;
@@ -35,12 +50,14 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .rack-head .routes { font-size: 12px; gap: 6px; flex-wrap: wrap; }
 .rack-head label { color: var(--muted); display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
 .rack-head input[type=range] { width: 100%; }
+.head-panel label { color: var(--muted); display: inline-flex; align-items: center; gap: 3px; }
+.head-panel input[type=range] { width: 110px; }
+.head-panel button, .head-panel select { font-size: 12px; padding: 2px 5px; cursor: pointer; }
 .rack-head .head-val { font-family: var(--mono); min-width: 56px; }
-.mod-wave { stroke-linejoin: round; }
-.head-meter { display: flex; flex-direction: column; gap: 2px; }
+.head-meter { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .head-meter .meter { width: 100%; height: 4px; }
 /* the CPU shares (rack-cpu.js, D157): a device's in its header, the rack's in the bar */
-.head-cpu { font: 11px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.head-cpu { flex: none; white-space: nowrap; font: 11px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .rack-cpu { font: 13px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .rack-cpu.over { color: var(--warn); }
 /* the Add column at the row's right end */
@@ -71,6 +88,16 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .mod-x { fill: none; stroke: #ef4444; stroke-width: 1; stroke-linecap: round; display: none; }
 .mod-mute.on .mod-x { display: inline; }
 .mod-mute.on .mod-sym { stroke: #64748b; }
+/* the fader over a module's two meters: a bar across them, as one vertical slider; the value under them */
+.mod-fader { cursor: ns-resize; outline: none; touch-action: none; }
+.mod-fader-bar { fill: #e2e8f0; stroke: #000; stroke-width: .3; }
+.mod-fader:hover .mod-fader-bar, .mod-fader:focus-visible .mod-fader-bar { fill: var(--accent); }
+.mod-val { font-family: var(--mono); }
+/* the LFO's tap tempo button, with its jacks */
+.mod-tap { cursor: pointer; outline: none; }
+.mod-tap-face { fill: #10141a; stroke: #94a3b8; stroke-width: .35; }
+.mod-tap:hover .mod-tap-face, .mod-tap:focus-visible .mod-tap-face { stroke: var(--accent); stroke-width: .6; }
+.mod-tap:active .mod-tap-face { fill: #1e293b; }
 .mod-meter-bg { fill: #10141a; stroke: #3a414d; stroke-width: .3; }
 .mod-meter { fill: #22c55e; }
 .mod-meter[data-level="yellow"] { fill: #eab308; }
