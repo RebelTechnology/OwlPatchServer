@@ -344,6 +344,36 @@ const gone = {};
     gone.two = { l, r };
     expect(l === 0 && r > 0.4, `one of two players removed: the input it fed is ${l}, the other player's is ${r}`);
   }
+  // the rack page's rack (issue92): a Player removed before the audio started (the worklet never saw it, so no
+  // cable of it was cut) leaves no sound: with `modules` on, a device input with no cable is silent with no player
+  {
+    const E = new scope.processors['owl-processor']();
+    E.message({ type: 'modules', on: true });
+    row(E, false);
+    E.message({ type: 'cables', id: 4, builds: { 1: spec, 2: {} }, cables: out });
+    gone.beforeStart = speakerPeak(E);
+    expect(gone.beforeStart === 0, `a rack page's rack with no player (removed before the audio started): a device input with no cable hears the source, speaker peak ${gone.beforeStart}`);
+  }
+  // the keyboard's saw, sine and square scale with the note's velocity (issue93); its MIDI outs carry the velocity as played
+  gone.velocity = {};
+  for (const jack of ['saw', 'sine', 'square']) {
+    const level = (vel) => {
+      const E = new scope.processors['owl-processor']();
+      E.message({ type: 'load', id: 1, slot: 0, module: 'keyboard' });
+      E.message({ type: 'load', id: 2, slot: 1, empty: true, name: 'No patch' });
+      E.message({ type: 'load', id: 3, slot: 2, module: 'speaker' });
+      E.message({ type: 'order', slots: [0, 1, 2] });
+      E.message({ type: 'cables', id: 4, builds: { 0: {}, 1: spec, 2: {} }, cables: [cable(0, jack, 1, 'inL'), cable(0, jack, 1, 'inR'), cable(0, 'A', 1, 'midi1'), ...out] });
+      E.message({ type: 'midi', slot: 0, status: 0x90, d1: 69, d2: vel });
+      const q = E.slots.get(1).midi.slice();
+      return { peak: speakerPeak(E), midi: q };
+    };
+    const hi = level(127), lo = level(40);
+    gone.velocity[jack] = { hi: hi.peak, lo: lo.peak };
+    expect(hi.peak > 0.1 && lo.peak > 0 && lo.peak < hi.peak * 0.5, `the keyboard's ${jack}: speaker peak ${lo.peak} at velocity 40, ${hi.peak} at velocity 127`);
+    expect(JSON.stringify(hi.midi) === JSON.stringify([0x90, 69, 127]) && JSON.stringify(lo.midi) === JSON.stringify([0x90, 69, 40]),
+      `the keyboard's MIDI out with the ${jack} patched: ${JSON.stringify(hi.midi)} at velocity 127, ${JSON.stringify(lo.midi)} at velocity 40`);
+  }
   // the patch page: no player ever, a device input with no cable hears the source
   const P = new scope.processors['owl-processor']();
   row(P, false);
@@ -362,4 +392,4 @@ console.log(`rack worklet ok: 2 library builds (${code('rack-gain.min.js').lengt
   `the sequencer's gate on button A: ${Object.entries(seqGate).map(([d, g]) => `${d} ${g.high.toFixed(3)} high, ${g.low.toFixed(3)} low (${g.edges} gates)`).join(', ')}; ` +
   `on Generic panels (D209): knob A ${gen.quiet.toFixed(3)} at 0, ${gen.knob.toFixed(3)} at 0.8; CV in A 4 V: Gain ${gen.cvEff.toFixed(3)}, peak ${gen.cv.toFixed(3)}; ` +
   `gate in A ${gen.high.toFixed(3)} high, ${gen.low.toFixed(3)} low; an empty Genius (D212) passes the sine through (peak ${empty.peak.toFixed(3)}, CPU ${empty.cpu}), ` +
-  `the Gain build then in its slot ${empty.after.toFixed(3)}; a removed module is silent: the speaker ${gone.stopped.after} (player stopped), ${gone.playing.after} (playing), ${gone.keyboard.after} (keyboard), ${gone.two.l} (one of two players); the patch page's source ${gone.page.toFixed(3)}; specs, default devices and the catalogue as the page uses them`);
+  `the Gain build then in its slot ${empty.after.toFixed(3)}; a removed module is silent: the speaker ${gone.stopped.after} (player stopped), ${gone.playing.after} (playing), ${gone.keyboard.after} (keyboard), ${gone.two.l} (one of two players), ${gone.beforeStart} (removed before the audio started); the keyboard's outs at velocity 40 / 127: ${Object.entries(gone.velocity).map(([j, v]) => `${j} ${v.lo.toFixed(3)} / ${v.hi.toFixed(3)}`).join(', ')}, its MIDI unchanged; the patch page's source ${gone.page.toFixed(3)}; specs, default devices and the catalogue as the page uses them`);

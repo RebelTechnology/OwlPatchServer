@@ -2360,6 +2360,8 @@ async function start() {
       rack.fileEl = rack.fileEl || new Audio();
       rack.fileEl.loop = true;
       postGain();
+      // the rack's modules are its only sources: a Player removed before the audio started leaves no sound (issue92)
+      post({ type: "modules", on: true });
       // the modules first (at once), then the builds, in the row's order
       for (const s of rack.row) if (s.kind !== "device") load(s);
       post({ type: "order", id: ++rack.msgId, slots: rack.row.map((s) => s.slot) });

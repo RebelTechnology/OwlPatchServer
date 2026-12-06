@@ -189,7 +189,7 @@ function throughPairs(spec) {
 // `midi` messages: last-note priority (a note on puts its note last; a note off goes back to the latest note still
 // held), silent (exactly 0) when none is held; the note's equal-tempered frequency (A4 = 440 Hz) moved by the last
 // pitch bend (0xE0, +-2 semitones); a linear level ramp of KB_RAMP s on each note on from silence and on the last
-// note off; KB_LEVEL (-6 dBFS) peak; saw and square band-limited by polyBLEP, all three from one phase. A keyboard
+// note off; the level scales with the note's velocity (issue93: velocity 127 is full level, d2 / 127); KB_LEVEL (-6 dBFS) peak; saw and square band-limited by polyBLEP, all three from one phase. A keyboard
 // with no audio cable only advances its phase and its ramp once a quantum.
 //
 // The sequencer (G6b, issue91, D208): a module with its own clock (`seq {bpm}`: a step a sixteenth note, bpm / 15
@@ -217,6 +217,8 @@ function throughPairs(spec) {
 //                                   notes and pitch bend also play the keyboard's own tones (D216)
 //   order {id, slots}               the processing order; answers order (the order kept)
 //   cables {id, builds, cables, gains}, source {kind[, slot]}, gain {db}   the cables, the test signal (a player's own with `slot`, D181), the master volume
+//   modules {on}                    the rack page's rack (issue92): a device input with no cable is silent even when the
+//                                   row has no player; off (the default, the patch page's), it hears the source
 //   budget {id, limit, grace, hold}  the CPU watchdog's limit (a share of the quantum), grace and hold (seconds)
 //   screen {id, slot, pixels}       a screen patch's frame (D187): `pixels` (an ArrayBuffer of 1024 bytes, the
 //                                   firmware page drawn by web/oled.js) is drawn on by the build's processScreen
@@ -436,6 +438,9 @@ class OwlProcessor extends AudioWorkletProcessor {
     // the device input channels a removed module's cable fed ("slot:ch", issue87): the module is gone from the audio
     // path and the input stays silent, not on the rack's own source
     this.cut = new Set();
+    // the rack page's rack (`modules` message): its modules are the only sources, so a device input with no cable is
+    // silent whether or not the row still has a player (issue92: a Player removed before the audio started)
+    this.modular = false;
     this.mix = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
     this.gain = M.pow(10, -6 / 20);
     this.dc = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
@@ -544,6 +549,8 @@ class OwlProcessor extends AudioWorkletProcessor {
         r.useInput = m.kind === "input";
         r.source.kind = m.kind;
       }
+    } else if (m.type === "modules") {
+      this.modular = !!m.on;
     } else if (m.type === "gain") {
       this.gain = M.pow(10, m.db / 20);
     } else if (m.type === "budget") {
@@ -616,7 +623,7 @@ class OwlProcessor extends AudioWorkletProcessor {
       : m.module === "keyboard" ? { kind: "keyboard", notes: new Map(), sent: 0, peak: [0, 0],
         // its tones (D216): the buffers of Saw, Sine and Square; the phase, the level ramp, the note (`top`, kept
         // after its note off for the ramp down) and the bend in semitones
-        out: [new Float32Array(BLOCK), new Float32Array(BLOCK), new Float32Array(BLOCK)], ph: 0, env: 0, top: 69, bend: 0 }
+        out: [new Float32Array(BLOCK), new Float32Array(BLOCK), new Float32Array(BLOCK)], ph: 0, env: 0, top: 69, bend: 0, vel: 1 }
       : m.module === "sequencer" ? { kind: "sequencer", bpm: 120, length: 16, pitch: new Array(SEQ_STEPS).fill(0), on: new Array(SEQ_STEPS).fill(false),
         step: -1, ph: 0, clockHigh: false, clockWas: false, high: false, value: 0, notes: new Map(), sent: 0, steps: 0, peak: [0, 0] }
       : { kind: "speaker", buf: two(), peak: [0, 0] });
@@ -824,7 +831,7 @@ class OwlProcessor extends AudioWorkletProcessor {
           const dst = p.view(p.bufs[c]);
           // an input channel with audio cables hears them; one without, the source, unless the rack has a player or a removed module fed it
           if (feeds && feeds[c].length) this.gather(dst, feeds[c], true);
-          else if (plan.player || this.cut.has(`${s}:${c}`)) dst.fill(0);
+          else if (plan.player || this.modular || this.cut.has(`${s}:${c}`)) dst.fill(0);
           else dst.set(this.src[c]);
         }
         // the MIDI its cables brought since its last block (D205), before this block
@@ -1129,23 +1136,23 @@ class OwlProcessor extends AudioWorkletProcessor {
     if (!Number.isInteger(st) || st < 0x80 || st > 0xef || !byte(d1) || !byte(d2)) return;
     const kind = st & 0xf0, note = (st & 0x0f) * 128 + d1;
     // last-note priority (D216): a note on goes last in the held notes; the tone plays the last one held
-    if (kind === 0x90 && d2 > 0) { kb.notes.delete(note); kb.notes.set(note, true); kb.top = note; }
+    if (kind === 0x90 && d2 > 0) { kb.notes.delete(note); kb.notes.set(note, d2 / 127); kb.top = note; kb.vel = d2 / 127; }
     else if (kind === 0x80 || kind === 0x90) {
       kb.notes.delete(note);
       let last = null;
       for (const k of kb.notes.keys()) last = k;
-      if (last !== null) kb.top = last;
+      if (last !== null) { kb.top = last; kb.vel = kb.notes.get(last); }
     } else if (kind === 0xe0) kb.bend = (((d2 << 7) | d1) - 8192) / 8192 * KB_BEND;
     this.sendMidi(slot, kb, st, d1, d2);
   }
 
   /**
    * One quantum of keyboard `kb`'s tones (D216) into its buffers out[0..2] (Saw, Sine, Square), when `heard` (an
-   * audio cable takes one); else only its phase and ramp advance. The level ramps linearly to 1 while a note is held,
-   * to 0 when none is, over KB_RAMP seconds; at 0 every buffer is exactly 0.
+   * audio cable takes one); else only its phase and ramp advance. The level ramps linearly to the held note's velocity (0..1, the last
+   * note on's d2 / 127; the last note held) while a note is held, to 0 when none is, over KB_RAMP seconds; at 0 every buffer is exactly 0.
    */
   tones(kb, n, heard) {
-    const dt = M.min(0.5, kbHz(kb) / sampleRate), want = kb.notes.size ? 1 : 0, step = 1 / (KB_RAMP * sampleRate);
+    const dt = M.min(0.5, kbHz(kb) / sampleRate), want = kb.notes.size ? kb.vel : 0, step = 1 / (KB_RAMP * sampleRate);
     if (!heard) {
       kb.ph = (kb.ph + dt * n) % 1;
       kb.env = want;

@@ -33,6 +33,8 @@
 //   - Add to rack (issue117): MaxiSine's patch page (its About tab) and its Add to rack opens /rack: the kept rack (the
 //     Lich:CppTest above) with MaxiSine added after it on its default device, the Witch; then CppTest's, appended after
 //     MaxiSine; the link has all three;
+//   - a removed Player (issue92): CppTest on the new rack, Play, the Player removed while it plays: the speaker goes
+//     silent; and with the Player removed before the audio starts, then Play: silent;
 //   - no page error or exception.
 // Node 22 or later, or Node 20 with --experimental-websocket (test/rack-browser.sh passes it); no npm
 // packages: Chrome is driven over its DevTools protocol on 127.0.0.1, in a fresh profile removed at the end.
@@ -571,7 +573,37 @@ try {
   const href7 = await waitLink(page, '/Lich:CppTest/.test(h) && /Witch:MaxiSine/.test(h) && /Witch:CppTest/.test(h)', (h) => `the link after Add to rack has not the three devices: ${h}`);
   ok(`Add to rack from the patch pages' About tab: ${addSteps.join('; ')}; the link ${href7.replace(site, '')}`);
   await page.shot('rack-add-to-rack.png');
-  const errs = [...page.errors, ...p2.errors, ...p3.errors];
+  // a removed Player is silent (issue92): a new rack (player, speaker) with CppTest (it only processes its input, so
+  // nothing but the Player's sound can be heard), played; the Player removed while it plays, the speaker goes quiet;
+  // and again with the Player removed before the audio starts, then Play
+  const p4 = await openPage();
+  const removeSteps = [];
+  for (const when of ['while playing', 'before the audio starts']) {
+    await p4.go('about:blank');
+    await p4.go(`${site}/rack#v=2&rack=Witch:CppTest&players=sine:0&cables=p.outL-0.in/L.0,p.outR-0.in/R.1,0.out/L-s.inL.2,0.out/R-s.inR.3`);
+    await p4.waitFor('!!window.owlRack && !!document.querySelector(\'.rack-host [data-part="play"]\')', 'the rack from its link');
+    await p4.waitFor('owlRack.slots().map((s) => s.device || s.kind).join() === "player,Witch,speaker" && owlRack.cables().length === 4', 'the player, CppTest and the speaker, patched');
+    const dev = await p4.eval('owlRack.slots().find((s) => s.patch === "CppTest").slot');
+    const playNow = async () => {
+      await p4.click('.rack-host [data-part="play"]');
+      await p4.waitFor('window.__previewAudio && window.__previewAudio.taps > 0 && window.__previewAudio.blocks > 2', 'the audio to start');
+      await waitLoaded(p4, dev, 'CppTest to load');
+    };
+    let loud = null;
+    if (when === 'while playing') {
+      await playNow();
+      loud = await waitLoud(p4, 1e-3, (r) => `the Player's sound before it is removed: peak ${r.peak}, finite ${r.finite} (${r.ms} ms)`);
+    }
+    await p4.click('.rack-host button[aria-label="Remove Player"]');
+    await p4.waitFor('!owlRack.slots().some((s) => s.kind === "player")', 'the Player removed');
+    if (when !== 'while playing') await playNow();
+    const quiet = await waitQuiet(p4, 1e-4, 1500, (r) => `the Player removed ${when}: the speaker's peak ${r.peak} (finite ${r.finite}, ${r.ms} ms)`);
+    const left = await p4.eval('owlRack.slots().map((s) => s.device || s.kind).join()');
+    if (left !== 'Witch,speaker') throw new Error(`the Player removed ${when}: the row is ${left}`);
+    removeSteps.push(`${when}${loud ? ` (peak ${loud.peak.toFixed(3)} before)` : ''}: silent ${quiet.peak.toExponential(1)} for 1500 ms by +${quiet.ms} ms`);
+  }
+  ok(`a removed Player is silent at the speaker: ${removeSteps.join('; ')}`);
+  const errs = [...page.errors, ...p2.errors, ...p3.errors, ...p4.errors];
   if (errs.length) throw new Error(`page errors: ${errs.join('; ')}`);
   ok('no page error or exception');
   fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ site, chrome: exe, steps, date: new Date().toISOString() }, null, 1) + '\n');
