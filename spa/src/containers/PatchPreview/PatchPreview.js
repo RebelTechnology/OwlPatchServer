@@ -16,6 +16,9 @@ import TargetDevicePicker from './TargetDevicePicker';
 import classNames from 'classnames';
 import { audioFileInput, neighbourInput } from './audioInputs';
 import MiniPlayer from './MiniPlayer';
+import MinusButton from 'components/MinusButton/MinusButton';
+import { modeIconStyle } from 'components/MinusButton/sideIconStyle';
+import { MINIMISE_LABEL, RESTORE_LABEL } from '../PlayDisplays/PlayDisplays';
 import {
   fetchPatchJavaScriptFile,
   setWebAudioPatch,
@@ -35,17 +38,22 @@ class PatchPreview extends Component {
     this.pendingInput = !!shared.input && shared.input !== 'none';
     // ... and maybe the second patch of an A/B compare, which starts once the sound is on.
     this.sharedCompare = parseCompareParams(typeof window !== 'undefined' ? window.location.search : '');
-    this.handleCompareChange = compare => {
+    // `compareB` is the second patch's instance while it runs: the meter shows the side that is heard.
+    this.handleCompareChange = (compare, compareB) => {
       if(this.unmounted) return;
       // Once the compare of the link has started, it is not started again when the tab is opened again.
       if(compare.status !== 'off') this.sharedCompare = null;
-      this.setState({ compare });
+      this.setState({ compare, compareB: compareB || null });
     };
+    // The second patch chosen on the Compare tab, chosen again when the tab is opened again.
+    this.resumeCompare = null;
     this.state = {
       audioSelectValue: shared.input || 'none',
       inputPlaying: false,
       paramValues: shared.values,
       compare: null,
+      compareB: null,
+      keyboardMode: 'midi',
       shareUrl: '',
       shareMessage: '',
       pushButtonLedColour: '#ececec',
@@ -314,7 +322,9 @@ class PatchPreview extends Component {
     // Leaving the Compare tab ends the compare; the first patch goes on playing on the Play tab.
     if(was.showingCompare && !now.showingCompare){
       const wasComparing = this.compareRunning();
-      this.setState({ compare: null });
+      const { compare } = this.state;
+      this.resumeCompare = compare && compare.other ? { seoName: compare.other.seoName, name: compare.other.name, side: compare.side } : null;
+      this.setState({ compare: null, compareB: null });
       if(wasComparing && now.showingPlay && webAudioPatch.isPlaying && webAudioPatch.instance){
         webAudioPatch.instance.connectToOutput({ outputs: this.props.patch.outputs });
       }
@@ -391,13 +401,10 @@ class PatchPreview extends Component {
     return !!compare && compare.status === 'active';
   }
 
-  // The audio input of the emulator: a mini player, on the Play tab (always) and the Compare tab (while the sound is on). On the Play
-  // tab the minus beside the meter hides it (collapsed): the input goes on playing, and stops with its own controls.
-  // On the Play tab (`always`) it is shown whether the sound is on or off, and goes only when its row is minimised.
-  renderAudioInput(collapsed, always = false){
-    const { webAudioPatch } = this.props;
+  // The audio input of the emulator: a mini player, on the Play and Compare tabs, whether the sound is on or off. The
+  // minus beside the meter hides it (collapsed): the input goes on playing, and stops with its own controls.
+  renderAudioInput(collapsed){
     const { audioSelectValue, inputPlaying } = this.state;
-    if(!webAudioPatch.isPlaying && !always) return null;
 
     const playAudioFile = !!audioFileInput(audioSelectValue);
     const audioSampleBasePath = import.meta.env.BASE_URL + 'audio/';
@@ -425,22 +432,45 @@ class PatchPreview extends Component {
     );
   }
 
-  // The row under the keyboard, shared by the Play and Compare tabs (issue94): the audio player on the left and, on the
-  // Play tab only (`meter`), the meter to its right.
-  renderPlaySection(meter = true){
+  // The instance the meter shows: on the Compare tab, the side that is heard.
+  meterInstance(){
+    const { compare, compareB } = this.state;
+    if(this.props.detailsState.showingCompare && this.compareRunning() && compare.side === 'B' && compareB) return compareB;
+    return this.props.webAudioPatch.instance;
+  }
+
+  togglePlayerCollapsed(){
+    this.setState(state => ({ playerCollapsed: !state.playerCollapsed }));
+  }
+
+  // The row under the keyboard, the same on the Play and Compare tabs (issue94, issue114): the audio player on the left
+  // and the meter to its right. Collapsed, the row folds to the right and leaves only its restore button, a plus, as the
+  // keyboard does (issue116).
+  renderPlaySection(){
     const {
       webAudioPatch
     } = this.props;
     const { playerCollapsed } = this.state;
+    const instance = this.meterInstance();
 
+    // The audio element stays at one place in the tree, collapsed or not, so the input goes on playing.
     return (
       <div className="patch-preview-buttons">
-        <div className="play-meter-row">
-          { this.renderAudioInput(meter && playerCollapsed, meter) }
+        <div className={'play-meter-row' + (playerCollapsed ? ' play-meter-collapsed' : '')}
+          style={playerCollapsed ? {justifyContent: 'flex-end'} : undefined}>
+          { this.renderAudioInput(playerCollapsed) }
 
-          { meter && webAudioPatch.isReady && webAudioPatch.instance && (
-            <PlayDisplays instance={webAudioPatch.instance} collapsed={playerCollapsed} soundOn={!!webAudioPatch.isPlaying}
-              onMinimise={() => this.setState({ playerCollapsed: !this.state.playerCollapsed })} />
+          { playerCollapsed ? (
+            <MinusButton
+              className="play-display-minimise"
+              collapsed
+              minimiseLabel={MINIMISE_LABEL}
+              restoreLabel={RESTORE_LABEL}
+              style={modeIconStyle(false)}
+              onClick={() => this.togglePlayerCollapsed()} />
+          ) : webAudioPatch.isReady && instance && (
+            <PlayDisplays instance={instance} collapsed={false} soundOn={!!webAudioPatch.isPlaying}
+              onMinimise={() => this.togglePlayerCollapsed()} />
           )}
         </div>
       </div>
@@ -580,6 +610,14 @@ class PatchPreview extends Component {
     );
   }
 
+  // The keyboard's mode (MIDI, Sine or Saw) is the page's, so it is the same on the Play and Compare tabs (issue118).
+  renderKeyboard(emulatorOnly){
+    return (
+      <MidiKeyboard emulatorOnly={emulatorOnly} mode={this.state.keyboardMode}
+        onModeChange={keyboardMode => this.setState({ keyboardMode })} />
+    );
+  }
+
   renderPlayTab() {
     const { patch } = this.props;
 
@@ -595,7 +633,7 @@ class PatchPreview extends Component {
 
         { this.renderParameters() }
 
-        <MidiKeyboard />
+        { this.renderKeyboard(false) }
 
         { this.renderPlaySection() }
 
@@ -608,8 +646,8 @@ class PatchPreview extends Component {
     )
   }
 
-  // The A/B compare: sound on, the audio input, the parameters and the keyboard, played into both patches, a second patch, and a switch
-  // between the two. No meters, MIDI or CONNECT, SHARE or RECORD.
+  // The A/B compare: SOUND, the two patches (the first one's parameters, and a second patch with its own), the keyboard
+  // and the row of the audio input and the meter, as on the Play tab. No MIDI or CONNECT, SHARE or RECORD (issue69).
   renderCompareTab() {
     const { patch, webAudioPatch } = this.props;
 
@@ -621,13 +659,14 @@ class PatchPreview extends Component {
           instance={webAudioPatch.instance}
           patch={patch}
           soundOn={!!webAudioPatch.isPlaying && !!webAudioPatch.instance}
-          initial={this.sharedCompare}
+          initial={this.resumeCompare || this.sharedCompare}
           onChange={this.handleCompareChange}
+          Parameters={PatchParameters}
           sideA={this.renderParameters()} />
 
-        <MidiKeyboard emulatorOnly />
+        { this.renderKeyboard(true) }
 
-        { this.renderPlaySection(false) }
+        { this.renderPlaySection() }
       </div>
     )
   }

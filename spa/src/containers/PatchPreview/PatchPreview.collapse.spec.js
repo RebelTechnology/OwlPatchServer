@@ -1,5 +1,6 @@
 // issue76: one minus, to the right of the meter above the selector, collapses and restores both the audio player and the
-// meter on the Play tab. The Compare tab's mini player has no minus.
+// meter on the Play tab. issue116: collapsed, the row folds to the right and leaves only that button, a plus. issue114: the
+// Compare tab's row is the same.
 import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
@@ -25,6 +26,7 @@ vi.mock('actions', () => {
 
 import PatchPreview from './PatchPreview';
 import { MINIMISE_LABEL, RESTORE_LABEL } from '../PlayDisplays/PlayDisplays';
+import { MINUS_PATH, PLUS_PATH } from 'components/MinusButton/MinusButton';
 
 const patch = { _id: '1', seoName: 'Foo', jsAvailable: true, outputs: 2 };
 const instance = {
@@ -55,21 +57,43 @@ describe('the Play tab minus', () => {
     expect(row.querySelectorAll('.play-display-minimise').length).toBe(1);
   });
 
-  it('collapses and restores both the audio player and the meter', () => {
+  for(const tab of ['showingPlay', 'showingCompare']){
+    it('collapses the audio player and the meter to the right, leaving only a plus, and expands them (issue116, ' + tab + ')', () => {
+      const c = mount({ [tab]: true });
+      expect(q(c, '.mini-player')).not.toBeNull();
+      expect(q(c, '#play-meter-canvas')).not.toBeNull();
+      expect(minus(c).getAttribute('aria-label')).toBe(MINIMISE_LABEL);
+      expect(minus(c).querySelector('path').getAttribute('d')).toBe(MINUS_PATH);
+      fireEvent.click(minus(c));
+      const row = q(c, '.play-meter-row');
+      expect(row.classList.contains('play-meter-collapsed')).toBe(true);
+      expect(row.style.justifyContent).toBe('flex-end');
+      expect(q(c, '.mini-player')).toBeNull();
+      expect(q(c, 'canvas')).toBeNull();
+      expect(q(c, '.play-display-select')).toBeNull();
+      // the only control left in the row is the restore button, at its right end
+      expect([...row.querySelectorAll('button')]).toEqual([minus(c)]);
+      expect(row.lastElementChild).toBe(minus(c));
+      expect(minus(c).getAttribute('aria-expanded')).toBe('false');
+      expect(minus(c).getAttribute('aria-label')).toBe(RESTORE_LABEL);
+      expect(minus(c).querySelector('path').getAttribute('d')).toBe(PLUS_PATH);
+      fireEvent.click(minus(c));
+      expect(q(c, '.play-meter-row').classList.contains('play-meter-collapsed')).toBe(false);
+      expect(q(c, '.mini-player')).not.toBeNull();
+      expect(q(c, '#play-meter-canvas')).not.toBeNull();
+      expect(q(c, '.play-display-select')).not.toBeNull();
+      expect(minus(c).getAttribute('aria-expanded')).toBe('true');
+      expect(minus(c).querySelector('path').getAttribute('d')).toBe(MINUS_PATH);
+    });
+  }
+
+  it('keeps the same audio element while collapsed, so the input goes on playing', () => {
     const c = mount({ showingPlay: true });
-    expect(q(c, '.mini-player')).not.toBeNull();
-    expect(q(c, '#play-meter-canvas')).not.toBeNull();
-    expect(minus(c).getAttribute('aria-label')).toBe(MINIMISE_LABEL);
+    const audio = q(c, '#patch-test-audio');
     fireEvent.click(minus(c));
-    expect(q(c, '.mini-player')).toBeNull();
-    expect(q(c, 'canvas')).toBeNull();
-    expect(minus(c).getAttribute('aria-expanded')).toBe('false');
-    expect(minus(c).getAttribute('aria-label')).toBe(RESTORE_LABEL);
-    expect(q(c, '.play-display-select')).not.toBeNull();
+    expect(q(c, '#patch-test-audio')).toBe(audio);
     fireEvent.click(minus(c));
-    expect(q(c, '.mini-player')).not.toBeNull();
-    expect(q(c, '#play-meter-canvas')).not.toBeNull();
-    expect(minus(c).getAttribute('aria-expanded')).toBe('true');
+    expect(q(c, '#patch-test-audio')).toBe(audio);
   });
 
   it('keeps the audio input where it was while collapsed: the next input is still the one chosen', () => {
@@ -106,9 +130,9 @@ describe('the Play tab minus', () => {
     expect(q(c, '#play-meter-canvas').dataset.draws).toBe('1');
   });
 
-  it('leaves the Compare tab mini player without a minus', () => {
+  it('gives the Compare tab the same minus beside its meter (issue114)', () => {
     const c = mount({ showingCompare: true });
     expect(q(c, '.mini-player')).not.toBeNull();
-    expect(q(c, '.play-display-minimise')).toBeNull();
+    expect(c.container.querySelectorAll('.play-display-minimise').length).toBe(1);
   });
 });

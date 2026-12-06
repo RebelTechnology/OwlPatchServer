@@ -108,9 +108,11 @@ describe('Compare tab functions of the Play tab (issue69)', () => {
     expect(track()).toBe('none');
   });
 
-  it('has SOUND and no MIDI, CONNECT, RECORD, SHARE or meters', () => {
+  it('has SOUND and the meters, and no MIDI, CONNECT, RECORD or SHARE (issue114)', () => {
     const { container } = show({ showingCompare: true });
     expect(container.querySelector('.toggle-sound')).not.toBeNull();
-    expect(container.querySelector('.toggle-midi, .connect-device, .record-clip, .share-button, .share-url, .play-displays')).toBeNull();
+    expect(container.querySelector('.play-displays')).not.toBeNull();
+    expect(container.querySelector('.toggle-midi, .connect-device, .record-clip, .share-button, .share-url')).toBeNull();
+    expect(container.textContent).not.toMatch(/RECORD/);
   });
 });

@@ -1,8 +1,9 @@
 #!/bin/sh
-# Browser smoke of the A/B compare (DEL15) against the fixture mock (test/spa-server.js): on a patch's Compare tab with
-# sound on, pick a second patch, switch A/B (output routing follows, both patches keep running), open a link with a compare,
-# open the link (sound off until enabled, then the compare starts on the shared side), a patch with no web build
-# fails clearly, and leave compare.
+# Browser smoke of the A/B compare (DEL15) against the fixture mock (test/spa-server.js): on a patch's Compare tab, pick a
+# second patch with the sound off (it starts with the sound, issue113), switch A/B by the titles and their A and B buttons
+# (output routing follows, both patches keep running), the meters and the Play tab's bottom row (issue114), open a link
+# with a compare (sound off until enabled, then the compare starts on the shared side), go to the Play tab with the sound
+# still on (issue117), and a patch with no web build fails clearly.
 #
 #   test/smoke-compare.sh      (builds spa/dist if missing; screenshots in test/out/compare)
 #
@@ -90,45 +91,51 @@ OTHER=Synthetic_Pd_Delay
 ab set viewport 1280 1300 >/dev/null 2>&1 || { echo "agent-browser did not start"; exit 1; }
 ab open "$BASE/" >/dev/null 2>&1
 
-# --- no compare before the sound is on -------------------------------------------------------------
-step="picker needs sound"
+pressed() { ab eval "[...document.querySelectorAll('.compare-pick')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent).join()" 2>&1; }
+
+# --- pick the second patch with the sound off (issue113) ------------------------------------------------
+step="pick with sound off"
 visit "patch/$PATCH#Compare"
 wait_for "!!document.querySelector('.play-buttons')" "the Compare tab"
-[ "$(ab eval "String(!!document.querySelector('.play-displays'))" 2>&1)" = '"false"' ] || fail "the Compare tab shows meters"
-expect_text '.compare-picker' "Turn SOUND on to compare"
-[ "$(ab eval "String(!!document.querySelector('.compare-search'))" 2>&1)" = '"false"' ] || fail "the picker is offered without sound"
-check_errors
-
-# --- pick a second patch ---------------------------------------------------------------------------
-step="pick"
-enable_sound
-wait_for "!!document.querySelector('.compare-search')" "the compare picker"
-ab fill '.compare-search' 'pd del' >/dev/null 2>&1 || fail "no search field"
+wait_for "!!document.querySelector('.compare-side-b .compare-search')" "the compare picker with the sound off"
+ab fill '.compare-side-b .compare-search' 'pd del' >/dev/null 2>&1 || fail "no search field"
 wait_for "document.querySelectorAll('.compare-result').length === 1" "one match for 'pd del'"
 expect_text '.compare-results' "Synthetic Pd Delay"
 ab screenshot "$OUT/play-compare-picker.png" >/dev/null 2>&1
 ab click ".compare-result[data-seo-name=$OTHER]" >/dev/null 2>&1 || fail "no result to pick"
+expect_text '.compare-side-b .compare-side-name' "Synthetic Pd Delay"
+expect_text '.compare-pending' "Turn SOUND on"
+[ "$(ab eval "String(!!window.__owlCompare)" 2>&1)" = '"false"' ] || fail "the second patch runs with the sound off"
+for sel in '.compare-bar' '.compare-switch' '.compare-leave'; do
+  [ "$(ab eval "String(!!document.querySelector('$sel'))" 2>&1)" = '"false"' ] || fail "the Compare tab still has $sel"
+done
+ab eval "String(document.querySelector('.compare').textContent.includes('RECORD'))" 2>&1 | grep -q false || fail "the RECORD note is still there"
+check_errors
+
+# --- the sound starts both patches -------------------------------------------------------------------------
+step="pick"
+enable_sound
 wait_for "!!document.querySelector('.compare-active')" "the compare to start"
 wait_for "window.__owlCompare && window.__owlCompare.b.stats.blocks > 3" "the second patch to process audio"
-expect_text '.compare-side-a' "Synthetic Gain"
-expect_text '.compare-side-b' "Synthetic Pd Delay"
-expect_text '.compare-side-a .compare-indicator' "Heard"
-expect_text '.compare-side-b .compare-indicator' "Muted"
+expect_text '.compare-side-a .compare-side-name' "Synthetic Gain"
+expect_text '.compare-side-b .compare-side-name' "Synthetic Pd Delay"
+[ "$(pressed)" = '"A"' ] || fail "A is not the selected side: $(pressed)"
 expect_text '.compare-output' "Output: A"
 [ "$(gains)" = '"{\"A\":1,\"B\":0}"' ] || fail "unexpected gains after starting: $(gains)"
 [ "$(ab eval "document.querySelectorAll('.compare-side-a .param-wrapper, .compare-side-a input, .compare-side-a [class*=arameter]').length > 0" 2>&1)" = 'true' ] || fail "side A shows no parameter controls"
-[ "$(ab eval "document.querySelectorAll('.compare-side-b input[type=range]').length" 2>&1)" = '1' ] || fail "side B does not show its parameters"
+[ "$(ab eval "document.querySelectorAll('.compare-side-b input[type=range]').length" 2>&1)" = '0' ] || fail "side B shows sliders (issue115)"
+[ "$(ab eval "document.querySelectorAll('.compare-side-b svg').length > 0" 2>&1)" = 'true' ] || fail "side B shows no knobs (issue115)"
+wait_for "!!document.querySelector('.play-meter-row .play-displays canvas')" "the meter on the Compare tab (issue114)"
 check_errors
 
 # --- switch: only the gains change, both keep running ------------------------------------------------
 step="switch"
 blocksA=$(ab eval "window.__owlCompare.a.stats.blocks" 2>&1)
 blocksB=$(ab eval "window.__owlCompare.b.stats.blocks" 2>&1)
-ab click '.compare-pick-b' >/dev/null 2>&1 || fail "no B button"
+ab click '.compare-side-b .compare-side-name' >/dev/null 2>&1 || fail "no B title"
 wait_for "JSON.stringify(window.__owlCompare.gains()) === '{\"A\":0,\"B\":1}'" "the output to move to B"
 expect_text '.compare-output' "Output: B"
-expect_text '.compare-side-b .compare-indicator' "Heard"
-expect_text '.compare-side-a .compare-indicator' "Muted"
+[ "$(pressed)" = '"B"' ] || fail "B is not the selected side: $(pressed)"
 wait_for "window.__owlCompare.a.stats.blocks > $blocksA + 3 && window.__owlCompare.b.stats.blocks > $blocksB + 3" "both patches to keep running"
 ab screenshot "$OUT/play-compare-b.png" >/dev/null 2>&1
 ab press KeyB >/dev/null 2>&1 || ab press b >/dev/null 2>&1
@@ -139,13 +146,13 @@ ab click '.compare-pick-b' >/dev/null 2>&1
 wait_for "window.__owlCompare.gains().B === 1" "B again"
 check_errors
 
-# --- the Play tab's functions, without its meters, MIDI or CONNECT, SHARE and RECORD (issue69) -------------
+# --- the Play tab's functions and bottom row, without MIDI or CONNECT, SHARE and RECORD (issue69, issue114) -------
 step="play functions"
 for sel in '.toggle-sound' '.audio-input-selector .mini-player' '.midi-keyboard svg' '.midi-keyboard-mode-icon' \
-           '.midi-keyboard-sustain' '.midi-keyboard-transpose'; do
+           '.midi-keyboard-sustain' '.midi-keyboard-transpose' '.play-meter-row .play-displays' '.play-display-minimise'; do
   [ "$(ab eval "String(!!document.querySelector('$sel'))" 2>&1)" = '"true"' ] || fail "the Compare tab has no $sel"
 done
-for sel in '.share-button' '.share-url' '.toggle-midi' '.connect-device' '.record-clip' '.play-displays'; do
+for sel in '.share-button' '.share-url' '.toggle-midi' '.connect-device' '.record-clip'; do
   [ "$(ab eval "String(!!document.querySelector('$sel'))" 2>&1)" = '"false"' ] || fail "the Compare tab has $sel"
 done
 ab screenshot "$OUT/compare-desktop.png" >/dev/null 2>&1
@@ -168,18 +175,28 @@ expect_text '.compare-output' "Output: B"
 wait_for "window.__owlCompare.gains().B === 1" "B to be heard"
 check_errors
 
-# --- leave compare ----------------------------------------------------------------------------------------
-step="leave"
-ab click '.compare-leave' >/dev/null 2>&1 || fail "no Leave compare button"
-wait_for "!document.querySelector('.compare-active') && !!document.querySelector('.compare-search')" "the single patch to return"
+# --- to the Play tab and back: the sound stays on (issue117), the keyboard mode too (issue118) -----------------
+step="tabs keep the sound"
+tab() { ab eval "[...document.querySelectorAll('ul.tab-nav li')].find(l => l.textContent === '$1').click()" >/dev/null 2>&1; }
+ab click '.midi-keyboard-mode-icon[aria-label=Saw]' >/dev/null 2>&1 || fail "no Saw mode"
+tab Play
+wait_for "!document.querySelector('.compare')" "the Play tab"
 [ "$(ab eval "String(!!window.__owlCompare)" 2>&1)" = '"false"' ] || fail "compare state left behind"
+expect_text '.toggle-sound' "STOP"
 before=$(ab eval "window.__owlPatchAudio.stats.blocks" 2>&1)
-wait_for "window.__owlPatchAudio.stats.blocks > $before + 3" "the first patch to keep running"
+wait_for "window.__owlPatchAudio.stats.blocks > $before + 3" "the first patch to keep running on the Play tab"
+[ "$(ab eval "document.querySelector('.midi-keyboard-mode-icon[aria-pressed=true]').getAttribute('aria-label')" 2>&1)" = '"Saw"' ] || fail "the keyboard mode changed on the Play tab"
+tab Compare
+wait_for "!!document.querySelector('.compare-active')" "the compare to run again on the Compare tab"
+expect_text '.toggle-sound' "STOP"
+expect_text '.compare-side-b .compare-side-name' "Synthetic Pd Delay"
+[ "$(ab eval "document.querySelector('.midi-keyboard-mode-icon[aria-pressed=true]').getAttribute('aria-label')" 2>&1)" = '"Saw"' ] || fail "the keyboard mode changed on the Compare tab"
 check_errors
 
 # --- a patch with no web build fails clearly and leaves the first one running -----------------------------
 step="no web build"
-ab fill '.compare-search' 'gen' >/dev/null 2>&1
+ab click '.compare-side-b .compare-change' >/dev/null 2>&1 || fail "no Change link for side B"
+ab fill '.compare-side-b .compare-search' 'gen' >/dev/null 2>&1
 wait_for "document.querySelectorAll('.compare-result').length === 1" "one match for 'gen'"
 ab click ".compare-result[data-seo-name=Synthetic_Gen_Filter]" >/dev/null 2>&1 || fail "no result to pick"
 wait_for "!!document.querySelector('.compare-error')" "the error"

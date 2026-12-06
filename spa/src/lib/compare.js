@@ -12,19 +12,32 @@ export const FADE_SECONDS = 0.03;
 // --- the state machine -------------------------------------------------------------------------------------
 //
 //   off --pick--> loading --loaded--> active --leave--> off
-//                    |                  |  ^
-//                    +--failed--> off   +--+ select / toggle
+//    |               |  ^               |
+//    |               |  +-sound on--+   +--sound off--> waiting
+//    +--wait---------|--> waiting --+
+//                    +--failed--> off
 //
 // `other` is the second patch ({ _id, seoName, name }); `side` is the side that is heard; `message` says why the
-// last attempt failed. A result for a patch that is no longer the one being loaded is ignored.
+// last attempt failed. A result for a patch that is no longer the one being loaded is ignored. `waiting` is a second
+// patch chosen while the sound is off (issue113): it loads once the sound is on. The side can be chosen whenever there
+// is a second patch.
 export const initialCompare = () => ({ status: 'off', other: null, side: 'A', message: '' });
 
 export const normaliseSide = side => (String(side || '').toUpperCase() === 'B' ? 'B' : 'A');
 
+const summaryOf = other => ({ _id: other._id, seoName: other.seoName, name: other.name || other.seoName });
+
 export const pickCompare = (state, other, side) => ({
-  status: 'loading', other: { _id: other._id, seoName: other.seoName, name: other.name || other.seoName },
-  side: normaliseSide(side), message: ''
+  status: 'loading', other: summaryOf(other), side: normaliseSide(side), message: ''
 });
+
+export const waitCompare = (state, other, side) => ({
+  status: 'waiting', other: summaryOf(other), side: normaliseSide(side), message: ''
+});
+
+// The sound went off: the second patch stays chosen and loads again when the sound is back.
+export const pauseCompare = state => (state.other && state.status !== 'off' && state.status !== 'waiting'
+  ? { ...state, status: 'waiting' } : state);
 
 const isCurrent = (state, seoName) => state.status === 'loading' && state.other && state.other.seoName === seoName;
 
@@ -38,7 +51,8 @@ export const compareFailed = (state, seoName, message) => {
   return { status: 'off', other: null, side: 'A', message: message || 'The patch could not be loaded.' };
 };
 
-export const selectSide = (state, side) => (state.status === 'active' ? { ...state, side: normaliseSide(side) } : state);
+export const selectSide = (state, side) => (state.other && normaliseSide(side) !== state.side
+  ? { ...state, side: normaliseSide(side) } : state);
 
 export const toggleSide = state => selectSide(state, state.side === 'A' ? 'B' : 'A');
 

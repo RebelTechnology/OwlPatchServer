@@ -89,7 +89,9 @@ class MidiKeyboard extends Component {
     super(props);
 
     this.state = {
-      mode: 'midi',
+      // The page can hold the mode (`mode`, `onModeChange`), so it stays the same when the keyboard is mounted again on
+      // another tab (issue118).
+      mode: KEY_MODES.some(m => m.id === props.mode) ? props.mode : 'midi',
       mouseIsDown: false,
       notesDown: [],
       midiNotes: [],
@@ -201,6 +203,7 @@ class MidiKeyboard extends Component {
     this.tone && this.tone.allOff();
     this.tone = null;
     this.setState({ mode });
+    if(this.props.onModeChange) this.props.onModeChange(mode);
   }
 
   // The keys go to a connected device too, unless this keyboard is only for the emulator (the Compare tab).
@@ -727,7 +730,7 @@ class MidiKeyboard extends Component {
   }
 }
 
-MidiKeyboard.propTypes = { emulatorOnly: PropTypes.bool };
+MidiKeyboard.propTypes = { emulatorOnly: PropTypes.bool, mode: PropTypes.string, onModeChange: PropTypes.func };
 
 const mapStateToProps = ({ owlState, webAudioPatch }) => {
   return {

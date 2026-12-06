@@ -257,7 +257,7 @@ describe('PlayDisplays', () => {
       expect(minimise(container).getAttribute('aria-label')).toBe(MINIMISE_LABEL);
       fireEvent.click(minimise(container));
       expect(minimise(container).getAttribute('aria-label')).toBe(RESTORE_LABEL);
-      expect(minimise(container).querySelector('path').getAttribute('d')).toBe('M4 10 L16 10');
+      expect(minimise(container).querySelector('path').getAttribute('d')).toBe('M4 10 L16 10 M10 4 L10 16'); // a plus (issue116)
       expect(container.querySelector('canvas')).toBeNull();
       expect(minimise(container).getAttribute('aria-expanded')).toBe('false');
       expect(icon(container, 'VU meter').getAttribute('aria-pressed')).toBe('true');

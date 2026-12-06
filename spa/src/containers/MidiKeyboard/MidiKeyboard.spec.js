@@ -188,7 +188,7 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     expect(minus.querySelectorAll('path').length).toBe(1);
     expect(minus.querySelector('path').getAttribute('d')).toBe('M4 10 L16 10');
     fireEvent.click(getByRole('button', { name: 'Minimise keyboard' }));
-    expect(container.querySelector('.midi-keyboard-restore path').getAttribute('d')).toBe('M4 10 L16 10');
+    expect(container.querySelector('.midi-keyboard-restore path').getAttribute('d')).toBe('M4 10 L16 10 M10 4 L10 16'); // a plus (issue116)
     expect(queryByRole('button', { name: 'Minimise keyboard' })).toBeNull();
     expect(container.querySelector('svg[viewBox$=" 400"]')).toBeNull();
     expect(queryByRole('slider', { name: 'Pitch bend' })).toBeNull();
