@@ -415,7 +415,9 @@ class PatchPreview extends Component {
     );
   }
 
-  renderPlaySection(){
+  // The row under the keyboard, shared by the Play and Compare tabs (issue94): the audio player on the left and, on the
+  // Play tab only (`meter`), the meter to its right.
+  renderPlaySection(meter = true){
     const {
       webAudioPatch
     } = this.props;
@@ -424,9 +426,9 @@ class PatchPreview extends Component {
     return (
       <div className="patch-preview-buttons">
         <div className="play-meter-row">
-          { this.renderAudioInput(playerCollapsed) }
+          { this.renderAudioInput(meter && playerCollapsed) }
 
-          { webAudioPatch.isReady && webAudioPatch.instance && (
+          { meter && webAudioPatch.isReady && webAudioPatch.instance && (
             <PlayDisplays instance={webAudioPatch.instance} collapsed={playerCollapsed}
               onMinimise={() => this.setState({ playerCollapsed: !this.state.playerCollapsed })} />
           )}
@@ -538,7 +540,7 @@ class PatchPreview extends Component {
             onKept={url => this.props.onPreviewKept(url)} />
         )}
         { !soundOnly && this.renderShareButton() }
-        { !soundOnly && this.renderPlayMessage() }
+        { this.renderPlayMessage() }
       </PlayButtons>
     );
   }
@@ -590,9 +592,7 @@ class PatchPreview extends Component {
 
         <MidiKeyboard emulatorOnly />
 
-        { this.renderAudioInput() }
-
-        { this.renderPlayMessage() }
+        { this.renderPlaySection(false) }
       </div>
     )
   }

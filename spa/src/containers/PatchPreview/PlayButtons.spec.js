@@ -75,8 +75,8 @@ describe('PlayButtons', () => {
     expect(labels(b.container)).toEqual([['SOUND', true], ['CONNECT', true]]);
   });
 
-  it('has only SOUND with soundOnly', () => {
+  it('has SOUND and the children, and no MIDI or CONNECT, with soundOnly', () => {
     const { container } = render(<PlayButtons soundOnly><button>RECORD</button></PlayButtons>);
-    expect(labels(container)).toEqual([['SOUND', false]]);
+    expect(labels(container)).toEqual([['SOUND', false], ['RECORD', false]]);
   });
 });

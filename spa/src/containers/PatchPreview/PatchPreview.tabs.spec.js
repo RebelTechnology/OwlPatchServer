@@ -81,6 +81,27 @@ describe('PatchPreview tabs', () => {
     expect(show({ showingPlay: true }, off).container.querySelector('.audio-input-selector')).toBeNull();
   });
 
+  // issue94: the two tabs share one layout, in the same order and inside the same wrappers, so they line up.
+  it('the Compare tab shares the Play tab\'s layout: the message last in the button row, the player in the same row wrapper (issue94)', () => {
+    const play = show({ showingPlay: true }).container;
+    const compare = show({ showingCompare: true }).container;
+    for(const c of [play, compare]){
+      const row = c.querySelector('.play-buttons');
+      expect(row.lastElementChild.className).toContain('play-message');
+      expect(c.querySelector('.patch-preview-buttons > .play-meter-row > .audio-input-selector .mini-player')).not.toBeNull();
+    }
+    const order = c => [...c.querySelectorAll('.play-buttons, .params, .midi-keyboard, .play-meter-row')].map(e => e.className.split(' ')[0]);
+    expect(order(compare)).toEqual(['play-buttons', 'params', 'midi-keyboard', 'play-meter-row']);
+    expect(order(play)).toEqual(['play-buttons', 'params', 'midi-keyboard', 'play-meter-row']);
+  });
+
+  it('the Compare tab has the Play tab\'s message, and an error replaces it there too (issue94)', () => {
+    const { container } = show({ showingCompare: true }, { patchJavaScript: { error: 'The build failed' }, webAudioPatch: { isReady: false, isPlaying: false } });
+    expect(container.querySelector('.play-buttons .play-message.error').textContent).toBe('The build failed');
+    cleanup();
+    expect(show({ showingCompare: true }, { webAudioPatch: { isReady: false, isPlaying: false } }).container.querySelector('.play-buttons .play-message').textContent).toBe('Press SOUND to play');
+  });
+
   it('the Play tab keeps its keyboard for the device too', () => {
     const { container } = show({ showingPlay: true });
     expect(container.querySelector('.midi-keyboard').getAttribute('data-emulator-only')).toBe('false');
