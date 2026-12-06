@@ -1,7 +1,7 @@
 import { createPdEditorHost } from './host';
 import { editorPath } from './eligibility';
 
-// "New Pd patch" (B24 L4, docs/pd-editor-route.md section 6): one new, unpublished pdlang patch with one file,
+// "New Pd patch" (docs/pd-editor.md): one new, unpublished pdlang patch with one file,
 // main.pd, through host.storage.create (the host does POST /uploads, then POST /patches), then the editor.
 export const NEW_PD_FILE = 'main.pd';
 export const NEW_PD_SOURCE = '#N canvas 0 50 450 300 12;\n';

@@ -380,7 +380,7 @@ async function runC(timeoutRun) {
     });
   }
   if (want('C-names-reach-device')) {
-    // Backlog 32d7069e: which of a real patch's names reach the device and the web build?
+    // Which of a real patch's names reach the device and the web build?
     await guard('C-names-reach-device', async () => {
       const names = ['My Patch', 'Réverb «Ü» 日本', 'Say "hi"', "O'Brien's Delay"];
       const lines = [];

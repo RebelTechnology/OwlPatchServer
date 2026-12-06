@@ -27,7 +27,7 @@
 //   /api/patch/?seoName=Publish_Draft, Publish_Ready and PUT /api/patch/<id> (signed-in mock user only): two private
 //                                        patches of that user for the publish-checklist smoke, in memory. A PUT
 //                                        that publishes is checked with the API's own api/lib/publish-check.js
-//   /api/runs (POST, signed-in mock user), /api/runs/<patchId> (GET)   the device runs (DEL11) in memory. A POST
+//   /api/runs (POST, signed-in mock user), /api/runs/<patchId> (GET)   the device runs in memory. A POST
 //                                        takes the compiler from `mockCompiler` (v24.1 or v24.2) when given, else v24.1;
 //                                        a GET answers the latest run per device and compiler, and the rises in CPU
 //                                        between two compilers (5 points or more), like the API
@@ -102,7 +102,7 @@ const mockPatches = {
   }),
 };
 
-// For test/smoke-fork.sh (DEL16): a published patch by another author (`Fork_Source`), and a published one sharing a
+// For test/smoke-fork.sh: a published patch by another author (`Fork_Source`), and a published one sharing a
 // tag with it (`Fork_Sibling`). POST /api/patch/:id/fork makes a private copy of the mock user's, as the real API does.
 Object.assign(mockPatches, {
   Fork_Source: mockPatch('0123456789abcdef01234569', 'Fork_Source', {
@@ -117,7 +117,7 @@ const related = require('../api/lib/related');
 let forkSerial = 0;
 const withForkCount = patch => Object.assign({}, patch, { forkCount: Object.values(mockPatches).filter(x => x.forkOf && x.forkOf._id === patch._id).length });
 
-// The preview audio kept per patch id (DEL15), in memory: { type, version, bytes }.
+// The preview audio kept per patch id, in memory: { type, version, bytes }.
 const previews = {};
 let previewSerial = 0;
 const MOCK_MAX_PREVIEW = 4000000;
@@ -266,7 +266,7 @@ function handleCollections(req, res, p, editor) {
 
 // The on-demand OWL3 build: per patch id, how often its status was asked.
 const owl3Jobs = {};
-// Device runs (DEL11), as the API answers them (api/lib/runs.js), in memory.
+// Device runs, as the API answers them (api/lib/runs.js), in memory.
 const mockRuns = [];
 const MOCK_COMPILERS = {
   'v24.1': { compiler: 'OwlProgram v24.1', compilerImage: 'ghcr.io/rebeltechnology/owlprogram:v24.1-owl2', compilerCommit: 'a17e253', buildCompiledAt: '2026-01-01T00:00:00.000Z' },

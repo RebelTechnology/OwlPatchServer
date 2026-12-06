@@ -4,7 +4,7 @@ import { render, cleanup, fireEvent } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
 
-// The Compare tab with the real keyboard and mini player (issue69): the Play tab's components, played into both patches.
+// The Compare tab with the real keyboard and mini player: the Play tab's components, played into both patches.
 vi.mock('lib/owlCmd', () => ({ setParameter: () => {}, sendNoteOn: vi.fn(), sendNoteOff: vi.fn(), sendPitchBend: vi.fn(), sendControlChange: vi.fn() }));
 vi.mock('lib/webMidiInput', () => ({ midiIsAvailable: () => true, enableMidi: () => Promise.resolve({ close() {} }), subscribeMidiInput: () => () => {} }));
 vi.mock('lib', () => ({ webAudio: { webAudioApiIsAvailable: () => true } }));
@@ -49,7 +49,7 @@ const show = (detailsState, overrides = {}) => {
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-describe('Compare tab functions of the Play tab (issue69)', () => {
+describe('Compare tab functions of the Play tab', () => {
   it('has the keyboard with mode icons, wheels, octave transpose and sustain', () => {
     const { container, getByRole, getByLabelText } = show({ showingCompare: true });
     expect(container.querySelector('.midi-keyboard svg')).not.toBeNull();
@@ -108,7 +108,7 @@ describe('Compare tab functions of the Play tab (issue69)', () => {
     expect(track()).toBe('none');
   });
 
-  it('has SOUND and the meters, and no MIDI, CONNECT, RECORD or SHARE (issue114)', () => {
+  it('has SOUND and the meters, and no MIDI, CONNECT, RECORD or SHARE', () => {
     const { container } = show({ showingCompare: true });
     expect(container.querySelector('.toggle-sound')).not.toBeNull();
     expect(container.querySelector('.play-displays')).not.toBeNull();

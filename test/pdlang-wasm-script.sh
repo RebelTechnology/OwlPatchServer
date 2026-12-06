@@ -34,7 +34,7 @@ chmod +x "$t/builder.sh"
 export PDLANG_COMMIT=tip PDLANG_REPO=$repo PDLANG_WASM_CACHE=$t/cache PDLANG_WASM_WORK=$t/work PDLANG_WASM_BUILDER=$t/builder.sh
 before=$(git -C "$repo" status --porcelain | wc -l)
 
-# --candidates: the newest commits of the branch, newest first (issue107)
+# --candidates: the newest commits of the branch, newest first
 echo two > "$repo/f"; git -C "$repo" commit -q -am two
 c2=$(git -C "$repo" rev-parse HEAD)
 [ "$(sh $S --candidates 5)" = "$c2

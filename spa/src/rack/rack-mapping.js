@@ -1,4 +1,4 @@
-// owl-gen-patches web page (DEL6, G6): a patch's controls on each device when its spec has no mapping for that
+// owl-gen-patches web page: a patch's controls on each device when its spec has no mapping for that
 // device (docs/rack-library.md sections 6 and 8, D195): the OWL firmware's own assignment, by OwlProgram id
 // (docs/devices.md, the parameters, buttons and outputs table and each device's section). A library patch declares
 // only its ids; this repository's models carry a mapping per device (docs/mappings.md, data/models.json), which is
@@ -43,7 +43,7 @@ export function pidOf(id) {
  * shape; `order` the patch's input parameters in registration order (the Genius's CV ins take the first two). */
 function paramControl(device, p, order) {
   if (device === GENERIC) {
-    // its own knob, named by its id, with its own CV in (D209)
+    // its own knob, named by its id, with its own CV in
     const id = bareId(p.id);
     return { kind: "knob", knob: id, text: `Knob ${id} + CV in ${id}` };
   }
@@ -109,7 +109,7 @@ function outJack(device, o, n) {
   return (OUTS[device] || {})[id] || `none (not on the ${device})`;
 }
 
-/** The firmware's mapping of `spec` on `device` (D195): {params: {name: control}, buttons: [text], outputs: [text]}. */
+/** The firmware's mapping of `spec` on `device`: {params: {name: control}, buttons: [text], outputs: [text]}. */
 export function firmwareMap(spec, device) {
   const order = spec.parameters || [];
   const params = {};
@@ -139,18 +139,18 @@ export function withMappings(spec, devices) {
   return out;
 }
 
-/** The devices with the 128 x 64 OLED (docs/screen.md): the only ones a screen patch plays on (D201, D202). */
+/** The devices with the 128 x 64 OLED (docs/screen.md): the only ones a screen patch plays on. */
 export const OLED_DEVICES = ["Genius", "Magus"];
 
 /** Whether `device` may play `spec`: a screen patch (`spec.screen`, its own OLED drawing) on the OLED devices only,
- * every other patch anywhere (D202). */
+ * every other patch anywhere. */
 export const offersOn = (spec, device) => !(spec && spec.screen) || OLED_DEVICES.includes(device);
 
 /**
  * A patch's default device (D195, docs/rack-library.md section 8): the first of `order` on which every input
  * parameter has a control, else the one on which the most do; the Modular is never the default (the library has no
  * OWL1 build or memory figure per patch) unless it is the only device offered. A screen patch's is among the OLED
- * devices (D202). With the generic device in `order` (G6c, D209), a patch no panel fits gets it: the panels are tried
+ * devices. With the generic device in `order` (G6c, D209), a patch no panel fits gets it: the panels are tried
  * first, and the generic device, on which every patch fits, is the default only when none of them takes every input.
  */
 export function defaultDevice(spec, order) {

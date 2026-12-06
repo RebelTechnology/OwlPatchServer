@@ -247,7 +247,7 @@ class PatchModel {
   }
 
   /**
-   * Published patches that share a tag with, or have the same author as, a patch (DEL16; the author is matched by `wordpressId`, or by name when the patch has no `wordpressId`), not the patch itself.
+   * Published patches that share a tag with, or have the same author as, a patch (the author is matched by `wordpressId`, or by name when the patch has no `wordpressId`), not the patch itself.
    * Unranked; `lib/related.js` ranks them. Private patches are never returned, whoever asks.
    *
    * @param {Object} patch - `_id`, `tags`, `author`
@@ -262,7 +262,7 @@ class PatchModel {
     if (patch.author && typeof patch.author.wordpressId === 'number') {
       or.push({ 'author.wordpressId': patch.author.wordpressId });
     } else if (patch.author && typeof patch.author.name === 'string' && patch.author.name.trim()) {
-      // No WordPress ID (issue79): the same author name, exactly as stored.
+      // No WordPress ID: the same author name, exactly as stored.
       or.push({ 'author.name': patch.author.name });
     }
     if (!or.length) {

@@ -1,4 +1,4 @@
-// Per-user rate limit on POST /runs (issue34): the limiter on its own, then through the route with a controllable clock.
+// Per-user rate limit on POST /runs: the limiter on its own, then through the route with a controllable clock.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';

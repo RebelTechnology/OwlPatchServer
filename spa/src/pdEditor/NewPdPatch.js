@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import Modal from 'react-modal';
 import { createNewPdPatch, NAME_MAX } from './createNewPdPatch';
 
-// The "New Pd patch" entry (B24 L4): a tile next to "Create patch" in My Patches and a small dialog that asks
+// The "New Pd patch" entry: a tile next to "Create patch" in My Patches and a small dialog that asks
 // for the name, creates the patch and opens it in the editor. Signed-out users do not see it.
 export default function NewPdPatch({ hostFactory, fetchImpl }) {
   const dispatch = useDispatch();

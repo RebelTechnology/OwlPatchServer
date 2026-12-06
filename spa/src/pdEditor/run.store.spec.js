@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { ModuleStore, RunController } from '@pd-editor/run';
 import { checkedStore } from './run';
 
-// checkedStore with the vendored run package's real RunController and ModuleStore (run 0.1.1, B64): a stored
+// checkedStore with the vendored run package's real RunController and ModuleStore (run 0.1.1): a stored
 // in-browser module plays without starting pdlang when /pdlang/version.json names the build that made it, and
 // the controller still waits for pdlang when it does not. The compiler, the player and the store's backend are
 // fakes; nothing loads pdlang or audio.

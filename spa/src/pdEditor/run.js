@@ -1,10 +1,10 @@
 import { RunController, createBrowserModuleStore, createRunCompiler, inputSources, loadPlayer } from '@pd-editor/run';
 
-// Run mode (B24 L2): the run controller of @pd-editor/run over one session's files. The compiler is the
+// Run mode: the run controller of @pd-editor/run over one session's files. The compiler is the
 // in-browser pdlang, whose artefact the site serves at /pdlang/ (an absolute path: the editor's page is
 // /patch/<name>/editor, so the package's default would look under /patch/). Signed-in users may fall back
 // to the compile proxy (`online`, D30); a signed-out visitor compiles in the browser only, since an
-// anonymous online compile would be a public endpoint (D9). The player, the Worker and pdlang load on
+// anonymous online compile would be a public endpoint. The player, the Worker and pdlang load on
 // the first Run that compiles (the package imports them lazily, D12); nothing warms pdlang up when a page
 // opens. No React here.
 //
@@ -13,14 +13,14 @@ import { RunController, createBrowserModuleStore, createRunCompiler, inputSource
 // (signedInOnly below): the Run fails at once and the panel says Run is unavailable because the compiler file is
 // not installed on this server (PdEditorPanel.js, runMessage).
 //
-// The module store (B63): the package's IndexedDB store of linked modules (database `pd-editor-modules`,
+// The module store: the package's IndexedDB store of linked modules (database `pd-editor-modules`,
 // in this browser only), one per page load, shared by every panel. A Run of a patch whose compile copy was
 // compiled before by the same compiler version plays the stored module, without pdlang (26 MB) or the
 // network. Signed in and signed out alike: the store is local, and an entry is keyed by the compile copy
-// and the compiler's kind and version. See docs/pd-editor-route.md, "Run in the panel".
+// and the compiler's kind and version. See docs/pd-editor.md, "Run in the panel".
 export const PDLANG_INDEX_URL = '/pdlang/version.json';
 
-// The folder of the example sounds of the audio input select (D38): the mp3 files of spa/public/audio, served by
+// The folder of the example sounds of the audio input select: the mp3 files of spa/public/audio, served by
 // this site (same origin, so the page never fetches another origin's audio). No Input is the select's default and
 // the microphone is asked for only when it is chosen (the run package).
 export const SOUNDS_URL = '/audio/';
@@ -55,7 +55,7 @@ export function sameBuild(marker, served) {
   return typeof marker === 'string' && typeof served === 'string' && served !== '' && marker.endsWith('(' + served.slice(0, 12) + ')');
 }
 
-// The store as the controller sees it, with the site's own check of the in-browser version (B58 (b), B64): a
+// The store as the controller sees it, with the site's own check of the in-browser version : a
 // stored in-browser module plays only when the store's in-browser version names the pdlang build that
 // /pdlang/version.json names now, so that a module of an older pdlang does not play after the site's pdlang
 // was updated. The vendored run (0.1.1 and later) waits for the in-browser engine (26 MB of pdlang) to report its version
@@ -160,7 +160,7 @@ const thePageModules = () => {
 };
 
 // The code of the one error diagnostic a signed-out Run gets when the in-browser compiler cannot start: the
-// run package would then compile online, and an online compile needs a sign-in (D9).
+// run package would then compile online, and an online compile needs a sign-in.
 export const SIGNED_OUT_CODE = 'run-unavailable';
 
 // The online compiler as the run package sees it: the host's compile proxy for a signed-in user; for a signed-out

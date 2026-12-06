@@ -1,4 +1,4 @@
-// owl-gen-patches web page (DEL6): what the patch page (app.js) and the rack (rack-component.js) share: a model
+// owl-gen-patches web page: what the patch page (app.js) and the rack (rack-component.js) share: a model
 // as one route plays it, the controls' defaults, the jacks a device has for a model, the cables' drawing (the
 // palette, the curve, the plugs, D118) and the tables' Value and State controls.
 // GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
@@ -7,7 +7,7 @@ import { idName, paramName } from "./names.js";
 
 export const clamp = (v) => Math.min(1, Math.max(0, v));
 /** A parameter whose spec leaves `init` out (undefined or null) starts at its build's own value: the rack takes it from
- * the worklet's `ready` at the first load (D207); until then, and on a page without a build, it is in the middle. */
+ * the worklet's `ready` at the first load; until then, and on a page without a build, it is in the middle. */
 export const fromBuild = (p) => p.init === undefined || p.init === null;
 export const defaultOf = (p) => (fromBuild(p) ? 0.5 : clamp(positionOf(p, p.init)));
 
@@ -25,7 +25,7 @@ export function defaults(model) {
   return v;
 }
 
-// the cables' colours, chosen in turn (D118): the Okabe-Ito palette without its black, readable for colour-blind
+// the cables' colours, chosen in turn: the Okabe-Ito palette without its black, readable for colour-blind
 // users, each wire with a dark edge so that the light ones read on the light panels too
 export const PALETTE = [["#E69F00", "orange"], ["#56B4E9", "sky blue"], ["#009E73", "green"], ["#F0E442", "yellow"],
   ["#0072B2", "blue"], ["#D55E00", "vermilion"], ["#CC79A7", "pink"]];
@@ -81,7 +81,7 @@ export function buildSpec(device, model) {
 }
 
 /** A cable's curve from (x0, y0) to (x1, y1): a cubic Bezier sagging with its length, kept above the panel's
- * bottom edge `h` (D118). */
+ * bottom edge `h`. */
 export function cablePath(x0, y0, x1, y1, h) {
   const len = Math.hypot(x1 - x0, y1 - y0);
   const sag = Math.max(0, Math.min(3 + 0.35 * len, (h - 1.5 - Math.max(y0, y1)) / 0.75));
@@ -93,7 +93,7 @@ export function cablePath(x0, y0, x1, y1, h) {
  * colour alone). */
 export function plug(g, x, y, signal, col) {
   if (signal === "midi") {
-    // a MIDI plug (D205): a square, as a USB plug's end
+    // a MIDI plug: a square, as a USB plug's end
     svgEl("rect", { x: x - 2.1, y: y - 2.1, width: 4.2, height: 4.2, rx: 0.5, class: "plug-edge ring" }, g);
     svgEl("rect", { x: x - 2.1, y: y - 2.1, width: 4.2, height: 4.2, rx: 0.5, class: "plug-ring", stroke: col }, g);
   } else if (signal === "gate") {
@@ -121,7 +121,7 @@ export const BITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 /**
  * A button's State cell: a button held while pressed, by the pointer or Space / Enter, that presses the model's
- * button in the patch whether or not this device has it (issue 2470592c), by `press(ids, down)`. The first button
+ * button in the patch whether or not this device has it, by `press(ids, down)`. The first button
  * presses PUSHBUTTON with BUTTON_A, as the first button of every device does (web/devices.js), the others their own.
  */
 export function holdButton(td, b, press) {
@@ -148,7 +148,7 @@ export function holdButton(td, b, press) {
 }
 
 /**
- * A Value cell: an up-down control as the panel's knobs are (issue 2470592c), for every parameter, mapped or not:
+ * A Value cell: an up-down control as the panel's knobs are, for every parameter, mapped or not:
  * drag up and down, the mouse wheel or the arrow keys (shift: fine) move its position 0..1 (`get()`, `set(v)`), which
  * the parameter's range and taper map; double-click restores the default.
  */

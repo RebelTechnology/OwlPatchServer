@@ -5,7 +5,7 @@ import { apiRequest } from 'utils';
 import { authorPath } from '../../lib/authorPath';
 import { TILE_BACKGROUND, TILE_COLOUR } from '../../lib/tileColours';
 
-// "More like this" (DEL16), in the colours of the Instructions box (issue108): the patches that share tags or the author with this one, from GET /patch/:id/related.
+// "More like this", in the colours of the Instructions box: the patches that share tags or the author with this one, from GET /patch/:id/related.
 // Shows nothing while loading, when there are none, or when the request fails.
 const fetchRelated = id => apiRequest('/patch/' + id + '/related')
   .then(response => response.json())

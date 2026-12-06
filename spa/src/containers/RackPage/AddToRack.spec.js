@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The patch page's Add to rack (issue117): the button queues the patch and opens /rack; the queue is taken once;
-// the Rack page adds the queued patch with its search's Add, after the rack kept in the tab (issue115), whose
+// The patch page's Add to rack: the button queues the patch and opens /rack; the queue is taken once;
+// the Rack page adds the queued patch with its search's Add, after the rack kept in the tab, whose
 // devices stay.
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';

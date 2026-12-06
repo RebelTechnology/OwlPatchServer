@@ -306,7 +306,7 @@ curl -sS -o /dev/null -D - -H 'Accept-Encoding: gzip' "http://127.0.0.1:8080/pdl
 
 Run mode in the Pd editor compiles a patch in the browser with pdlang built for WebAssembly (26 MB). It is not in
 the repository: `scripts/build-pdlang-wasm.sh [--cached-only] [output-dir]` (default `build/pdlang`) builds it from
-a pinned commit of the pdlang repo (`PINNED_COMMIT` in the script, issue83) and writes the install layout:
+a pinned commit of the pdlang repo (`PINNED_COMMIT` in the script) and writes the install layout:
 
 ```
 version.json                    {"version": "<pdlang commit>"}   (what /pdlang/version.json serves, no-store)
@@ -319,18 +319,18 @@ version.json                    {"version": "<pdlang commit>"}   (what /pdlang/v
 Copy the contents of the output directory into `DATA_DIR/pdlang/` (the `web` container mounts it read-only at
 `/pdlang/`). One version is installed at a time. Without it, Run says the in-browser compiler is not installed.
 
-- The pdlang repo is read only: the script clones the commit into scratch and runs that commit's
+- `PDLANG_REPO` names the pdlang clone (required). The repo is only read: the script clones the commit into scratch and runs that commit's
   `research/wasm-compiler/build.sh` in pdlang's container (`pdlang-ci:c32`, then `pdlang-wasmc:spike`). It never
-  builds in the pdlang worktree. `PDLANG_REPO` names another clone; `PDLANG_COMMIT` names another commit, or `tip` for the
+  builds in the pdlang worktree. `PDLANG_COMMIT` names another commit, or `tip` for the
   tip of `PDLANG_BRANCH` (default `pdlang-loop`).
 - The first build takes about 15 minutes and 5 GB (LLVM for wasm32, then cargo) and needs the network; the result is
   cached outside the work tree by commit (`PDLANG_WASM_CACHE`, default `$XDG_CACHE_HOME/opl/pdlang-wasm`, 26 MB per
   commit), and the build tree (`PDLANG_WASM_WORK`, default under `$TMPDIR`) keeps LLVM, so a later commit takes a few
   minutes. A cached commit only compresses and installs. `--cached-only` never builds (exit 77 when not cached).
 - The build applies `scripts/pdlang-wasm.patch` (`PDLANG_WASM_PATCH` names another) to the pdlang source: pdlang's own
-  `research/wasm-compiler/pdlang-wasm.patch`, refreshed for the pin `fc569d17` (issue85). pdlang's copy stopped applying
-  at `2b583a05` (the driver's command thread in `crates/pdlang-driver/src/lib.rs`; same changes, other context), and the
-  pdlang repo is read only here, so the refreshed copy lives in this repo; the pdlang loop should take it over. To move
+  `research/wasm-compiler/pdlang-wasm.patch`, refreshed for the pin `fc569d17`. pdlang's copy stopped applying
+  at `2b583a05` (the driver's command thread in `crates/pdlang-driver/src/lib.rs`; same changes, other context), so the
+  refreshed copy lives in this repo until pdlang takes it over. To move
   the pin, check `git apply --check scripts/pdlang-wasm.patch` in a checkout of the new commit first (refresh with
   `git apply --3way`, then `git diff HEAD`, if it fails). Once pdlang carries a patch that applies, delete the file.
 - Checks: `ci/quick.d/17-pdlang-wasm-script.sh` (the script with the build stubbed) and
@@ -354,11 +354,10 @@ lets hvcc build the classic `[r Channel-A]` parameters most Pd patches use. Noth
 else differs. `build.sh` does not pull them: if one is missing on a host, it stops
 and says so. To make them there, pull the two base images named in `image.conf`
 (`OWLPROGRAM_BASE_OWL2`, `OWLPROGRAM_BASE_OWL3`, by digest) and, from the
-directory holding the Dockerfile and the two templates
-(`$LOOP_ROOT/.10km/owlprogram-hvcc-fix`):
+repo root, with the Dockerfile and the two templates in `compiler/hvcc-fix`:
 
-    docker build --build-arg BASE=<OWLPROGRAM_BASE_OWL2> -t owlprogram-local:v24.1-hvccfix-owl2 .
-    docker build --build-arg BASE=<OWLPROGRAM_BASE_OWL3> -t owlprogram-local:v24.1-hvccfix-owl3 .
+    docker build --build-arg BASE=<OWLPROGRAM_BASE_OWL2> -t owlprogram-local:v24.1-hvccfix-owl2 compiler/hvcc-fix
+    docker build --build-arg BASE=<OWLPROGRAM_BASE_OWL3> -t owlprogram-local:v24.1-hvccfix-owl3 compiler/hvcc-fix
 
 A rebuild gets a new id (layer timestamps): check it with matrix B
 (`compiler/test/compile-matrix.sh B`, and `OPL_PLATFORM=OWL3`), then pin it. Moving

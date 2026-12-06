@@ -5,9 +5,9 @@ import { apiRequest } from 'utils';
 import customHistory from '../../customHistory';
 import { authorPath } from '../../lib/authorPath';
 
-// Fork (DEL16): the Fork button for a signed-in user, the fork count of a patch, and for a fork the link back to
+// Fork: the Fork button for a signed-in user, the fork count of a patch, and for a fork the link back to
 // the original with its author. Anonymous users see the count and the link, not the button. The page passes `showButton` only on the Code tab
-// (issue121); the count and the link show on every tab.
+//; the count and the link show on every tab.
 //
 // `patch.forkCount` and `patch.forkOf` come from GET /patch (docs/api.md). Forking POSTs /patch/:id/fork and opens
 // the copy, which is private and owned by the user; its OWL2 build starts on the server.

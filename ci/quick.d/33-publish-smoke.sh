@@ -1,5 +1,5 @@
 #!/bin/sh
-# browser smoke of the publish checklist (DEL10) and the licence field (DEL18) against the fixture mock.
+# browser smoke of the publish checklist and the licence field against the fixture mock.
 # See test/smoke-publish.sh.
 set -eu
 cd "$(dirname "$0")/../.."

@@ -1,6 +1,6 @@
 # Licence analysis
 
-A one-off tool (DEL18, "Patch licence"). It reads the patch records, each patch's source files, description and
+A one-off tool ("Patch licence"). It reads the patch records, each patch's source files, description and
 GitHub links, and proposes a licence for each patch with the evidence, for the operator to review. It only reads:
 it has no database or network code, and writes one report file. Nothing is written to the data until the operator
 approves a licence.

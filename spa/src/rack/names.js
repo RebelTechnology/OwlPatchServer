@@ -1,4 +1,4 @@
-// owl-gen-patches web page (DEL6): readable names and the order of the OwlProgram ids (issue 2470592c).
+// owl-gen-patches web page: readable names and the order of the OwlProgram ids.
 // GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
 //
 // OwlProgram numbers its parameters A..H (0..7), then AA..AH (8..15), BA..BH, CA..CH, DA..DH (16..39), and its

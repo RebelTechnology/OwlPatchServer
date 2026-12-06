@@ -39,7 +39,7 @@ const show = (detailsState, overrides = {}) => render(
 afterEach(cleanup);
 
 describe('PatchPreview tabs', () => {
-  it('both the Play and the Compare tab have the meters (issue114)', () => {
+  it('both the Play and the Compare tab have the meters', () => {
     const play = show({ showingPlay: true });
     expect(play.container.querySelector('.play-meter-row .play-displays')).not.toBeNull();
     expect(play.container.querySelector('.compare')).toBeNull();
@@ -50,7 +50,7 @@ describe('PatchPreview tabs', () => {
     expect(compare.container.querySelector('.play-meter-row .play-displays')).not.toBeNull();
   });
 
-  it('the Compare tab\'s bottom row is the Play tab\'s: the audio player, then the meter (issue114)', () => {
+  it('the Compare tab\'s bottom row is the Play tab\'s: the audio player, then the meter', () => {
     const row = c => [...c.querySelector('.patch-preview-buttons > .play-meter-row').children].map(k => k.className.split(' ')[0]);
     const play = row(show({ showingPlay: true }).container);
     cleanup();
@@ -66,7 +66,7 @@ describe('PatchPreview tabs', () => {
     expect(container.querySelector('.connect-device, .toggle-midi, .record-start')).toBeNull();
   });
 
-  it('the Compare tab has SOUND, the audio input mini player, the parameters, the keyboard and the meters, and not MIDI, CONNECT, SHARE or RECORD (issue69, issue114)', () => {
+  it('the Compare tab has SOUND, the audio input mini player, the parameters, the keyboard and the meters, and not MIDI, CONNECT, SHARE or RECORD', () => {
     const { container } = show({ showingCompare: true });
     expect(container.querySelector('.play-buttons .toggle-sound')).not.toBeNull();
     expect(container.querySelector('.audio-input-selector')).not.toBeNull();
@@ -82,15 +82,15 @@ describe('PatchPreview tabs', () => {
     expect([...container.querySelectorAll('button')].map(b => b.textContent.trim())).not.toContain('SHARE');
   });
 
-  it('both tabs show the audio input with the sound off, as the Play tab does (issue99, issue114)', () => {
+  it('both tabs show the audio input with the sound off, as the Play tab does', () => {
     const off = { webAudioPatch: { isReady: true, isPlaying: false, instance } };
     expect(show({ showingCompare: true }, off).container.querySelector('.audio-input-selector .mini-player')).not.toBeNull();
     cleanup();
     expect(show({ showingPlay: true }, off).container.querySelector('.audio-input-selector .mini-player')).not.toBeNull();
   });
 
-  // issue94: the two tabs share one layout, in the same order and inside the same wrappers, so they line up.
-  it('the Compare tab shares the Play tab\'s layout: the message last in the button row, the player in the same row wrapper (issue94)', () => {
+  // The two tabs share one layout, in the same order and inside the same wrappers, so they line up.
+  it('the Compare tab shares the Play tab\'s layout: the message last in the button row, the player in the same row wrapper', () => {
     const play = show({ showingPlay: true }).container;
     const compare = show({ showingCompare: true }).container;
     for(const c of [play, compare]){
@@ -103,7 +103,7 @@ describe('PatchPreview tabs', () => {
     expect(order(play)).toEqual(['play-buttons', 'params', 'midi-keyboard', 'play-meter-row']);
   });
 
-  it('the Compare tab has the Play tab\'s message, and an error replaces it there too (issue94)', () => {
+  it('the Compare tab has the Play tab\'s message, and an error replaces it there too', () => {
     const { container } = show({ showingCompare: true }, { patchJavaScript: { error: 'The build failed' }, webAudioPatch: { isReady: false, isPlaying: false } });
     expect(container.querySelector('.play-buttons .play-message.error').textContent).toBe('The build failed');
     cleanup();

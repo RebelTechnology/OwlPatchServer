@@ -6,21 +6,21 @@
 // patch details. No browser, no network, Node only; about a second.
 //
 // - The catalogue: each fixture patch's details become a PatchSpec whose parameters are the ones its build
-//   registers (by pid and name), its buttons and outputs by OwlProgram id; its default device (D195).
+//   registers (by pid and name), its buttons and outputs by OwlProgram id; its default device.
 // - The worklet: each build loads into a slot and answers ready with its name and parameters; a row player ->
 //   Gain (Lich) -> Button (Genius) -> speaker, patched with audio cables, plays the player's sine through both:
 //   the speaker's signal is finite, within -1..1 and not silent; Gain at 0 leaves only the Button's own tone;
 //   holding button A makes the tone louder; the gate out follows the button.
-// - The start values (issue99, D207): the catalogue's parameters have no `init`, so the rack's first load sends no
+// - The start values: the catalogue's parameters have no `init`, so the rack's first load sends no
 //   value for them and each build starts at its own (Gain 0.5, Button's Pitch 0.25, as on the device), which its
 //   `ready` reports and the build keeps while it plays.
-// - The sequencer (owl-gen-patches D208, issue91): a sequencer's gate out (5 V, every step gated, 60 BPM) on the
-//   Button build's trigger in A on a Genius, then its trigger in 1 on a Witch (D210), presses button A: the tone is
+// - The sequencer: a sequencer's gate out (5 V, every step gated, 60 BPM) on the
+//   Button build's trigger in A on a Genius, then its trigger in 1 on a Witch, presses button A: the tone is
 //   loud (0.5) while the gate is high and quiet (0.1) while it is low.
-// - The generic device (owl-gen-patches D209, issue92): both builds on Generic panels laid out from the catalogue's
+// - The generic device: both builds on Generic panels laid out from the catalogue's
 //   specs; knob A turns the Gain build's Gain, the sequencer's pitch out (4 V) on its CV in A sets it to 0.4, and the
 //   sequencer's gate out on the Button build's gate in A presses button A.
-// - The empty device (owl-gen-patches D212, issue118): a Genius with no patch between the player and the speaker
+// - The empty device: a Genius with no patch between the player and the speaker
 //   passes the player's sine through sample for sample at no CPU; the Gain build loaded into its slot replaces it.
 //
 // The worklet is loaded as the browser does (its text, evaluated in a scope with AudioWorkletProcessor,
@@ -94,7 +94,7 @@ const firstValues = (m) => {
   return v;
 };
 const ready = async (slot, m, file) => {
-  // a load waits one quantum of fade-out while another slot plays (D128)
+  // a load waits one quantum of fade-out while another slot plays
   const pr = P.message({ type: 'load', id: 10 + slot, slot, code: code(file), values: firstValues(m) });
   if (P.queue.length) P.process([[]], [[new Float32Array(128), new Float32Array(128)]]);
   await pr;
@@ -107,7 +107,7 @@ const rb = await ready(2, button, 'rack-button.min.js');
 expect(rg.name === 'SyntheticRackGain' && rg.names && rg.names[0] === 'Gain' && Math.abs(rg.values[0] - 0.5) < 1e-6,
   `Gain's build: ${rg.name} ${JSON.stringify(rg.names)} ${JSON.stringify(rg.values)}`);
 expect(rb.name === 'SyntheticRackButton' && rb.names && rb.names[0] === 'Pitch', `Button's build: ${rb.name} ${JSON.stringify(rb.names)}`);
-// the start values (D207): the specs ask for the builds' own, the first load sends none, the ready gives them
+// the start values: the specs ask for the builds' own, the first load sends none, the ready gives them
 expect(gain.parameters.concat(button.parameters).every(fromBuild), `a catalogue parameter has an init: ${JSON.stringify(gain.parameters.concat(button.parameters))}`);
 expect(JSON.stringify(firstValues(gain)) === '{}' && JSON.stringify(firstValues(button)) === '{}', 'the first load sends values');
 expect(Math.abs(rb.values[0] - 0.25) < 1e-6, `Button's own Pitch: ${JSON.stringify(rb.values)} (not 0.25)`);
@@ -159,13 +159,13 @@ const meter = P.posts.filter((x) => x.type === 'meter').pop();
 const btn = meter && meter.slots && meter.slots[2];
 expect(btn && (btn.buttons & 2) !== 0, `the gate out does not follow the button: ${JSON.stringify(btn && btn.buttons)}`);
 
-// the sequencer (owl-gen-patches D208): its gate out (5 V) on the Button's trigger in A (Genius) and then on its
+// the sequencer: its gate out (5 V) on the Button's trigger in A (Genius) and then on its
 // trigger in 1 (Witch, D210) presses button A, so the tone is loud while a step's gate is high and quiet between
 P.message({ type: 'button', slot: 2, ids: [4], value: 0 });
 P.message({ type: 'load', id: 40, slot: 4, module: 'sequencer' });
 P.message({ type: 'order', slots: [0, 4, 1, 2, 3] });
 P.message({ type: 'seq', slot: 4, bpm: 60, length: 16, notes: new Array(16).fill(12), gates: new Array(16).fill(true) });
-// the Witch's audio in and out are stereo jacks, a cable on each channel (D133)
+// the Witch's audio in and out are stereo jacks, a cable on each channel
 const ch = (c, side, n) => ({ ...c, [side]: { ...c[side], ch: n } });
 const rows = {
   Genius: [cable(1, 'outL', 2, 'inL'), cable(1, 'outR', 2, 'inR'), cable(2, 'outL', 3, 'inL'), cable(2, 'outR', 3, 'inR')],
@@ -193,7 +193,7 @@ for (const [device, jack] of [['Genius', 'g1i'], ['Witch', 'g1i']]) {
     `the sequencer's gate on the ${device}'s ${jack}: tone ${g.high} while high, ${g.low} while low, ${g.edges} gates`);
 }
 
-// the generic device (owl-gen-patches D209, issue92): both builds on Generic panels laid out from their specs, as the
+// the generic device: both builds on Generic panels laid out from their specs, as the
 // Rack page's catalogue gives them (no mapping data); every control drives its own id: knob A Gain (pid 0) and its
 // CV in cvAi, button A's gate in gAi
 const genGain = withMappings(gain, ['Generic']), genButton = withMappings(button, ['Generic']);
@@ -244,7 +244,7 @@ genCables([cable(4, 'gate', 2, 'gAi')]);
     `the sequencer's gate on the generic Button's gate in A: tone ${gen.high} while high, ${gen.low} while low`);
 }
 
-// the empty device (owl-gen-patches D212, issue118: Add device with no search result added): a Genius with no patch
+// the empty device (owl-gen-patches D212: Add device with no search result added): a Genius with no patch
 // (`load {empty}`, no build) between a player and the speaker passes the player's sine through sample for sample, at
 // no CPU; the Gain build loaded into its slot then replaces it and plays
 const empty = {};
@@ -280,7 +280,7 @@ const empty = {};
   expect(!E.slots.get(1).empty && after > 0.05, `the Gain build into the empty Genius's slot: empty ${E.slots.get(1).empty}, peak ${after}`);
 }
 
-// removing a module (issue87): it is disconnected fully from the audio path, so nothing of it is heard and a device
+// removing a module: it is disconnected fully from the audio path, so nothing of it is heard and a device
 // input it fed is silent, not on the rack's own source; a rack where no module was removed (the patch page) still
 // hears the source. player -> an empty Genius -> speaker, the Genius's inputs cabled to the player, then the player
 // unloaded (stopped or playing) and the Genius's inputs left with no cable; the same with a keyboard's sine
@@ -344,7 +344,7 @@ const gone = {};
     gone.two = { l, r };
     expect(l === 0 && r > 0.4, `one of two players removed: the input it fed is ${l}, the other player's is ${r}`);
   }
-  // the rack page's rack (issue92): a Player removed before the audio started (the worklet never saw it, so no
+  // the rack page's rack: a Player removed before the audio started (the worklet never saw it, so no
   // cable of it was cut) leaves no sound: with `modules` on, a device input with no cable is silent with no player
   {
     const E = new scope.processors['owl-processor']();
@@ -354,7 +354,7 @@ const gone = {};
     gone.beforeStart = speakerPeak(E);
     expect(gone.beforeStart === 0, `a rack page's rack with no player (removed before the audio started): a device input with no cable hears the source, speaker peak ${gone.beforeStart}`);
   }
-  // the keyboard's saw, sine and square scale with the note's velocity (issue93); its MIDI outs carry the velocity as played
+  // the keyboard's saw, sine and square scale with the note's velocity; its MIDI outs carry the velocity as played
   gone.velocity = {};
   for (const jack of ['saw', 'sine', 'square']) {
     const level = (vel) => {
@@ -390,6 +390,6 @@ console.log(`rack worklet ok: 2 library builds (${code('rack-gain.min.js').lengt
   `in the rack worklet; player -> Gain -> Button -> speaker peak ${a.peak.toFixed(3)}, Gain 0 ${b.peak.toFixed(3)}, ` +
   `button held ${c.peak.toFixed(3)}; each build at its own start values (Gain 0.5, Pitch 0.25, D207); ` +
   `the sequencer's gate on button A: ${Object.entries(seqGate).map(([d, g]) => `${d} ${g.high.toFixed(3)} high, ${g.low.toFixed(3)} low (${g.edges} gates)`).join(', ')}; ` +
-  `on Generic panels (D209): knob A ${gen.quiet.toFixed(3)} at 0, ${gen.knob.toFixed(3)} at 0.8; CV in A 4 V: Gain ${gen.cvEff.toFixed(3)}, peak ${gen.cv.toFixed(3)}; ` +
-  `gate in A ${gen.high.toFixed(3)} high, ${gen.low.toFixed(3)} low; an empty Genius (D212) passes the sine through (peak ${empty.peak.toFixed(3)}, CPU ${empty.cpu}), ` +
+  `on Generic panels: knob A ${gen.quiet.toFixed(3)} at 0, ${gen.knob.toFixed(3)} at 0.8; CV in A 4 V: Gain ${gen.cvEff.toFixed(3)}, peak ${gen.cv.toFixed(3)}; ` +
+  `gate in A ${gen.high.toFixed(3)} high, ${gen.low.toFixed(3)} low; an empty Genius passes the sine through (peak ${empty.peak.toFixed(3)}, CPU ${empty.cpu}), ` +
   `the Gain build then in its slot ${empty.after.toFixed(3)}; a removed module is silent: the speaker ${gone.stopped.after} (player stopped), ${gone.playing.after} (playing), ${gone.keyboard.after} (keyboard), ${gone.two.l} (one of two players), ${gone.beforeStart} (removed before the audio started); the keyboard's outs at velocity 40 / 127: ${Object.entries(gone.velocity).map(([j, v]) => `${j} ${v.lo.toFixed(3)} / ${v.hi.toFixed(3)}`).join(', ')}, its MIDI unchanged; the patch page's source ${gone.page.toFixed(3)}; specs, default devices and the catalogue as the page uses them`);

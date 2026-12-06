@@ -20,7 +20,7 @@ export const downloadClip = ({ url, name }) => {
   document.body.removeChild(link);
 };
 
-// RECORD on the Play tab (DEL15): records the emulator's output as it is (input and knobs included), up to
+// RECORD on the Play tab: records the emulator's output as it is (input and knobs included), up to
 // MAX_CLIP_SECONDS. While recording it offers Save, which ends the recording and writes the clip to a file, and
 // Discard, which drops it. Nothing is kept or uploaded without Save. The patch's author or an admin can then keep the
 // saved clip as the patch's preview; anybody else can save and listen only. Needs the sound to be on, and is off

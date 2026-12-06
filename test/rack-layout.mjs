@@ -2,11 +2,11 @@
 // The rack component's layout and keyboard Add, in node with a stub DOM (test/dom-stub.mjs; ci/quick.d/19-rack-layout.sh).
 // No browser, no audio device, no network; about a second.
 //
-// - issue88: devices of different heights side by side (a Witch's 94 mm box, a Lich's and a Genius's 128.5 mm Eurorack
+// - Devices of different heights side by side (a Witch's 94 mm box, a Lich's and a Genius's 128.5 mm Eurorack
 //   panels, the modules) have every panel's top at one y, the panels 4 mm apart in row order, the header strips'
 //   tops on one line, the row SVG as tall as the tallest panel; a reorder keeps it. Narrow (stacked) rows are
 //   unchanged: each panel under the one before.
-// - issue89: a keyboard added is patched from its MIDI out to the first free USB socket in the row's order (a device's
+// - A keyboard added is patched from its MIDI out to the first free USB socket in the row's order (a device's
 //   USB A before its USB B): with one device, to it; with its socket taken, to the next device's; with every socket
 //   taken, with no device or with only a Magus (no USB socket), no cable; named in the Add's notice; the cable is
 //   in the state and the link; a restored link adds none.
@@ -59,7 +59,7 @@ const devs = (rack) => rack.slots().filter((s) => s.kind === 'device').map((s) =
 const num = (el, a) => +el.getAttribute(a);
 const panels = (host) => host.querySelectorAll('svg.rack-panel').map((e) => ({ slot: +e.dataset.slot, x: num(e, 'x'), y: num(e, 'y'), w: num(e, 'width'), h: num(e, 'height') }));
 
-// ---------------------------------------------------------------- issue88: the tops aligned
+// ---------------------------------------------------------------- the tops aligned
 
 await check('side by side: panels of different heights top-aligned, 4 mm apart, the headers on one line', async () => {
   const { host, rack } = await make(false);
@@ -95,7 +95,7 @@ await check('stacked (narrow): each panel under the one before it, at x 0', asyn
   await rack.destroy();
 });
 
-// ---------------------------------------------------------------- issue89: the keyboard's USB cable
+// ---------------------------------------------------------------- the keyboard's USB cable
 
 await check('a keyboard added is patched from its MIDI out to the first free USB socket', async () => {
   const { rack } = await make(false);

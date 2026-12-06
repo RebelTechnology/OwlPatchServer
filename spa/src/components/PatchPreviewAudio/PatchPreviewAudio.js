@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import { removePreviewAudio } from 'actions/previewAudio';
 
-// The preview audio of a patch: the clip its author recorded on the Play tab and kept (DEL15). Shown on the About
+// The preview audio of a patch: the clip its author recorded on the Play tab and kept. Shown on the About
 // tab for everybody; the author or an admin can remove it.
 export const PatchPreviewAudio = ({ url, canEdit, patchId, onRemoved, remove = removePreviewAudio }) => {
   const [message, setMessage] = useState('');

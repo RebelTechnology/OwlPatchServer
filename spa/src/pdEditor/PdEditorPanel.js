@@ -22,9 +22,9 @@ const NO_ARTEFACT = /answered 4\d\d|is not JSON|names no version/;
 export const NOT_INSTALLED = 'Run unavailable: the compiler file (pdlang.wasm) is not installed on this server.';
 
 // What the Run button says when Run cannot start or failed, from the compiler's state and the run's
-// problems (docs/pd-editor-run.md, section 3). `null` while there is nothing to say. When the in-browser
+// problems (docs/pd-editor.md). `null` while there is nothing to say. When the in-browser
 // compiler cannot start, a signed-out Run fails at once (run.js, signedInOnly) and the note says why, plainly;
-// a signed-in Run compiled online instead (D30), so its problem comes first and the reason follows.
+// a signed-in Run compiled online instead, so its problem comes first and the reason follows.
 export function runMessage({ failed, chooser, problems, signedIn }) {
   if (!failed) return null;
   const first = problems.find((p) => p.diagnostic.severity === 'error') || problems[0];
@@ -49,8 +49,8 @@ const errorText = (e) => (e && e.message ? e.message : String(e));
 // (PdEditorPage) and the patch page's Source tab (PatchCode) share. It opens the set through the editor
 // host; signed-out users and users who are not the owner get it read-only (the host's `writable`),
 // Compile is for `pdlang` patches and signed-in users (D30's proxy), device builds stay on the patch
-// page (D16). The buttons use the site's own compact button style (`patchcode-toolbar` and
-// `btn-large`, as the Source tab's code buttons), in one row with the read-only or status note (B32).
+// page. The buttons use the site's own compact button style (`patchcode-toolbar` and
+// `btn-large`, as the Source tab's code buttons), in one row with the read-only or status note.
 //
 // - `kind`: 'pdlang' | 'pd' (eligibility.js); `returnTo`: where "Sign in to compile" comes back to.
 // - `file`: the stored file to show; the main file shows the patch, another file of the set is opened
@@ -188,7 +188,7 @@ export default function PdEditorPanel({
     controller ? controller.subscribe : noSubscribe,
     controller ? controller.getSnapshot : () => noRunState
   );
-  // B62/B64: the editor's Parameters strip (OWL's Channel-A..H knobs and Push/B1..B8 buttons of the running
+  // The editor's Parameters strip (OWL's Channel-A..H knobs and Push/B1..B8 buttons of the running
   // patch) shows in Run mode when the controller's snapshot has any; a move sets the value in the patch.
   const onParameter = useCallback((name, value) => {
     if (controller && controller.setParameter) Promise.resolve(controller.setParameter(name, value)).catch(() => {});

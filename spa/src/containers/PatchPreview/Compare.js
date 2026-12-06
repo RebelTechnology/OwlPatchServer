@@ -11,7 +11,7 @@ import {
 const noop = () => {};
 
 // The knobs and buttons of the second patch of an A/B compare, drawn by the same component as the first patch's,
-// `Parameters` (PatchParameters, issue115). They reach only the second patch: not the first one, and not a connected
+// `Parameters` (PatchParameters). They reach only the second patch: not the first one, and not a connected
 // device.
 export const SideParameters = ({ instance, parameters, Parameters }) => {
   const [values, setValues] = useState(() => {
@@ -74,7 +74,7 @@ export const compareTabPath = (seoName, compare) => {
   return '/patch/' + encodeURIComponent(seoName) + query + '#Compare';
 };
 
-// A/B compare, on the Compare tab (issue113). Two sides, each with a title: the side's letter (a button, pressed for
+// A/B compare, on the Compare tab. Two sides, each with a title: the side's letter (a button, pressed for
 // the side that is heard), the patch's name and a Change link that picks another patch. A click on a title hears that
 // side. Side A has the first patch's controls (`sideA`, the page's own); side B picks its patch, whether or not the sound
 // is on, and runs it once the sound is on. B on the keyboard switches sides too.
@@ -207,7 +207,7 @@ const Compare = ({
   }, [hasOther, toggle]);
 
   // Undone before the page's componentDidUpdate, which connects the first patch to the speakers again when the Compare
-  // tab is left for the Play tab (issue117): a passive effect would run after it and disconnect the first patch.
+  // tab is left for the Play tab: a passive effect would run after it and disconnect the first patch.
   useLayoutEffect(() => teardown, [teardown]);
 
   const status = cmp.status;

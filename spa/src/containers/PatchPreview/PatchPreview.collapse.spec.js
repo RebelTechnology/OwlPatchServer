@@ -1,5 +1,5 @@
-// issue76: one minus, to the right of the meter above the selector, collapses and restores both the audio player and the
-// meter on the Play tab. issue116: collapsed, the row folds to the right and leaves only that button, a plus. issue114: the
+// One minus, to the right of the meter above the selector, collapses and restores both the audio player and the
+// meter on the Play tab. Collapsed, the row folds to the right and leaves only that button, a plus. The
 // Compare tab's row is the same.
 import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -58,7 +58,7 @@ describe('the Play tab minus', () => {
   });
 
   for(const tab of ['showingPlay', 'showingCompare']){
-    it('collapses the audio player and the meter to the right, leaving only a plus, and expands them (issue116, ' + tab + ')', () => {
+    it('collapses the audio player and the meter to the right, leaving only a plus, and expands them (' + tab + ')', () => {
       const c = mount({ [tab]: true });
       expect(q(c, '.mini-player')).not.toBeNull();
       expect(q(c, '#play-meter-canvas')).not.toBeNull();
@@ -107,7 +107,7 @@ describe('the Play tab minus', () => {
     expect(q(c, '.mini-player-track').textContent).toBe(chosen);
   });
 
-  it('shows the audio player with the sound off and on, and hides it only when the row is minimised (issue99)', () => {
+  it('shows the audio player with the sound off and on, and hides it only when the row is minimised', () => {
     for(const isPlaying of [false, true]){
       const c = mount({ showingPlay: true }, isPlaying);
       expect(q(c, '.mini-player')).not.toBeNull();
@@ -119,7 +119,7 @@ describe('the Play tab minus', () => {
     }
   });
 
-  it('draws the restored meter with the sound off (issue100)', () => {
+  it('draws the restored meter with the sound off', () => {
     const ctx = { fillRect: vi.fn(), beginPath() {}, moveTo() {}, lineTo() {}, stroke() {} };
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx);
     const c = mount({ showingPlay: true }, false);
@@ -130,7 +130,7 @@ describe('the Play tab minus', () => {
     expect(q(c, '#play-meter-canvas').dataset.draws).toBe('1');
   });
 
-  it('gives the Compare tab the same minus beside its meter (issue114)', () => {
+  it('gives the Compare tab the same minus beside its meter', () => {
     const c = mount({ showingCompare: true });
     expect(q(c, '.mini-player')).not.toBeNull();
     expect(c.container.querySelectorAll('.play-display-minimise').length).toBe(1);

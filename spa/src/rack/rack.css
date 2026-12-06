@@ -1,20 +1,20 @@
-/* owl-gen-patches web page (DEL6): the rack (rack-component.js) and its page (rack.html, rack.js). GPLv3,
+/* owl-gen-patches web page: the rack (rack-component.js) and its page (rack.html, rack.js). GPLv3,
    owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md). --mm: CSS px per millimetre, set by rack-component.js so that the row fits the page (Fit).
    The component's panes (rack-component.js, D199) are a div, not the page's main: .rack-main has main's box. */
 .rack-main { display: block; max-width: 1240px; margin: 0 auto; padding: 22px 20px 30px; }
 /* the page's own bar entries (rack.js: Copy link, the file tools) go in the component's bar as its own children */
 .bar .rack-tools { display: contents; }
-/* the Sound / Stop button: the normal button colours in both states (issue82) */
+/* the Sound / Stop button: the normal button colours in both states */
 button.rack-play { min-width: 76px; cursor: pointer; }
 .rack-master-val { font-family: var(--mono); min-width: 56px; }
 .rack-note { max-width: 1240px; margin: 8px auto 0; padding: 0 20px; box-sizing: border-box; }
 .rack-view { overflow-x: auto; padding-bottom: 8px; border-radius: 6px; }
-/* a rack file dragged over the row (D167) */
+/* a rack file dragged over the row */
 .rack-view.drop { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .bar .file-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .bar .file-tools button { cursor: pointer; }
 .bar .file-tools label[hidden] { display: none; }
-/* the row (D151): one SVG of the panels at their places and the cable layer, the header strips over it (HTML, each
+/* the row: one SVG of the panels at their places and the cable layer, the header strips over it (HTML, each
    as wide as its panel, above it), the Add column at its end; rack-component.js lays them out in CSS px (--mm per mm) */
 .rack-row { position: relative; min-height: 120px; margin-top: 6px; }
 .rack-svg { position: absolute; left: 0; top: 0; overflow: visible; display: block; user-select: none; }
@@ -44,7 +44,7 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .rack-cpu { font: 13px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .rack-cpu.over { color: var(--warn); }
 /* the Add column at the row's right end */
-/* + Add device in the bar (D180): its menu drops down over the page */
+/* + Add device in the bar: its menu drops down over the page */
 .add-box { position: relative; display: inline-block; }
 .add-box button { cursor: pointer; }
 .add-box .add-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 150px; display: flex;
@@ -76,13 +76,13 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .mod-meter[data-level="yellow"] { fill: #eab308; }
 .mod-meter[data-level="orange"] { fill: #f97316; }
 .mod-meter[data-level="red"] { fill: #ef4444; }
-/* the keyboard's keys (D205): white and black, lit while held */
+/* the keyboard's keys: white and black, lit while held */
 .mod-keys { outline: none; cursor: pointer; touch-action: none; }
 .mod-key.white { fill: #f1f5f9; stroke: #0f172a; stroke-width: .3; }
 .mod-key.black { fill: #0f172a; stroke: #000; stroke-width: .3; }
 .mod-key.down { fill: var(--accent); }
 .mod-keys:focus-visible .mod-key.white { stroke: var(--accent); stroke-width: .5; }
-/* the keyboard's octave buttons (issue126, D219): an arrow each, dimmed at the shift's limit */
+/* the keyboard's octave buttons: an arrow each, dimmed at the shift's limit */
 .mod-oct { cursor: pointer; outline: none; }
 .mod-oct-face { fill: #10141a; stroke: #94a3b8; stroke-width: .35; }
 .mod-oct-sym { fill: none; stroke: #e2e8f0; stroke-width: .6; stroke-linecap: round; stroke-linejoin: round; }
@@ -90,7 +90,7 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .mod-oct:active .mod-oct-face { fill: #1e293b; }
 .mod-oct.off { cursor: default; opacity: .35; }
 .mod-oct.off:hover .mod-oct-face { stroke: #94a3b8; stroke-width: .35; }
-/* the sequencer's steps (D208): a bar per note, a box per gate (filled while on), the step playing lit; the steps past
+/* the sequencer's steps: a bar per note, a box per gate (filled while on), the step playing lit; the steps past
    its length dimmed; the step the arrow keys edit outlined while focused */
 .mod-steps { outline: none; cursor: pointer; touch-action: none; }
 .mod-step-bg { fill: #10141a; stroke: #3a414d; stroke-width: .3; }

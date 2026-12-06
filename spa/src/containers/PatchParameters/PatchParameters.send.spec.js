@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// issue105: a knob or a button on the Play tab sends its new value to the emulated patch and, when a device is connected, to the device.
+// A knob or a button on the Play tab sends its new value to the emulated patch and, when a device is connected, to the device.
 import React from 'react';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';

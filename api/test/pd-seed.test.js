@@ -35,7 +35,7 @@ describe('the Pd seed', () => {
     try {
       tracked = execFileSync('git', [ 'ls-files', '*.pd' ], { cwd: repo, encoding: 'utf8' }).split('\n').filter(Boolean);
     } catch (e) {
-      tracked = null; // no git here: the list below is the one docs/pd-editor-route.md names
+      tracked = null; // no git here: the list below is the one docs/pd-editor.md names
     }
     const seeded = Object.values(pd.files).flat().map(f => path.relative(repo, f.from)).sort();
     expect(seeded).toHaveLength(11);

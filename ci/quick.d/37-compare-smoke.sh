@@ -1,5 +1,5 @@
 #!/bin/sh
-# browser smoke of the A/B compare (DEL15) against the fixture mock.
+# browser smoke of the A/B compare against the fixture mock.
 # See test/smoke-compare.sh.
 set -eu
 cd "$(dirname "$0")/../.."

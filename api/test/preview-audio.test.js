@@ -1,4 +1,4 @@
-// The preview audio of a patch (DEL15, "Record a clip"): the owner or an admin keeps a recording, others cannot.
+// The preview audio of a patch ("Record a clip"): the owner or an admin keeps a recording, others cannot.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

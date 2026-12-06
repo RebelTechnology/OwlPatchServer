@@ -1,4 +1,4 @@
-// Shareable links to a patch's Play tab (DEL15). The link carries the knob values and the audio input as
+// Shareable links to a patch's Play tab. The link carries the knob values and the audio input as
 // query parameters on the patch page:
 //
 //   /patch/<seoName>?p0=64&p1=12&input=gtr-jazz#Play

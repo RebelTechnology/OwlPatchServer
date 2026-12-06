@@ -1,9 +1,9 @@
-// The Rack page's patch source (G6, owl-gen-patches docs/rack-library.md sections 6, 8 and 9, D195, D200):
+// The Rack page's patch source (owl-gen-patches docs/rack-library.md sections 6, 8 and 9, D195, D200):
 // the rack component's catalogue over the patch library's API. A ref is { library: <_id>, seoName }; a spec
 // is named by the patch's seoName (letters, digits and _, so it fits the rack's link), and described from
 // GET /patch/?seoName= (its parameters by OwlProgram id); its code is GET /builds/<_id>?format=js&download=0,
-// the library's own web build (D192). list() is empty: the page's search adds patches. As built: D204; the
-// parameters' starting values are the build's (D207).
+// the library's own web build. list() is empty: the page's search adds patches. As built: D204; the
+// parameters' starting values are the build's.
 // a relative import (not the 'rack' alias), so that node runs this module as it is (test/rack-worklet.mjs)
 import { defaultDevice } from '../../rack/rack-mapping.js';
 
@@ -60,7 +60,7 @@ export function specOf(patch) {
     if (io === 'output') {
       outputs.push({ name: name || letters, id: `PARAMETER_${letters}`, pid: id });
     } else {
-      // no `init`: the rack takes the build's own value from its first load (owl-gen-patches D207), as on the device
+      // no `init`: the rack takes the build's own value from its first load, as on the device
       parameters.push({ name: name || letters, id: letters, pid: id, min: 0, max: 1, step: 0.001, unit: '', scale: 'linear' });
     }
   }
@@ -78,7 +78,7 @@ export function specOf(patch) {
 }
 
 /** A patch's default device (rack-library.md section 8): the first device on which every input has a control,
- * never the Modular, and never the generic device (the Planner, PLAN.md PH11, cycle 38: the user picks it from the
+ * never the Modular, and never the generic device (the user picks it from the
  * device menu), so it is left out of the order tried: with it, rack-mapping's defaultDevice would choose it for a patch no
  * panel fits. */
 export function defaultDeviceOf(spec) {

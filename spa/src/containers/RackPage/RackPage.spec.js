@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// The Rack sub-page (G6): its route and nav link come right after Device; /rack mounts the rack component
+// The Rack sub-page: its route and nav link come right after Device; /rack mounts the rack component
 // with the library catalogue, the search lists library patches with Add, unmounting destroys the rack, and the
-// rack is kept for the next visit to /rack (issue115).
+// rack is kept for the next visit to /rack.
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, fireEvent, act, waitFor } from '@testing-library/react';
@@ -53,7 +53,7 @@ describe('the Rack page', () => {
 
   it('renders the page and the rack component', () => {
     const { container, unmount } = mount();
-    // the library's tile (DevicePageTile, issue120) holds the title and the intro
+    // the library's tile (DevicePageTile) holds the title and the intro
     expect(container.querySelector('#rack-page .rack-title-tile h2').textContent).toBe('Rack');
     expect(container.querySelector('#rack-page .rack-title-tile .rack-intro')).not.toBeNull();
     // the component's own parts, drawn in the page's host
@@ -72,7 +72,7 @@ describe('the Rack page', () => {
     unmount();
   });
 
-  it('keeps the rack when the page is left for another route and opened again (issue115)', async () => {
+  it('keeps the rack when the page is left for another route and opened again', async () => {
     window.sessionStorage.clear();
     window.history.replaceState(null, '', '/rack');
     const page = <RackPage patches={patches} currentUser={{}} fetchPatches={() => {}} />;

@@ -5,7 +5,7 @@ const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i
 
 // One open patch set: an EditorStore on the main file, abstractions resolved from the set's other files
 // (names are flat on OwlPatchServer), and the bytes and ETag of every file. A file is serialised only
-// after its patch object changed, so an unedited file keeps its stored bytes (G2) and an unedited set
+// after its patch object changed, so an unedited file keeps its stored bytes and an unedited set
 // saves nothing. No React.
 export class PdEditorSession {
   constructor(set, { onChange } = {}) {

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser check (issue94): the Compare tab lays out its controls, keyboard and side widgets with the same vertical
+# Browser check: the Compare tab lays out its controls, keyboard and side widgets with the same vertical
 # alignment as the Play tab. With sound on, at a desktop and a phone width, the left edge of the button row, the
 # parameters, the keyboard and the audio player is the same on both tabs, the keyboard's side widgets span the keys' height,
 # and the message is the last item of the button row. Screenshots of both tabs at both widths go to test/out/tab-align.

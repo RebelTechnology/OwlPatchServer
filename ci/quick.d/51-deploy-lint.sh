@@ -134,7 +134,7 @@ for header in X-Content-Type-Options X-Frame-Options Referrer-Policy Content-Sec
 done
 echo "nginx config: ok"
 
-# nginx /pdlang/ (docs/pd-editor-run.md 2.2): the three locations, each with the security headers (a location with
+# nginx /pdlang/ (docs/pd-editor.md): the three locations, each with the security headers (a location with
 # its own add_header loses the server's) and the right cache header, the files found or 404, the explicit types.
 # nginx -t on the real image is in ci/full.d/76-pdlang-serving.sh (this check needs no docker daemon).
 node - "$conf" <<'EOF' || exit 1
@@ -155,7 +155,7 @@ const block = sel => {
 };
 const want = {
   '= /pdlang/version.json': [ /add_header Cache-Control "no-store" always;/, /try_files \$uri =404;/ ],
-  // pdlang.wasm is installed as pdlang.wasm.gz only (D37): served precompressed, unpacked for a client without gzip
+  // pdlang.wasm is installed as pdlang.wasm.gz only: served precompressed, unpacked for a client without gzip
   '~ "^/pdlang/[0-9a-f]{40}/pdlang\\.(wasm|js)$"': [
     /add_header Cache-Control \$pdlang_cache_control always;/, /gzip_static always;/, /gunzip on;/,
     /types\s*\{[^}]*application\/wasm wasm;[^}]*text\/javascript js;[^}]*\}/,
@@ -222,7 +222,7 @@ echo "api/Dockerfile: ok"
 # deploy/web.Dockerfile: every local `file:` package the SPA installs (spa/package.json dependencies and overrides,
 # and the lockfile's `resolved` entries, e.g. the vendored pd-editor tarballs in spa/vendor/) is copied into the
 # build stage before its `npm ci`, and is not excluded by .dockerignore. Otherwise the image's npm ci fails, which
-# only ci/full.d/90-deploy-stack.sh would show (cycle 10: spa/vendor/ was copied after npm ci).
+# only ci/full.d/90-deploy-stack.sh would show (spa/vendor/ was once copied after npm ci).
 node - deploy/web.Dockerfile spa/package.json spa/package-lock.json .dockerignore <<'EOF' || exit 1
 const fs = require('fs');
 const path = require('path');

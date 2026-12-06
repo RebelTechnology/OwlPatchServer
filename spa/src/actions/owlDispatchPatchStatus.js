@@ -5,7 +5,7 @@ const owlDispatchPatchStatus = (status, connectionId) => {
   let m = status.match(/CPU: (\d{1,3}%) Memory: (\d+)/);
 
   let s;
-  let usage = null; // the numbers, for reporting a run (DEL11)
+  let usage = null; // the numbers, for reporting a run
   if (m) {
     usage = { cpu: parseInt(m[1], 10), mem: parseInt(m[2], 10) };
     s = [

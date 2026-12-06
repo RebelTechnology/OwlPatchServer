@@ -45,7 +45,7 @@ describe('PlayButtons', () => {
     expect(onToggleSound).toHaveBeenCalledTimes(2);
   });
 
-  // issue75
+  // 
   it('SOUND reads SOUND when stopped and STOP while playing, and is never green', () => {
     const { container, rerender } = render(<PlayButtons />);
     const sound = () => container.querySelector('.toggle-sound');

@@ -1,4 +1,4 @@
-// owl-gen-patches web page (DEL6): the link in the URL hash, its syntax (graphical patching, phase 1;
+// owl-gen-patches web page: the link in the URL hash, its syntax (graphical patching, phase 1;
 // docs/patching.md section 3, Saving in the URL hash; docs/decisions.md D107, D122-D125).
 // GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
 //

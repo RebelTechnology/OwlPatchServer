@@ -1,4 +1,4 @@
-// owl-gen-patches web page (DEL6): the rack page's CPU budget (task R5's page half; docs/patching-multi.md section
+// owl-gen-patches web page: the rack page's CPU budget (docs/patching-multi.md section
 // 2, The CPU budget; docs/decisions.md D148-D150, D155-D158). The estimate is web/rack-budget.js's; this module
 // holds the cost table the page fetched once, the limit the worklet answers to `budget`, the rack's builds as the
 // estimate wants them, and the header strips' CPU shares. rack-component.js calls it from its add, patch-change,
@@ -15,7 +15,7 @@ export const cpu = { table: undefined, limit: LIMIT, problem: null, last: -Infin
 export const SHOW_MS = 1000;
 
 /** Fetch data/rack-cost.json once. A missing or broken file leaves `table` null (and `problem` saying why): the
- * estimate then never refuses (D156). */
+ * estimate then never refuses. */
 export async function fetchCosts(url = "data/rack-cost.json") {
   if (cpu.table !== undefined) return cpu.table;
   try {
@@ -31,7 +31,7 @@ export async function fetchCosts(url = "data/rack-cost.json") {
   return cpu.table;
 }
 
-/** The worklet's `budget` answer: its limit is the estimate's too (D156). */
+/** The worklet's `budget` answer: its limit is the estimate's too. */
 export function setBudget(m) {
   if (m && (m.limit === null || (Number.isFinite(m.limit) && m.limit > 0))) cpu.limit = m.limit;
 }
@@ -59,7 +59,7 @@ export function runningOf(row, meter) {
 /**
  * Whether the rack can take `build` ({model, route}; with `replaces`, a model or route change of that slot):
  * null when it can, else checkLoad's message. A missing table, a build the table lacks or the watchdog off never
- * refuse (D156). The last decision is kept in `cpu.refused` for the tests.
+ * refuse. The last decision is kept in `cpu.refused` for the tests.
  */
 export function refusal(row, meter, build, replaces = null) {
   const table = cpu.table;
@@ -69,7 +69,7 @@ export function refusal(row, meter, build, replaces = null) {
   return r.ok ? null : r.message;
 }
 
-/** A header strip's CPU share: an element the page puts in a device's header (D157). */
+/** A header strip's CPU share: an element the page puts in a device's header. */
 export function cpuBadge(s) {
   const el = document.createElement("span");
   el.className = "head-cpu";
@@ -95,7 +95,7 @@ export function rackText(sum) {
 /**
  * Show each device's share and the rack's sum, at most every SHOW_MS (or at once with `force`); `meter` null (the
  * rack stopped) shows "-". The figures are plain text, not a live region, so a screen reader reads them where they
- * are without a message every second (D157). The sum is the shown devices' (not the meter's `cpu`, which may still
+ * are without a message every second. The sum is the shown devices' (not the meter's `cpu`, which may still
  * count a build the page has just removed), so it is their total within rounding.
  */
 export function showCpu(row, meter, { force = false, now = performance.now(), rackEl = document.getElementById("rackCpu") } = {}) {

@@ -53,7 +53,7 @@ describe('specOf', () => {
   });
 });
 
-describe('the default device (D195)', () => {
+describe('the default device', () => {
   it('is the first device on which every input has a control, never the Modular', () => {
     expect(defaultDeviceOf(specOf(patch([float(0, 'A'), float(4, 'E')])))).toBe('Witch');
     expect(defaultDeviceOf(specOf(patch([])))).toBe('Witch');
@@ -61,7 +61,7 @@ describe('the default device (D195)', () => {
     expect(defaultDeviceOf(specOf(patch([float(0, 'A'), float(5, 'F')])))).toBe('Genius');
   });
 
-  it('offers the generic device last, and never chooses it (owl-gen-patches D209; PLAN.md PH11, cycle 38)', () => {
+  it('offers the generic device last, and never chooses it', () => {
     expect(DEVICE_ORDER).toEqual(['Modular', 'Lich', 'Genius', 'Magus', 'Witch', 'Generic']);
     const forty = patch(Array.from({ length: 40 }, (_, i) => float(i, `P${i}`)));
     expect(specOf(forty).parameters.length).toBe(40);

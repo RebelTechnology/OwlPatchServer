@@ -154,7 +154,7 @@ describe('PlayDisplays', () => {
     expect(seen).toEqual([['play-scope'], ['play-spectrum'], ['play-meter'], ['play-scope']]);
   });
 
-  it('the three icons choose the display directly, and mark the one shown (issue102)', () => {
+  it('the three icons choose the display directly, and mark the one shown', () => {
     const { container } = setup();
     const side = container.querySelector('.play-display-side');
     expect([...side.querySelectorAll('button')].map(b => b.getAttribute('aria-label')))
@@ -242,7 +242,7 @@ describe('PlayDisplays', () => {
     expect(instance.meter.size + instance.scope.size).toBe(0);
   });
 
-  describe('the minus (issue65, issue76)', () => {
+  describe('the minus', () => {
     const minimise = container => container.querySelector('.play-display-side .play-display-minimise');
 
     it('stands above the selector, to the right of the display, and collapses it', () => {
@@ -257,7 +257,7 @@ describe('PlayDisplays', () => {
       expect(minimise(container).getAttribute('aria-label')).toBe(MINIMISE_LABEL);
       fireEvent.click(minimise(container));
       expect(minimise(container).getAttribute('aria-label')).toBe(RESTORE_LABEL);
-      expect(minimise(container).querySelector('path').getAttribute('d')).toBe('M4 10 L16 10 M10 4 L10 16'); // a plus (issue116)
+      expect(minimise(container).querySelector('path').getAttribute('d')).toBe('M4 10 L16 10 M10 4 L10 16'); // a plus
       expect(container.querySelector('canvas')).toBeNull();
       expect(minimise(container).getAttribute('aria-expanded')).toBe('false');
       expect(icon(container, 'VU meter').getAttribute('aria-pressed')).toBe('true');
@@ -312,7 +312,7 @@ describe('PlayDisplays', () => {
     });
   });
 
-  describe('sound off (issue100, issue101)', () => {
+  describe('sound off', () => {
     const lastRects = () => ctx.fillRect.mock.calls.map(c => c[3]);
     const setupOff = () => render(<PlayDisplays instance={instance} soundOn={false} />);
 
@@ -378,7 +378,7 @@ describe('PlayDisplays', () => {
   });
 });
 
-describe('the scope triggers on a rising zero crossing (issue104)', () => {
+describe('the scope triggers on a rising zero crossing', () => {
   const traces = (block, count = 1) => {
     const pts = [];
     const ctx = { fillRect() {}, beginPath() {}, stroke() {}, moveTo: (x, y) => pts.push([x, y]), lineTo: (x, y) => pts.push([x, y]) };
@@ -418,7 +418,7 @@ describe('the scope triggers on a rising zero crossing (issue104)', () => {
   });
 });
 
-describe('the frequency graph bands (issue103)', () => {
+describe('the frequency graph bands', () => {
   const bandsOf = block => {
     const rects = [];
     const ctx = { fillStyle: '', fillRect: (x, y, w, h) => rects.push({ x, y, w, h }), beginPath() {}, moveTo() {}, lineTo() {}, stroke() {} };

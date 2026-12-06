@@ -1,5 +1,5 @@
 #!/bin/sh
-# browser smoke of the share links (DEL15) against the fixture mock.
+# browser smoke of the share links against the fixture mock.
 # See test/smoke-share.sh.
 set -eu
 cd "$(dirname "$0")/../.."

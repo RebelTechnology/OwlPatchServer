@@ -1,18 +1,18 @@
 'use strict';
 // Runs the mock OIDC provider (test/oidc/provider.js) for the preview stack, with its issuer
-// fixed to a public base so the operator's browser (through the tunnel) and the API (locally) use
+// fixed to a public base so a remote browser (through a tunnel) and the API (locally) use
 // the same URLs. The provider binds 127.0.0.1 on a free port; the front door (test/preview-
 // frontdoor.js) proxies <base>/oidc/* to it (stripping /oidc), so the discovery document, the
 // authorize/token/userinfo/jwks endpoints and the id_token `iss` all read <base>/oidc.
 //
-//   node test/preview/oidc-wrapper.js --base https://<tunnel-or-site> --client-id ID --client-secret SECRET
+//   node test/preview/oidc-wrapper.js --base https://<public-base> --client-id ID --client-secret SECRET
 //                                     [--local http://127.0.0.1:<port>] [--users]
 //
 // It signs in a single fixed admin identity (no credentials, no prompts): this is a demo provider
-// for local preview only. With --users (the test server, issue97) the sign-in page offers the test users below
+// for local preview only. With --users (a long-lived preview) the sign-in page offers the test users below
 // instead: an admin, an author and a plain user. With --local, the discovery document sends the token, userinfo and
 // jwks requests to that local URL (the API reaches the provider there), while the issuer and the authorize URL stay
-// on the public base (the browser reaches them through the tunnel). Prints `LISTENING <local-port> <issuer>` once up.
+// on the public base (the browser reaches them through a tunnel). Prints `LISTENING <local-port> <issuer>` once up.
 
 const { createProvider } = require('../oidc/provider');
 

@@ -444,9 +444,9 @@ class PatchPreview extends Component {
     this.setState(state => ({ playerCollapsed: !state.playerCollapsed }));
   }
 
-  // The row under the keyboard, the same on the Play and Compare tabs (issue94, issue114): the audio player on the left
+  // The row under the keyboard, the same on the Play and Compare tabs: the audio player on the left
   // and the meter to its right. Collapsed, the row folds to the right and leaves only its restore button, a plus, as the
-  // keyboard does (issue116).
+  // keyboard does.
   renderPlaySection(){
     const {
       webAudioPatch
@@ -551,7 +551,7 @@ class PatchPreview extends Component {
   }
 
   // The last item of the row of buttons, at the far right. An error (the patch failed to load or to play) replaces the
-  // default, 'Press SOUND to play', which is shown while the sound is off and not loading (issue73).
+  // default, 'Press SOUND to play', which is shown while the sound is off and not loading.
   renderPlayMessage(){
     const { patchJavaScript, webAudioPatch } = this.props;
     const error = this.state.playError || (patchJavaScript && patchJavaScript.error) || '';
@@ -612,7 +612,7 @@ class PatchPreview extends Component {
     );
   }
 
-  // The keyboard's mode (MIDI, Sine or Saw) is the page's, so it is the same on the Play and Compare tabs (issue118).
+  // The keyboard's mode (MIDI, Sine or Saw) is the page's, so it is the same on the Play and Compare tabs.
   renderKeyboard(emulatorOnly){
     return (
       <MidiKeyboard emulatorOnly={emulatorOnly} mode={this.state.keyboardMode}
@@ -649,7 +649,7 @@ class PatchPreview extends Component {
   }
 
   // The A/B compare: SOUND, the two patches (the first one's parameters, and a second patch with its own), the keyboard
-  // and the row of the audio input and the meter, as on the Play tab. No MIDI or CONNECT, SHARE or RECORD (issue69).
+  // and the row of the audio input and the meter, as on the Play tab. No MIDI or CONNECT, SHARE or RECORD.
   renderCompareTab() {
     const { patch, webAudioPatch } = this.props;
 

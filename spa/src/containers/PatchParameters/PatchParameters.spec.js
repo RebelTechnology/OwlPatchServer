@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// issue58: the parameters show their own names and no extra row of "A IN" / "B IN" labels above the controls.
+// The parameters show their own names and no extra row of "A IN" / "B IN" labels above the controls.
 import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
@@ -37,7 +37,7 @@ describe('PatchParameters labels', () => {
   });
 });
 
-// issue72: on the About tab (showLetters) each knob shows its assignment letter where it showed the value; elsewhere it is unchanged.
+// On the About tab (showLetters) each knob shows its assignment letter where it showed the value; elsewhere it is unchanged.
 describe('PatchParameters assignment letters', () => {
   const knobs = (list, showLetters) => {
     const { container } = render(

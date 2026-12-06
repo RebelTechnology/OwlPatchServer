@@ -237,7 +237,7 @@ async function controllerRun(s, request, kinds) {
   return { confirmed: s.confirmed('in-browser'), hit: await s.lookup(request, usable) };
 }
 
-describe('checkedStore confirmation (B64)', () => {
+describe('checkedStore confirmation', () => {
   const request = { main: 'main.pd' };
 
   it('confirms the in-browser kind after off() when version.json names the stored build, with one request', async () => {

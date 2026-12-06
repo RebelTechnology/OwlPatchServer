@@ -1,5 +1,5 @@
 #!/bin/sh
-# browser smoke of the device runs (DEL11) against the fixture mock.
+# browser smoke of the device runs against the fixture mock.
 # See test/smoke-runs.sh.
 set -eu
 cd "$(dirname "$0")/../.."

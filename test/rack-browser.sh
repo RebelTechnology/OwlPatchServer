@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Rack page in a real browser against a local stack (DEL8; owl-gen-patches docs/rack-library.md section
+# The Rack page in a real browser against a local stack (owl-gen-patches docs/rack-library.md section
 # 9): builds the SPA, brings up the preview stack (test/preview-stack.sh: Mongo, the API, the real compiler
 # with no network and the single-origin front door, every port on 127.0.0.1; its six patches compiled at
 # startup), runs test/rack-browser.mjs in headless Chrome against it (search, Add two patches, a device per

@@ -117,7 +117,7 @@ class PatchDetailsPage extends Component {
     });
   }
 
-  // The checks a private patch must pass to be published, on what is in the form now (DEL10).
+  // The checks a private patch must pass to be published, on what is in the form now.
   currentPublishChecks(patch){
     const { description, instructions, parameters } = this.state;
     return publishChecks({ description, instructions, parameters }, { hasSysex: hasSysexBuild(patch) });
@@ -565,7 +565,7 @@ class PatchDetailsPage extends Component {
     this.openTabFromHash(this.props.location ? this.props.location.hash : window.location.hash, true, true);
 
     const { fetchPatchDetails, routeParams: {patchSeoName}, availableTags } = this.props;
-    // Always fetched, a cached patch too: its fork count and builds change without this page knowing (DEL16).
+    // Always fetched, a cached patch too: its fork count and builds change without this page knowing.
     if(patchSeoName){
       this.props.fetchPatchDetails(patchSeoName);
     }

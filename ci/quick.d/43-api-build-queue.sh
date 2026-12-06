@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEL9, the API side: on-demand OWL3 builds (202 and one compile for concurrent requests, anonymous refused,
+# The build queue, the API side: on-demand OWL3 builds (202 and one compile for concurrent requests, anonymous refused,
 # busy compiler retried), platform selection naming the compiler, and the background queue (window, cap per
 # night, popularity order, idle check, priority of interactive builds, never rebuilding). api/test/build-queue.test.js,
 # against stub compilers on 127.0.0.1 and a fake build function. Offline, seconds.

@@ -1,4 +1,4 @@
-// DEL9 build queue: on-demand OWL3 builds (202 and dedupe, anonymous refused, busy compiler retried), platform
+// Build queue: on-demand OWL3 builds (202 and dedupe, anonymous refused, busy compiler retried), platform
 // selection with the compiler named, and the background queue (window, cap, popularity order, idle check,
 // priority over interactive builds). Compiler stubs are HTTP servers on 127.0.0.1; the background queue runs
 // against a fake build function.

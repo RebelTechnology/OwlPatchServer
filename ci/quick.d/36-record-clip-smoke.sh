@@ -1,5 +1,5 @@
 #!/bin/sh
-# browser smoke of the record a clip (DEL15) against the fixture mock.
+# browser smoke of the record a clip against the fixture mock.
 # See test/smoke-record-clip.sh.
 set -eu
 cd "$(dirname "$0")/../.."

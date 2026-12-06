@@ -90,7 +90,7 @@ describe('POST /patches', () => {
     expect(body).toMatchObject({ field: 'cycles', message: 'Value must be an integer.' });
   });
 
-  it('refuses published: true with the publish_checks 422, as PUT does (issue33)', async () => {
+  it('refuses published: true with the publish_checks 422, as PUT does', async () => {
     const { status, body } = await create({ name: 'p', description: 'd', instructions: 'i', published: true }, { cookie: alice });
     expect(status).toBe(422);
     expect(body).toMatchObject({ success: false, type: 'publish_checks' });
@@ -306,7 +306,7 @@ describe('PUT /patch/:id', () => {
   beforeEach(async () => {
     const { body } = await create({ name: 'Mine', description: 'd', instructions: 'i', tags: ['a'] }, { cookie: alice });
     id = body._id;
-    await api.collection.update({ _id: id }, { $set: { published: true } }); // POST creates private (issue33)
+    await api.collection.update({ _id: id }, { $set: { published: true } }); // POST creates private
   });
 
   it('requires authentication', async () => {

@@ -387,7 +387,7 @@ for old in Device:Play:2 Emulate:Play:2 Source:Code:4; do
   check_errors
 done
 
-# --- the Pd editor route (docs/pd-editor-route.md, sections 3 and 4) ----------------------
+# --- the Pd editor route (docs/pd-editor.md) ----------------------
 # A Pd patch whose files the API stores (/api/patch/<id>/files/<name>, with an ETag), over the synthetic set:
 # its Source tab opens the stored file in the Pd editor (D33 (1)), read-only for a signed-out user, laid out
 # as the C++ view (D34 (2)): the button row above the file tabs, the editor in the tab content, without the
@@ -400,7 +400,7 @@ wait_for "document.querySelectorAll('#github-files .tab-content .pde-editor .pde
 expect_text '#github-files .tab-nav' "$SYN_EDITOR_FILE"
 expect_text '#git-code > .pd-editor-toolbar-slot .pd-editor-toolbar' "Read only"
 [ "$(ab eval "[...document.querySelectorAll('#git-code .pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" 2>&1)" = "\"Run\"" ] \
-  || fail "the signed-out Source tab editor shows a Save or Compile button, or no Run button (docs/pd-editor-run.md, L2)"
+  || fail "the signed-out Source tab editor shows a Save or Compile button, or no Run button (docs/pd-editor.md)"
 [ "$(ab eval "!!(document.querySelector('#git-code > .pd-editor-toolbar-slot').compareDocumentPosition(document.querySelector('#github-files > .tab-nav')) & Node.DOCUMENT_POSITION_FOLLOWING)" 2>&1)" = "true" ] \
   || fail "the Source tab's editor row is not above the file tabs"
 [ "$(ab eval "document.querySelectorAll('#github-files .pd-editor-toolbar, #github-files .pde-tablist').length" 2>&1)" = "0" ] \
@@ -429,7 +429,7 @@ expect_text '.pd-editor-page .pde-tablist' "${SYN_EDITOR_FILE%.pd}"
   || fail "the route page's canvas tab has not the file name as its tooltip"
 expect_text '.pd-editor-toolbar' "Read only"
 [ "$(ab eval "[...document.querySelectorAll('.pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" 2>&1)" = "\"Run\"" ] \
-  || fail "the signed-out editor shows a Save or Compile button, or no Run button (docs/pd-editor-run.md, L2)"
+  || fail "the signed-out editor shows a Save or Compile button, or no Run button (docs/pd-editor.md)"
 expect_text '.pd-editor-page' "Back to the patch page"
 ab screenshot "$OUT/pd-editor.png" >/dev/null 2>&1
 check_errors
@@ -464,7 +464,7 @@ wait_for "!!window.owlRack && owlRack.slots().map(s => s.kind).join() === 'playe
 expect_text '#rack-page' "Search the library"
 ab fill '.rack-search input' 'Synthetic Rack' >/dev/null 2>&1 || fail "no search box"
 wait_for "document.querySelectorAll('ul.rack-results li').length === 2" "the two Synthetic Rack patches in the search"
-# Both Adds are pressed in one go: once the rack has a device the search box is hidden (issue74).
+# Both Adds are pressed in one go: once the rack has a device the search box is hidden.
 ab eval "['Synthetic_Rack_Gain', 'Synthetic_Rack_Button'].forEach(n => document.querySelector('ul.rack-results li[data-seo-name=' + n + '] button').click())" >/dev/null 2>&1 || fail "no Add for the Synthetic Rack patches"
 wait_for "owlRack.slots().filter(s => s.patch).length === 2" "both Synthetic Rack patches in the rack"
 wait_for "!document.querySelector('.rack-search')" "the search box hidden once the rack has devices"
@@ -508,7 +508,7 @@ check_errors
 
 # --- the header at phone width -------------------------------------------------------------
 # The theme's off-canvas menu and search overlay need its JavaScript, which is not reproduced:
-# the menu and search buttons are plain links to the main site (cycle 1, spa-vite).
+# the menu and search buttons are plain links to the main site .
 step="header at phone width"
 ab set viewport 390 844 >/dev/null 2>&1
 visit "patches/latest"

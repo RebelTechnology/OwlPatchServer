@@ -2,7 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 
 // A simple minus that collapses something and, pressed again, restores it (the Play tab's keyboard, and its audio
-// player and meter). Collapsed, it shows a plus (issue116). aria-expanded says which state it is in, and the label and
+// player and meter). Collapsed, it shows a plus. aria-expanded says which state it is in, and the label and
 // title say what the next press does.
 export const MINUS_PATH = 'M4 10 L16 10';
 export const PLUS_PATH = 'M4 10 L16 10 M10 4 L10 16';

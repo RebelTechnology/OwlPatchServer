@@ -1,4 +1,4 @@
-// The licences offered on the patch editor (DEL18). The field is free form: these are suggestions, stored as
+// The licences offered on the patch editor. The field is free form: these are suggestions, stored as
 // SPDX identifiers (what tools/licence-analysis proposes). The default for a new patch is set by the API
 // (api/lib/licence.js); api/test/publish-check-sync.test.js checks it is in this list.
 export const DEFAULT_LICENCE = 'GPL-3.0-only';

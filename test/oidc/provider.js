@@ -16,7 +16,7 @@
 //
 //   node test/oidc/provider.js --port 4010 --client-id ID --client-secret SECRET --redirect-uri URI [--identity JSON]
 //
-//   Options `internalUrl` and `users` (the test server, test/preview/oidc-wrapper.js): when the issuer is a public
+//   Options `internalUrl` and `users` (test/preview/oidc-wrapper.js): when the issuer is a public
 //   URL that only a browser reaches, `internalUrl` (e.g. http://127.0.0.1:3001) is where discovery tells a client to
 //   send the token, userinfo and jwks requests, so the API reaches the provider locally while the browser is sent to
 //   the public authorize URL; `users` makes /authorize show a page to pick whom to sign in as.

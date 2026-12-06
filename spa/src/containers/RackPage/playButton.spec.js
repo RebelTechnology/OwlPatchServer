@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The rack's Play button (data-part play, issue82): it reads Sound while the rack is stopped and Stop while it runs,
+// The rack's Play button (data-part play): it reads Sound while the rack is stopped and Stop while it runs,
 // and in both states it has the normal button colours of the page (none of the rack's own black-on-accent "on" look).
 import fs from 'node:fs';
 import path from 'node:path';

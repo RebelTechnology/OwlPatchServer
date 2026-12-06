@@ -23,7 +23,7 @@ const rows = c => [...c.container.querySelectorAll('#publish-checklist li')].map
 
 afterEach(cleanup);
 
-describe('publish checklist (DEL10)', () => {
+describe('publish checklist', () => {
   it('lists every failing check and disables Publish', () => {
     const c = show({ publishChecks: publishChecks({}, { hasSysex: false }) });
     expect(rows(c)).toEqual([ ['description', 'false'], ['instructions', 'false'], ['parameters', 'false'], ['sysex', 'false'] ]);
@@ -52,7 +52,7 @@ describe('publish checklist (DEL10)', () => {
   });
 });
 
-describe('licence (DEL18)', () => {
+describe('licence', () => {
   it('offers open-source and Creative Commons choices in an editable field', () => {
     const onLicenceChange = vi.fn();
     const c = show({ licence: 'MIT', onLicenceChange });
@@ -100,7 +100,7 @@ describe('original author', () => {
   });
 });
 
-describe('author (issue110)', () => {
+describe('author', () => {
   it('shows the author through the author link, which opens the author page', () => {
     const c = show({}, draft);
     expect(c.container.querySelector('.author-link').dataset.author).toBe('a');

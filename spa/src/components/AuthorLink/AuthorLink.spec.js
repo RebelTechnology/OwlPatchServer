@@ -7,7 +7,7 @@ import { authorPath } from '../../lib/authorPath';
 
 afterEach(cleanup);
 
-describe('AuthorLink (issue110)', () => {
+describe('AuthorLink', () => {
   it('links the author name to the author page, not to a filtered search', () => {
     const { container } = render(<MemoryRouter><AuthorLink author="Alice B/C" /></MemoryRouter>);
     const a = container.querySelector('a');

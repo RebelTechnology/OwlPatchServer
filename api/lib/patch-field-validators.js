@@ -467,7 +467,7 @@ const patchFieldValidators = {
     }
   },
 
-  // The patch this one was forked from (DEL16): `{ id, seoName, name }` of the original, set by POST /patch/:id/fork
+  // The patch this one was forked from: `{ id, seoName, name }` of the original, set by POST /patch/:id/fork
   // only. The server owns it (lib/policy.js), so the validator only describes its shape.
   forkOf: {
     required: false,
@@ -479,7 +479,7 @@ const patchFieldValidators = {
     }
   },
 
-  // The recording kept as the patch's preview (DEL15): `{ name, type, version, size }`, set by
+  // The recording kept as the patch's preview: `{ name, type, version, size }`, set by
   // POST /patch/:id/preview-audio only. The server owns it (lib/policy.js), so the validator only describes its shape.
   previewAudio: {
     required: false,

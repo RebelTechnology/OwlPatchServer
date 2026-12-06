@@ -1,9 +1,9 @@
 This is research/wasm-compiler/pdlang-wasm.patch of the pdlang repo, refreshed for the pdlang-loop commit
-fc569d1727be1e826b43b7952ec6db9f4f791771 (issue85). The pdlang copy no longer applies there: 2b583a05 (the --help
+fc569d1727be1e826b43b7952ec6db9f4f791771. The pdlang copy no longer applies there: 2b583a05 (the --help
 groups) changed the context of its crates/pdlang-driver/src/lib.rs hunk. The changes are the same as in that copy;
 only the hunk context differs (git apply --3way at that commit, then git diff).
-It is carried here because the pdlang repo is read only for this loop. scripts/build-pdlang-wasm.sh uses it by
-default (PDLANG_WASM_PATCH). The pdlang loop should replace its own copy with this file's diff (the text from the
+It is carried here until the pdlang repo has a patch that applies. scripts/build-pdlang-wasm.sh uses it by
+default (PDLANG_WASM_PATCH). pdlang should replace its own copy with this file's diff (the text from the
 first "diff --git" line on); once it has, delete this file and the PDLANG_WASM_PATCH default.
 Check: git apply --check scripts/pdlang-wasm.patch in a pdlang checkout of that commit.
 

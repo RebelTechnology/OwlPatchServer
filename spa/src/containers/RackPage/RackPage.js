@@ -16,14 +16,14 @@ import pageCss from './RackPage.css?raw';
 import DevicePageTile from '../DevicePage/DevicePageTile/DevicePageTile';
 import searchStyles from '../SearchInput/SearchInput.module.css';
 
-// The Rack page (G6, DEL8; owl-gen-patches docs/rack-library.md sections 7-9, D194): several OWL devices in a
+// The Rack page (owl-gen-patches docs/rack-library.md sections 7-9, D194): several OWL devices in a
 // row between a player and a speaker, each playing a library patch's web build, patched with cables. The rack is
 // the rack component (spa/src/rack, createRack); this page gives it the library catalogue,
 // searches the store's patch list to add patches (each on its default device, D195), and keeps the rack in its
 // address (/rack#..., the component's link format), so a rack can be linked. Leaving the page for another route
 // stops the rack; the page keeps its link (savedRack, in the tab's sessionStorage) and opens it again on return to
-// /rack with no hash (issue115; docs/bugfixes.md). A patch page's Add to rack queues its patch (AddToRack.js) and opens
-// /rack: the page opens the kept rack, then adds the patch as its search's Add does, after the rack's devices (issue117).
+// /rack with no hash (docs/bugfixes.md). A patch page's Add to rack queues its patch (AddToRack.js) and opens
+// /rack: the page opens the kept rack, then adds the patch as its search's Add does, after the rack's devices.
 
 const SCOPE = '.owl-rack-page';
 const STYLE_ID = 'owl-rack-style';
@@ -32,7 +32,7 @@ const MAX_RESULTS = 30;
 // a new rack, with no link: the player and the speaker; the search adds the devices
 const EMPTY = { devices: [], players: [{ source: 'bass', db: 0 }], speaker: true, lfos: [], cables: [] };
 
-/** The rack's styles, scoped to the page (D203), put in the document once. */
+/** The rack's styles, scoped to the page, put in the document once. */
 function addStyles() {
   if (document.getElementById(STYLE_ID)) return;
   const el = document.createElement('style');
@@ -80,9 +80,9 @@ export class RackPage extends Component {
       this.rack = createRack(this.host, {
         catalogue: this.catalogue,
         workletUrl,
-        // the device menus' order: the page's, the generic device last (owl-gen-patches D209)
+        // the device menus' order: the page's, the generic device last
         devices: DEVICE_ORDER,
-        // a slot's patch menu ends with the library's search (owl-gen-patches D214): it chooses that slot's patch
+        // a slot's patch menu ends with the library's search: it chooses that slot's patch
         pickPatch: (p) => this.pickFor(p),
         pickPatchText: 'Search the library…',
         media: typeof window.matchMedia === 'function' ? (q) => window.matchMedia(q) : noMedia,
@@ -95,14 +95,14 @@ export class RackPage extends Component {
     window.owlRack = this.rack;
     this.rack.addEventListener('change', (e) => { this.syncDevices(); this.writeHash(!e.detail || e.detail.now !== false); });
     window.addEventListener('hashchange', this.hashChanged);
-    // /rack with no hash, after the rack was left for another route: the rack as it was (issue115)
+    // /rack with no hash, after the rack was left for another route: the rack as it was
     let hash = window.location.hash;
     const saved = hash.slice(1) ? '' : savedRack();
     if (saved) {
       window.history.replaceState(window.history.state, '', '#' + saved);
       hash = '#' + saved;
     }
-    // a patch page's Add to rack (issue117): taken now, so that it is added once, after the rack has opened
+    // a patch page's Add to rack: taken now, so that it is added once, after the rack has opened
     const queued = takeRackAdd();
     this.syncDevices();
     this.opened = this.openLink(hash).then(() => {
@@ -113,7 +113,7 @@ export class RackPage extends Component {
     });
   }
 
-  /** Whether the rack has devices (issue74): the library's search is shown only while it has none, or to choose a patch. */
+  /** Whether the rack has devices: the library's search is shown only while it has none, or to choose a patch. */
   syncDevices() {
     if (!this.rack) return;
     const hasDevices = this.rack.slots().some((s) => s.kind === 'device');
@@ -125,7 +125,7 @@ export class RackPage extends Component {
     if (this.state.target && !prevState.target && this.searchEl) this.searchEl.focus();
   }
 
-  /** Add the patch a patch page queued (issue117), as the search's Add; the page says what became of it. */
+  /** Add the patch a patch page queued, as the search's Add; the page says what became of it. */
   addQueued(patch) {
     this.setState({ addNote: `Adding ${patch.name || patch.seoName}...` });
     return this.addPatch(patch).then((m) => {
@@ -144,7 +144,7 @@ export class RackPage extends Component {
     this.rack = null;
   }
 
-  /** Write the rack into the address's hash (D159-D163), now or within LINK_MS. */
+  /** Write the rack into the address's hash, now or within LINK_MS. */
   writeHash(now) {
     if (!this.rack) return;
     const link = this.link;
@@ -186,7 +186,7 @@ export class RackPage extends Component {
   }
 
   /**
-   * Add a library patch: described, then added on its default device (D195); refused when it has no web build. Its
+   * Add a library patch: described, then added on its default device; refused when it has no web build. Its
    * outcome ({ text, off }) is shown by its search result, and is the promise's value.
    */
   addPatch(patch) {
@@ -240,7 +240,7 @@ export class RackPage extends Component {
       <div className="wrapper flexbox">
         <div className="content-container">
           <div className="owl-rack-page" id="rack-page">
-            {/* the library's tile, as the device page's Device Status (issue120) */}
+            {/* the library's tile, as the device page's Device Status */}
             <div className="rack-title-tile">
               <DevicePageTile title="Rack">
                 <p className="rack-intro">

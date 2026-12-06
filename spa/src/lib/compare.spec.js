@@ -18,7 +18,7 @@ describe('compare state machine', () => {
     expect(leaveCompare(s)).toEqual(initialCompare());
   });
 
-  it('switches sides once a second patch is chosen, loaded or not (issue113)', () => {
+  it('switches sides once a second patch is chosen, loaded or not', () => {
     expect(selectSide(initialCompare(), 'B').side).toBe('A');
     let s = compareLoaded(pickCompare(initialCompare(), other), 'Other');
     expect(toggleSide(s).side).toBe('B');
@@ -29,7 +29,7 @@ describe('compare state machine', () => {
     expect(selectSide(pickCompare(initialCompare(), other), 'B')).toMatchObject({ status: 'loading', side: 'B' });
   });
 
-  it('waits for the sound with a patch chosen while it is off, and goes back to waiting when it stops (issue113)', () => {
+  it('waits for the sound with a patch chosen while it is off, and goes back to waiting when it stops', () => {
     let s = waitCompare(initialCompare(), other, 'b');
     expect(s).toMatchObject({ status: 'waiting', side: 'B', other: { seoName: 'Other', name: 'Other' } });
     expect(pauseCompare(s)).toBe(s);

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Shared stack for the two preview checks (test/hw-sample.sh, ci/full.d/73-preview.sh): the
+# Shared stack for the preview checks (ci/full.d/73-preview.sh, and any script that serves the stack for a browser): the
 # real compiler, Mongo, the API and a single-origin front door, all on 127.0.0.1, with six patches
 # (one per compilation type, test/preview/patches.js) seeded and compiled at startup so each patch
 # page has a .syx (the device Load/Run control) and a .min.js web build (the Play-tab preview).
@@ -9,7 +9,7 @@
 #
 #   preview_stack_prepare    build the SPA, the API deps and the compiler image; pick free ports;
 #                            start the front door (SITE is set). The front door answers at once and
-#                            502s /api until the API is up, so a caller may create a tunnel on
+#                            502s /api until the API is up, so a caller may expose
 #                            WEB_PORT now and read its public URL before the backends start.
 #   preview_stack_backends   start Mongo, the compiler (no network, reached through exec-bridge),
 #                            the API and the mock OIDC provider, then seed and compile the patches
@@ -28,7 +28,7 @@
 # patch page, the Play-tab preview and the device Load/Run control anonymously, which is all the
 # hardware sample needs. The mock provider (test/preview/oidc-wrapper.js) is wired behind the front
 # door with PUBLIC_BASE_URL = SITE (the local origin), so the login chooser and the server-side
-# OIDC calls work when SITE is opened directly; signing in through the HTTPS tunnel is not needed
+# OIDC calls work when SITE is opened directly; signing in through a tunnel is not needed
 # and not relied on. No real credentials are used anywhere.
 
 PREVIEW_NAME="${PREVIEW_NAME:-$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-preview}"
@@ -57,7 +57,7 @@ preview_stack_cleanup() {
 _preview_die() { echo "preview-stack: $*" >&2; return 1; }
 
 # The build steps the stack needs: the SPA, the API's dependencies, the compiler image (sets PREVIEW_IMAGE).
-# Needs PREVIEW_ROOT and PREVIEW_OUT (created). Also used by test/testserver-serve.sh.
+# Needs PREVIEW_ROOT and PREVIEW_OUT (created).
 _preview_build() {
   if [ ! -s "$PREVIEW_ROOT/spa/dist/index.html" ]; then
     echo "== building the SPA"
@@ -94,7 +94,7 @@ print(*[x.getsockname()[1] for x in s])
   # shellcheck disable=SC2086
   set -- $_preview_ports
   _preview_mongo_port=$1 _preview_api_port=$2 _preview_bridge_port=$3 WEB_PORT=$4
-  # A fixed web port (bin/testserver), when the caller sets one; the others stay free ports.
+  # A fixed web port (a long-lived preview), when the caller sets one; the others stay free ports.
   [ -n "${PREVIEW_WEB_PORT:-}" ] && WEB_PORT=$PREVIEW_WEB_PORT
   SITE="http://127.0.0.1:$WEB_PORT"
 
@@ -185,40 +185,4 @@ preview_stack_backends() {
     || { tail -n 40 "$PREVIEW_OUT/api.log"; _preview_die "seeding/compiling the patches failed"; return 1; }
 
   echo "preview backends up; $(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).length)' "$PREVIEW_OUT/patches.json") patches built"
-}
-
-# Optional, after preview_stack_backends (bin/testserver only, issue43): load a representative subset of the
-# real patches from the operator's live-data subset, as the real library will be loaded (migrate/migrate.js
-# --apply), and compile those whose sources are uploaded. The subset is $PREVIEW_LIVE_SUBSET, else
-# $OPL_ROOT/opl-migration, else $LOOP_ROOT/opl-migration; "none" turns it off. Without it, or when staging or
-# selection fails, this says so and returns 0: the server then has the fixtures only.
-preview_stack_real_patches() {
-  _subset=${PREVIEW_LIVE_SUBSET:-}
-  [ -z "$_subset" ] && [ -n "${OPL_ROOT:-}" ] && _subset=$OPL_ROOT/opl-migration
-  [ -z "$_subset" ] && [ -n "${LOOP_ROOT:-}" ] && _subset=$LOOP_ROOT/opl-migration
-  if [ -z "$_subset" ] || [ "$_subset" = none ] || [ ! -d "$_subset" ]; then
-    echo "== real patches: no live-data subset at '${_subset:-unset}'; the fixtures only"
-    return 0
-  fi
-  echo "== real patches from $_subset"
-  _staged="$PREVIEW_OUT/live-staged"; _sel="$PREVIEW_OUT/live-selected"
-  if ! "$PREVIEW_ROOT/test/stage-live-subset.sh" "$_subset" "$_staged" > "$PREVIEW_OUT/live-stage.log" 2>&1 \
-     || ! node "$PREVIEW_ROOT/test/preview/seed-real.js" select "$_staged" "$_sel" > "$PREVIEW_OUT/live-select.log" 2>&1; then
-    tail -n 5 "$PREVIEW_OUT/live-stage.log" "$PREVIEW_OUT/live-select.log" 2>/dev/null
-    echo "== real patches: could not stage or select them; the fixtures only"
-    rm -rf "$_staged" "$_sel"; return 0
-  fi
-  tail -n 1 "$PREVIEW_OUT/live-select.log"
-  if ! ( cd "$PREVIEW_ROOT" && node migrate/migrate.js --source "$_sel" --mongo "$_preview_mongo_url" --collection patches \
-           --uploads "$PREVIEW_OUT/uploads" --sysex "$PREVIEW_OUT/build" --js "$PREVIEW_OUT/build-js" --c "$PREVIEW_OUT/build-c" \
-           --apply --quiet ) > "$PREVIEW_OUT/live-migrate.log" 2>&1; then
-    tail -n 10 "$PREVIEW_OUT/live-migrate.log"
-    _preview_die "loading the real patches failed"; return 1
-  fi
-  grep '^SUMMARY' "$PREVIEW_OUT/live-migrate.log"
-  API_URL="${_preview_api_url:-http://127.0.0.1:$_preview_api_port}" MONGO_URL="$_preview_mongo_url" SESSION_SECRET="$_preview_secret" \
-    API_DIR="$PREVIEW_ROOT/api" node "$PREVIEW_ROOT/test/preview/seed-real.js" build "$_sel" \
-    || { _preview_die "compiling the real patches failed"; return 1; }
-  rm -rf "$_staged"
-  return 0
 }

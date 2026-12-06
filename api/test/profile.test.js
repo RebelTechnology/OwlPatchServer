@@ -262,7 +262,7 @@ describe('the profile with the author', () => {
     await putProfile(7, { blurb: 'Hi', website: 'https://example.com' }, alice);
     await postAvatar(7, PNG, alice);
     const created = await api.request('POST', '/patches', { cookie: alice, body: { patch: { name: 'Mine', description: 'd', instructions: 'i' } } });
-    await api.collection.update({ _id: created.body._id }, { $set: { published: true } }); // POST creates private (issue33)
+    await api.collection.update({ _id: created.body._id }, { $set: { published: true } }); // POST creates private
     const profile = { blurb: 'Hi', website: 'https://example.com', avatarUrl: expect.stringMatching(/^\/api\/users\/7\/avatar\?v=/) };
 
     expect((await api.request('GET', '/me', { cookie: alice })).body).toMatchObject({ loggedIn: true, wpUserId: 7, ...profile });

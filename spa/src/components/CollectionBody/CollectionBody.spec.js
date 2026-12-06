@@ -35,7 +35,7 @@ describe('CollectionBody', () => {
     expect(c.querySelector('a[href^="javascript"]')).toBeNull();
   });
 
-  it('opens the author page from the author on a patch card, not the patch (issue110)', () => {
+  it('opens the author page from the author on a patch card, not the patch', () => {
     let where;
     const Where = () => { where = useLocation(); return null; };
     const c = render(

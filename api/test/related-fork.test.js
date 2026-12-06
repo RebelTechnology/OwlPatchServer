@@ -1,4 +1,4 @@
-// More like this and Fork (DEL16), and POST /patches refusing published:true (issue33).
+// More like this and Fork, and POST /patches refusing published:true.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -70,7 +70,7 @@ describe('GET /patch/:id/related', () => {
     expect(names((await related(me._id, '', alice)).body)).toEqual([ 'Starred', 'Plain' ]);
   });
 
-  it('matches the same author by name when the patch has no wordpressId (issue79)', async () => {
+  it('matches the same author by name when the patch has no wordpressId', async () => {
     const me = await add('Me', { tags: [ 'a' ], author: { name: 'Zed' } });
     await add('Same name', { tags: [ 'other' ], author: { name: 'Zed' } });
     await add('Same name and tag', { tags: [ 'a' ], author: { name: 'Zed' } });

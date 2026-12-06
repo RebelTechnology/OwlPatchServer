@@ -1,4 +1,4 @@
-// The Rack page's search and the scoping of the rack's styles (D203).
+// The Rack page's search and the scoping of the rack's styles.
 import { describe, expect, it } from 'vitest';
 import { searchPatches, isOwn } from './searchPatches';
 import { scopeCss } from './scopeCss';
@@ -34,7 +34,7 @@ describe('scopeCss', () => {
   });
 });
 
-// The page's own styles (issue120): the library's look round the devices, the rack's own theme kept on the panels.
+// The page's own styles: the library's look round the devices, the rack's own theme kept on the panels.
 describe('the Rack page styles', () => {
   // read from the files: Vitest's CSS handling gives a stylesheet's ?raw import empty
   const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');

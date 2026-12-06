@@ -132,7 +132,7 @@ Responses for a single patch add, computed on read (not stored):
 - `buildFailures`: **only for the patch's author or an admin** (anyone else never gets the field). Per platform whose
   latest compile failed after its last good build: `{ failedAt, compilerImage, log, compiler }`, `log` the
   compiler's stdout and stderr (the last 64 kB). `{}` when nothing failed.
-- `previewAudioUrl`: when the author kept a recording as the patch's preview (DEL15), the URL path it is served from,
+- `previewAudioUrl`: when the author kept a recording as the patch's preview, the URL path it is served from,
   `/api/patch/<id>/preview-audio?v=<version>`; absent otherwise. The stored `previewAudio` record is never returned.
 
 A **summary** (list entries) has only `_id, name, author.name, author.url, author.wordpressId, tags, seoName,
@@ -190,7 +190,7 @@ Create a patch. Body `{ patch: {…}, fileUploadToken?: <string> }`.
 - Default values and field cleaning as in the table above; unknown fields are dropped. **The server owns
   `downloadCount` and `starList`:** both are ignored on create (empty on the stored patch, not validated), whatever the
   body sends. `published` is still taken from the body, but a truthy `published` is refused (below). See "Policy (b)".
-- **`published: true` is refused (issue33).** A new patch has no build, so it can never pass the publish checks: the
+- **`published: true` is refused.** A new patch has no build, so it can never pass the publish checks: the
   request gets the same `422 { type: "publish_checks", failures: [...] }` as `PUT` (`api/lib/publish-check.js`), after
   field validation, and nothing is stored. The SPA creates patches private. `forkOf` in the body is ignored.
 - `fileUploadToken`: the token answered by `POST /uploads`. The files uploaded under it (by this user) move to the new
@@ -219,7 +219,7 @@ the body are removed (defaults are re-applied). `author` must be in the body (re
 - `200 { success: true, message: "Patch updated.", patch: <patch, as GET returns it>, _id, seoName }`. The SPA
   compares `seoName` with the old one and rewrites the URL.
 
-#### Publishing (DEL10)
+#### Publishing
 
 A `PUT` that changes a stored **private** patch to published (`published` true in the body, false in the stored
 patch) is refused unless the patch, as sent, passes every check:
@@ -233,14 +233,14 @@ patch) is refused unless the patch, as sent, passes every check:
 
 Refusal is `422 { success: false, status: 422, type: "publish_checks", message: "This patch cannot be published yet. It needs: A description; ...", failures: [{ id, label }] }`, **every** failing check at once, and nothing is
 stored. Only the owner or an admin gets this answer (anyone else gets the `401`). A patch that stays private, is
-already published, or is being unpublished is not checked. The badge for a run confirmed on a device (DEL11) does
+already published, or is being unpublished is not checked. The badge for a run confirmed on a device does
 not exist yet and never blocks publishing.
 
 The same function is `api/lib/publish-check.js` and, for the edit page's checklist, `spa/src/lib/publishCheck.js`;
 `api/test/publish-check-sync.test.js` runs the same cases through both. The check uses the SPA's `sysExAvailable`
-and `builds` to know about builds. `POST /patches` applies the same check to `published: true` (issue33).
+and `builds` to know about builds. `POST /patches` applies the same check to `published: true`.
 
-#### Patch licence (DEL18)
+#### Patch licence
 
 The licence is stored on the patch (table above), edited on the patch page in edit mode (a text field with the
 common open-source and Creative Commons identifiers offered as suggestions) and shown on the patch page. A patch
@@ -252,7 +252,7 @@ separate step: for each approved row set `licence` to `proposed_licence` on the 
 database (for example `db.patches.updateOne({ _id: ObjectId(patch_id), licence: { $exists: false } }, { $set: {
 licence } })`), skipping `unknown` rows, which stay "not specified". Nothing in the repo does this.
 
-### Related patches and forks (DEL16)
+### Related patches and forks
 
 Two fields are added to the patch as `GET /patch/:id` and `?seoName=` return it: `forkCount` (how many patches were
 forked from this one, private forks included) and, on a fork, `forkOf: { _id, seoName, name, author: { wordpressId,
@@ -280,7 +280,7 @@ is queued as for any on-demand build (`docs/api.md`, "Build queue"). A private p
 admin only (`404` for anyone else, as for an unknown id).
 `200 { success, message, _id, seoName, patch }`.
 
-### Preview audio: `/patch/:id/preview-audio` (DEL15, RECORD)
+### Preview audio: `/patch/:id/preview-audio` (RECORD)
 
 On the Play tab anybody can press RECORD to record the emulator's output. While recording, Save ends the recording and
 writes the clip to a file in the browser, and Discard drops it; nothing is kept or uploaded without Save, and RECORD is
@@ -527,7 +527,7 @@ too large is `"File is too large."`. Stored as `<UPLOAD_PATH>/collection-media/<
 `GET` is anonymous and serves the file with its type, `nosniff` and `Content-Security-Policy: sandbox`;
 `404 "File not found."` for any other name.
 
-### Device runs and stats (DEL11)
+### Device runs and stats
 
 A signed-in user reports from the Play tab that a patch works or fails on a connected device. Every report is kept
 (a `runs` collection); none is overwritten or deleted.
@@ -553,7 +553,7 @@ Text is trimmed and has no control characters other than newlines; anything else
 The server fills in `compilerImage`, `compilerCommit` and `buildCompiledAt` from the build record of the patch and
 platform (a build without a record counts as the OWL2 build with the old pinned image, as in `builds`), and `at`. Any
 such fields in the body are ignored. `201 { success, result: run }`, with `compiler` (the short name) added and the user
-left out. A run never blocks or changes publishing (DEL10).
+left out. A run never blocks or changes publishing.
 
 #### `GET /runs/:patchId`
 

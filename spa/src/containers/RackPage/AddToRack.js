@@ -2,9 +2,9 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 
-// The patch page's Add to rack (issue117): it queues the patch for the Rack page and opens /rack with no hash, so
-// the page restores the rack kept in this tab (issue115) and then adds the queued patch with its own search's Add
-// (RackPage.addPatch: on its default device, D195; Generic never the default, PH11). The queue is one patch, in
+// The patch page's Add to rack: it queues the patch for the Rack page and opens /rack with no hash, so
+// the page restores the rack kept in this tab and then adds the queued patch with its own search's Add
+// (RackPage.addPatch: on its default device, D195; Generic never the default). The queue is one patch, in
 // the tab's sessionStorage (a copy in memory when refused), taken once by the next Rack page mounted: a reload of
 // /rack after it does not add it again.
 

@@ -1,4 +1,4 @@
-// Publish validation (DEL10) on PUT /patch/:id, and the patch licence (DEL18).
+// Publish validation on PUT /patch/:id, and the patch licence.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -94,7 +94,7 @@ describe('publishing a private patch', () => {
     expect(body.failures).toBeUndefined();
   });
 
-  it('is not blocked by the device-run badge (DEL11), which does not exist yet', async () => {
+  it('is not blocked by the device-run badge, which does not exist yet', async () => {
     const draft = await seed();
     build('Draft');
     expect((await put({ ...draft, ...complete, deviceRuns: [] })).status).toBe(200);
