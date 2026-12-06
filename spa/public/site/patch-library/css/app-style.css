@@ -385,6 +385,13 @@ span.parameter-label {
     display: flex;
     flex: 0 0 auto;
 }
+/* Collapsed, the row leaves only its restore button, at the right, as the keyboard does (issue116) */
+.patch-preview-buttons .play-meter-collapsed .play-display-minimise {
+    box-sizing: border-box;
+    margin: 0;
+    line-height: 0;
+    min-width: 0;
+}
 .play-meter-row .play-displays {
     margin-bottom: 0 !important;
     min-width: 0;
@@ -1966,22 +1973,43 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
 .compare-message.error {
     color: #c0392b;
 }
-.compare-bar {
+/* Each side's title: the side's letter (pressed for the side that is heard), the patch's name and a Change link. A click
+   on the title hears that side (issue113). */
+.compare-note {
+    color: #777;
+}
+.compare-side-title {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    margin: 0 0 8px;
+    font-size: 20px;
+    cursor: pointer;
 }
-.compare-switch button {
-    min-width: 48px;
-    margin-right: 4px;
+.compare-pick {
+    min-width: 36px;
+    padding: 2px 8px;
+    border: 1px solid #999;
+    background: #fff;
+    color: #333;
+    font-size: 14px;
 }
-.compare-switch button.selected {
+.compare-pick.selected {
     background: #2a2a2a;
+    border-color: #2a2a2a;
     color: #fff;
 }
-.compare-hint {
-    color: #777;
+.compare-change, .compare-cancel {
+    border: none;
+    background: none;
+    padding: 0;
+    color: #ed7800;
+    font-size: 14px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.compare-cancel {
+    margin-left: 8px;
 }
 .compare-sides {
     display: flex;
@@ -1995,21 +2023,6 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
 }
 .compare-side.heard {
     border-color: #2a2a2a;
-}
-.compare-indicator.heard {
-    color: #1e8449;
-}
-.compare-indicator.muted {
-    color: #777;
-}
-.compare-parameter {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 6px 0;
-}
-.compare-parameter-name {
-    min-width: 80px;
 }
 
 /* "New Pd patch" tile: a button that looks like the "Create patch" tile. */

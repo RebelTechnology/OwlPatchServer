@@ -205,3 +205,11 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   draws itself at rest when it is mounted. Fixed with issue100 (`PlayDisplays.spec.js`, `PatchPreview.collapse.spec.js`).
 
 - **Play tab knobs and buttons did nothing (issue105).** `PatchParameters.sendValue(parameter, value)` took the value as its second argument but the knob and the push button called it with one, so the emulated patch got `NaN` (a knob) or `undefined` (a button); the knob also sent `p.value || v`, so a stored value beat the new one; and with a device connected only the device was sent, without the new value. Each knob and button now sends its new value to the emulated patch (a float as 0 to 100 percent, divided to 0 to 1; a button as 1 or 0) and, with a device connected, to the device as well. Fixed with issue105 (`PatchParameters.send.spec.js`, `test/smoke-play-params.sh`, `ci/quick.d/39-play-params-smoke.sh`).
+
+- **Switching between Compare and Play stopped the sound (issue117).** Leaving the Compare tab while a second patch
+  ran unmounted the compare, whose cleanup was a passive effect: it ran after the page's `componentDidUpdate` had
+  connected the first patch to the speakers again, and its `dispose()` disconnected the first patch, so the sound
+  stopped while the page still counted it as playing. The cleanup is now a layout effect, which React runs before
+  `componentDidUpdate`. The SOUND label itself could not be reproduced in the browser; the tests check that the button
+  still reads STOP and that nothing sets the sound off in either direction. Fixed with issue117
+  (`PatchPreview.switch.spec.js`, `test/smoke-compare.sh`).

@@ -77,8 +77,13 @@ class PatchParameters extends Component {
   }
 
   // The emulated patch gets value (a float's percent, 0 to 100; a button's state, 1 or 0) and a connected device
-  // gets deviceValue (a float's MIDI value, 0 to 127; a button's 4095 or 0).
+  // gets deviceValue (a float's MIDI value, 0 to 127; a button's 4095 or 0). With onSend (the second patch of the
+  // Compare tab) the value goes to onSend instead, and nowhere else.
   sendValue(parameter, value, deviceValue = value) {
+    if (this.props.onSend) {
+      this.props.onSend(parameter, value);
+      return;
+    }
     if (this.props.deviceIsConnected) {
       const devParameter = { ...parameter, value: deviceValue };
       this.props.setMIDIPatchParameter(devParameter);
@@ -197,7 +202,7 @@ class PatchParameters extends Component {
   }
 
   componentWillUnmount(){
-    this.props.stopAudio();
+    if (this.props.stopAudio) this.props.stopAudio();
   }
 }
 
@@ -208,7 +213,9 @@ PatchParameters.propTypes = {
   isSaving: PropTypes.bool,
   onChangeParameters: PropTypes.func,
   parameters: PropTypes.array,
-  showLetters: PropTypes.bool
+  showLetters: PropTypes.bool,
+  onSend: PropTypes.func,
+  ignoreDevice: PropTypes.bool
 };
 
 PatchParameters.defaultProps = {
@@ -216,9 +223,10 @@ PatchParameters.defaultProps = {
   onValueChange: () => {}
 };
 
-const mapStateToProps = ({ owlState: { param } }) => {
+// A connected device's parameter changes show on the Play tab's patch, not on the Compare tab's second patch.
+const mapStateToProps = ({ owlState: { param } }, { ignoreDevice }) => {
   return {
-    param
+    param: ignoreDevice ? null : param
   }
 };
 

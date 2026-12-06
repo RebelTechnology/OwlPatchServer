@@ -1,64 +1,97 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import webAudio from 'lib/webAudio';
 import apiRequest from 'utils/apiRequest';
+import customHistory from '../../customHistory';
 import {
-  initialCompare, pickCompare, compareLoaded, compareFailed, selectSide, toggleSide, leaveCompare,
+  initialCompare, pickCompare, waitCompare, pauseCompare, compareLoaded, compareFailed, selectSide, toggleSide,
   connectCompare, loadComparePatch, matchPatches
 } from 'lib/compare';
 
-// The knobs and buttons of the second patch of an A/B compare. The first patch keeps the Play tab's own controls.
-export const SideParameters = ({ instance, parameters }) => {
-  const list = (parameters || []).filter(p => p && p.io !== 'output' && (p.type === 'float' || p.type === 'bool'))
-    .sort((x, y) => x.id - y.id);
+const noop = () => {};
+
+// The knobs and buttons of the second patch of an A/B compare, drawn by the same component as the first patch's,
+// `Parameters` (PatchParameters, issue115). They reach only the second patch: not the first one, and not a connected
+// device.
+export const SideParameters = ({ instance, parameters, Parameters }) => {
   const [values, setValues] = useState(() => {
     const v = {};
-    list.forEach(p => { v[p.id] = p.type === 'float' ? Math.round(100 * (instance.getParameter(p.id) || 0)) : 0; });
+    (parameters || []).forEach(p => {
+      if (p && p.type === 'float') v[p.id] = Math.round(100 * (instance.getParameter(p.id) || 0));
+    });
     return v;
   });
-  const set = (p, value) => {
-    setValues(v => ({ ...v, [p.id]: value }));
-    instance.update(p.id, p.type === 'float' ? value / 100 : (value ? 1 : 0));
-  };
-  if (!list.length) return <p className="compare-no-parameters">This patch has no parameters.</p>;
   return (
-    <div className="compare-parameters">
-      { list.map(p => p.type === 'float' ? (
-        <label key={p.id} className="compare-parameter">
-          <span className="compare-parameter-name">{p.name}</span>
-          <input type="range" min="0" max="100" value={values[p.id]} aria-label={p.name}
-            onChange={e => set(p, Number(e.target.value))} />
-          <span className="compare-parameter-value">{values[p.id]}</span>
-        </label>
-      ) : (
-        <button key={p.id} className="compare-parameter compare-button" aria-pressed={!!values[p.id]}
-          onMouseDown={() => set(p, 1)} onMouseUp={() => set(p, 0)} onMouseLeave={() => values[p.id] && set(p, 0)}>
-          {p.name}
-        </button>
-      ))}
+    <Parameters
+      parameters={parameters || []}
+      values={values}
+      patchIsActive
+      deviceIsConnected={false}
+      ignoreDevice
+      stopAudio={noop}
+      onValueChange={(id, percent) => setValues(v => (v[id] === percent ? v : { ...v, [id]: percent }))}
+      onSend={(p, value) => instance.update(p.id, p.type === 'float' ? value / 100 : (value ? 1 : 0))} />
+  );
+};
+
+SideParameters.propTypes = { instance: PropTypes.object, parameters: PropTypes.array, Parameters: PropTypes.elementType.isRequired };
+
+const typingIn = el => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+
+// The search for a patch to compare with (or, for side A, to compare instead of this one).
+const Picker = ({ list, listError, exceptSeoName, loading, onPick, onCancel, label }) => {
+  const [text, setText] = useState('');
+  const matches = matchPatches(list, text, exceptSeoName);
+  return (
+    <div className="compare-picker">
+      <input className="compare-search" type="search" placeholder="Search patches by name" aria-label={label}
+        value={text} disabled={loading} onChange={e => setText(e.target.value)} />
+      { onCancel && <button type="button" className="compare-cancel link-button" onClick={onCancel}>Cancel</button> }
+      { listError && <p className="compare-message error" role="alert">{listError}</p> }
+      { !loading && matches.length > 0 && (
+        <ul className="compare-results">
+          { matches.map(p => (
+            <li key={p.seoName}>
+              <button type="button" className="compare-result" data-seo-name={p.seoName} onClick={() => onPick(p)}>{p.name}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      { !loading && list && text && matches.length === 0 && <p className="compare-message">No patch matches.</p> }
     </div>
   );
 };
 
-SideParameters.propTypes = { instance: PropTypes.object, parameters: PropTypes.array };
+Picker.propTypes = {
+  list: PropTypes.array, listError: PropTypes.string, exceptSeoName: PropTypes.string, loading: PropTypes.bool,
+  onPick: PropTypes.func, onCancel: PropTypes.func, label: PropTypes.string
+};
 
-const typingIn = el => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+// The page a Change on side A goes to: the chosen patch's Compare tab, still comparing with the second patch.
+export const compareTabPath = (seoName, compare) => {
+  const query = compare && compare.other
+    ? '?cmp=' + encodeURIComponent(compare.other.seoName) + '&side=' + (compare.side === 'B' ? 'b' : 'a') : '';
+  return '/patch/' + encodeURIComponent(seoName) + query + '#Compare';
+};
 
-// A/B compare, on the Compare tab. Renders the first patch's controls (`sideA`) as the page does without it, and below
-// them the picker for the second patch; once that is loaded, two sides with a switch. Only offered while sound is on.
+// A/B compare, on the Compare tab (issue113). Two sides, each with a title: the side's letter (a button, pressed for
+// the side that is heard), the patch's name and a Change link that picks another patch. A click on a title hears that
+// side. Side A has the first patch's controls (`sideA`, the page's own); side B picks its patch, whether or not the sound
+// is on, and runs it once the sound is on. B on the keyboard switches sides too.
 const Compare = ({
-  instance, patch, soundOn, sideA, initial, onChange,
-  request = apiRequest, createInstance = options => webAudio.initPatchAudio(options)
+  instance, patch, soundOn, sideA, initial, onChange, Parameters,
+  request = apiRequest, createInstance = options => webAudio.initPatchAudio(options), navigate = path => customHistory.push(path)
 }) => {
-  const [cmp, setCmp] = useState(initialCompare);
+  const [cmp, setCmp] = useState(() => (initial && initial.seoName
+    ? waitCompare(initialCompare(), { seoName: initial.seoName, name: initial.name || initial.seoName }, initial.side)
+    : initialCompare()));
   const cmpRef = useRef(cmp);
   const bRef = useRef(null);
   const mixRef = useRef(null);
   const token = useRef(0);
   const soundRef = useRef(soundOn);
   soundRef.current = soundOn;
-  const initialUsed = useRef(false);
-  const [text, setText] = useState('');
+  const [picking, setPicking] = useState(null);
   const [list, setList] = useState(null);
   const [listError, setListError] = useState('');
 
@@ -67,7 +100,7 @@ const Compare = ({
     if (next === cmpRef.current) return;
     cmpRef.current = next;
     setCmp(next);
-    if (onChange) onChange(next);
+    if (onChange) onChange(next, bRef.current);
   }, [onChange]);
 
   const teardown = useCallback(() => {
@@ -77,18 +110,14 @@ const Compare = ({
     delete globalThis.__owlCompare;
   }, []);
 
-  const leave = useCallback(() => {
+  // Loads and starts the second patch; the sound must be on.
+  const start = useCallback((summary, side) => {
+    if (!instance || !soundRef.current) return;
     const wasActive = !!mixRef.current;
     teardown();
-    update(leaveCompare);
-    if (wasActive && soundRef.current && instance) instance.connectToOutput({ outputs: patch.outputs });
-  }, [teardown, update, instance, patch]);
-
-  const pick = useCallback((summary, side) => {
-    if (!instance || !soundRef.current) return;
-    teardown();
+    if (wasActive) instance.connectToOutput({ outputs: patch.outputs });
     const mine = ++token.current;
-    update(() => pickCompare(cmpRef.current, summary, side));
+    update(s => pickCompare(s, summary, side));
     const seoName = summary.seoName;
     let b = null;
     loadComparePatch(seoName, request)
@@ -114,6 +143,23 @@ const Compare = ({
       });
   }, [instance, patch, request, createInstance, teardown, update]);
 
+  // A second patch picked for side B: it runs now when the sound is on, else when it is turned on.
+  const pickB = useCallback(summary => {
+    setPicking(null);
+    const side = cmpRef.current.side;
+    if (instance && soundRef.current) {
+      start(summary, side);
+    } else {
+      update(s => waitCompare(s, summary, side));
+    }
+  }, [instance, start, update]);
+
+  // Another patch picked for side A: its own Compare tab, comparing with the same second patch.
+  const pickA = useCallback(summary => {
+    setPicking(null);
+    navigate(compareTabPath(summary.seoName, cmpRef.current));
+  }, [navigate]);
+
   const select = useCallback(side => {
     update(s => selectSide(s, side));
     if (mixRef.current) mixRef.current.select(cmpRef.current.side);
@@ -124,33 +170,33 @@ const Compare = ({
     if (mixRef.current) mixRef.current.select(cmpRef.current.side);
   }, [update]);
 
-  // The patch list for the picker, once the sound is on.
+  // The patch list for the picker.
   useEffect(() => {
-    if (!soundOn || list || listError) return;
+    if (list || listError) return undefined;
     let live = true;
     request('/patches')
       .then(res => res.ok ? res.json() : Promise.reject(new Error('HTTP ' + res.status)))
       .then(json => { if (live) setList((json && json.result) || []); })
       .catch(() => { if (live) setListError('The list of patches could not be loaded.'); });
     return () => { live = false; };
-  }, [soundOn, list, listError, request]);
+  }, [list, listError, request]);
 
-  // The second patch of a shared link starts once the sound is on.
+  // A second patch chosen with the sound off (or by a shared link) starts once the sound is on.
   useEffect(() => {
-    if (initial && !initialUsed.current && soundOn && instance) {
-      initialUsed.current = true;
-      pick({ seoName: initial.seoName, name: initial.seoName }, initial.side);
+    if (soundOn && instance && cmp.status === 'waiting') start(cmp.other, cmp.side);
+  }, [soundOn, instance, cmp, start]);
+
+  // Stopping the sound stops the second patch; it stays chosen.
+  useEffect(() => {
+    if (!soundOn && (cmpRef.current.status === 'active' || cmpRef.current.status === 'loading')) {
+      teardown();
+      update(pauseCompare);
     }
-  }, [initial, soundOn, instance, pick]);
+  }, [soundOn, teardown, update]);
 
-  // Stopping the sound ends the compare.
+  const hasOther = !!cmp.other;
   useEffect(() => {
-    if (!soundOn && cmpRef.current.status !== 'off') leave();
-  }, [soundOn, leave]);
-
-  const status = cmp.status;
-  useEffect(() => {
-    if (status !== 'active') return undefined;
+    if (!hasOther) return undefined;
     const onKey = e => {
       if (e.code !== 'KeyB' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
       e.preventDefault();
@@ -158,79 +204,62 @@ const Compare = ({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [status, toggle]);
+  }, [hasOther, toggle]);
 
-  useEffect(() => teardown, [teardown]);
+  // Undone before the page's componentDidUpdate, which connects the first patch to the speakers again when the Compare
+  // tab is left for the Play tab (issue117): a passive effect would run after it and disconnect the first patch.
+  useLayoutEffect(() => teardown, [teardown]);
 
+  const status = cmp.status;
   const active = status === 'active';
+  const heard = cmp.side;
   const nameA = patch.name || patch.seoName;
   const nameB = cmp.other ? cmp.other.name : '';
-  const heard = cmp.side;
+  const pickingB = picking === 'B' || (!hasOther && status !== 'loading');
 
-  const indicator = side => (
-    <span className={'compare-indicator ' + (heard === side ? 'heard' : 'muted')}>{heard === side ? 'Heard' : 'Muted'}</span>
+  const title = (side, name, onChangeClick) => (
+    <h3 className={'compare-side-title' + (heard === side && hasOther ? ' heard' : '')} onClick={() => select(side)}
+      title={'Hear ' + side}>
+      <button type="button" className={'compare-pick compare-pick-' + side.toLowerCase() + (heard === side ? ' selected' : '')}
+        aria-pressed={heard === side} aria-label={'Hear ' + side + (name ? ': ' + name : '')}
+        onClick={e => { e.stopPropagation(); select(side); }}>{side}</button>
+      {' '}<span className="compare-side-name">{name}</span>
+      {' '}<button type="button" className={'compare-change link-button compare-change-' + side.toLowerCase()}
+        onClick={e => { e.stopPropagation(); onChangeClick(); }}>{name ? 'Change' : 'Choose'}</button>
+    </h3>
   );
 
-  const matches = active ? [] : matchPatches(list, text, patch.seoName);
-  // The first patch's controls stay at one place in the tree whether or not a compare runs: PatchParameters stops
+  // The first patch's controls stay at one place in the tree whatever the second side does: PatchParameters stops
   // the sound when it unmounts.
   return (
-    <div className={'compare' + (active ? ' compare-active' : '')} data-side={active ? heard : undefined}>
-      { active && (
-        <div className="compare-bar">
-          <strong className="compare-title">Comparing</strong>
-          <div className="compare-switch" role="group" aria-label="Which patch is heard">
-            <button className={'compare-pick-a' + (heard === 'A' ? ' selected' : '')} aria-pressed={heard === 'A'}
-              onClick={() => select('A')}>A</button>
-            <button className={'compare-pick-b' + (heard === 'B' ? ' selected' : '')} aria-pressed={heard === 'B'}
-              onClick={() => select('B')}>B</button>
-          </div>
-          <span className="compare-output" role="status">Output: {heard} ({heard === 'A' ? nameA : nameB})</span>
-          <span className="compare-hint">Press B to switch</span>
-          <button className="compare-leave" onClick={leave}>Leave compare</button>
-        </div>
-      )}
-      { active && <p className="compare-note">Both patches run on the same audio input and MIDI. RECORD is off while comparing.</p> }
-      <div className={active ? 'compare-sides' : 'compare-single'}>
-        <div className={active ? 'compare-side compare-side-a ' + (heard === 'A' ? 'heard' : 'muted') : 'compare-single-a'} data-side="A">
-          { active && <h3><span className="compare-side-label">A</span> <span className="compare-side-name">{nameA}</span> {indicator('A')}</h3> }
+    <div className={'compare' + (active ? ' compare-active' : '')} data-side={hasOther ? heard : undefined} data-status={status}>
+      <p className="compare-note">
+        Both patches run on the same audio input and MIDI. Click a title, or press B, to switch.
+        { active && <span className="compare-output" role="status"> Output: {heard} ({heard === 'A' ? nameA : nameB})</span> }
+      </p>
+      <div className="compare-sides">
+        <div className={'compare-side compare-side-a ' + (heard === 'A' ? 'heard' : 'muted')} data-side="A">
+          { title('A', nameA, () => setPicking(picking === 'A' ? null : 'A')) }
+          { picking === 'A' && (
+            <Picker list={list} listError={listError} exceptSeoName={patch.seoName} label="Search a patch for side A"
+              onPick={pickA} onCancel={() => setPicking(null)} />
+          )}
           {sideA}
         </div>
-        { active && (
-          <div className={'compare-side compare-side-b ' + (heard === 'B' ? 'heard' : 'muted')} data-side="B">
-            <h3><span className="compare-side-label">B</span> <span className="compare-side-name">{nameB}</span> {indicator('B')}</h3>
-            { bRef.current && <SideParameters instance={bRef.current} parameters={cmp.other.parameters} /> }
-          </div>
-        )}
-      </div>
-      { !active && (
-        <div className="compare-picker">
-          <h3 className="compare-heading">Compare with another patch</h3>
-          { !soundOn && !initial && <p className="compare-message">Turn SOUND on to compare this patch with another.</p> }
-          { !soundOn && initial && (
-            <p className="compare-message compare-pending">This link compares with {initial.seoName} (side {initial.side}). Turn SOUND on to start.</p>
+        <div className={'compare-side compare-side-b ' + (heard === 'B' ? 'heard' : 'muted')} data-side="B">
+          { title('B', nameB, () => setPicking(picking === 'B' ? null : 'B')) }
+          { pickingB && (
+            <Picker list={list} listError={listError} exceptSeoName={patch.seoName} loading={status === 'loading'}
+              label="Search patches to compare with" onPick={pickB} onCancel={hasOther ? () => setPicking(null) : null} />
           )}
-          { soundOn && (
-            <div>
-              <input className="compare-search" type="search" placeholder="Search patches by name" aria-label="Search patches to compare with"
-                value={text} disabled={status === 'loading'} onChange={e => setText(e.target.value)} />
-              { listError && <p className="compare-message error" role="alert">{listError}</p> }
-              { status !== 'loading' && matches.length > 0 && (
-                <ul className="compare-results">
-                  { matches.map(p => (
-                    <li key={p.seoName}>
-                      <button className="compare-result" data-seo-name={p.seoName} onClick={() => pick(p, 'A')}>{p.name}</button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              { status !== 'loading' && list && text && matches.length === 0 && <p className="compare-message">No patch matches.</p> }
-            </div>
+          { status === 'waiting' && !soundOn && (
+            <p className="compare-message compare-pending">Turn SOUND on to hear {nameB} (side {heard} is heard).</p>
           )}
-          { status === 'loading' && <p className="compare-message compare-loading" role="status">Loading {cmp.other.name} ...</p> }
+          { status === 'loading' && <p className="compare-message compare-loading" role="status">Loading {nameB} ...</p> }
           { cmp.message && <p className="compare-message error compare-error" role="alert">{cmp.message} The first patch is still playing.</p> }
+          { active && bRef.current && <SideParameters key={cmp.other.seoName} instance={bRef.current} parameters={cmp.other.parameters} Parameters={Parameters} /> }
         </div>
-      )}
+      </div>
     </div>
   );
 };
@@ -240,10 +269,12 @@ Compare.propTypes = {
   patch: PropTypes.object,
   soundOn: PropTypes.bool,
   sideA: PropTypes.node,
-  initial: PropTypes.shape({ seoName: PropTypes.string, side: PropTypes.string }),
+  initial: PropTypes.shape({ seoName: PropTypes.string, side: PropTypes.string, name: PropTypes.string }),
   onChange: PropTypes.func,
+  Parameters: PropTypes.elementType,
   request: PropTypes.func,
-  createInstance: PropTypes.func
+  createInstance: PropTypes.func,
+  navigate: PropTypes.func
 };
 
 export default Compare;

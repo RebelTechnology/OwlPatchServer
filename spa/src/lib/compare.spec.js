@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  initialCompare, pickCompare, compareLoaded, compareFailed, selectSide, toggleSide, leaveCompare, isActive,
+  initialCompare, pickCompare, waitCompare, pauseCompare, compareLoaded, compareFailed, selectSide, toggleSide, leaveCompare, isActive,
   sideGains, crossfadeTo, connectCompare, loadComparePatch, matchPatches, FADE_SECONDS
 } from './compare';
 
@@ -18,13 +18,25 @@ describe('compare state machine', () => {
     expect(leaveCompare(s)).toEqual(initialCompare());
   });
 
-  it('switches sides only while active', () => {
+  it('switches sides once a second patch is chosen, loaded or not (issue113)', () => {
     expect(selectSide(initialCompare(), 'B').side).toBe('A');
     let s = compareLoaded(pickCompare(initialCompare(), other), 'Other');
     expect(toggleSide(s).side).toBe('B');
     expect(toggleSide(toggleSide(s)).side).toBe('A');
     expect(selectSide(s, 'b').side).toBe('B');
     expect(selectSide(s, 'nonsense').side).toBe('A');
+    expect(selectSide(waitCompare(initialCompare(), other), 'B')).toMatchObject({ status: 'waiting', side: 'B' });
+    expect(selectSide(pickCompare(initialCompare(), other), 'B')).toMatchObject({ status: 'loading', side: 'B' });
+  });
+
+  it('waits for the sound with a patch chosen while it is off, and goes back to waiting when it stops (issue113)', () => {
+    let s = waitCompare(initialCompare(), other, 'b');
+    expect(s).toMatchObject({ status: 'waiting', side: 'B', other: { seoName: 'Other', name: 'Other' } });
+    expect(pauseCompare(s)).toBe(s);
+    s = compareLoaded(pickCompare(s, s.other, s.side), 'Other', { parameters: [] });
+    expect(s.status).toBe('active');
+    expect(pauseCompare(s)).toMatchObject({ status: 'waiting', side: 'B', other: { seoName: 'Other' } });
+    expect(pauseCompare(initialCompare())).toEqual(initialCompare());
   });
 
   it('a failure goes back to off with the message, and results for another patch are ignored', () => {
