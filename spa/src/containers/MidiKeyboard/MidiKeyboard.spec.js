@@ -755,3 +755,137 @@ describe('MidiKeyboard octave transpose', () => {
     expect([0, 12, 48, 57, 60, 69, 70, 127].map(noteName)).toEqual(['C-1', 'C0', 'C3', 'A3', 'C4', 'A4', 'A#4', 'G9']);
   });
 });
+
+// Sine and Saw bend and transpose their own tone, and held keys follow an octave shift.
+describe('MidiKeyboard Sine and Saw pitch bend, octave shift and held keys', () => {
+  let processMidi, tone, createTone;
+
+  const setup = () => {
+    const instance = { processMidi, audioContext: { ctx: 1 }, inputTarget: { node: 1 } };
+    const store = configureStore([])({
+      owlState: { isConnected: true },
+      webAudioPatch: { instance },
+    });
+    return render(<Provider store={store}><MidiKeyboard createTone={createTone} /></Provider>);
+  };
+
+  const keys = container => Array.from(container.querySelectorAll('svg rect'));
+  // the key carrying a note: octave group `octave-N` holds notes 24 + 12N upwards, white keys first
+  const keyFor = (container, note) => {
+    const octave = Math.floor((note - 24) / 12);
+    const g = container.querySelector(`#octave-${octave}`);
+    if(!g) return null;
+    const white = [0, 2, 4, 5, 7, 9, 11];
+    const black = [1, 3, 6, 8, 10];
+    const pc = note % 12;
+    const rects = g.querySelectorAll('rect');
+    return white.indexOf(pc) > -1 ? rects[white.indexOf(pc)] : rects[7 + black.indexOf(pc)];
+  };
+  const painted = rect => !!rect && rect.getAttribute('fill') === '#e19758';
+  const paintedNotes = container => {
+    const out = [];
+    for(let n = 0; n < 128; n++){ if(painted(keyFor(container, n))) out.push(n); }
+    return out;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    processMidi = vi.fn();
+    tone = { noteOn: vi.fn(), noteOff: vi.fn(), allOff: vi.fn(), setPitchBend: vi.fn(), waveform: 'sine' };
+    createTone = vi.fn((ctx, target, waveform) => { tone.waveform = waveform; return tone; });
+  });
+
+  describe.each([['Sine', 'sine'], ['Saw', 'sawtooth']])('%s mode', (label, waveform) => {
+    it('the pitch bend wheel bends the tone and springs back to centre', () => {
+      const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => (
+        { top: 100, bottom: 200, height: 100, left: 0, right: 30, width: 30, x: 0, y: 100 }
+      ));
+      const { container, getByLabelText, getByRole } = setup();
+      fireEvent.click(getByLabelText(label));
+      fireEvent.mouseDown(keys(container)[0]);
+      expect(createTone).toHaveBeenCalledWith(expect.anything(), expect.anything(), waveform);
+      const bend = getByRole('slider', { name: 'Pitch bend' });
+      fireEvent.pointerDown(bend, { clientY: 200, pointerId: 1 });
+      fireEvent.pointerMove(bend, { clientY: 100, pointerId: 1 });
+      expect(tone.setPitchBend).toHaveBeenLastCalledWith(16383);
+      fireEvent.pointerUp(bend, { pointerId: 1 });
+      expect(tone.setPitchBend).toHaveBeenLastCalledWith(8192);
+      expect(processMidi).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
+
+    it('a bend already applied carries to a tone created afterwards', () => {
+      const { container, getByLabelText, getByRole } = setup();
+      fireEvent.click(getByLabelText(label));
+      fireEvent.keyDown(getByRole('slider', { name: 'Pitch bend' }), { key: 'ArrowUp' });
+      fireEvent.mouseDown(keys(container)[0]);
+      expect(tone.setPitchBend).toHaveBeenCalledWith(expect.any(Number));
+    });
+
+    it('the octave shift changes the octave of the tones played', () => {
+      const { getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      fireEvent.keyDown(document, { code: 'KeyA' });
+      fireEvent.keyUp(document, { code: 'KeyA' });
+      expect(tone.noteOn).toHaveBeenLastCalledWith(48);
+      fireEvent.click(getByLabelText('Octave up'));
+      fireEvent.keyDown(document, { code: 'KeyA' });
+      fireEvent.keyUp(document, { code: 'KeyA' });
+      expect(tone.noteOn).toHaveBeenLastCalledWith(60);
+      fireEvent.click(getByLabelText('Octave down'));
+      fireEvent.click(getByLabelText('Octave down'));
+      fireEvent.keyDown(document, { code: 'KeyA' });
+      fireEvent.keyUp(document, { code: 'KeyA' });
+      expect(tone.noteOn).toHaveBeenLastCalledWith(36);
+    });
+  });
+
+  describe.each(['MIDI', 'Sine', 'Saw'])('%s mode held keys', label => {
+    const noteOnCalls = () => (label === 'MIDI'
+      ? owl.sendNoteOn.mock.calls.map(c => c[0])
+      : tone.noteOn.mock.calls.map(c => c[0]));
+    const noteOffCalls = () => (label === 'MIDI'
+      ? owl.sendNoteOff.mock.calls.map(c => c[0])
+      : tone.noteOff.mock.calls.map(c => c[0]));
+
+    it('a shift-click held key moves to the key that carries the note after an octave shift', () => {
+      const { container, getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      const note = 24 + 12 * 3;
+      fireEvent.mouseDown(keyFor(container, note), { shiftKey: true });
+      fireEvent.mouseUp(keyFor(container, note));
+      expect(paintedNotes(container)).toEqual([note]);
+      fireEvent.click(getByLabelText('Octave up'));
+      expect(paintedNotes(container)).toEqual([note + 12]);
+      expect(noteOffCalls()).toContain(note);
+      expect(noteOnCalls()).toContain(note + 12);
+      fireEvent.click(getByLabelText('Octave down'));
+      fireEvent.click(getByLabelText('Octave down'));
+      expect(paintedNotes(container)).toEqual([note - 12]);
+    });
+
+    it('a note held with shift plus a computer key moves with the shift', () => {
+      const { container, getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      fireEvent.keyDown(document, { code: 'KeyA', shiftKey: true });
+      fireEvent.keyUp(document, { code: 'KeyA' });
+      expect(paintedNotes(container)).toEqual([48]);
+      fireEvent.click(getByLabelText('Octave up'));
+      expect(paintedNotes(container)).toEqual([60]);
+    });
+
+    it('notes held by the sustain pedal move with the shift, and release from the new key', () => {
+      const { container, getByLabelText } = setup();
+      fireEvent.click(getByLabelText(label));
+      fireEvent.click(getByLabelText('Sustain'));
+      fireEvent.keyDown(document, { code: 'KeyA' });
+      fireEvent.keyUp(document, { code: 'KeyA' });
+      expect(paintedNotes(container)).toEqual([48]);
+      fireEvent.click(getByLabelText('Octave up'));
+      expect(paintedNotes(container)).toEqual([60]);
+      fireEvent.click(getByLabelText('Sustain'));
+      expect(paintedNotes(container)).toEqual([]);
+      expect(noteOffCalls()).toContain(60);
+    });
+  });
+});

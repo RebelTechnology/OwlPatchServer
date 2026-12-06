@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createKeyTone, noteFrequency } from './keyTone';
+import { createKeyTone, noteFrequency, bendCents } from './keyTone';
 
 const fakeContext = () => {
   const oscs = [];
@@ -7,7 +7,7 @@ const fakeContext = () => {
     currentTime: 1,
     createOscillator: () => {
       const o = {
-        type: 'sine', frequency: { value: 0 },
+        type: 'sine', frequency: { value: 0 }, detune: { value: 0 },
         connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn(),
       };
       oscs.push(o);
@@ -62,5 +62,21 @@ describe('keyTone', () => {
     tone.noteOn(64);
     tone.allOff();
     oscs.forEach(o => expect(o.stop).toHaveBeenCalled());
+  });
+
+  it('bends sounding and later notes by up to two semitones', () => {
+    expect(bendCents(8192)).toBe(0);
+    expect(bendCents(16384)).toBeCloseTo(200);
+    expect(bendCents(0)).toBeCloseTo(-200);
+    const { ctx, oscs } = fakeContext();
+    const tone = createKeyTone(ctx, {}, 'sawtooth');
+    tone.noteOn(60);
+    tone.setPitchBend(0);
+    expect(oscs[0].detune.value).toBeCloseTo(-200);
+    tone.noteOn(64);
+    expect(oscs[1].detune.value).toBeCloseTo(-200);
+    tone.setPitchBend(8192);
+    expect(oscs[0].detune.value).toBe(0);
+    expect(oscs[1].detune.value).toBe(0);
   });
 });

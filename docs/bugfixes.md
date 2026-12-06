@@ -224,3 +224,7 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - **Author page: contact link without a community username (issue111).** With no community username the page showed a generic link to the forum home. It now shows nothing; with a username it shows "To get in touch, message <username> on the OWL community forum". Fixed with issue111 (`AuthorPage.spec.js`, `test/smoke-spa.sh`).
 
 - **FORK button on every tab (issue121).** The button showed on About, Play, Compare and Code. It now shows only on the Code tab; the fork count and the "Forked from" link stay on every tab. Fixed with issue121 (`PatchFork.spec.js`, `PatchDetailsPage.spec.js`).
+
+- **Keyboard: Sine and Saw ignored the pitch bend wheel.** In Sine and Saw modes the wheel moved but the tone did not change. The tone now bends by up to two semitones, springs back with the wheel, and a bend already applied carries to notes played afterwards (`keyTone.spec.js`, `MidiKeyboard.spec.js`).
+
+- **Keyboard: held keys stayed drawn on the old key after an octave shift.** Keys held by shift-click, shift plus a computer key or the sustain pedal kept their colour on the key they were pressed on. A shift now moves each held note an octave (released and played again at the new pitch, in MIDI, Sine and Saw modes) and draws it on the key that now carries it (`MidiKeyboard.spec.js`).
