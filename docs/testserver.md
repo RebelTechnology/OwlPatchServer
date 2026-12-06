@@ -34,6 +34,37 @@ bin/testserver stop            # stop the server, its containers and the tunnel 
   stubbed (including the container options: the restart policy, loopback-only ports, the internal compiler network);
   it never starts a real tunnel or uses port 8750.
 
+## Signing in through the tunnel (issue97)
+
+`ensure` starts the tunnel first and uses its URL (read from `tunnel list`, e.g. `https://klamart-opl.c.tunnels.lab.aws.dev`)
+as the server's public base: the API's `PUBLIC_BASE_URL` (so the OIDC redirect URI and the cookies), and the
+mock provider's issuer and authorize URL. The API still reaches the provider on loopback: it discovers it at
+`http://127.0.0.1:3001` inside the app container, and the discovery document sends it to loopback for the token,
+userinfo and key requests while the issuer and the authorize URL stay public (`internalUrl` in `test/oidc/provider.js`).
+Without a tunnel the base is `http://127.0.0.1:8750`. `status` shows the base in use. `ensure` restarts the server when
+the base it was started with is not the tunnel's (`ensure --safe` only says so).
+
+The sign-in page (`/oidc/authorize`) offers three test users, no password; each is a normal user of the API:
+
+| User | wpUserId | Role | Patches |
+| --- | --- | --- | --- |
+| Preview Admin | 4242 | administrator | owns SineSynth, MIDItestMinMax and MaxiSine; can edit every patch |
+| Preview Author | 4243 | none | owns CppTest, FaustTest and HeavyPd |
+| Preview Plain User | 4244 | none | none: can edit nothing |
+
+Real patches by 4242 to 4244 are not loaded, so the test users own only the fixtures. Checked with the real stack
+(`GET /api/login`, the choice, the callback through the public URLs, `GET /api/me`, `PUT /api/patch/<id>`): the admin
+edits any patch, the author edits its own and gets 401 on the admin's, the plain user gets 401 on any. The gate
+check `ci/quick.d/55-testserver-login.sh` covers the public base and the choice with the tunnel stubbed (and
+`52-testserver.sh` the tunnel URL becoming the base).
+
+## Web builds (issue95)
+
+After seeding, `test/testserver-serve.sh` runs `test/preview/check-builds.js`: every patch whose `GET /patch/<id>` says it
+has a web build must answer 200 for `GET /builds/<id>?format=js`, and every fixture must have one; otherwise the server
+does not come up and the log names the patch. `ci/quick.d/55-testserver-builds.sh` covers it with a stub API and checks
+that fixture builds already in `JS_PATH` and `SYSEX_PATH` survive the real-data load.
+
 ## Real patches
 
 When the operator's live-data subset is present (`$PREVIEW_LIVE_SUBSET`, else `$OPL_ROOT/opl-migration`, else

@@ -185,3 +185,17 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   scales with the velocity of the note held (the last note on; the earlier note's again when the last is let go); the
   MIDI outs are unchanged. Fixed with issue93 (`test/rack-worklet.mjs`: each output at velocity 40 against 127, and the
   MIDI events as played).
+- Test server: signing in through the tunnel did not work. The API's `PUBLIC_BASE_URL`, the OIDC redirect and the
+  provider's issuer were `http://127.0.0.1:8750`, which a browser on the tunnel cannot reach, and the mock provider
+  signed in one fixed admin. `bin/testserver` now starts the tunnel first and gives its URL as the public base; the API
+  discovers the provider on loopback, whose discovery document keeps the issuer and authorize URL public and the token,
+  userinfo and key endpoints on loopback. The sign-in page offers an admin, an author who owns three fixtures and a plain
+  user. Fixed with issue97 (`ci/quick.d/55-testserver-login.sh`, `ci/quick.d/52-testserver.sh`).
+- Test server: the six fixture patches were reported without a web build (`GET /api/builds/<id>?format=js` 404). Not
+  reproduced: on two fresh starts of the unchanged code (the served commit's, and this one with the real-data load) all six
+  and the 36 other patches with a web build answer 200, the fixtures' files in `build-js/` beside the loaded ones, and nothing in the
+  staging, `seed-real.js` or `migrate/lib/apply.js` removes or replaces a file it does not plan (it only copies the
+  selection's own builds). So the server now checks itself: `test/preview/check-builds.js` runs after seeding and fails
+  the start, naming the patch, when any patch with a web build does not answer 200; the gate checks that a fixture's
+  build survives the real-data load and that the check fails on a 404. Fixed with issue95
+  (`ci/quick.d/55-testserver-builds.sh`).

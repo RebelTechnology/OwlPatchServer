@@ -11,11 +11,13 @@
 #                 One ensure runs at a time (flock). A second ensure with nothing to do changes nothing.
 #   ensure --safe for scheduled jobs: only starts what is missing, never restarts a server that serves an
 #                 older commit (a note, not a failure).
-#   status        commit served, HEAD, URL, tunnel URL. Exit 1 if down or serving another commit than HEAD.
+#   status        commit served, the public base sign-in uses, HEAD, URL, tunnel URL. Exit 1 if down or serving another commit than HEAD.
 #   stop          stop the server (remove its containers) and the tunnel this script started.
 #
 # Everything binds 127.0.0.1. The tunnel has no --allow (Midway, owner only); only the web port is
-# tunnelled. The served commit is exported (git archive) to $state/site, so later commits in the worktree
+# tunnelled. The tunnel is started first and its URL is the server's public base (issue97): the API's session
+# cookie, the OIDC redirect and the mock provider's issuer use it, so signing in works through the tunnel; ensure
+# restarts the server when the base it was started with is not the tunnel's. The served commit is exported (git archive) to $state/site, so later commits in the worktree
 # do not change what runs. The server is three containers, testserver-app (front door, API, mock OIDC),
 # testserver-compiler and testserver-mongo, each with --restart unless-stopped (issue56): they keep serving
 # after the session that ran ensure has ended and come back when docker restarts. Mongo's data is a bind
@@ -63,6 +65,11 @@ container_running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/nu
 containers_running() { for c in $containers; do container_running "$c" || return 1; done; return 0; }
 containers_exist() { for c in $containers; do docker inspect -f '{{.Id}}' "$c" >/dev/null 2>&1 || return 1; done; return 0; }
 served_commit() { cat "$state/ready" 2>/dev/null; } # written by the serving script once the stack is up
+served_base() { cat "$state/public-base" 2>/dev/null; } # the public base the server was started with (issue97)
+# The public base sign-in uses: the tunnel's URL when it is connected, else the local origin. The tunnel is started
+# before the server so that its URL is known; the API's session cookie, the OIDC redirect and the provider's issuer
+# take it, the API still reaching the provider on loopback (test/testserver-app.sh).
+wanted_base() { u=$(tunnel_url) && printf '%s\n' "${u%/}" || printf 'http://127.0.0.1:%s\n' "$port"; }
 answering() { curl -fsS -m 3 -o /dev/null "$url" 2>/dev/null; }
 server_up() { [ -n "$(served_commit)" ] && containers_running && answering; }
 server_alive() { # the serving script (start only) or any of the containers is running
@@ -81,7 +88,7 @@ server_stop() {
     fi ;;
   esac
   say "testserver: removing the containers"
-  rm -f "$spid" "$state/ready"
+  rm -f "$spid" "$state/ready" "$state/public-base"
   docker rm -f testserver-app testserver-compiler testserver-mongo >>"$log" 2>&1
   docker network rm testserver-net testserver-compiler-net >>"$log" 2>&1
   rm -rf "$state/mongo"
@@ -108,7 +115,7 @@ server_start() { # $1 the commit to serve
   cmd=${TESTSERVER_SERVE_CMD:-$state/site/test/testserver-serve.sh}
   : >"$state/server.log"
   ( cd "$state/site" && \
-    PREVIEW_WEB_PORT=$port TESTSERVER_STATE=$state TESTSERVER_COMMIT=$c PREVIEW_NAME=testserver \
+    PREVIEW_WEB_PORT=$port TESTSERVER_PUBLIC_BASE=$(wanted_base) TESTSERVER_STATE=$state TESTSERVER_COMMIT=$c PREVIEW_NAME=testserver \
     exec setsid sh -c 'echo $$ >"$1"; shift; exec "$@"' sh "$spid" "$cmd" ) >>"$state/server.log" 2>&1 </dev/null 9>&- &
   i=0
   while [ "$i" -lt "$wait_s" ]; do
@@ -187,6 +194,7 @@ do_status() { # prints the status lines; returns 1 when down or not serving HEAD
   elif server_alive; then echo "server:    starting, or some containers are not running, or not answering at $url"; rc=1
   else echo "server:    down ($url)"; rc=1; fi
   echo "commit:    ${sc:-none}"
+  echo "sign-in:   public base $(served_base)"
   tb=$(tunnel_bin)
   if [ -z "$tb" ]; then echo "tunnel:    not run (no tunnel command)"
   elif u=$(tunnel_url); then echo "tunnel:    $u connected (port $port)"
@@ -200,19 +208,23 @@ do_ensure() {
   hc=$(head_commit); [ -n "$hc" ] || { say "testserver: no git HEAD in $worktree"; echo "ensure: FAILED: no HEAD"; return 1; }
   say "testserver: HEAD is $(short "$hc")"
   fail=
+  tunnel_start
+  base=$(wanted_base)
   if server_up; then
     sc=$(served_commit)
-    if [ "$sc" = "$hc" ]; then say "testserver: server already serving $(short "$sc")"
+    if [ "$sc" = "$hc" ] && [ "$(served_base)" != "$base" ]; then
+      if [ "$safe" = 1 ]; then say "testserver: NOTE sign-in uses '$(served_base)', the tunnel is $base; --safe leaves it (run ensure to restart)"
+      else say "testserver: sign-in uses '$(served_base)', not the public base $base: restarting"; server_stop; server_start "$hc" || fail="server did not start"; fi
+    elif [ "$sc" = "$hc" ]; then say "testserver: server already serving $(short "$sc")"
     elif [ "$safe" = 1 ]; then say "testserver: NOTE serving $(short "$sc"), HEAD is $(short "$hc"); --safe leaves it (run ensure to restart)"
     else say "testserver: serving $(short "$sc"), not HEAD: restarting"; server_stop; server_start "$hc" || fail="server did not start"; fi
   elif server_revive; then
     sc=$(served_commit)
-    if [ "$sc" != "$hc" ] && [ "$safe" = 0 ]; then say "testserver: serving $(short "$sc"), not HEAD: restarting"; server_stop; server_start "$hc" || fail="server did not start"; fi
+    if [ "$safe" = 0 ] && { [ "$sc" != "$hc" ] || [ "$(served_base)" != "$base" ]; }; then say "testserver: serving $(short "$sc") for '$(served_base)', not HEAD and $base: restarting"; server_stop; server_start "$hc" || fail="server did not start"; fi
   else
     server_stop
     server_start "$hc" || fail="server did not start"
   fi
-  tunnel_start
   echo "--- status"
   do_status
   if [ -n "$fail" ]; then echo "ensure: FAILED: $fail"; return 1; fi
