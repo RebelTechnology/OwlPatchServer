@@ -84,8 +84,8 @@ const MODULES = {
 // the sequencer's steps on its panel: 5.6 mm each, the note's bar from y 22 (its highest, SEQ_NOTE.max) to 72
 // (0 V), the gate's box below it, the step's light under that
 const SEQ_X0 = (101.6 - SEQ_STEPS * 5.6) / 2, SEQ_TOP = 22, SEQ_BOTTOM = 72, SEQ_GATE_Y = 75, SEQ_LED_Y = 85;
-// the sequencer's speed slider on its panel: its track's left end and length, and its height, mm
-const SPEED = { x: SEQ_X0, w: 101.6 - 2 * SEQ_X0, y: 99 };
+// the sequencer's speed slider on its panel: its track's left end and length, and its height (under the step lights), mm
+const SPEED = { x: SEQ_X0, w: 101.6 - 2 * SEQ_X0, y: SEQ_LED_Y + 8 };
 const SEQ_NAMES = { arp: "Arpeggio", scale: "Minor scale", bass: "Funk bass", octaves: "Octave pulse", acid: "Acid line", gates: "Clave", pulse: "Four on the floor", walk: "Random walk" };
 // the velocities the keyboard's header menu offers
 const KEY_VELOCITIES = [1, 16, 32, 48, 64, 80, 96, 100, 112, 127];
@@ -1265,7 +1265,7 @@ function seqPicker(s, pick) {
 }
 
 /**
- * The sequencer's speed on its panel: a horizontal slider under the steps and over the sockets (a bar on a track, as the
+ * The sequencer's speed on its panel: a horizontal slider directly under the step indicator (a bar on a track, as the
  * faders' bars on theirs), the BPM written over its right end. A drag sets it, the arrow keys step it (Page up and down ten
  * steps, Home and End its ends), a double-click resets it.
  */
@@ -1377,7 +1377,6 @@ function drawSteps(s, svg) {
     const led = svgEl("circle", { cx: x + 2.8, cy: SEQ_LED_Y, r: 1.1, class: "mod-step-led" }, g);
     s.stepEls.push({ bg, bar, box, led });
   }
-  s.stepLabel = svgEl("text", { x: SEQ_X0, y: 91, class: "mod-label" }, svg);
   const pos = (e) => {
     const r = svg.getBoundingClientRect ? svg.getBoundingClientRect() : null;
     if (!r || !r.width) return null;
@@ -1434,7 +1433,6 @@ function showSteps(s) {
     el.led.classList.toggle("now", i === s.now);
     el.bg.classList.toggle("sel", focused && i === s.sel);
   });
-  if (s.stepLabel) s.stepLabel.textContent = `STEP ${s.sel + 1}: ${noteName(SEQ_MIDI_BASE + s.notes[s.sel])}, ${(s.notes[s.sel] / 12).toFixed(2)} V, GATE ${s.gates[s.sel] ? "ON" : "OFF"}`;
 }
 
 // ---------------------------------------------------------------- the keyboard

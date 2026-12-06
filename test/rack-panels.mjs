@@ -9,7 +9,7 @@
 // - The keyboard's header picker sets its velocity (the octave buttons stay on its panel); it has a CV out (the pitch of the
 //   note played) and a gate out.
 // - The sequencer has 16 steps and no length control; its header picker chooses a pattern, its speed is a horizontal slider on
-//   its panel between the steps and the sockets; its MIDI socket is a USB-C socket that carries its notes; its patterns are
+//   its panel directly under the step indicator; its MIDI socket is a USB-C socket that carries its notes; its patterns are
 //   16 steps of musical notes, each different.
 // - A device's title opens a menu of the devices; choosing one makes the slot that device, with its patch.
 // - The LFO's header has no waveform display; its panel has an out for each shape and the tap tempo button first
@@ -202,6 +202,9 @@ await check('the sequencer has 16 steps and no length control, a pattern picker 
   const maxStepY = Math.max(...panel.querySelectorAll('circle.mod-step-led').map((c) => +c.getAttribute('cy')), ...panel.querySelectorAll('rect.mod-step-gate').map((r) => +r.getAttribute('y') + +r.getAttribute('height')));
   const minJackY = Math.min(...panel.querySelectorAll('circle.jack-nut').map((c) => +c.getAttribute('cy') - +c.getAttribute('r')), ...panel.querySelectorAll('rect.jack-usb').map((r) => +r.getAttribute('y')));
   assert.ok(slideY > maxStepY && slideY < minJackY, `the slider (y ${slideY}) is under the steps (${maxStepY}) and over the sockets (${minJackY})`);
+  const ledY = +panel.querySelector('circle.mod-step-led').getAttribute('cy');
+  assert.ok(slideY - ledY > 0 && slideY - ledY <= 10, `the slider (y ${slideY}) sits directly under the step indicator (y ${ledY})`);
+  assert.ok(!panel.querySelectorAll('text').some((t) => /step\s*\d|gate (on|off)|\d\.\d\d V/i.test(t.textContent)), 'no step message on the panel');
   const x = +hit.getAttribute('x'), w = +hit.getAttribute('width');
   hit.getBoundingClientRect = () => ({ left: 0, top: 0, right: w, bottom: 6, width: w, height: 6, x: 0, y: 0 });
   const fire = (type, share) => { const e = new Event(type); Object.assign(e, { clientX: share * w, clientY: 3, pointerId: 3, button: 0 }); g.dispatchEvent(e); };
