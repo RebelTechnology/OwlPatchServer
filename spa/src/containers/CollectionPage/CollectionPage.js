@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import apiRequest from '../../utils/apiRequest';
+import { authorPath } from '../../lib/authorPath';
 import CollectionBody from '../../components/CollectionBody/CollectionBody';
 
 // /collections/:slug: the cover, the narrative and the patches it embeds.
@@ -38,7 +39,7 @@ const CollectionPage = () => {
           <article>
             { collection.cover && <img id="collection-cover" src={collection.cover} alt="" /> }
             <h2 id="collection-title">{collection.title}{ !collection.published && <em className="collection-draft"> (draft)</em> }</h2>
-            { collection.author && collection.author.name && <p id="collection-author">by {collection.author.name}</p> }
+            { collection.author && collection.author.name && <p id="collection-author">by <Link to={authorPath(collection.author.name)}>{collection.author.name}</Link></p> }
             { canEdit && <p><Link id="collection-edit-link" to={`/collections/${collection.slug}/edit`}>Edit this collection</Link></p> }
             <CollectionBody narrative={collection.narrative} cards={collection.patchCards} />
           </article>

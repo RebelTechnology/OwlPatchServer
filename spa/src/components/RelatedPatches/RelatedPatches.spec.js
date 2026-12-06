@@ -3,6 +3,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { RelatedPatches } from 'components';
+import { TILE_BACKGROUND, TILE_COLOUR } from '../../lib/tileColours';
 
 afterEach(cleanup);
 
@@ -36,5 +37,23 @@ describe('RelatedPatches', () => {
     const failing = show(() => Promise.reject(new Error('x')));
     await Promise.resolve();
     expect(failing.container.querySelector('#related-patches')).to.equal(null);
+  });
+
+  it('links each author to the author page (issue110)', async () => {
+    const { container } = show(() => Promise.resolve([ { _id: '1', name: 'D', seoName: 'D', author: { name: 'Alice B' }, sharedTags: [] } ]));
+    await waitFor(() => expect(container.querySelector('.related-patch-author a')).to.exist);
+    expect(container.querySelector('.related-patch-author a').getAttribute('href')).to.equal('/patches/authors/Alice%20B');
+  });
+
+  it('uses the same background and text colours as the Instructions box (issue108)', async () => {
+    const { container } = show(() => Promise.resolve([ { _id: '1', name: 'D', seoName: 'D', author: { name: 'A' }, sharedTags: [] } ]));
+    await waitFor(() => expect(container.querySelector('.related-patch')).to.exist);
+    const li = container.querySelector('.related-patch');
+    const probe = document.createElement('div');
+    probe.style.background = TILE_BACKGROUND;
+    probe.style.color = TILE_COLOUR;
+    expect(li.style.background).to.equal(probe.style.background);
+    expect(li.style.color).to.equal(probe.style.color);
+    expect(container.querySelector('.related-patch-link').style.color).to.equal(probe.style.color);
   });
 });

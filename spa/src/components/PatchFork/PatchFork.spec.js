@@ -48,4 +48,19 @@ describe('PatchFork', () => {
     await waitFor(() => expect(container.querySelector('.fork-error').textContent).to.equal('Access denied (1).'));
     expect(container.querySelector('#fork-button').disabled).to.equal(false);
   });
+
+  it('hides the Fork button when the page says it is not the Code tab, keeping the count and the link (issue121)', () => {
+    const forked = { ...patch, forkCount: 2, forkOf: { seoName: 'Orig', name: 'Orig', author: { name: 'Zed Q' } } };
+    const c = show({ patch: forked, signedIn: true, showButton: false });
+    expect(c.container.querySelector('#fork-button')).to.equal(null);
+    expect(c.container.querySelector('#fork-count').textContent).to.equal('2 forks');
+    expect(c.container.querySelector('#fork-of a').getAttribute('href')).to.equal('/patch/Orig');
+    cleanup();
+    expect(show({ patch: forked, signedIn: true, showButton: true }).container.querySelector('#fork-button')).to.exist;
+  });
+
+  it('links the author of the original to the author page (issue110)', () => {
+    const forked = { ...patch, forkOf: { seoName: 'Orig', name: 'Orig', author: { name: 'Zed Q' } } };
+    expect(show({ patch: forked }).container.querySelector('.fork-of-author').getAttribute('href')).to.equal('/patches/authors/Zed%20Q');
+  });
 });

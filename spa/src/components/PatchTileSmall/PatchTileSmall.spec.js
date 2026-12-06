@@ -5,7 +5,7 @@ import { render, cleanup, fireEvent } from '@testing-library/react';
 vi.mock('components', async () => {
   const Stub = () => <div />;
   const { default: PublishChecklist } = await import('../PublishChecklist/PublishChecklist');
-  return { IconButton: Stub, StarCounter: Stub, AuthorLink: Stub, Tag: Stub, PatchDetailsTile: Stub, PublishChecklist };
+  return { IconButton: Stub, StarCounter: Stub, AuthorLink: ({ author }) => <a className="author-link" data-author={author} />, Tag: Stub, PatchDetailsTile: Stub, PublishChecklist };
 });
 
 import PatchTileSmall from './PatchTileSmall';
@@ -68,5 +68,12 @@ describe('licence (DEL18)', () => {
     expect(show({ editMode: false, licence: 'GPL-3.0-only' }).container.querySelector('#patch-licence').textContent).toContain('GPL v3');
     cleanup();
     expect(show({ editMode: false, licence: '' }).container.querySelector('#patch-licence').textContent).toBe('Licence: not specified');
+  });
+});
+
+describe('author (issue110)', () => {
+  it('shows the author through the author link, which opens the author page', () => {
+    const c = show({}, draft);
+    expect(c.container.querySelector('.author-link').dataset.author).toBe('a');
   });
 });
