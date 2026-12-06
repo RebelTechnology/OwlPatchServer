@@ -1,5 +1,6 @@
 #!/bin/sh
 # scripts/build-pdlang-wasm.sh [--cached-only] [<output-dir>]   (issue40)
+# scripts/build-pdlang-wasm.sh --candidates <n>                  (issue107)
 #
 # Builds the in-browser pdlang compiler (pdlang.wasm and pdlang.js, pdlang built for wasm32-unknown-emscripten)
 # from a pinned commit of the pdlang repo (PDLANG_COMMIT, see below), and writes it in the layout that
@@ -23,6 +24,8 @@
 # so a run for a commit already built only compresses and installs (seconds).
 #
 # Options and environment:
+#   --candidates <n>       print the n newest commits of PDLANG_BRANCH, newest first, one per line, and exit: bin/testserver
+#                          builds the first, and the next one when that does not build (docs/testserver.md)
 #   --cached-only          never build: exit 77 when the cache has no artefact for the newest commit
 #   PDLANG_REPO            the pdlang clone to read (default /home/klamart/workplace/pdlang-10km/central/pdlang,
 #                          or $LOOP_ROOT/../pdlang-10km/central/pdlang when that exists)
@@ -54,10 +57,17 @@ say() { echo "build-pdlang-wasm: $*"; }
 die() { echo "build-pdlang-wasm: $*" >&2; exit "${2:-2}"; }
 
 cached_only=0
+candidates=
+if [ "${1:-}" = "--candidates" ]; then
+  candidates=${2:-}
+  case "$candidates" in ''|*[!0-9]*) die "usage: scripts/build-pdlang-wasm.sh --candidates <n>" ;; esac
+  [ $# -eq 2 ] || die "usage: scripts/build-pdlang-wasm.sh --candidates <n>"
+  set --
+fi
 if [ "${1:-}" = "--cached-only" ]; then cached_only=1; shift; fi
 [ $# -le 1 ] || die "usage: scripts/build-pdlang-wasm.sh [--cached-only] [<output-dir>]"
 out=${1:-$here/build/pdlang}
-if [ -e "$out" ] && [ -n "$(ls -A "$out" 2>/dev/null)" ]; then die "$out is not empty"; fi
+if [ -z "$candidates" ] && [ -e "$out" ] && [ -n "$(ls -A "$out" 2>/dev/null)" ]; then die "$out is not empty"; fi
 
 for tool in git gzip sha256sum node; do
   command -v "$tool" >/dev/null 2>&1 || die "$tool not found"
@@ -71,6 +81,11 @@ if [ -z "$repo" ]; then
 fi
 [ -n "$repo" ] && [ -d "$repo" ] || die "no pdlang clone found (set PDLANG_REPO)"
 branch=${PDLANG_BRANCH:-pdlang-loop}
+if [ -n "$candidates" ]; then
+  git -C "$repo" rev-parse --verify -q "refs/heads/$branch^{commit}" >/dev/null || die "$repo has no branch $branch"
+  git -C "$repo" rev-list --max-count="$candidates" "refs/heads/$branch"
+  exit 0
+fi
 want=${PDLANG_COMMIT:-$PINNED_COMMIT}
 if [ "$want" = tip ]; then
   commit=$(git -C "$repo" rev-parse --verify -q "refs/heads/$branch^{commit}") || die "$repo has no branch $branch"

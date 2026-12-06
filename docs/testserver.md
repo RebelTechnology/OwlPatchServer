@@ -34,6 +34,26 @@ bin/testserver stop            # stop the server, its containers and the tunnel 
   stubbed (including the container options: the restart policy, loopback-only ports, the internal compiler network);
   it never starts a real tunnel or uses port 8750.
 
+## In-browser compiler (issue107)
+
+The Pd editor's Run needs `/pdlang/version.json` and `/pdlang/<commit>/pdlang.{js,wasm.gz,wasm.br}`. `bin/testserver ensure`
+installs them from `scripts/build-pdlang-wasm.sh`:
+
+- It builds the tip of the `pdlang-loop` branch (`PDLANG_REPO`, `PDLANG_BRANCH`), not the script's pin. The first build of
+  a commit takes about 15 minutes and 5 GB (LLVM is reused for later commits); the build script caches the result by
+  commit outside the work tree, so a commit built before installs in seconds. The log is `$TESTSERVER_STATE_DIR/pdlang-build.log`.
+- The result is kept in `$TESTSERVER_STATE_DIR/pdlang` across restarts. `test/testserver-serve.sh` copies it to the
+  served SPA (`spa/dist/pdlang`, which the front door serves as nginx does). `status` shows the commit as `pdlang:`.
+- When the tip does not build, or `scripts/pdlang-wasm.patch` does not apply to it, `ensure` tries the next older commit
+  (up to `TESTSERVER_PDLANG_TRIES`, default 5), keeps the failure in `$TESTSERVER_STATE_DIR/pdlang-bad/<commit>` so it is not
+  rebuilt on every `ensure`, and says which commit is installed: "pdlang X installed: the newest pdlang-loop commit that
+  builds; the tip Y does not".
+- When the tip moves, the next `ensure` builds it and copies it into the running server (no restart). `ensure --safe`
+  installs only when nothing is installed. `ensure` ends in FAILED when no commit could be built and none is installed;
+  the server still starts, and the editor's Run says the compiler is not installed.
+- Check: `ci/quick.d/56-testserver-pdlang.sh` (docker, tunnel and the build stubbed; install, no rebuild, a tip that
+  does not build, a new tip, restart). `scripts/build-pdlang-wasm.sh --candidates <n>` lists the commits tried.
+
 ## Signing in through the tunnel (issue97)
 
 `ensure` starts the tunnel first and uses its URL (read from `tunnel list`, e.g. `https://klamart-opl.c.tunnels.lab.aws.dev`)

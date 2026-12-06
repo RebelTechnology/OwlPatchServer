@@ -52,6 +52,12 @@ docker start testserver-app
 echo "\$TESTSERVER_PUBLIC_BASE" > "\$TESTSERVER_STATE/public-base"
 echo "\$TESTSERVER_COMMIT" > "\$TESTSERVER_STATE/ready"
 EOF
+# the in-browser compiler build (issue107) is stubbed here; ci/quick.d/56-testserver-pdlang.sh covers it
+cat > "$out/bin/pdlang-build" <<EOF
+#!/bin/sh
+if [ "\$1" = --candidates ]; then echo 1111111111111111111111111111111111111111; exit 0; fi
+mkdir -p "\$1/1111111111111111111111111111111111111111" && echo '{"version": "1111111111111111111111111111111111111111"}' > "\$1/version.json"
+EOF
 chmod +x "$out/bin/"*
 PATH="$out/bin:$PATH"; export PATH
 
@@ -61,7 +67,8 @@ echo one > "$out/wt/f"; git -C "$out/wt" add f; git -C "$out/wt" commit -q -m on
 c1=$(git -C "$out/wt" rev-parse HEAD)
 
 export TESTSERVER_PORT=$PORT TESTSERVER_WORKTREE="$out/wt" TESTSERVER_STATE_DIR="$out/state" \
-  TESTSERVER_TUNNEL_BIN="$out/bin/tunnel" TESTSERVER_SERVE_CMD="$out/bin/serve" TESTSERVER_WAIT=30
+  TESTSERVER_TUNNEL_BIN="$out/bin/tunnel" TESTSERVER_SERVE_CMD="$out/bin/serve" TESTSERVER_WAIT=30 \
+  TESTSERVER_PDLANG_SCRIPT="$out/bin/pdlang-build"
 unset LOOP_ROOT_UNUSED
 
 "$TS" status > "$out/s0" 2>&1 && fail "status succeeded with nothing running"

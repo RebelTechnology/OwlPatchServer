@@ -7,7 +7,7 @@
 # Not meant to be run by hand; see docs/testserver.md.
 #
 # Environment: PREVIEW_LIVE_SUBSET (the live-data subset, or "none"; docs/testserver.md), PREVIEW_WEB_PORT (required),
-# TESTSERVER_PUBLIC_BASE (the tunnel's URL, which sign-in uses; default the local origin), TESTSERVER_STATE (required, the state dir), TESTSERVER_COMMIT (the commit exported here), PREVIEW_NAME
+# TESTSERVER_PDLANG_DIR (the installed in-browser compiler, copied to spa/dist/pdlang; issue107), TESTSERVER_PUBLIC_BASE (the tunnel's URL, which sign-in uses; default the local origin), TESTSERVER_STATE (required, the state dir), TESTSERVER_COMMIT (the commit exported here), PREVIEW_NAME
 # (container prefix, default testserver).
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -28,6 +28,14 @@ PREVIEW_ROOT=$ROOT
 rm -rf "$PREVIEW_OUT"
 mkdir -p "$PREVIEW_OUT/uploads" "$PREVIEW_OUT/build" "$PREVIEW_OUT/build-js" "$PREVIEW_OUT/build-c" || die "mkdir"
 _preview_build || die "could not build the stack"
+if [ -n "${TESTSERVER_PDLANG_DIR:-}" ] && [ -f "$TESTSERVER_PDLANG_DIR/version.json" ]; then
+  # issue107: the front door serves spa/dist/pdlang (version.json and <commit>/pdlang.{js,wasm.gz}) as nginx does
+  rm -rf "$ROOT/spa/dist/pdlang"
+  cp -R "$TESTSERVER_PDLANG_DIR" "$ROOT/spa/dist/pdlang" && chmod -R a+rX "$ROOT/spa/dist/pdlang" || die "could not copy pdlang"
+  echo "pdlang: $(cat "$ROOT/spa/dist/pdlang/version.json")"
+else
+  echo "pdlang: NOTE no in-browser compiler installed; the editor's Run will say so"
+fi
 
 TS_NAME=$PREVIEW_NAME TS_PORT=$PREVIEW_WEB_PORT TS_ROOT=$ROOT TS_STATE=$TESTSERVER_STATE TS_OUT=$PREVIEW_OUT
 TS_COMPILER_IMAGE=$PREVIEW_IMAGE TS_SECRET=$_preview_secret
