@@ -32,6 +32,13 @@ describe('PatchFork', () => {
     expect(show({ patch, signedIn: true }).container.querySelector('#fork-of')).to.equal(null);
   });
 
+  it('shows the name of a deleted original as plain text, without a link', () => {
+    const forked = { ...patch, forkOf: { _id: 'o', seoName: 'Gone', name: 'Gone Patch', author: null, deleted: true } };
+    const { container } = show({ patch: forked, signedIn: false });
+    expect(container.querySelector('#fork-of').textContent).to.equal('Forked from Gone Patch');
+    expect(container.querySelector('#fork-of a')).to.equal(null);
+  });
+
   it('forks on click and opens the copy', async () => {
     const fork = vi.fn((p, navigate) => Promise.resolve(navigate('/patch/Echo_fork_')));
     const navigate = vi.fn();

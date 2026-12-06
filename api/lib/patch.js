@@ -91,6 +91,9 @@ class Patch {
     if (typeof this.githubUrl === 'string' && !this.githubUrl.trim()) {
       delete this.githubUrl; // no link
     }
+    if (typeof this.originalAuthor === 'string' && !this.originalAuthor.trim()) {
+      delete this.originalAuthor; // none
+    }
     // The below fields should all be generated somewhere else:
     // - seoName
     // - creationTimeUtc

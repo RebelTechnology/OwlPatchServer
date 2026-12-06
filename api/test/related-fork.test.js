@@ -150,6 +150,21 @@ describe('POST /patch/:id/fork', () => {
     expect(copy.forkOf).toMatchObject({ _id: id, seoName: 'Echo', name: 'Echo', author: { wordpressId: 7, name: 'alice' } });
   });
 
+  it('marks the fork of a deleted original, keeping its stored name', async () => {
+    const id = await source();
+    const { body } = await fork(id, bob);
+    await api.collection.remove({ _id: id });
+    const copy = (await api.request('GET', `/patch/${body._id}`, { cookie: bob })).body.result;
+    expect(copy.forkOf).toEqual({ _id: id, seoName: 'Echo', name: 'Echo', author: null, deleted: true });
+  });
+
+  it('does not mark the fork of an existing original as deleted', async () => {
+    const id = await source();
+    const { body } = await fork(id, bob);
+    const copy = (await api.request('GET', `/patch/${body._id}`, { cookie: bob })).body.result;
+    expect(copy.forkOf.deleted).toBeUndefined();
+  });
+
   it('keeps forkOf through an edit, and ignores one sent by a client', async () => {
     const id = await source();
     const { body } = await fork(id, bob);

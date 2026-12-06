@@ -65,6 +65,7 @@ export { default as togglePatchListSubFilter } from './togglePatchListSubFilter'
 export { default as updateCompilationType } from './updateCompilationType';
 export { default as updatePatchSourceCodeFile } from './updatePatchSourceCodeFile';
 export { default as updatePatchGithubUrl } from './updatePatchGithubUrl';
+export { default as updatePatchOriginalAuthor } from './updatePatchOriginalAuthor';
 export { default as updatePatchName } from './updatePatchName';
 export { saveProfile, uploadAvatar, removeAvatar } from './saveProfile';
 export { default as setDevicePlatform } from './setDevicePlatform';

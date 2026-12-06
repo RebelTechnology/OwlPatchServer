@@ -20,7 +20,8 @@ import {
   sourceFileChange,
   updateCompilationType,
   updatePatchName,
-  updatePatchGithubUrl
+  updatePatchGithubUrl,
+  updatePatchOriginalAuthor
 } from 'actions';
 
 class CreateAndEditPatchPage extends Component {
@@ -45,6 +46,10 @@ class CreateAndEditPatchPage extends Component {
 
   handleGithubUrlChange(e){
     this.props.updatePatchGithubUrl(e.target.value);
+  }
+
+  handleOriginalAuthorChange(e){
+    this.props.updatePatchOriginalAuthor(e.target.value);
   }
 
   handleFileUploadChange(e){
@@ -136,11 +141,12 @@ class CreateAndEditPatchPage extends Component {
   }
 
   savePatch(options){
-    const { patchName, githubUrl, compilationType, fileUploadToken } = this.props.editPatchForm;
+    const { patchName, githubUrl, originalAuthor, compilationType, fileUploadToken } = this.props.editPatchForm;
     this.props.clearSourceFileErrors();
     this.props.serverCreateOrUpdatePatch({
       name: patchName,
       ...(githubUrl ? { githubUrl } : {}),
+      ...(originalAuthor ? { originalAuthor } : {}),
       inputs: 2,
       outputs: 2,
       parameters: [
@@ -163,6 +169,7 @@ class CreateAndEditPatchPage extends Component {
       editPatchForm: {
         patchName,
         githubUrl,
+        originalAuthor,
         compilationType
       },
       patchDetails
@@ -173,6 +180,7 @@ class CreateAndEditPatchPage extends Component {
       ...patchDetails.patches[patchSeoName],
       name: patchName,
       githubUrl,
+      originalAuthor,
       compilationType: compilationType,
       github: this.getSortedSourceFilesMainFileFirst().map(file => file.path)
     }, options);
@@ -196,6 +204,7 @@ class CreateAndEditPatchPage extends Component {
     const {
       patchName,
       githubUrl,
+      originalAuthor,
       sourceFileErrors,
       invalidFields,
       isSavingPatch,
@@ -258,6 +267,24 @@ class CreateAndEditPatchPage extends Component {
                     { invalidFields.name ? (
                       <div className="error-message" style={{ display: 'block' }}> { invalidFields.name } </div>
                     ) : null }
+                </div>
+              </fieldset>
+              <fieldset id="frm-patch-original-author">
+                <legend>Original author</legend>
+                <div className="row">
+                  <label htmlFor="frm-patch-original-author-input">Original author</label>
+                  <input
+                    className={ classNames('form-control', {'invalid': !!invalidFields.originalAuthor }) }
+                    type="text"
+                    id="frm-patch-original-author-input"
+                    value={originalAuthor || ''}
+                    maxLength={100}
+                    placeholder="If this is a port of someone else's work (optional)"
+                    onChange={(e) => this.handleOriginalAuthorChange(e)}
+                    name="originalAuthor" />
+                  { invalidFields.originalAuthor ? (
+                    <div className="error-message" style={{ display: 'block' }}> { invalidFields.originalAuthor } </div>
+                  ) : null }
                 </div>
               </fieldset>
               <fieldset id="frm-patch-github-link">
@@ -407,5 +434,6 @@ export default withRouter(connect(mapStateToProps, {
   updateCompilationType,
   updatePatchName,
   updatePatchGithubUrl,
+  updatePatchOriginalAuthor,
   clearSourceFileErrors
 })(CreateAndEditPatchPage));

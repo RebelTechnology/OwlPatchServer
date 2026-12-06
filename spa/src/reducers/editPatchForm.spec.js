@@ -18,3 +18,20 @@ describe('editPatchForm githubUrl', () => {
     expect(editPatchForm(bad, { type: 'UPDATE_PATCH_GITHUB_URL', githubUrl: 'x' }).invalidFields.githubUrl).toBeUndefined();
   });
 });
+
+describe('editPatchForm originalAuthor', () => {
+  it('starts empty, follows the field, and loads from the patch being edited', () => {
+    const initial = editPatchForm(undefined, { type: '@@INIT' });
+    expect(initial.originalAuthor).toBe('');
+    expect(editPatchForm(initial, { type: 'UPDATE_PATCH_ORIGINAL_AUTHOR', originalAuthor: 'Ann' }).originalAuthor).toBe('Ann');
+    const loaded = editPatchForm(initial, { type: 'LOAD_PATCH_INTO_EDIT_PATCH_FORM', patch: { name: 'P', github: [], originalAuthor: 'Ann' } });
+    expect(loaded.originalAuthor).toBe('Ann');
+    expect(editPatchForm(initial, { type: 'LOAD_PATCH_INTO_EDIT_PATCH_FORM', patch: { name: 'P', github: [] } }).originalAuthor).toBe('');
+  });
+
+  it('forgets the error on the field when it changes', () => {
+    const bad = editPatchForm(undefined, { type: 'INVALID_FIELD_DATA', field: 'originalAuthor', error: 'No.' });
+    expect(bad.invalidFields.originalAuthor).toBe('No.');
+    expect(editPatchForm(bad, { type: 'UPDATE_PATCH_ORIGINAL_AUTHOR', originalAuthor: 'x' }).invalidFields.originalAuthor).toBeUndefined();
+  });
+});

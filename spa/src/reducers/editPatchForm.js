@@ -70,6 +70,7 @@ const initialState = {
   gitHubURLField: '',
   patchName: '',
   githubUrl: '',
+  originalAuthor: '',
   sourceFileErrors: [],
   invalidFields: {},
   compilationType: 'cpp'
@@ -83,6 +84,7 @@ const editPatchForm = (state = initialState, action) => {
         sourceFiles: getSourceFileList(action.patch.github),
         patchName: action.patch.name,
         githubUrl: action.patch.githubUrl || '',
+        originalAuthor: action.patch.originalAuthor || '',
         compilationType: action.patch.compilationType || 'cpp'
       };
 
@@ -97,6 +99,13 @@ const editPatchForm = (state = initialState, action) => {
         ...state,
         githubUrl: action.githubUrl,
         invalidFields: { ...state.invalidFields, githubUrl: undefined }
+      };
+
+    case 'UPDATE_PATCH_ORIGINAL_AUTHOR':
+      return {
+        ...state,
+        originalAuthor: action.originalAuthor,
+        invalidFields: { ...state.invalidFields, originalAuthor: undefined }
       };
 
     case 'PATCH_SAVING':

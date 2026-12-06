@@ -64,10 +64,39 @@ describe('licence (DEL18)', () => {
     expect(onLicenceChange).toHaveBeenCalledWith('My own terms');
   });
 
-  it('shows the licence on the page, and "not specified" when there is none', () => {
+  it('shows the licence on the page when the patch has one', () => {
     expect(show({ editMode: false, licence: 'GPL-3.0-only' }).container.querySelector('#patch-licence').textContent).toContain('GPL v3');
     cleanup();
-    expect(show({ editMode: false, licence: '' }).container.querySelector('#patch-licence').textContent).toBe('Licence: not specified');
+    expect(show({ editMode: false, licence: 'My own terms' }).container.querySelector('#patch-licence').textContent).toBe('Licence: My own terms');
+  });
+
+  it('shows nothing about the licence when there is none: no label, no placeholder', () => {
+    for (const licence of [ '', undefined, null ]) {
+      const c = show({ editMode: false, licence });
+      expect(c.container.querySelector('#patch-licence')).toBe(null);
+      expect(c.container.textContent).not.toMatch(/licence|not specified/i);
+      cleanup();
+    }
+  });
+
+  it('keeps the licence field in the editor when there is none', () => {
+    expect(show({ editMode: true, licence: '' }).container.querySelector('#frm-patch-licence').value).toBe('');
+  });
+});
+
+describe('original author', () => {
+  it('shows it on the patch page when the patch has one', () => {
+    const c = show({ editMode: false }, { ...draft, originalAuthor: 'Emilie Gillet' });
+    expect(c.container.querySelector('#patch-original-author').textContent).toBe('Original author: Emilie Gillet');
+  });
+
+  it('shows it as text, not markup', () => {
+    const c = show({ editMode: false }, { ...draft, originalAuthor: '<b>x</b>' });
+    expect(c.container.querySelector('#patch-original-author b')).toBe(null);
+  });
+
+  it('shows nothing when the patch has none', () => {
+    expect(show({ editMode: false }).container.querySelector('#patch-original-author')).toBe(null);
   });
 });
 

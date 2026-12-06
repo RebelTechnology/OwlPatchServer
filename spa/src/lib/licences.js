@@ -25,11 +25,10 @@ export const LICENCES = [
   { value: 'CC-BY-NC-ND-4.0', label: 'Creative Commons Attribution-NonCommercial-NoDerivatives 4.0' },
 ];
 
-export const NOT_SPECIFIED = 'not specified';
-
+// The licence as shown on the patch page; empty when the patch has none (nothing is shown then).
 export const licenceLabel = value => {
   if (!value) {
-    return NOT_SPECIFIED;
+    return '';
   }
   const known = LICENCES.find(l => l.value === value);
   return known ? `${known.label} (${known.value})` : value;

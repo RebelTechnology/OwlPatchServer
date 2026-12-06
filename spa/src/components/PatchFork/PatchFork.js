@@ -50,7 +50,7 @@ const PatchFork = ({ patch, signedIn, showButton = true, fork = forkPatch, navig
       </span>
       {forkOf && (
         <span id="fork-of" className="fork-of" style={{ marginLeft: '10px' }}>
-          Forked from <Link to={'/patch/' + forkOf.seoName}>{forkOf.name}</Link>
+          Forked from {forkOf.deleted ? <span className="fork-of-deleted">{forkOf.name}</span> : <Link to={'/patch/' + forkOf.seoName}>{forkOf.name}</Link>}
           {authorName && <span> by <Link className="fork-of-author" to={authorPath(authorName)}>{authorName}</Link></span>}
         </span>
       )}

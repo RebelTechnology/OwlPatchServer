@@ -108,6 +108,7 @@ Stored fields (anything else is dropped on create and update, see `api/lib/patch
 | `soundcloud` | array of string | Each `http(s)://[www.]soundcloud.com/<user>/<track>`. |
 | `github` | array of string | Source file URLs (the name is historical). Each is a GitHub blob URL (`https://github.com/<o>/<r>/blob/<branch>/<path>`), or a file stored by this API: the path `/api/patch/<patchId>/files/<name>` (or `.../patch/tmp-<32 hex>/files/<name>`, a file uploaded before the patch was saved), alone or on a RebelTech host, where `<name>` follows the file name rule (see "File names": `lib/voice.pd` is a legal entry, `lib/../voice.pd` or `lib%2Fvoice.pd` is not). The old form `<host>/wp-content/uploads/patch-files/<dir>/<file>` is still accepted until the migration rewrites the stored URLs. Other hosts, protocols and paths are refused. |
 | `githubUrl` | string | Optional link to the patch on GitHub (a repository, page, file or issue): `https://` on `github.com` or `www.github.com`, at most 255 characters, same rule as the author's `github` (see "Author profile"). Not `github`, which lists source files. Empty, `null` or absent means none (the field is not stored). A bad value is `400 { type: "not_valid", field: "githubUrl", message }`. Edited by whoever can edit the patch (owner or administrator); not copied to a fork. |
+| `originalAuthor` | string | Optional name of whoever wrote the patch first, for ports of other people's work. Plain text, trimmed, at most 100 characters, no control characters, `<` or `>`. Empty or absent means none (the field is not stored); `null` and other types are refused. A bad value is `400 { type: "not_valid", field: "originalAuthor", message }`. Edited by whoever can edit the patch (owner or administrator) on the create and edit page; copied to a fork. Shown on the patch page only when set. |
 | `cycles`, `bytes` | integer ≥ 0 | Must already be integers (no rounding). |
 | `creationTimeUtc` | integer | Milliseconds since the epoch. |
 | `licence` | string | At most 100 characters, trimmed; free form. An SPDX identifier when one fits (`GPL-3.0-only`, `MIT`, `CC-BY-SA-4.0`, ...), as the licence-analysis tool proposes. **A new patch (`POST /patches`) with no `licence` gets `GPL-3.0-only`** (GPL v3, the project's licence); an empty string means "not specified". An existing patch with no licence keeps none: neither `PUT` nor reading adds one, and the SPA shows "not specified". See "Patch licence". |
@@ -242,7 +243,8 @@ and `builds` to know about builds. `POST /patches` applies the same check to `pu
 #### Patch licence (DEL18)
 
 The licence is stored on the patch (table above), edited on the patch page in edit mode (a text field with the
-common open-source and Creative Commons identifiers offered as suggestions) and shown on the patch page.
+common open-source and Creative Commons identifiers offered as suggestions) and shown on the patch page. A patch
+with no licence shows no licence line at all (no label and no placeholder); the editor field stays.
 
 The one-off analysis tool (`tools/licence-analysis`, `docs` in its README) only proposes licences for existing
 patches. Its output is not applied anywhere. Once the operator has approved a CSV or JSON report, applying it is a
@@ -254,7 +256,9 @@ licence } })`), skipping `unknown` rows, which stay "not specified". Nothing in 
 
 Two fields are added to the patch as `GET /patch/:id` and `?seoName=` return it: `forkCount` (how many patches were
 forked from this one, private forks included) and, on a fork, `forkOf: { _id, seoName, name, author: { wordpressId,
-name } | null }` (the original as it is now; `author` is null when it was deleted). Stored, `forkOf` is
+name } | null, deleted? }` (the original as it is now; when it was deleted, `author` is null, `deleted` is `true` and
+`_id`, `seoName` and `name` are the stored copy). The patch page links to a live original and shows the name of a
+deleted one as plain text. Stored, `forkOf` is
 `{ id, seoName, name }`. It is server-owned: set by the fork route only, kept on `PUT`, ignored in a `POST`/`PUT` body.
 
 #### `GET /patch/:id/related[?limit=6]`
@@ -270,7 +274,7 @@ Anonymous callers may use it.
 
 Signed in only (`401 "Access denied (1)."`). Copies the patch to the caller: sources (the files stored by this API are
 copied to the new patch's directory and their `github` URLs rewritten; GitHub URLs are kept), `description`,
-`instructions`, `parameters`, `tags`, `licence` and the other technical fields. The copy is **private**, owned by the
+`instructions`, `parameters`, `tags`, `licence`, `originalAuthor` and the other technical fields. The copy is **private**, owned by the
 caller, with the name `<name> (fork)` (`(fork 2)`, ... when taken), `forkOf` set, no stars and no downloads. Its OWL2 build
 is queued as for any on-demand build (`docs/api.md`, "Build queue"). A private patch can be forked by its owner or an
 admin only (`404` for anyone else, as for an unknown id).

@@ -447,6 +447,26 @@ const patchFieldValidators = {
     }
   },
 
+  // Who wrote the patch first, when it is a port of someone else's work: plain text, optional. Empty means none
+  // (Patch.sanitize drops it).
+  originalAuthor: {
+    required: false,
+    validate(val) {
+      if (typeof val !== 'string') {
+        throw new PatchFieldValidationError('originalAuthor');
+      }
+      if (val.length > 100) {
+        throw new PatchFieldValidationError('originalAuthor', 'This field should be at most 100 characters long.');
+      }
+      if (/[\u0000-\u001f\u007f<>]/.test(val)) {
+        throw new PatchFieldValidationError('originalAuthor', 'This field should be plain text.');
+      }
+    },
+    sanitize(val) {
+      return val.trim();
+    }
+  },
+
   // The patch this one was forked from (DEL16): `{ id, seoName, name }` of the original, set by POST /patch/:id/fork
   // only. The server owns it (lib/policy.js), so the validator only describes its shape.
   forkOf: {

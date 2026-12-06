@@ -224,3 +224,5 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - **Author page: contact link without a community username (issue111).** With no community username the page showed a generic link to the forum home. It now shows nothing; with a username it shows "To get in touch, message <username> on the OWL community forum". Fixed with issue111 (`AuthorPage.spec.js`, `test/smoke-spa.sh`).
 
 - **FORK button on every tab (issue121).** The button showed on About, Play, Compare and Code. It now shows only on the Code tab; the fork count and the "Forked from" link stay on every tab. Fixed with issue121 (`PatchFork.spec.js`, `PatchDetailsPage.spec.js`).
+
+- **Licence line shown for patches with no licence.** The patch page showed "Licence: not specified" when the patch had no licence. It now shows no licence line at all in that case (no label, no placeholder); the licence field on the editor is unchanged. (`PatchTileSmall.spec.js`, `test/smoke-publish.sh`).
