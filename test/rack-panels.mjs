@@ -5,7 +5,12 @@
 //
 // - Every header, of every device and module, has three rows of one height: the title with the remove button, the
 //   picker, the meter; so the headers are as tall as each other and the panels under them line up. Nothing else is in
-//   a header (no slider, no route switch, no trace); those controls are in the panel's strip or on the panel.
+//   a header (no slider, no route switch, no CPU figure, no trace); the controls are on the panel.
+// - The keyboard's header picker sets its velocity (the octave buttons stay on its panel); it has a CV out (the pitch of the
+//   note played) and a gate out.
+// - The sequencer has 16 steps and no length control; its header picker chooses a pattern, its speed is a horizontal slider on
+//   its panel between the steps and the sockets; its MIDI socket is a USB-C socket that carries its notes; its patterns are
+//   16 steps of musical notes, each different.
 // - A device's title opens a menu of the devices; choosing one makes the slot that device, with its patch.
 // - The LFO's header has no waveform display; its panel has an out for each shape and the tap tempo button first
 //   of the three in its top row.
@@ -48,6 +53,7 @@ globalThis.AudioWorkletNode = class {
   connect() {} disconnect() {}
 };
 const { createRack, parseRack } = await import(path.join(RACK, 'index.js'));
+const { SEQ_LOOPS, seqLoop } = await import(path.join(RACK, 'rack-state.js'));
 const catalogue = { list: async () => [], describe: async () => { throw new Error('none'); }, code: async () => '', refOf: () => ({}) };
 const DEVICES = ['Modular', 'Lich', 'Genius', 'Magus', 'Witch', 'Generic'];
 let clock = 0;
@@ -98,12 +104,15 @@ await check('every header has three rows of one height: the title with the remov
       assert.ok(rows[0].querySelector('button[data-act="remove"]'), `${what}: the remove button`);
       assert.equal(rows[0].querySelectorAll('button[data-act="name"]')[0].textContent.length > 0, true, `${what}: a title`);
       assert.equal(rows[2].querySelectorAll('.meter').length, 2, `${what}: the meter, two bars`);
-      // the picker: a device's patch, the player's source, the keyboard's octave, the sequencer's loop; the others' row is empty
-      const picker = { device: 'patch', player: 'source', keyboard: 'octave', sequencer: 'loop' }[rack.slots().find((s) => `${s.kind}` && h.parentNode && +h.parentNode.dataset.slot === s.slot).kind];
+      // the picker: a device's patch, the player's source, the keyboard's velocity, the sequencer's pattern; the others' row is empty
+      const picker = { device: 'patch', player: 'source', keyboard: 'velocity', sequencer: 'pattern' }[rack.slots().find((s) => `${s.kind}` && h.parentNode && +h.parentNode.dataset.slot === s.slot).kind];
       if (picker) assert.ok(rows[1].querySelector(`select[data-act="${picker}"]`), `${what}: the ${picker} picker in row 2`);
       else assert.equal(rows[1].children.length, 0, `${what}: no picker`);
       // nothing else: sliders, route switches, traces and CPU labels are on the panel or in the meter row
       assert.equal(h.querySelectorAll('input').length, 0, `${what}: no slider or switch in the header`);
+      for (const sel of ['.routes', 'input[type="radio"]', '.head-cpu', '[data-act="cpu"]', '[data-act="route-faust"]', '[data-act="route-gen"]']) assert.equal(h.querySelectorAll(sel).length, 0, `${what}: no ${sel}`);
+      assert.doesNotMatch(h.textContent, /\bCPU\b|Faust|Gen\b/, `${what}: no CPU figure or route text`);
+      assert.equal(h.parentNode.querySelectorAll('.head-panel').length, 0, `${what}: no strip under the header`);
       assert.equal(h.querySelectorAll('svg').length, 0, `${what}: no drawing in the header`);
       assert.equal(h.querySelectorAll('select[data-act="device"], select[data-act="shape"]').length, 0, `${what}: no device or shape menu`);
     }
@@ -124,15 +133,144 @@ await check('the Player and Speaker headers have the same three rows (the speake
   await rack.destroy();
 });
 
-await check('what the header has no room for is in the panel\'s strip: the route switch, the keyboard\'s velocity, the sequencer\'s steps', async () => {
-  const { host, rack } = await rackWith(['Witch']);
-  const strips = host.querySelectorAll('.rack-col').map((c) => [c.dataset.kind, c.querySelector('.head-panel')]);
-  assert.ok(strips.every(([, e]) => e), 'a strip in every column');
-  const byKind = Object.fromEntries(strips.map(([k, e]) => [k, e]));
-  assert.ok(byKind.keyboard.querySelector('input[data-act="velocity"]'), 'the keyboard\'s velocity');
-  for (const act of ['bpm', 'length', 'reseed']) assert.ok(byKind.sequencer.querySelector(`[data-act="${act}"]`), `the sequencer's ${act}`);
-  assert.equal(byKind.lfo.children.length, 0, 'nothing for the LFO');
+await check('the keyboard\'s velocity is its header picker, and its octave buttons stay on the panel', async () => {
+  const { host, rack } = await make(link('v=2&rack=Genius&keys=0:100'));
+  const E = await start(rack);
+  const kb = slotOf(rack, 'keyboard');
+  const head = host.querySelector('.rack-col[data-kind="keyboard"] .rack-head');
+  const sel = head.querySelector('.head-row-2 select[data-act="velocity"]');
+  assert.ok(sel, 'the velocity picker in the second header row');
+  assert.equal(sel.value, '100', 'at the keyboard\'s velocity');
+  assert.equal(host.querySelectorAll('.rack-col[data-kind="keyboard"] input[data-act="velocity"]').length, 0, 'no velocity slider');
+  assert.equal(head.querySelectorAll('select[data-act="octave"]').length, 0, 'no octave picker in the header');
+  const panel = host.querySelector('svg[data-module="keyboard"]');
+  assert.equal(panel.querySelectorAll('g[data-act="octave-up"], g[data-act="octave-down"]').length, 2, 'the octave buttons on the panel');
+  assert.ok(sel.options.length >= 5 && sel.options.some((o) => o.value === '127') && sel.options.some((o) => o.value === '1'), 'soft to full');
+  sel.value = '64';
+  sel.onchange();
+  assert.equal(kb.velocity, 64, 'the keyboard has it');
+  assert.equal(rack.state().keyboards[0].velocity, 64, 'it is in the state');
+  rack.internal.api.key(kb.slot, 0, true);
+  run(E, 4);
+  near(E.slots.get(kb.slot).vel, (0.00781072 * 64 + 0.00803821) ** 2, 1e-9, 'a key plays at that velocity');
+  rack.internal.api.key(kb.slot, 0, false);
+  // a velocity the picker does not list (a link's) is offered too
+  const w = await make(link('v=2&rack=Genius&keys=1:77'));
+  const sel2 = w.host.querySelector('.rack-col[data-kind="keyboard"] select[data-act="velocity"]');
+  assert.equal(sel2.value, '77');
+  await w.rack.destroy();
   await rack.destroy();
+});
+
+await check('the keyboard has a CV out and a gate out, drawn on its panel', async () => {
+  const { host, rack } = await make(link('v=2&rack=Genius&keys=0:100'));
+  const kb = slotOf(rack, 'keyboard');
+  assert.deepEqual([kb.roles.cv, kb.roles.gate].map((r) => [r.name, r.signal, r.dir]), [['CV', 'cv', 'out'], ['Gate', 'gate', 'out']]);
+  const titles = host.querySelector('svg[data-module="keyboard"]').querySelectorAll('g.jack').map((g) => g.querySelector('title').textContent);
+  assert.ok(titles.includes('Keyboard CV') && titles.includes('Keyboard Gate'), `the jacks: ${titles}`);
+  await rack.destroy();
+});
+
+await check('the sequencer has 16 steps and no length control, a pattern picker in the header and its speed on the panel', async () => {
+  const { host, rack } = await make(link('v=2&rack=Genius&seq=arp:120:16:1'));
+  const E = await start(rack);
+  const q = slotOf(rack, 'sequencer');
+  const col = host.querySelector('.rack-col[data-kind="sequencer"]');
+  const panel = host.querySelector('svg[data-module="sequencer"]');
+  assert.equal(panel.querySelectorAll('rect.mod-step-bg').length, 16, '16 steps');
+  assert.equal(col.querySelectorAll('[data-act="length"], select[data-act="loop"]').length, 0, 'no length control');
+  assert.equal(col.querySelectorAll('.head-panel').length, 0, 'no strip');
+  const sel = col.querySelector('.head-row-2 select[data-act="pattern"]');
+  assert.ok(sel, 'the pattern picker in the header');
+  assert.deepEqual(sel.options.map((o) => o.value), SEQ_LOOPS, 'every pattern');
+  assert.deepEqual(sel.options.map((o) => o.textContent), ['Arpeggio', 'Minor scale', 'Funk bass', 'Octave pulse', 'Acid line', 'Clave', 'Four on the floor', 'Random walk'], 'by name');
+  for (const loop of SEQ_LOOPS) {
+    sel.value = loop;
+    sel.onchange();
+    assert.equal(q.loop, loop);
+    assert.deepEqual(q.notes, seqLoop(loop, q.seed).notes, `${loop}: the notes`);
+    assert.deepEqual([...E.slots.get(q.slot).pitch], q.notes, `${loop}: the worklet has them`);
+    assert.deepEqual([...E.slots.get(q.slot).on], q.gates, `${loop}: and the gates`);
+    assert.equal(rack.state().sequencers[0].loop, loop);
+  }
+  // the speed: a slider on the panel, under the steps and over the sockets
+  assert.equal(col.querySelectorAll('select[data-act="bpm"], input[data-act="bpm"]').length, 0, 'not in the header');
+  const g = panel.querySelector('g[data-act="bpm"]');
+  assert.ok(g && g.getAttribute('role') === 'slider' && g.getAttribute('aria-orientation') === 'horizontal', 'a horizontal slider on the panel');
+  const hit = g.querySelector('rect.mod-hit');
+  const slideY = +hit.getAttribute('y') + +hit.getAttribute('height') / 2;
+  const maxStepY = Math.max(...panel.querySelectorAll('circle.mod-step-led').map((c) => +c.getAttribute('cy')), ...panel.querySelectorAll('rect.mod-step-gate').map((r) => +r.getAttribute('y') + +r.getAttribute('height')));
+  const minJackY = Math.min(...panel.querySelectorAll('circle.jack-nut').map((c) => +c.getAttribute('cy') - +c.getAttribute('r')), ...panel.querySelectorAll('rect.jack-usb').map((r) => +r.getAttribute('y')));
+  assert.ok(slideY > maxStepY && slideY < minJackY, `the slider (y ${slideY}) is under the steps (${maxStepY}) and over the sockets (${minJackY})`);
+  const x = +hit.getAttribute('x'), w = +hit.getAttribute('width');
+  hit.getBoundingClientRect = () => ({ left: 0, top: 0, right: w, bottom: 6, width: w, height: 6, x: 0, y: 0 });
+  const fire = (type, share) => { const e = new Event(type); Object.assign(e, { clientX: share * w, clientY: 3, pointerId: 3, button: 0 }); g.dispatchEvent(e); };
+  assert.equal(q.bpm, 120);
+  fire('pointerdown', 0.5); fire('pointermove', 0.9); fire('pointerup', 0.9);
+  assert.ok(q.bpm > 120 && q.bpm <= 300, `dragging right: ${q.bpm}`);
+  assert.equal(E.slots.get(q.slot).bpm, q.bpm, 'the worklet has it');
+  assert.equal(rack.state().sequencers[0].bpm, q.bpm, 'it is in the state');
+  assert.match(panel.querySelector('text[data-act="bpm-value"]').textContent, new RegExp(`^${q.bpm} BPM$`), 'its value on the panel');
+  fire('pointerdown', 0); fire('pointerup', 0);
+  assert.ok(q.bpm < 60, `dragging to the left end: ${q.bpm}`);
+  g.dispatchEvent(new Event('dblclick'));
+  assert.equal(q.bpm, 120, 'a double-click: 120 BPM');
+  const key = (k) => { const e = new Event('keydown'); Object.assign(e, { key: k }); g.dispatchEvent(e); };
+  key('ArrowRight'); assert.equal(q.bpm, 121, 'an arrow key steps it');
+  key('End'); assert.equal(q.bpm, 300);
+  await rack.destroy();
+});
+
+await check('the sequencer\'s MIDI socket is USB-C, like the keyboard\'s, and carries its notes', async () => {
+  const { host, rack } = await make(link('v=2&rack=Genius&seq=arp:120:16:1&cables=q.midi-0.usbB.0'));
+  const E = await start(rack);
+  const q = slotOf(rack, 'sequencer'), dev = rack.internal.row.find((x) => x.kind === 'device');
+  const panel = host.querySelector('svg[data-module="sequencer"]');
+  assert.equal(panel.querySelectorAll('g.jack.usb').length, 1, 'one USB socket on the panel');
+  const shell = panel.querySelector('.usb-shell');
+  assert.ok(shell && +shell.getAttribute('rx') >= +shell.getAttribute('height') / 2 - 1e-9, 'a USB-C shell, rounded at its ends');
+  assert.ok(panel.querySelectorAll('text.mod-label').some((t) => t.textContent === 'MIDI'), 'labelled MIDI');
+  assert.deepEqual(rack.cables().map((c) => [c.from.jack, c.to.jack]), [['midi', 'usbB']], 'the cable to the device\'s USB B');
+  const seen = [];
+  const rec = E.slots.get(dev.slot);
+  const origPush = rec.midi.push.bind(rec.midi);
+  rec.midi.push = (...a) => { seen.push(a); return origPush(...a); };
+  run(E, 4);
+  assert.deepEqual(seen.slice(0, 1), [[0x90, 36 + q.notes[0], 100]], 'its first step\'s note on reaches the device');
+  await rack.destroy();
+});
+
+await check('the sequencer\'s patterns are 16 steps of musical notes, each different', async () => {
+  assert.equal(SEQ_LOOPS.length, 8);
+  const seen = new Set();
+  const scale = new Set([0, 2, 3, 5, 7, 8, 10]);   // C natural minor, and so its pentatonic and chord notes
+  for (const loop of SEQ_LOOPS) {
+    const { notes, gates } = seqLoop(loop, 7);
+    assert.equal(notes.length, 16, `${loop}: 16 notes`);
+    assert.equal(gates.length, 16, `${loop}: 16 gates`);
+    assert.ok(notes.every((n) => Number.isInteger(n) && n >= 0 && n <= 48), `${loop}: notes in range`);
+    assert.ok(notes.every((n) => scale.has(n % 12)), `${loop}: every note in C minor: ${notes}`);
+    const on = gates.filter(Boolean).length;
+    assert.ok(on >= 4 && gates[0], `${loop}: ${on} gates, the first one on`);
+    seen.add(JSON.stringify([notes, gates]));
+  }
+  assert.equal(seen.size, 8, 'no two patterns are the same');
+  assert.deepEqual(seqLoop('walk', 3), seqLoop('walk', 3), 'the walk is the same from one seed');
+  assert.notDeepEqual(seqLoop('walk', 3).notes, seqLoop('walk', 4).notes, 'and another from another');
+  // the gate patterns: the clave's 3-3-4-3-3 and the pulse's four on the floor
+  assert.equal(seqLoop('gates').gates.map((g) => (g ? 'x' : '.')).join(''), 'x..x..x...x..x..');
+  assert.equal(seqLoop('pulse').gates.map((g) => (g ? 'x' : '.')).join(''), 'x...x...x...x...');
+  // a saved link or file of the older eight-step sequencer loads as 16 steps, with a note
+  const { validate } = await import(path.join(RACK, 'rack-state.js'));
+  const { DEVICES: D } = await import(path.join(RACK, 'devices.js'));
+  const v = validate({ devices: [{ device: 'Genius', patch: null }], sequencers: [{ loop: 'bass', seed: 1, bpm: 90, length: 8 }], cables: [] }, D, [], {});
+  assert.equal(v.state.sequencers[0].length, 16, 'length 8 reads as 16');
+  assert.equal(v.state.sequencers[0].bpm, 90, 'the speed is kept');
+  assert.ok(v.notes.some((n) => /16 steps/.test(n)), `a note: ${JSON.stringify(v.notes)}`);
+  const w = await make(link('v=2&rack=Genius&seq=gates:90:8:1'));
+  assert.equal(slotOf(w.rack, 'sequencer').length, 16);
+  assert.equal(slotOf(w.rack, 'sequencer').bpm, 90);
+  await w.rack.destroy();
 });
 
 // ---------------------------------------------------------------- the device menu

@@ -1,7 +1,7 @@
 // owl-gen-patches web page: the rack page's CPU budget (docs/patching-multi.md section
 // 2, The CPU budget; docs/decisions.md D148-D150, D155-D158). The estimate is web/rack-budget.js's; this module
 // holds the cost table the page fetched once, the limit the worklet answers to `budget`, the rack's builds as the
-// estimate wants them, and the header strips' CPU shares. rack-component.js calls it from its add, patch-change,
+// estimate wants them, and the rack's CPU share in its bar. rack-component.js calls it from its add, patch-change,
 // header and message paths only.
 // GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
 import { LIMIT, checkLoad, costOf, formatShare } from "./rack-budget.js";
@@ -11,7 +11,7 @@ import { LIMIT, checkLoad, costOf, formatShare } from "./rack-budget.js";
  * `last` the time (ms) of the last shown figures, `shown` the shares shown, by slot, and their sum. */
 export const cpu = { table: undefined, limit: LIMIT, problem: null, last: -Infinity, shown: null, refused: null };
 
-/** How often the header strips' figures change, ms (about once a second: the worklet's window, D148). */
+/** How often the bar's figure changes, ms (about once a second: the worklet's window, D148). */
 export const SHOW_MS = 1000;
 
 /** Fetch data/rack-cost.json once. A missing or broken file leaves `table` null (and `problem` saying why): the
@@ -69,23 +69,6 @@ export function refusal(row, meter, build, replaces = null) {
   return r.ok ? null : r.message;
 }
 
-/** A header strip's CPU share: an element the page puts in a device's header. */
-export function cpuBadge(s) {
-  const el = document.createElement("span");
-  el.className = "head-cpu";
-  el.dataset.act = "cpu";
-  el.title = "this device's share of the audio thread (the worklet's meter, about once a second)";
-  const x = cpu.shown && cpu.shown.slots[s.slot];
-  el.textContent = cpuText(x);
-  s.cpuEl = el;
-  return el;
-}
-
-/** "CPU 12%", "CPU 1.8%", or "CPU -" with no figure. */
-export function cpuText(x) {
-  return Number.isFinite(x) ? `CPU ${formatShare(x)}` : "CPU -";
-}
-
 /** The rack's line: "CPU 14% of 70%" (the sum of the devices' shares shown, and the limit). */
 export function rackText(sum) {
   const lim = cpu.limit === null ? "" : ` of ${formatShare(cpu.limit)}`;
@@ -93,7 +76,7 @@ export function rackText(sum) {
 }
 
 /**
- * Show each device's share and the rack's sum, at most every SHOW_MS (or at once with `force`); `meter` null (the
+ * Show the rack's sum of the devices' shares, at most every SHOW_MS (or at once with `force`); `meter` null (the
  * rack stopped) shows "-". The figures are plain text, not a live region, so a screen reader reads them where they
  * are without a message every second. The sum is the shown devices' (not the meter's `cpu`, which may still
  * count a build the page has just removed), so it is their total within rounding.
@@ -107,7 +90,6 @@ export function showCpu(row, meter, { force = false, now = performance.now(), ra
     if (s.kind !== "device") continue;
     const x = isBuild(meter, s.slot) && Number.isFinite(meter.slots[s.slot].cpu) ? meter.slots[s.slot].cpu : null;
     if (x !== null) { slots[s.slot] = x; sum += x; any = true; }
-    if (s.cpuEl) s.cpuEl.textContent = cpuText(x);
   }
   cpu.shown = { slots, sum: any ? sum : null };
   if (rackEl) {

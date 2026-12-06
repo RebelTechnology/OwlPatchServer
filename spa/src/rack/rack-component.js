@@ -10,9 +10,9 @@ import { DEVICES, deviceOf, renderDevice, format, focusOn, keyOf, POT_DEFAULT, v
 import { byId, idName, paramName } from "./names.js";
 import { clamp, defaultOf, defaults, fromBuild, routeView, PALETTE, svgEl, jackRoles, jackName, buildSpec, cablePath, plug,
   arcPath, DOES, BITS, holdButton, valueControl } from "./patching.js";
-import { cpu, setBudget, refusal, cpuBadge, showCpu } from "./rack-cpu.js";
+import { cpu, setBudget, refusal, showCpu } from "./rack-cpu.js";
 import { MAX_DEVICES, MAX_MODULES, validate, fileText, fromFile, FILE_MAX, LFO_HZ, PLAYER_DB, KEY_OCTAVE, KEY_VELOCITY,
-  SEQ_STEPS, SEQ_LENGTHS, SEQ_NOTE, SEQ_BPM, SEQ_SEED, SEQ_LOOPS, seqLoop } from "./rack-state.js";
+  SEQ_STEPS, SEQ_NOTE, SEQ_BPM, SEQ_SEED, SEQ_LOOPS, seqLoop } from "./rack-state.js";
 import { formatValue } from "./hash.js";
 import { meterColour } from "./meter.js";
 import { withMappings, offersOn, OLED_DEVICES } from "./rack-mapping.js";
@@ -65,25 +65,30 @@ const MODULES = {
       { id: "triangle", name: "Triangle", label: "TRI", signal: "cv", x: 5.5, y: 119 }, { id: "square", name: "Square", label: "SQR", signal: "cv", x: 15, y: 119 },
       { id: "random", name: "Random", label: "RND", signal: "cv", x: 24.5, y: 119 }] },
   // the MIDI keyboard: two octaves and a top C, played with the mouse, touch or the computer's keys; one
-  // MIDI out, a USB-C socket, carrying every note; its octave shift and velocity in its header, octave buttons under
-  // its keys. 18HP. Its tones
-  //: three mono audio outs, Saw, Sine and Square, one voice (last-note priority) the worklet plays
-  // from its notes, left of the MIDI out in the jack row. The MIDI out is a USB-C socket (`usb`: devices.js usbC),
-  // centred on the jack's place.
+  // MIDI out, a USB-C socket, carrying every note; its velocity in its header, octave buttons under its keys. 18HP. Its
+  // tones: three mono audio outs, Saw, Sine and Square, one voice (last-note priority) the worklet plays from its notes,
+  // then its CV out (the pitch of the note played, 1 V/octave) and its gate out (high while a key is held), then the MIDI
+  // out in the jack row. The MIDI out is a USB-C socket (`usb`: devices.js usbC), centred on the jack's place.
   keyboard: { title: "Keyboard", w: 91.4, h: EURO_H, dir: "out",
-    jacks: [{ id: "saw", name: "Saw", signal: "audio", x: 12.7, y: 111 }, { id: "sine", name: "Sine", signal: "audio", x: 26.7, y: 111 },
-      { id: "square", name: "Square", signal: "audio", x: 40.7, y: 111 },
-      { id: "midi", name: "MIDI", signal: "midi", x: 70.7, y: 111, usb: "C" }] },
+    jacks: [{ id: "saw", name: "Saw", signal: "audio", x: 10, y: 111 }, { id: "sine", name: "Sine", signal: "audio", x: 22, y: 111 },
+      { id: "square", name: "Square", signal: "audio", x: 34, y: 111 },
+      { id: "cv", name: "CV", signal: "cv", x: 51, y: 111 }, { id: "gate", name: "Gate", signal: "gate", x: 63, y: 111 },
+      { id: "midi", name: "MIDI", signal: "midi", x: 80, y: 111, usb: "C" }] },
   // the sequencer: 16 steps (a note and a gate each), edited on its panel; a clock in (a gate: one step a
-  // rising edge), a pitch out (1 V/octave), a gate out and a MIDI out; its loop, length and BPM in its header. 20HP.
+  // rising edge), a pitch out (1 V/octave), a gate out and a MIDI out (a USB-C socket, like the keyboard's); its pattern in its
+  // header, its speed (BPM) a slider on the panel under the steps. 20HP.
   sequencer: { title: "Sequencer", w: 101.6, h: EURO_H, dir: "out",
     jacks: [{ id: "clock", name: "Clock", signal: "gate", dir: "in", x: 14, y: 111 }, { id: "pitch", name: "Pitch", signal: "cv", x: 44, y: 111 },
-      { id: "gate", name: "Gate", signal: "gate", x: 64, y: 111 }, { id: "midi", name: "MIDI", signal: "midi", x: 87.6, y: 111 }] },
+      { id: "gate", name: "Gate", signal: "gate", x: 64, y: 111 }, { id: "midi", name: "MIDI", signal: "midi", x: 87.6, y: 111, usb: "C" }] },
 };
 // the sequencer's steps on its panel: 5.6 mm each, the note's bar from y 22 (its highest, SEQ_NOTE.max) to 72
 // (0 V), the gate's box below it, the step's light under that
 const SEQ_X0 = (101.6 - SEQ_STEPS * 5.6) / 2, SEQ_TOP = 22, SEQ_BOTTOM = 72, SEQ_GATE_Y = 75, SEQ_LED_Y = 85;
-const SEQ_NAMES = { arp: "Arpeggio", bass: "Bass line", gates: "Gate pattern", walk: "Random walk" };
+// the sequencer's speed slider on its panel: its track's left end and length, and its height, mm
+const SPEED = { x: SEQ_X0, w: 101.6 - 2 * SEQ_X0, y: 99 };
+const SEQ_NAMES = { arp: "Arpeggio", scale: "Minor scale", bass: "Funk bass", octaves: "Octave pulse", acid: "Acid line", gates: "Clave", pulse: "Four on the floor", walk: "Random walk" };
+// the velocities the keyboard's header menu offers
+const KEY_VELOCITIES = [1, 16, 32, 48, 64, 80, 96, 100, 112, 127];
 // the keyboard's keys: 25, C to C, the first at MIDI note 60 + 12 x its octave; the computer's keys by their
 // place (KeyboardEvent.code, any layout), the tracker's two rows: Z to / the lower octave (S, D, G, H, J, L, ; its black
 // keys), Q to I the upper (2, 3, 5, 6, 7)
@@ -689,10 +694,6 @@ function layoutRow() {
   rack.mm = k;
   host.style.setProperty("--mm", k.toFixed(3));
   for (const s of rack.row) s.col.style.setProperty("--pw", `${(panelSize(s).w * k).toFixed(1)}px`);
-  // the panel controls' strips: as tall as the tallest, none where no slot has any
-  for (const s of rack.row) { s.strip.style.minHeight = ""; s.strip.style.marginTop = ""; }
-  const strip = Math.max(0, ...rack.row.map((s) => s.strip.offsetHeight || 0));
-  if (strip) for (const s of rack.row) { s.strip.style.minHeight = `${strip}px`; s.strip.style.marginTop = "4px"; }
   const hh = rack.row.map((s) => s.col.offsetHeight);
   let w = 0, h = 0;
   if (!rack.narrow) {
@@ -762,8 +763,6 @@ function drawRow() {
     heads.appendChild(c);
     s.col = c;
     c.appendChild(header(s));
-    s.strip = panelControls(s);
-    c.appendChild(s.strip);
     // the panel is drawn in the page (its text measured there), then moved into the row's SVG
     const ph = document.createElement("div");
     ph.className = "panel-host";
@@ -813,9 +812,8 @@ const HEAD_ROWS = [24, 26, 16];
 
 /**
  * A slot's header strip, three rows of one height in every slot: its title (the device's menu of devices; focuses it)
- * with the move buttons (a device's) and remove; the picker (a device's patch, the player's source, the keyboard's octave,
- * the sequencer's loop; none for the speaker and the LFO); the meter. What does not fit them is the slot's panel
- * controls (panelControls).
+ * with the move buttons (a device's) and remove; the picker (a device's patch, the player's source, the keyboard's velocity,
+ * the sequencer's pattern; none for the speaker and the LFO); the meter.
  */
 function header(s) {
   const h = document.createElement("div");
@@ -908,15 +906,14 @@ function header(s) {
     sel.onchange = () => setSource(s, sel.value);
     pick.appendChild(sel);
   } else if (s.kind === "keyboard") {
-    // the keyboard's octave shift
+    // the keyboard's velocity
     const sel = document.createElement("select");
-    sel.dataset.act = "octave";
-    sel.setAttribute("aria-label", "The keyboard's octave");
-    for (let o = KEY_OCTAVE.min; o <= KEY_OCTAVE.max; o++) sel.add(new Option(`Octave ${o > 0 ? "+" : ""}${o}: ${noteName(KEY_BASE + 12 * o)}`, String(o)));
-    sel.value = String(s.octave);
-    sel.title = "the keyboard's octave (its panel's octave buttons, and the left and right arrows with its keys focused, shift it too)";
-    sel.onchange = () => setOctave(s, +sel.value);
-    s.octaveSel = sel;
+    sel.dataset.act = "velocity";
+    sel.setAttribute("aria-label", "The keyboard's velocity");
+    sel.title = `the notes' velocity, ${KEY_VELOCITY.min} to ${KEY_VELOCITY.max} (the octave buttons under its keys, and the left and right arrows with its keys focused, shift the octave)`;
+    s.velocitySel = sel;
+    fillVelocity(s);
+    sel.onchange = () => { s.velocity = +sel.value; changed(false); };
     pick.appendChild(sel);
   } else if (s.kind === "sequencer") {
     seqPicker(s, pick);
@@ -928,51 +925,18 @@ function header(s) {
     : s.kind === "lfo" ? "the LFO's sine and saw outs, 0 to 10 V" : "peak, -60..0 dBFS";
   s.meters = [0, 1].map(() => { const o = document.createElement("span"), i = document.createElement("span"); o.className = "meter"; o.appendChild(i); m.appendChild(o); return i; });
   meter.appendChild(m);
-  // a device's CPU share
-  if (s.kind === "device") meter.appendChild(cpuBadge(s));
   return h;
 }
 
-/**
- * A slot's panel controls: the strip under its header and over its panel that holds what the header's three rows have
- * no room for. A device's route switch (a spec with a build per route: this repository's models, Faust and Gen; a
- * screen patch has one, its C++), the keyboard's velocity, the sequencer's reseed, length and BPM; empty for the
- * rest (layoutRow gives every strip the height of the tallest).
- */
-function panelControls(s) {
-  const el = document.createElement("div");
-  el.className = "head-panel";
-  const name = slotName(s);
-  if (s.kind === "device" && s.spec.files && !s.spec.screen) {
-    const routes = document.createElement("span");
-    routes.className = "routes";
-    for (const [r, t] of [["faust", "Faust"], ["gen", "Gen"]]) {
-      const lab = document.createElement("label"), inp = document.createElement("input");
-      inp.type = "radio"; inp.name = `route-${s.slot}`; inp.value = r; inp.dataset.act = `route-${r}`;
-      inp.checked = s.route === r;
-      inp.disabled = !s.spec.files[r];
-      inp.setAttribute("aria-label", `${t} route on ${name}`);
-      inp.onchange = () => { if (inp.checked && !changeModel(s, s.spec, r)) for (const x of routes.querySelectorAll("input")) x.checked = x.value === s.route; };
-      lab.append(inp, ` ${t}${r === s.model.route && s.model.route_chosen ? " (chosen)" : ""}`);
-      routes.appendChild(lab);
-    }
-    el.appendChild(routes);
-  } else if (s.kind === "keyboard") {
-    const lab = document.createElement("label"), inp = document.createElement("input"), val = document.createElement("span");
-    inp.type = "range"; inp.min = KEY_VELOCITY.min; inp.max = KEY_VELOCITY.max; inp.step = 1; inp.value = s.velocity; inp.dataset.act = "velocity";
-    inp.setAttribute("aria-label", "The keyboard's velocity");
-    inp.title = `the notes' velocity, ${KEY_VELOCITY.min} to ${KEY_VELOCITY.max} (double-click: ${KEY_VELOCITY.init})`;
-    val.className = "head-val";
-    const show = () => { val.textContent = String(s.velocity); };
-    inp.oninput = () => { s.velocity = Math.round(+inp.value); show(); changed(false); };
-    inp.ondblclick = () => { inp.value = KEY_VELOCITY.init; inp.oninput(); };
-    show();
-    lab.append("Velocity ", inp, val);
-    el.appendChild(lab);
-  } else if (s.kind === "sequencer") {
-    seqControls(s, el);
-  }
-  return el;
+/** The keyboard's velocity menu filled: a few steps from soft to full, and the keyboard's own velocity when it is none of them
+ * (a link or file may hold any of 1 to 127). */
+function fillVelocity(s) {
+  const sel = s.velocitySel;
+  if (!sel) return;
+  sel.textContent = "";
+  const steps = [...new Set([...KEY_VELOCITIES, s.velocity])].sort((a, b) => a - b);
+  for (const v of steps) sel.add(new Option(`Velocity ${v}`, String(v)));
+  sel.value = String(s.velocity);
 }
 
 /** The device menu: the slot becomes another device in place, its patch, values and the cables its jacks still have
@@ -1095,6 +1059,7 @@ function drawModule(s, host) {
     drawOctaveButtons(s, svg);
   } else if (s.kind === "sequencer") {
     drawSteps(s, svg);
+    drawSpeed(s, svg);
   } else {
     // the speaker's symbol mutes and unmutes the master: crossed out while muted
     const g = svgEl("g", { class: "mod-mute", role: "button", tabindex: 0 }, svg);
@@ -1116,7 +1081,7 @@ function drawModule(s, host) {
   // the fader across the meters (the player's level, the speaker's master volume, the LFO's speed), its value under them
   if (s.kind === "player" || s.kind === "speaker" || s.kind === "lfo") drawFader(s, svg, FADERS[s.kind](s));
   // the panel's legend: the keyboard's over each of its two groups of outs, audio and MIDI
-  if (s.kind === "keyboard") for (const [x, t] of [[26.7, "AUDIO OUT"], [70.7, "MIDI OUT"]]) svgEl("text", { x, y: 95, "text-anchor": "middle", class: "mod-label" }, svg).textContent = t;
+  if (s.kind === "keyboard") for (const [x, t] of [[22, "AUDIO OUT"], [57, "CV OUT"], [80, "MIDI OUT"]]) svgEl("text", { x, y: 95, "text-anchor": "middle", class: "mod-label" }, svg).textContent = t;
   for (const j of M.jacks) {
     if (j.usb) { usbSocket(svg, M, j); continue; }
     const g = svgEl("g", { class: "jack" + ((j.dir || M.dir) === "out" ? " out" : "") }, svg);
@@ -1280,42 +1245,92 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 /** The sequencer's clock, length and steps to the worklet. */
 function sendSeq(s) { post({ type: "seq", slot: s.slot, bpm: s.bpm, length: s.length, notes: s.notes.slice(), gates: s.gates.slice() }); }
 
-/** The sequencer's picker (its header's second row): its loop (a new one replaces the steps). */
+/** The sequencer's picker (its header's second row): its pattern (a new one replaces the steps), and a new random walk. */
 function seqPicker(s, pick) {
   const sel = document.createElement("select");
-  sel.dataset.act = "loop";
-  sel.setAttribute("aria-label", "The sequencer's loop");
-  sel.title = "a built-in loop: choosing one replaces the steps";
+  sel.dataset.act = "pattern";
+  sel.setAttribute("aria-label", "The sequencer's pattern");
+  sel.title = "a built-in pattern: choosing one replaces the steps";
   for (const k of SEQ_LOOPS) sel.add(new Option(SEQ_NAMES[k], k));
   sel.value = s.loop;
   sel.onchange = () => setLoop(s, sel.value);
   pick.appendChild(sel);
   s.loopSel = sel;
-}
-
-/** The sequencer's panel controls: a new random walk (a new seed), its length and BPM. */
-function seqControls(s, el) {
   const re = button("↻", "A new random walk", "reseed", () => setLoop(s, "walk", 1 + Math.floor(Math.random() * SEQ_SEED.max)));
   re.title = "a new random walk (a new seed; the link and the file keep it)";
-  el.appendChild(re);
-  const len = document.createElement("select");
-  len.dataset.act = "length";
-  len.setAttribute("aria-label", "The sequencer's length");
-  for (const n of SEQ_LENGTHS) len.add(new Option(`${n} steps`, String(n)));
-  len.value = String(s.length);
-  len.onchange = () => { s.length = +len.value; sendSeq(s); showSteps(s); changed(); };
-  el.appendChild(len);
-  const lab = document.createElement("label"), inp = document.createElement("input"), val = document.createElement("span");
-  inp.type = "range"; inp.min = SEQ_BPM.min; inp.max = SEQ_BPM.max; inp.step = 1; inp.value = s.bpm; inp.dataset.act = "bpm";
-  inp.setAttribute("aria-label", "The sequencer's BPM");
-  inp.title = `the clock, ${SEQ_BPM.min} to ${SEQ_BPM.max} BPM, a step a sixteenth note (double-click: ${SEQ_BPM.init}); a gate cable on its clock in steps it instead`;
-  val.className = "head-val";
-  const show = () => { val.textContent = `${s.bpm} BPM`; };
-  inp.oninput = () => { s.bpm = Math.round(+inp.value); show(); sendSeq(s); changed(false); };
-  inp.ondblclick = () => { inp.value = SEQ_BPM.init; inp.oninput(); };
-  show();
-  lab.append(inp, val);
-  el.appendChild(lab);
+  pick.appendChild(re);
+}
+
+/**
+ * The sequencer's speed on its panel: a horizontal slider under the steps and over the sockets (a bar on a track, as the
+ * faders' bars on theirs), the BPM written over its right end. A drag sets it, the arrow keys step it (Page up and down ten
+ * steps, Home and End its ends), a double-click resets it.
+ */
+function drawSpeed(s, svg) {
+  const x0 = SPEED.x, x1 = SPEED.x + SPEED.w, y = SPEED.y, reach = 3;
+  const g = svgEl("g", { class: "mod-speed", role: "slider", tabindex: 0, "data-act": "bpm", "aria-orientation": "horizontal", "aria-label": "The sequencer's speed in BPM",
+    "aria-valuemin": String(SEQ_BPM.min), "aria-valuemax": String(SEQ_BPM.max) }, svg);
+  svgEl("title", {}, g).textContent = `the clock, ${SEQ_BPM.min} to ${SEQ_BPM.max} BPM, a step a sixteenth note: drag the bar (double-click: ${SEQ_BPM.init}); a gate cable on its clock in steps it instead`;
+  const hit = svgEl("rect", { x: x0 - reach, y: y - reach, width: SPEED.w + 2 * reach, height: 2 * reach, class: "mod-hit" }, g);
+  svgEl("rect", { x: x0, y: y - 0.4, width: SPEED.w, height: 0.8, rx: 0.4, class: "mod-meter-bg" }, g);
+  const bar = svgEl("rect", { x: 0, y: y - 2, width: 2.4, height: 4, rx: 0.6, class: "mod-fader-bar" }, g);
+  const text = svgEl("text", { x: x1, y: SPEED.y - 4.5, "text-anchor": "end", class: "mod-label mod-val", "data-act": "bpm-value" }, svg);
+  svgEl("text", { x: x0, y: SPEED.y - 4.5, class: "mod-label" }, svg).textContent = "SPEED";
+  const clamp = (v) => Math.min(SEQ_BPM.max, Math.max(SEQ_BPM.min, v));
+  const update = () => {
+    const v = clamp(s.bpm), frac = (v - SEQ_BPM.min) / (SEQ_BPM.max - SEQ_BPM.min);
+    bar.setAttribute("x", (x0 + frac * SPEED.w - 1.2).toFixed(2));
+    g.setAttribute("aria-valuenow", String(v));
+    g.setAttribute("aria-valuetext", `${v} BPM`);
+    text.textContent = `${v} BPM`;
+  };
+  const apply = (v) => {
+    v = clamp(Math.round(v));
+    if (v === s.bpm) { update(); return; }
+    s.bpm = v;
+    sendSeq(s);
+    changed(false);
+    update();
+  };
+  const at = (e) => {
+    const r = hit.getBoundingClientRect ? hit.getBoundingClientRect() : null;
+    if (!r || !r.width) return null;
+    const mm = x0 - reach + (e.clientX - r.left) / r.width * (SPEED.w + 2 * reach);
+    return SEQ_BPM.min + clamp01((mm - x0) / SPEED.w) * (SEQ_BPM.max - SEQ_BPM.min);
+  };
+  let drag = null;
+  g.addEventListener("pointerdown", (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    const v = at(e);
+    if (v === null) return;
+    e.preventDefault();
+    focusOn(g);
+    try { g.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic event has no pointer to capture */ }
+    drag = e.pointerId;
+    apply(v);
+  });
+  g.addEventListener("pointermove", (e) => {
+    if (drag !== e.pointerId) return;
+    const v = at(e);
+    if (v !== null) apply(v);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) g.addEventListener(type, (e) => { if (drag === e.pointerId) { drag = null; changed(); } });
+  g.addEventListener("mousedown", (e) => e.preventDefault());
+  g.addEventListener("dblclick", (e) => { e.preventDefault(); apply(SEQ_BPM.init); changed(); });
+  g.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.shiftKey ? 10 : 1;
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") apply(s.bpm + k);
+    else if (e.key === "ArrowDown" || e.key === "ArrowLeft") apply(s.bpm - k);
+    else if (e.key === "PageUp") apply(s.bpm + 10);
+    else if (e.key === "PageDown") apply(s.bpm - 10);
+    else if (e.key === "Home") apply(SEQ_BPM.min);
+    else if (e.key === "End") apply(SEQ_BPM.max);
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  });
+  s.speed = { update };
+  update();
 }
 
 /** Sequencer `s` plays loop `loop` (SEQ_LOOPS; the random walk from `seed`, else its own): its steps replaced. */
@@ -1344,7 +1359,7 @@ function setStep(s, i, { note, gate } = {}, now = true) {
  * The sequencer's steps, in one group the Tab key reaches: a press of the mouse or a touch on a step's bar sets
  * its note (dragging across the bars draws them), one on its gate box turns its gate on or off; with the group
  * focused, the left and right arrows choose a step, up and down change its note (with Shift an octave), Space or Enter
- * its gate. The steps past its length are dimmed; the step playing is lit.
+ * its gate. The step playing is lit.
  */
 function drawSteps(s, svg) {
   const g = svgEl("g", { class: "mod-steps", role: "group", tabindex: 0, "data-act": "steps",
@@ -1359,7 +1374,7 @@ function drawSteps(s, svg) {
     const led = svgEl("circle", { cx: x + 2.8, cy: SEQ_LED_Y, r: 1.1, class: "mod-step-led" }, g);
     s.stepEls.push({ bg, bar, box, led });
   }
-  s.stepLabel = svgEl("text", { x: SEQ_X0, y: 93, class: "mod-label" }, svg);
+  s.stepLabel = svgEl("text", { x: SEQ_X0, y: 91, class: "mod-label" }, svg);
   const pos = (e) => {
     const r = svg.getBoundingClientRect ? svg.getBoundingClientRect() : null;
     if (!r || !r.width) return null;
@@ -1412,7 +1427,6 @@ function showSteps(s) {
     const h = (SEQ_BOTTOM - SEQ_TOP) * s.notes[i] / SEQ_NOTE.max;
     el.bar.setAttribute("y", (SEQ_BOTTOM - h).toFixed(2));
     el.bar.setAttribute("height", h.toFixed(2));
-    for (const x of [el.bg, el.bar, el.box, el.led]) x.classList.toggle("past", i >= s.length);
     el.box.classList.toggle("on", !!s.gates[i]);
     el.led.classList.toggle("now", i === s.now);
     el.bg.classList.toggle("sel", focused && i === s.sel);
@@ -1575,7 +1589,6 @@ function setOctave(s, o) {
   if (!Number.isFinite(to) || to === s.octave) return;
   for (const note of [...s.down.keys()]) noteUp(s, note);
   s.octave = to;
-  if (s.octaveSel) s.octaveSel.value = String(to);
   showOctave(s);
   changed(false);
 }
@@ -3017,6 +3030,6 @@ rack.api = { showMeters, addDevice: (device, { empty = false } = {}) => addDevic
   setOctave: (slot, o) => setOctave(slotOf(slot), o),
   // the sequencer's steps and loop, as its panel and header set them
   setStep: (slot, i, step) => setStep(slotOf(slot), i, step), setLoop: (slot, loop, seed) => setLoop(slotOf(slot), loop, seed),
-  setSeq: (slot, { bpm, length } = {}) => { const s = slotOf(slot); if (bpm !== undefined) s.bpm = bpm; if (length !== undefined) s.length = length; sendSeq(s); drawRow(); changed(); } };
+  setSeq: (slot, { bpm } = {}) => { const s = slotOf(slot); if (bpm !== undefined) s.bpm = bpm; sendSeq(s); drawRow(); changed(); } };
 return self;
 }

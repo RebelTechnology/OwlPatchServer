@@ -37,27 +37,18 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .head-menu[hidden] { display: none; }
 .head-menu button { text-align: left; }
 .head-menu button.current { font-weight: 700; }
-/* the panel's controls, between the header and the panel: what the three rows have no room for */
-.head-panel { box-sizing: border-box; width: var(--pw); padding: 4px 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--card);
-  font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.head-panel:empty { padding: 0; border-color: transparent; background: transparent; }
 .rack-head button, .rack-head select { font-size: 12px; padding: 2px 5px; cursor: pointer; max-width: 100%; }
-.rack-head select { width: 100%; }
+.rack-head select { flex: 1 1 auto; min-width: 0; }
 .rack-head .head-name { font-weight: 650; flex: 1 1 auto; text-align: left; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; min-width: 3em; }
 .rack-col.focused .head-name { color: var(--accent); }
 .rack-head button[disabled] { opacity: .35; cursor: default; }
-.rack-head .routes { font-size: 12px; gap: 6px; flex-wrap: wrap; }
 .rack-head label { color: var(--muted); display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
 .rack-head input[type=range] { width: 100%; }
-.head-panel label { color: var(--muted); display: inline-flex; align-items: center; gap: 3px; }
-.head-panel input[type=range] { width: 110px; }
-.head-panel button, .head-panel select { font-size: 12px; padding: 2px 5px; cursor: pointer; }
 .rack-head .head-val { font-family: var(--mono); min-width: 56px; }
 .head-meter { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .head-meter .meter { width: 100%; height: 4px; }
-/* the CPU shares (rack-cpu.js, D157): a device's in its header, the rack's in the bar */
-.head-cpu { flex: none; white-space: nowrap; font: 11px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+/* the CPU shares (rack-cpu.js, D157): the rack's, in the bar */
 .rack-cpu { font: 13px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .rack-cpu.over { color: var(--warn); }
 /* the Add column at the row's right end */
@@ -90,6 +81,8 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .mod-mute.on .mod-sym { stroke: #64748b; }
 /* the fader over a module's two meters: a bar across them, as one vertical slider; the value under them */
 .mod-fader { cursor: ns-resize; outline: none; touch-action: none; }
+.mod-speed { cursor: ew-resize; outline: none; touch-action: none; }
+.mod-speed:hover .mod-fader-bar, .mod-speed:focus-visible .mod-fader-bar { fill: var(--accent); }
 .mod-fader-bar { fill: #e2e8f0; stroke: #000; stroke-width: .3; }
 .mod-fader:hover .mod-fader-bar, .mod-fader:focus-visible .mod-fader-bar { fill: var(--accent); }
 .mod-val { font-family: var(--mono); }
@@ -117,8 +110,7 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .mod-oct:active .mod-oct-face { fill: #1e293b; }
 .mod-oct.off { cursor: default; opacity: .35; }
 .mod-oct.off:hover .mod-oct-face { stroke: #94a3b8; stroke-width: .35; }
-/* the sequencer's steps: a bar per note, a box per gate (filled while on), the step playing lit; the steps past
-   its length dimmed; the step the arrow keys edit outlined while focused */
+/* the sequencer's steps: a bar per note, a box per gate (filled while on), the step playing lit; the step the arrow keys edit outlined while focused */
 .mod-steps { outline: none; cursor: pointer; touch-action: none; }
 .mod-step-bg { fill: #10141a; stroke: #3a414d; stroke-width: .3; }
 .mod-step-bg.sel { stroke: var(--accent); stroke-width: .6; }
@@ -127,7 +119,6 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .mod-step-gate.on { fill: #f59e0b; stroke: #f59e0b; }
 .mod-step-led { fill: #3a1d1d; stroke: #000; stroke-width: .2; }
 .mod-step-led.now { fill: #ef4444; }
-.mod-steps .past { opacity: .35; }
 svg.module .jack-nut { fill: #b9bec6; }
 svg.module .jack.out .jack-nut { fill: #e2e5ea; stroke: #8a1222; }
 .rack-cables { max-width: 1240px; margin-top: 18px; }
