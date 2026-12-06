@@ -16,8 +16,9 @@
 //   3. the most starred patch of each of the 12 authors with most published patches;
 //   4. the most starred patch of each tag;
 //   5. the 5 most starred and the 3 most downloaded.
-// Patches by wpUserId 4242 are left out: seed-and-build.js uses that id for its seeding user (a star by 4242 still
-// loads, as that user).
+// Patches by wpUserId 4242, 4243 and 4244 are left out: 4242 is seed-and-build.js's seeding user, and 4242 to 4244 are
+// the test users the sign-in page offers (test/preview/oidc-wrapper.js), who must own only the fixtures (a star by one
+// of them still loads, as that user).
 // Ties go to the lower _id.
 
 const crypto = require('crypto');
@@ -25,7 +26,7 @@ const fs = require('fs');
 const path = require('path');
 
 const MAX = 60;
-const RESERVED_WP_USER = 4242;
+const RESERVED_WP_USERS = [ 4242, 4243, 4244 ];
 
 const readDump = file => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)
   .map(line => ({ line, doc: JSON.parse(line) }));
@@ -52,7 +53,7 @@ const select = (staged, out) => {
   const webBuilds = new Set(list(path.join(staged, 'js')).map(f => f.replace(/\.min\.js$/, '')));
   const byStars = (a, b) => stars(b.doc) - stars(a.doc) || (oid(a.doc) < oid(b.doc) ? -1 : 1);
   const byDownloads = (a, b) => (b.doc.downloadCount || 0) - (a.doc.downloadCount || 0) || (oid(a.doc) < oid(b.doc) ? -1 : 1);
-  const usable = entries.filter(e => !(e.doc.author && Number(e.doc.author.wordpressId) === RESERVED_WP_USER));
+  const usable = entries.filter(e => !(e.doc.author && RESERVED_WP_USERS.includes(Number(e.doc.author.wordpressId))));
   const published = usable.filter(e => e.doc.published === true).sort(byStars);
 
   const chosen = new Map();

@@ -45,10 +45,11 @@ esac
 EOF
 cat > "$out/bin/serve" <<EOF
 #!/bin/sh
-echo "serve \$PREVIEW_WEB_PORT \$TESTSERVER_COMMIT" >> "$out/serve.calls"
+echo "serve \$PREVIEW_WEB_PORT \$TESTSERVER_COMMIT \$TESTSERVER_PUBLIC_BASE" >> "$out/serve.calls"
 echo "\$PREVIEW_WEB_PORT" > "$out/port"
 touch "$out/exists"
 docker start testserver-app
+echo "\$TESTSERVER_PUBLIC_BASE" > "\$TESTSERVER_STATE/public-base"
 echo "\$TESTSERVER_COMMIT" > "\$TESTSERVER_STATE/ready"
 EOF
 chmod +x "$out/bin/"*
@@ -72,6 +73,9 @@ grep -q 'https://stub-opl.example.test' "$out/s1" || { cat "$out/s1"; fail "stat
 grep -q "create $PORT --name opl" "$out/tunnel.calls" || fail "tunnel not created with 'create $PORT --name opl'"
 grep -q -- '--allow' "$out/tunnel.calls" && fail "tunnel created with --allow"
 curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$PORT/" || fail "the stub server does not answer on 127.0.0.1:$PORT"
+# issue97: the tunnel is up before the server starts and its URL is the server's public base (sign-in through the tunnel)
+grep -q "^serve $PORT $c1 https://stub-opl.example.test\$" "$out/serve.calls" || { cat "$out/serve.calls"; fail "the server was not started with the tunnel's URL as its public base"; }
+grep -q 'public base https://stub-opl.example.test' "$out/s1" || { cat "$out/s1"; fail "status does not show the public base"; }
 
 # a second ensure changes nothing
 "$TS" ensure > "$out/e2" 2>&1 || { cat "$out/e2"; fail "second ensure failed"; }
@@ -79,16 +83,28 @@ tail -n 1 "$out/e2" | grep -qx 'ensure: OK' || fail "second ensure not OK"
 [ "$(wc -l < "$out/serve.calls")" = 1 ] || fail "second ensure restarted the server"
 [ "$(wc -l < "$out/tunnel.calls")" = 1 ] || fail "second ensure created another tunnel"
 
+# the tunnel's URL changes (a new tunnel name or host): ensure --safe leaves the server, ensure restarts it with the new base
+sed -i 's#https://stub-opl.example.test#https://other-opl.example.test#' "$out/bin/tunnel"
+"$TS" ensure --safe > "$out/e2b" 2>&1 || { cat "$out/e2b"; fail "ensure --safe after the tunnel URL changed failed"; }
+[ "$(wc -l < "$out/serve.calls")" = 1 ] || fail "ensure --safe restarted the server for a new public base"
+"$TS" ensure > "$out/e2c" 2>&1 || { cat "$out/e2c"; fail "ensure after the tunnel URL changed failed"; }
+[ "$(wc -l < "$out/serve.calls")" = 2 ] || fail "ensure did not restart the server for a new public base"
+tail -n 1 "$out/serve.calls" | grep -q " https://other-opl.example.test\$" || fail "the restart did not take the new public base"
+"$TS" ensure > "$out/e2d" 2>&1 || fail "ensure after the restart failed"
+[ "$(wc -l < "$out/serve.calls")" = 2 ] || fail "a second ensure restarted the server again"
+sed -i 's#https://other-opl.example.test#https://stub-opl.example.test#' "$out/bin/tunnel"
+"$TS" ensure > "$out/e2e" 2>&1 || fail "ensure back to the first tunnel URL failed"
+[ "$(wc -l < "$out/serve.calls")" = 3 ] || fail "ensure did not restart the server for the first public base again"
 # a new commit: --safe leaves it, ensure restarts it
 echo two > "$out/wt/f"; git -C "$out/wt" commit -q -am two || fail "commit two"
 c2=$(git -C "$out/wt" rev-parse HEAD)
 "$TS" ensure --safe > "$out/e3" 2>&1 || { cat "$out/e3"; fail "ensure --safe failed"; }
 tail -n 1 "$out/e3" | grep -qx 'ensure: OK' || fail "ensure --safe not OK"
-[ "$(wc -l < "$out/serve.calls")" = 1 ] || fail "ensure --safe restarted the server"
+[ "$(wc -l < "$out/serve.calls")" = 3 ] || fail "ensure --safe restarted the server"
 "$TS" status > "$out/s2" 2>&1 && fail "status succeeded while serving an older commit"
 "$TS" ensure > "$out/e4" 2>&1 || { cat "$out/e4"; fail "ensure after a new commit failed"; }
 tail -n 1 "$out/e4" | grep -qx 'ensure: OK' || fail "ensure after a new commit not OK"
-[ "$(wc -l < "$out/serve.calls")" = 2 ] || fail "ensure did not restart on a new commit"
+[ "$(wc -l < "$out/serve.calls")" = 4 ] || fail "ensure did not restart on a new commit"
 [ "$(cat "$out/state/ready")" = "$c2" ] || fail "not serving the new commit"
 [ "$(wc -l < "$out/tunnel.calls")" = 1 ] || fail "the restart created another tunnel"
 grep -q 'rm -f testserver-app testserver-compiler testserver-mongo' "$out/docker.calls" || fail "stop/restart did not remove the containers"
@@ -104,7 +120,7 @@ curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null && fail "the s
 "$TS" status >/dev/null 2>&1 && fail "status succeeded with the containers stopped"
 "$TS" ensure --safe > "$out/e7" 2>&1 || { cat "$out/e7"; fail "ensure --safe with stopped containers failed"; }
 tail -n 1 "$out/e7" | grep -qx 'ensure: OK' || { cat "$out/e7"; fail "ensure --safe with stopped containers not OK"; }
-[ "$(wc -l < "$out/serve.calls")" = 2 ] || fail "ensure rebuilt the server instead of starting the stopped containers"
+[ "$(wc -l < "$out/serve.calls")" = 4 ] || fail "ensure rebuilt the server instead of starting the stopped containers"
 grep -q '^docker start testserver-mongo testserver-compiler testserver-app' "$out/docker.calls" || fail "ensure did not docker start the containers"
 curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$PORT/" || fail "the server does not answer after its containers were started"
 
@@ -116,6 +132,11 @@ curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null && fail "the s
 "$TS" ensure --safe > "$out/e5" 2>&1 || { cat "$out/e5"; fail "ensure --safe from nothing failed"; }
 tail -n 1 "$out/e5" | grep -qx 'ensure: OK' || { cat "$out/e5"; fail "ensure --safe from nothing not OK"; }
 "$TS" status >/dev/null 2>&1 || fail "status failed after ensure --safe"
+
+# no tunnel command: the public base is the local origin
+"$TS" stop >/dev/null 2>&1
+TESTSERVER_TUNNEL_BIN="$out/bin/no-such-tunnel" "$TS" ensure > "$out/e8" 2>&1 || { cat "$out/e8"; fail "ensure without a tunnel failed"; }
+tail -n 1 "$out/serve.calls" | grep -q " http://127.0.0.1:$PORT\$" || { tail -n 2 "$out/serve.calls"; fail "without a tunnel the public base is not the local origin"; }
 
 # a server that cannot start is reported
 "$TS" stop >/dev/null 2>&1
@@ -148,5 +169,6 @@ grep -q 'network create --internal ts-compiler-net' "$out/opts.calls" || fail "t
 grep -E '^docker run .*--name ts-compiler ' "$out/opts.calls" | grep -q -- '--network ts-compiler-net' || fail "the compiler is not on the internal network"
 grep -q 'network connect ts-compiler-net ts-app' "$out/opts.calls" || fail "the app is not connected to the compiler's network"
 grep -E '^docker run .*--name ts-mongo ' "$out/opts.calls" | grep -q -- "-v $out/opts-state/mongo:/data/db" || fail "mongo's data is not a bind mount in the state dir"
+grep -E '^docker (run|create) .*--name ts-app ' "$out/opts.calls" | grep -q -- '-e TS_PUBLIC_BASE=http://127.0.0.1:8750 ' || fail "the app container is not given the public base (default the local origin)"
 grep -q 'start ts-app' "$out/opts.calls" || fail "the app container is not started"
 echo "52-testserver: ok"

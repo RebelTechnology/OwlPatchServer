@@ -13,6 +13,7 @@
 #
 # Needs: TS_NAME (container prefix), TS_PORT (web port), TS_ROOT (the exported site; mounted at the same path),
 # TS_STATE (state dir), TS_OUT (data directory, under TS_ROOT), TS_COMPILER_IMAGE, TS_SECRET. Optional:
+# TS_PUBLIC_BASE (the URL the browser uses: the tunnel's, default http://127.0.0.1:<port>; issue97),
 # TS_NODE_IMAGE (default node:26-bookworm-slim, the one the API image uses), TS_MONGO_IMAGE (mongo:4.4).
 # No named volumes, no privileged mode, nothing published beyond 127.0.0.1.
 
@@ -52,7 +53,7 @@ ts_start_app() {
     -v "$TS_ROOT:$TS_ROOT" -w "$TS_ROOT" \
     -e NODE_ENV=staging -e HOME=/tmp \
     -e "TS_ROOT=$TS_ROOT" -e "TS_OUT=$TS_OUT" -e "TS_PORT=$TS_PORT" -e "TS_API_PORT=$TS_API_PORT" -e "TS_OIDC_PORT=$TS_OIDC_PORT" \
-    -e "TS_SECRET=$TS_SECRET" -e "TS_MONGO_URL=mongodb://$TS_NAME-mongo:27017/owl_preview" \
+    -e "TS_PUBLIC_BASE=${TS_PUBLIC_BASE:-http://127.0.0.1:$TS_PORT}" -e "TS_SECRET=$TS_SECRET" -e "TS_MONGO_URL=mongodb://$TS_NAME-mongo:27017/owl_preview" \
     -e "TS_COMPILER_URL=http://$TS_NAME-compiler:8080" -e "TS_COMPILE_TIMEOUT=$TS_COMPILE_TIMEOUT" \
     "$TS_NODE_IMAGE" sh test/testserver-app.sh || return 1
   docker network connect "$TS_NAME-compiler-net" "$TS_NAME-app" || return 1

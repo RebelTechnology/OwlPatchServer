@@ -7,7 +7,7 @@
 # Not meant to be run by hand; see docs/testserver.md.
 #
 # Environment: PREVIEW_LIVE_SUBSET (the live-data subset, or "none"; docs/testserver.md), PREVIEW_WEB_PORT (required),
-# TESTSERVER_STATE (required, the state dir), TESTSERVER_COMMIT (the commit exported here), PREVIEW_NAME
+# TESTSERVER_PUBLIC_BASE (the tunnel's URL, which sign-in uses; default the local origin), TESTSERVER_STATE (required, the state dir), TESTSERVER_COMMIT (the commit exported here), PREVIEW_NAME
 # (container prefix, default testserver).
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -32,6 +32,7 @@ _preview_build || die "could not build the stack"
 TS_NAME=$PREVIEW_NAME TS_PORT=$PREVIEW_WEB_PORT TS_ROOT=$ROOT TS_STATE=$TESTSERVER_STATE TS_OUT=$PREVIEW_OUT
 TS_COMPILER_IMAGE=$PREVIEW_IMAGE TS_SECRET=$_preview_secret
 TS_COMPILE_TIMEOUT=60
+TS_PUBLIC_BASE=${TESTSERVER_PUBLIC_BASE:-http://127.0.0.1:$PREVIEW_WEB_PORT}
 ts_remove
 rm -rf "$TESTSERVER_STATE/mongo"
 
@@ -72,5 +73,8 @@ echo "== seeding and compiling the preview patches (one per type)"
 API_URL="$_preview_api_url" MONGO_URL="$_preview_mongo_url" SESSION_SECRET="$_preview_secret" API_DIR="$ROOT/api" \
   node "$ROOT/test/preview/seed-and-build.js" "$PREVIEW_OUT/patches.json" || die "seeding/compiling the patches failed"
 preview_stack_real_patches || die "could not load the real patches"
+echo "== checking that every web build is served"
+node "$ROOT/test/preview/check-builds.js" "$_preview_api_url" "$PREVIEW_OUT/patches.json" || die "a web build is not served (issue95)"
+printf '%s\n' "$TS_PUBLIC_BASE" > "$TESTSERVER_STATE/public-base"
 printf '%s\n' "${TESTSERVER_COMMIT:-unknown}" > "$TESTSERVER_STATE/ready"
 echo "testserver-serve: serving ${TESTSERVER_COMMIT:-unknown} on $SITE (containers $TS_NAME-app, -compiler, -mongo)"

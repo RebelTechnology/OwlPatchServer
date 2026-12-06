@@ -149,6 +149,10 @@ const main = async () => {
   const pub = await MongoClient.connect(env('MONGO_URL'));
   const { ObjectId } = require(require.resolve('mongodb', { paths: [ apiDir ] }));
   await pub.collection('patches').updateMany({ _id: { $in: results.map(r => new ObjectId(r.id)) } }, { $set: { published: true } });
+  // The author test user (4243, test/preview/oidc-wrapper.js) owns three of the fixtures, the admin (4242) the rest, a
+  // plain user (4244) none, so owner-only behaviour can be tried with each (issue97).
+  const handedOver = results.filter(r => [ 'cpp', 'faust', 'pd' ].includes(r.key)).map(r => new ObjectId(r.id));
+  await pub.collection('patches').updateMany({ _id: { $in: handedOver } }, { $set: { 'author.wordpressId': 4243, 'author.name': 'Preview Author' } });
   await pub.close();
 
   const out = JSON.stringify(results, null, 2) + '\n';
