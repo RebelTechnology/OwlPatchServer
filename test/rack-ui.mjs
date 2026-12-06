@@ -4,6 +4,7 @@
 //
 // - The level meters are green at moderate levels, yellow and orange only near full scale, and red only after a
 //   level above 0 dBFS, until the hold time has passed.
+//   Only the part of a bar over a threshold takes its colour.
 // - The device menu offers the Modular, Lich, Genius, Magus, Witch, Generic, in that order, and the Modular is the
 //   rack's default device.
 // - On the Generic device the selection highlights of a knob and the jack under it do not overlap.
@@ -28,7 +29,7 @@ globalThis.AudioWorkletNode = class {
 
 const { createRack } = await import(path.join(RACK, 'index.js'));
 const { DEVICE_ORDER } = await import(path.join(RACK, 'rack-component.js'));
-const { meterColour, CLIP_HOLD_MS } = await import(path.join(RACK, 'meter.js'));
+const { meterColour, meterBands, CLIP_HOLD_MS } = await import(path.join(RACK, 'meter.js'));
 const { specOf, DEVICE_ORDER: PAGE_ORDER } = await import(path.join(ROOT, 'spa/src/containers/RackPage/libraryCatalogue.js'));
 
 const patch = specOf({ _id: 'p1', name: 'Eight', seoName: 'Eight', author: { name: 'Someone' }, description: 'Eight knobs.', jsAvailable: true,
@@ -73,33 +74,60 @@ await check('the meter colours by level, red only above 0 dBFS and for the hold 
   assert.equal(meterColour(0.9, 100 + CLIP_HOLD_MS, r.clipAt).colour, 'orange');
 });
 
-await check('the rack meters: the headers and the speaker\'s master show the colours', async () => {
+await check('the meter bands: green up to -6 dBFS, yellow to -3, orange (red while clipping) above', () => {
+  const text = (fill, clip) => meterBands(fill, clip).map((b) => `${b.colour} ${+b.from.toFixed(3)}-${+b.to.toFixed(3)}`).join(' ');
+  assert.equal(text(0), '');
+  assert.equal(text(0.5), 'green 0-0.5');
+  assert.equal(text(0.9), 'green 0-0.9');
+  assert.equal(text(0.92), 'green 0-0.9 yellow 0.9-0.92');
+  assert.equal(text(0.95), 'green 0-0.9 yellow 0.9-0.95');
+  assert.equal(text(1), 'green 0-0.9 yellow 0.9-0.95 orange 0.95-1');
+  assert.equal(text(1, true), 'green 0-0.9 yellow 0.9-0.95 red 0.95-1');
+  assert.equal(text(0.5, true), 'green 0-0.5');
+});
+
+await check('the rack meters: only the part of a bar over a threshold is yellow, orange or red', async () => {
   const { rack } = await make();
   const dev = await rack.addDevice({ device: 'Modular', patch: { model: patch.model } });
   const spk = await rack.addModule('speaker');
   const R = rack.internal;
   const d = R.row.find((s) => s.slot === dev), sp = R.row.find((s) => s.slot === spk);
   const level = (el) => el.getAttribute('data-level');
+  const bands = (el) => el.getAttribute('data-bands');
+  // the speaker's bars, each three rects: the colour and the extent (fractions of the 40 unit scale) of those drawn
+  const parts = (s, c) => s.barParts[c].map((r) => ({ colour: level(r), from: +(((90 - (+r.getAttribute('y') + +r.getAttribute('height'))) / 40).toFixed(3)), to: +(((90 - +r.getAttribute('y')) / 40).toFixed(3)), h: +r.getAttribute('height') }))
+    .filter((p) => p.h > 0).map((p) => `${p.colour} ${p.from}-${p.to}`).join(' ');
   const show = (devPeak, master) => { d.peak = devPeak; sp.peak = master; R.api.showMeters(master); };
+  // the header bar's gradient, as the stops of its colours (a fraction of the bar's own width)
+  const stops = (el) => [...el.style.background.matchAll(/#([0-9a-f]{6}) ([\d.]+)% ([\d.]+)%/g)].map((m) => ({ '22c55e': 'green', eab308: 'yellow', f97316: 'orange', ef4444: 'red' }[m[1]] + ` ${+m[2]}-${+m[3]}`)).join(' ');
 
   clock = 1000;
   show([0.1, 0.3], [0.1, 0.3]);
   assert.deepEqual(d.meters.map(level), ['green', 'green'], 'moderate levels');
-  assert.deepEqual(sp.bars.map(level), ['green', 'green'], "the master's, moderate");
+  assert.deepEqual(d.meters.map(bands), ['green 0-0.667', 'green 0-0.826'].map((t) => t), 'one green part');
+  assert.equal(stops(d.meters[0]), 'green 0-100');
+  assert.equal(parts(sp, 0), 'green 0-0.667');
   show([0.6, 0.9], [0.6, 0.9]);
-  assert.deepEqual(d.meters.map(level), ['yellow', 'orange'], 'near the peak');
-  assert.deepEqual(sp.bars.map(level), ['yellow', 'orange'], "the master's, near the peak");
+  assert.deepEqual(d.meters.map(level), ['yellow', 'orange'], 'the top colour near the peak');
+  // 0.6 is -4.4 dBFS: green up to -6, the rest yellow; 0.9 is -0.9 dBFS: green, yellow, and orange only above -3
+  assert.equal(bands(d.meters[0]), 'green 0-0.9 yellow 0.9-0.926');
+  assert.equal(bands(d.meters[1]), 'green 0-0.9 yellow 0.9-0.95 orange 0.95-0.985');
+  assert.equal(stops(d.meters[1]), 'green 0-91.39 yellow 91.39-96.47 orange 96.47-100', 'a gradient with hard stops at the thresholds');
+  assert.equal(parts(sp, 0), 'green 0-0.9 yellow 0.9-0.926');
+  assert.equal(parts(sp, 1), 'green 0-0.9 yellow 0.9-0.95 orange 0.95-0.985');
   show([1.3, 0.55], [0.2, 1.5]);
   assert.deepEqual(d.meters.map(level), ['red', 'yellow'], 'above 0 dBFS');
-  assert.deepEqual(sp.bars.map(level), ['green', 'red'], "the master's, above 0 dBFS");
+  assert.equal(bands(d.meters[0]), 'green 0-0.9 yellow 0.9-0.95 red 0.95-1', 'red only above the orange threshold');
+  assert.equal(parts(sp, 0), 'green 0-0.767');
+  assert.equal(parts(sp, 1), 'green 0-0.9 yellow 0.9-0.95 red 0.95-1');
   clock += CLIP_HOLD_MS - 10;
   show([0.2, 0.2], [0.2, 0.2]);
   assert.deepEqual(d.meters.map(level), ['red', 'green'], 'still held');
-  assert.deepEqual(sp.bars.map(level), ['green', 'red'], "the master's, still held");
+  assert.equal(bands(d.meters[0]), 'green 0-0.767', 'the held red is on no part of a quiet bar');
   clock += 20;
   show([0.2, 0.2], [0.2, 0.2]);
   assert.deepEqual(d.meters.map(level), ['green', 'green'], 'cleared after the hold');
-  assert.deepEqual(sp.bars.map(level), ['green', 'green'], "the master's, cleared");
+  assert.equal(parts(sp, 1), 'green 0-0.767');
   await rack.destroy();
 });
 

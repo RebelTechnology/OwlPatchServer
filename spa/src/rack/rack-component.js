@@ -14,7 +14,7 @@ import { cpu, setBudget, refusal, showCpu } from "./rack-cpu.js";
 import { MAX_DEVICES, MAX_MODULES, validate, fileText, fromFile, FILE_MAX, LFO_HZ, PLAYER_DB, KEY_OCTAVE, KEY_VELOCITY,
   SEQ_STEPS, SEQ_NOTE, SEQ_BPM, SEQ_SEED, SEQ_LOOPS, seqLoop } from "./rack-state.js";
 import { formatValue } from "./hash.js";
-import { meterColour } from "./meter.js";
+import { meterColour, meterBands } from "./meter.js";
 import { withMappings, offersOn, OLED_DEVICES } from "./rack-mapping.js";
 
 // the device menu's order, as on the patch page; a new rack's device is the first
@@ -1073,10 +1073,13 @@ function drawModule(s, host) {
   }
   // the meters, -60..0 dBFS, bottom up (the keyboard has its keys instead, the sequencer its steps)
   if (s.kind !== "keyboard" && s.kind !== "sequencer") {
-    s.bars = [6, 17].map((x) => {
+    // each bar is three rects, one above the other: green, then the yellow part and the orange or red part, drawn only
+    // as far as the level reaches (showMeters)
+    s.barParts = [6, 17].map((x) => {
       svgEl("rect", { x: x + 1, y: 50, width: 5, height: 40, class: "mod-meter-bg" }, svg);
-      return svgEl("rect", { x: x + 1, y: 90, width: 5, height: 0, class: "mod-meter" }, svg);
+      return [0, 1, 2].map(() => svgEl("rect", { x: x + 1, y: 90, width: 5, height: 0, class: "mod-meter" }, svg));
     });
+    s.bars = s.barParts.map((parts) => parts[0]);
   }
   // the fader across the meters (the player's level, the speaker's master volume, the LFO's speed), its value under them
   if (s.kind === "player" || s.kind === "speaker" || s.kind === "lfo") drawFader(s, svg, FADERS[s.kind](s));
@@ -2482,8 +2485,9 @@ function message(m) {
   }
 }
 
-/** The meters: every slot's peaks on its header; the master's on the speaker's panel. A level meter is green, yellow
- * or orange by its peak, and red for CLIP_HOLD_MS after a peak above 0 dBFS (meter.js). */
+/** The meters: every slot's peaks on its header; the master's on the speaker's panel. A level meter is green, and only
+ * the part of its bar over the yellow threshold is yellow, over the orange one orange, and red instead of orange for
+ * CLIP_HOLD_MS after a peak above 0 dBFS (meter.js). */
 function showMeters(master) {
   const w = (x) => Math.max(0, Math.min(100, (dbfs(x) + 60) / 60 * 100)) || 0;
   const now = clock();
@@ -2500,17 +2504,44 @@ function showMeters(master) {
       s.clipAt[c] = r.clipAt;
       return r.colour;
     });
+    // the bars' fill, as fractions of the scale; the LFO's and the sequencer's show a value, in one colour
+    const fills = [0, 1].map((c) => lw(s.peak[c] || 0) / 100);
+    const barFills = [0, 1].map((c) => lw(pk[c] || 0) / 100);
     (s.meters || []).forEach((el, c) => {
-      el.style.width = `${lw(s.peak[c] || 0).toFixed(1)}%`;
+      el.style.width = `${(fills[c] * 100).toFixed(1)}%`;
       if (col[c]) el.setAttribute("data-level", col[c]);
+      // only the part over a threshold is in that threshold's colour: the gradient's stops are fractions of this
+      // element's width, which is the fill
+      const bands = col[c] ? meterBands(fills[c], col[c] === "red") : [{ colour: "green", from: 0, to: fills[c] }];
+      el.setAttribute("data-bands", bandsText(bands));
+      el.style.background = fills[c] > 0 ? bandsGradient(bands, fills[c]) : "";
     });
-    if (s.bars) {
-      s.bars.forEach((b, c) => {
-        const hh = 40 * lw(pk[c] || 0) / 100; b.setAttribute("y", (90 - hh).toFixed(2)); b.setAttribute("height", hh.toFixed(2));
-        if (col[c]) b.setAttribute("data-level", col[c]);
+    if (s.barParts) {
+      s.barParts.forEach((parts, c) => {
+        const bands = col[c] ? meterBands(barFills[c], col[c] === "red") : barFills[c] > 0 ? [{ colour: "green", from: 0, to: barFills[c] }] : [];
+        parts.forEach((r, i) => {
+          const b = bands[i];
+          r.setAttribute("y", (90 - 40 * (b ? b.to : 0)).toFixed(2));
+          r.setAttribute("height", (b ? 40 * (b.to - b.from) : 0).toFixed(2));
+          if (b) r.setAttribute("data-level", b.colour);
+          else r.removeAttribute("data-level");
+        });
       });
     }
   }
+}
+
+/** The bands as text for the page's checks: "green 0-0.9 yellow 0.9-0.95". */
+function bandsText(bands) { return bands.map((b) => `${b.colour} ${+b.from.toFixed(3)}-${+b.to.toFixed(3)}`).join(" "); }
+
+const BAND_COLOURS = { green: "#22c55e", yellow: "#eab308", orange: "#f97316", red: "#ef4444" };
+/** A left-to-right gradient with a hard stop at each band's end, for an element filled to `fill` of the scale. */
+function bandsGradient(bands, fill) {
+  const stops = bands.map((b) => {
+    const a = (100 * b.from / fill).toFixed(2), z = (100 * b.to / fill).toFixed(2);
+    return `${BAND_COLOURS[b.colour]} ${a}% ${z}%`;
+  });
+  return `linear-gradient(to right, ${stops.join(", ")})`;
 }
 
 async function start() {

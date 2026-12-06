@@ -469,7 +469,7 @@ class PatchPreview extends Component {
               restoreLabel={RESTORE_LABEL}
               style={modeIconStyle(false)}
               onClick={() => this.togglePlayerCollapsed()} />
-          ) : webAudioPatch.isReady && instance && (
+          ) : (
             <PlayDisplays instance={instance} collapsed={false} soundOn={!!webAudioPatch.isPlaying}
               onMinimise={() => this.togglePlayerCollapsed()} />
           )}

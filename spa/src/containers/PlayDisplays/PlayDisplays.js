@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { fftMagnitudes } from 'lib/fft';
+import { meterBands } from '../../rack/meter';
 import MinusButton from 'components/MinusButton/MinusButton';
 import { modeIconStyle, SIDE_COLUMN_STYLE } from 'components/MinusButton/sideIconStyle';
 
@@ -25,6 +26,7 @@ const LIGHT = '#e19758';
 const GREY = '#676565';
 const BACKGROUND = '#231f20';
 const GRID = '#444';
+const LEVEL_COLOURS = { green: '#22c55e', yellow: '#eab308', orange: '#f97316', red: '#ef4444' };
 
 const dbToFraction = db => Math.max(0, Math.min(1, (db + 60) / 60)); // -60 dB .. 0 dB
 
@@ -78,8 +80,11 @@ export const drawMeter = (ctx, meter) => {
       const rmsH = dbToFraction(20 * Math.log10(rms || 1e-6)) * barH;
       ctx.fillStyle = GREY;
       ctx.fillRect(x, top + barH - peakH, barW, peakH);
-      ctx.fillStyle = peak >= 0.99 ? '#c00' : (g.io === 'out' ? ORANGE : LIGHT);
-      ctx.fillRect(x, top + barH - rmsH, barW, rmsH);
+      // The level: green, and only the part over a threshold yellow or orange, or red when the peak reached full scale
+      meterBands(rmsH / barH, peak >= 0.99).forEach(b => {
+        ctx.fillStyle = LEVEL_COLOURS[b.colour];
+        ctx.fillRect(x, top + barH - b.to * barH, barW, (b.to - b.from) * barH);
+      });
       x += barW + GAP;
     }
     x += GROUP_GAP - GAP;
@@ -202,11 +207,12 @@ export const Display = ({ id, title, instance, subscribe, draw, onNext, onSelect
   const canvasRef = useRef(null);
 
   useEffect(() => {
-    if(!instance || collapsed){
+    if(collapsed){
       return undefined;
     }
-    if(!soundOn){
-      // Sound off: nothing is measured. The display is drawn at rest (the meter at zero, the scope and the graph clear).
+    if(!instance || !soundOn){
+      // No patch running, or sound off: nothing is measured. The display is drawn at rest (the meter at zero, the scope
+      // and the graph clear), so it is there from the page's first view.
       const canvas = canvasRef.current;
       const ctx = canvas && canvas.getContext && canvas.getContext('2d');
       if(ctx){

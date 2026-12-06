@@ -64,10 +64,30 @@ buttons() {
     | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let v=JSON.parse(s.trim());if(typeof v==="string")v=JSON.parse(v);console.log(JSON.stringify(v))})'
 }
 
+# the colours of the peaking output bar at the given fractions of the scale
+colours() {
+  ab eval "JSON.stringify(window.__meterProbe.colours($1))" 2>&1 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let v=JSON.parse(s.trim());if(typeof v==="string")v=JSON.parse(v);console.log(v.join(","))})'
+}
+
 for width in 1280 390; do
   ab set viewport $width 1500 >/dev/null 2>&1 || { echo "agent-browser did not start"; exit 1; }
   ab open "about:blank" >/dev/null 2>&1
   ab open "$BASE/patch/Synthetic_Gain#Play" >/dev/null 2>&1 || fail "could not open the Play tab"
+  # on load, before SOUND: the meter and its icons are there, at the audio input's height
+  step="on load $width"
+  wait_for "!!document.querySelector('.play-meter-row .play-display canvas')" "the meter on a freshly loaded Play tab"
+  m=$(measure)
+  echo "$step: $m"
+  node -e '
+    const m = JSON.parse(process.argv[1]);
+    if (!m.player || !m.display) { console.log("missing player or display"); process.exit(1); }
+    if (Math.abs(m.player - m.display) > 1) { console.log("player " + m.player + " px, display " + m.display + " px"); process.exit(1); }
+  ' "$m" || fail "on load the meter and the audio input differ in height"
+  vis=$(ab eval "JSON.stringify([...document.querySelectorAll('.play-display canvas, .play-display-side button')].map(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }))" 2>&1)
+  case "$vis" in *false*|"") fail "the meter or an icon is not visible on load: $vis";; esac
+  [ "$(ab eval "document.querySelectorAll('.play-display-side button').length" 2>&1)" = 4 ] || fail "the minimise and selector icons are missing on load"
+  [ $width -eq 1280 ] && ab screenshot "$OUT/Play-on-load.png" >/dev/null 2>&1
+  step=""
   wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" "SOUND"
   ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND"
   wait_for "window.__owlPatchAudio && window.__owlPatchAudio.stats.blocks > 3" "the patch to process audio"
@@ -95,6 +115,18 @@ for width in 1280 390; do
     wait_for "!!document.querySelector('.play-display canvas') && !!document.querySelector('.$sel.selected')" "the $mode display"
     m=$(measure)
     ab screenshot "$OUT/$mode-$width.png" >/dev/null 2>&1
+    if [ "$mode" = VU ]; then
+      step="peaking bar $width"
+      ab eval "$(cat test/meter-probe.js)" >/dev/null 2>&1
+      ab eval "window.__meterProbe.peak()" >/dev/null 2>&1
+      ab eval "window.__meterProbe.show()" >/dev/null 2>&1
+      sleep 1
+      c=$(colours "[0.3, 0.8, 0.93, 0.975]")
+      echo "$step: $c"
+      [ "$c" = "green,green,yellow,red" ] || fail "a peaking bar is not green up to the threshold and yellow or red only above it: $c"
+      [ $width -eq 1280 ] && ab screenshot "$OUT/Play-peaking.png" >/dev/null 2>&1
+      step="$mode $width"
+    fi
     echo "$step: $m"
     node -e '
       const m = JSON.parse(process.argv[1]);
