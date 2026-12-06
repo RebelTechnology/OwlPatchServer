@@ -111,6 +111,7 @@ services:
       context: ../compiler
       args:
         OWLPROGRAM_IMAGE: ${OWLPROGRAM_IMAGE_OWL2:?set OWLPROGRAM_IMAGE_OWL2 (compiler/image.conf)}
+        OWLPROGRAM_FROM: ${OWLPROGRAM_FROM_OWL2:?set OWLPROGRAM_FROM_OWL2 (deploy/make-env.sh)}
         OWLPROGRAM_COMMIT: ${OWLPROGRAM_COMMIT_OWL2:?set OWLPROGRAM_COMMIT_OWL2 (compiler/image.conf)}
         OWL_PLATFORM: OWL2
     image: ${COMPILER_IMAGE_OWL2:?set COMPILER_IMAGE_OWL2 (compiler/image.conf)}
@@ -139,6 +140,7 @@ services:
       context: ../compiler
       args:
         OWLPROGRAM_IMAGE: ${OWLPROGRAM_IMAGE_OWL3:?set OWLPROGRAM_IMAGE_OWL3 (compiler/image.conf)}
+        OWLPROGRAM_FROM: ${OWLPROGRAM_FROM_OWL3:?set OWLPROGRAM_FROM_OWL3 (deploy/make-env.sh)}
         OWLPROGRAM_COMMIT: ${OWLPROGRAM_COMMIT_OWL3:?set OWLPROGRAM_COMMIT_OWL3 (compiler/image.conf)}
         OWL_PLATFORM: OWL3
     image: ${COMPILER_IMAGE_OWL3:?set COMPILER_IMAGE_OWL3 (compiler/image.conf)}
