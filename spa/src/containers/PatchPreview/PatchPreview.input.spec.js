@@ -78,6 +78,37 @@ describe('the mini player', () => {
     expect(instance.useFileInput).not.toHaveBeenCalled();
   });
 
+  // issue106: the title opens a drop-down of every input.
+  it('opens a drop-down of every input from the title, and chooses one with it', () => {
+    const c = mount();
+    expect(q(c, '.mini-player-select')).toBeNull();
+    click(c, '.mini-player-title');
+    const select = q(c, '.mini-player-select');
+    expect(select).not.toBeNull();
+    expect([...select.options].map(o => o.textContent)).toEqual(MINI_PLAYER_INPUTS.map(i => i.label));
+    expect(select.value).toBe('none');
+    fireEvent.change(select, { target: { value: 'synth-bass' } });
+    expect(track(c)).toBe('Synth Bass');
+    expect(q(c, '.mini-player-select')).toBeNull();
+    expect(q(c, '.mini-player-play').disabled).toBe(false);
+    click(c, '.mini-player-title');
+    expect(q(c, '.mini-player-select').value).toBe('synth-bass');
+    fireEvent.change(q(c, '.mini-player-select'), { target: { value: 'mic' } });
+    expect(track(c)).toBe('Microphone');
+  });
+
+  it('changes the input that is playing when it is chosen from the drop-down', () => {
+    const c = mount();
+    click(c, '.mini-player-next');
+    click(c, '.mini-player-play');
+    expect(instance.useFileInput).toHaveBeenCalledTimes(1);
+    click(c, '.mini-player-title');
+    fireEvent.change(q(c, '.mini-player-select'), { target: { value: 'rock-beat' } });
+    expect(track(c)).toBe('Rock Beat');
+    expect(instance.useFileInput).toHaveBeenCalledTimes(2);
+    expect(q(c, '.mini-player-stop').disabled).toBe(false);
+  });
+
   it.each(AUDIO_FILE_INPUTS.map(i => [i.label, i.value, i.ext]))('plays and stops the loop %s', (label, value, ext) => {
     const c = mount();
     while (q(c, '.mini-player-track').dataset.value !== value) click(c, '.mini-player-next');

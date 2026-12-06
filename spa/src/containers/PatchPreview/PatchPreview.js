@@ -128,7 +128,11 @@ class PatchPreview extends Component {
 
   // The mini player's previous and next: the input changes, and goes on playing when one was playing.
   handleStepAudioSource(delta){
-    const audioSelectValue = neighbourInput(this.state.audioSelectValue, delta);
+    this.handleSelectAudioSource(neighbourInput(this.state.audioSelectValue, delta));
+  }
+
+  // The input chosen (by previous and next, or from the drop-down on the mini player's title).
+  handleSelectAudioSource(audioSelectValue){
     if(this.state.inputPlaying){
       this.applyAudioSource(audioSelectValue);
     } else {
@@ -257,7 +261,7 @@ class PatchPreview extends Component {
     nextParams.forEach((nextParam, i) => {
       const existingParam = currentParams.filter(param => param.id === nextParam.id)[0];
       if(!existingParam || (existingParam.value !== nextParam.value)){
-        const value = nextParam.type === 'float' ? nextParam.value / 100 : nextParam.value; // floats 0 - 1, bool 0 or 4095 ?
+        const value = nextParam.type === 'float' ? nextParam.value / 100 : (nextParam.value ? 1 : 0); // floats 0 - 1, buttons 0 or 1
         console.log('[sending data to patch] parameter id:', nextParam.id, 'value:', value);
         instance.update(nextParam.id, value);
       }
@@ -405,6 +409,7 @@ class PatchPreview extends Component {
           playing={inputPlaying}
           onPrevious={() => this.handleStepAudioSource(-1)}
           onNext={() => this.handleStepAudioSource(1)}
+          onSelect={value => this.handleSelectAudioSource(value)}
           onPlay={() => this.applyAudioSource(audioSelectValue)}
           onStop={() => this.stopAudioSource()} /> }
 
