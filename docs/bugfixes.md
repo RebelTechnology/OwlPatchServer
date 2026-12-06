@@ -232,3 +232,8 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - **Keyboard: held keys stayed drawn on the old key after an octave shift.** Keys held by shift-click, shift plus a computer key or the sustain pedal kept their colour on the key they were pressed on. A shift now moves each held note an octave (released and played again at the new pitch, in MIDI, Sine and Saw modes) and draws it on the key that now carries it (`MidiKeyboard.spec.js`).
 
 - **Play tab: meter and audio input of different heights.** When the meter row wrapped (a narrow screen) the audio input was shorter than the meter beside it. It now has the height of the meter in every mode and at every width (`test/smoke-play-layout.sh`). The Play tab also gets a RACK button between RECORD and SHARE that does what Add to rack does on the About tab (`RackButton.spec.js`).
+
+- A gate input driving a button showed nothing on a panel whose button has no LED (the Genius, the Modular's
+  pushbutton): only a pointer press drew the button pressed. The worklet now reports the buttons its gate inputs
+  hold, and the panel draws a button pressed while its gate input is high, as for a pointer press
+  (`test/rack-signals.mjs`).
