@@ -6,7 +6,7 @@ import { createStore } from 'redux';
 
 // The Compare tab with the real keyboard and mini player (issue69): the Play tab's components, played into both patches.
 vi.mock('lib/owlCmd', () => ({ setParameter: () => {}, sendNoteOn: vi.fn(), sendNoteOff: vi.fn(), sendPitchBend: vi.fn(), sendControlChange: vi.fn() }));
-vi.mock('lib/webMidiInput', () => ({ midiIsAvailable: () => true, enableMidi: () => Promise.resolve({ close() {} }) }));
+vi.mock('lib/webMidiInput', () => ({ midiIsAvailable: () => true, enableMidi: () => Promise.resolve({ close() {} }), subscribeMidiInput: () => () => {} }));
 vi.mock('lib', () => ({ webAudio: { webAudioApiIsAvailable: () => true } }));
 vi.mock('containers', async () => {
   const keyboard = await import('../MidiKeyboard/MidiKeyboard');

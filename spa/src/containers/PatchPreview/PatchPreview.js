@@ -438,6 +438,28 @@ class PatchPreview extends Component {
 
   }
 
+  // The connected devices' own MIDI ports, by id or name: a controller input is never one of them.
+  isDevicePort(input){
+    if(!input) return false;
+    return (this.props.owlState.connections || []).some(c => [c.connectedMidiInputPort, c.connectedMidiOutputPort]
+      .some(p => p && ((p.id && p.id === input.id) || (p.name && p.name === input.name))));
+  }
+
+  // A controller's note, control change or pitch bend goes on to the connected device, but not on the Compare tab.
+  sendMidiToDevice(status, d1, d2){
+    const { owlState, detailsState } = this.props;
+    if(!owlState.isConnected || (detailsState && detailsState.showingCompare)) return;
+    switch(status & 0xF0){
+      case 0x90:
+        if(d2 > 0){ owl.sendNoteOn(d1, d2); } else { owl.sendNoteOff(d1, 0); }
+        break;
+      case 0x80: owl.sendNoteOff(d1, d2); break;
+      case 0xB0: owl.sendControlChange(d1, d2); break;
+      case 0xE0: owl.sendPitchBend((d2 << 7) | d1); break;
+      default: break;
+    }
+  }
+
   handleToggleMidi(){
     if(this.state.midiEnabled){
       if(this.midi) this.midi.close();
@@ -445,7 +467,10 @@ class PatchPreview extends Component {
       this.setState({ midiEnabled: false });
       return;
     }
-    webMidi.enableMidi(() => this.props.webAudioPatch.instance).then(midi => {
+    webMidi.enableMidi(() => this.props.webAudioPatch.instance, {
+      isDevicePort: input => this.isDevicePort(input),
+      sendToDevice: (status, d1, d2) => this.sendMidiToDevice(status, d1, d2)
+    }).then(midi => {
       if(this.unmounted){
         midi.close();
         return;

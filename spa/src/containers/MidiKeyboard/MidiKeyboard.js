@@ -6,6 +6,7 @@ import MinusButton from 'components/MinusButton/MinusButton';
 import * as owl from 'lib/owlCmd';
 import { createKeyTone, TONE_WAVEFORMS } from 'lib/keyTone';
 import { connect } from 'react-redux';
+import { subscribeMidiInput } from 'lib/webMidiInput';
 
 export const PITCH_BEND_CENTRE = 8192;
 export const PITCH_BEND_MAX = 16383;
@@ -101,6 +102,7 @@ class MidiKeyboard extends Component {
       mode: 'midi',
       mouseIsDown: false,
       notesDown: [],
+      midiNotes: [],
       heldNotes: [],
       sustain: false,
       octaveShift: 0,
@@ -475,6 +477,36 @@ class MidiKeyboard extends Component {
     this.startListengingToKeyboardEvents();
   }
 
+  // Messages from a MIDI controller (lib/webMidiInput has already sent them on): notes show as pressed keys,
+  // pitch bend and modulation move the wheels.
+  handleControllerMessage(status, d1, d2){
+    switch(status & 0xF0){
+      case 0x90:
+        if(d2 > 0){ this.setMidiNote(d1, true); break; }
+        this.setMidiNote(d1, false);
+        break;
+      case 0x80:
+        this.setMidiNote(d1, false);
+        break;
+      case 0xE0:
+        this.setState({ pitchBend: Math.max(0, Math.min(PITCH_BEND_MAX, (d2 << 7) | d1)) });
+        break;
+      case 0xB0:
+        if(d1 === MOD_WHEEL_CC) this.setState({ modulation: Math.max(0, Math.min(127, d2)) });
+        break;
+      default:
+        break;
+    }
+  }
+
+  setMidiNote(note, down){
+    this.setState(({ midiNotes }) => {
+      const has = midiNotes.indexOf(note) > -1;
+      if(down === has) return null;
+      return { midiNotes: down ? [...midiNotes, note] : midiNotes.filter(n => n !== note) };
+    });
+  }
+
   // Count the octaves that fit the width of the keys' container.
   measure(){
     if(!this.keysEl){
@@ -503,6 +535,7 @@ class MidiKeyboard extends Component {
   }
 
   componentDidMount(){
+    this.unsubscribeMidi = subscribeMidiInput((s, a, b) => this.handleControllerMessage(s, a, b));
     window.addEventListener('resize', this.measure);
   }
 
@@ -518,6 +551,7 @@ class MidiKeyboard extends Component {
       blackKeyList,
       mouseIsDown,
       notesDown,
+      midiNotes,
       heldNotes,
       sustain,
       octaves,
@@ -535,6 +569,7 @@ class MidiKeyboard extends Component {
             <Note
               key={i}
               noteIsDown={noteIsDown}
+              externalDown={midiNotes.indexOf(note) > -1}
               mouseIsDown={mouseIsDown}
               held={heldNotes.indexOf(note) > -1}
               sustain={sustain}
@@ -554,6 +589,7 @@ class MidiKeyboard extends Component {
             <Note
               key={i}
               noteIsDown={noteIsDown}
+              externalDown={midiNotes.indexOf(note) > -1}
               mouseIsDown={mouseIsDown}
               held={heldNotes.indexOf(note) > -1}
               sustain={sustain}
@@ -693,6 +729,7 @@ class MidiKeyboard extends Component {
   }
 
   componentWillUnmount(){
+    this.unsubscribeMidi && this.unsubscribeMidi();
     window.removeEventListener('resize', this.measure);
     this.resizeObserver && this.resizeObserver.disconnect();
     this.tone && this.tone.allOff();
