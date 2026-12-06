@@ -85,7 +85,7 @@ const processPatch = (db, user) => result => {
 
 /**
  * Adds the fork fields (DEL16): `forkCount` (how many patches were forked from this one) and, for a fork, `forkOf`
- * with the original's current name, seoName and author name (the stored copy when the original is gone).
+ * with the original's current name, seoName and author name (the stored copy and `deleted: true` when the original is gone).
  */
 const forkInfo = (db, patch) => {
   const patchModel = new PatchModel(db);
@@ -96,7 +96,7 @@ const forkInfo = (db, patch) => {
     }
     return patchModel.getById(patch.forkOf.id).then(original => {
       if (!original) {
-        patch.forkOf = { _id: patch.forkOf.id, seoName: patch.forkOf.seoName, name: patch.forkOf.name, author: null };
+        patch.forkOf = { _id: patch.forkOf.id, seoName: patch.forkOf.seoName, name: patch.forkOf.name, author: null, deleted: true };
         return null;
       }
       const wpId = original.author && original.author.wordpressId;
@@ -324,7 +324,7 @@ router.post('/:id/fork', requireValidPatchId, requireUser('Access denied (1).'),
         files = patchFiles.forkFiles(String(original._id), String(id), original.github);
         copy = new Patch();
         ['description', 'instructions', 'parameters', 'tags', 'inputs', 'outputs', 'compilationType', 'soundcloud',
-          'cycles', 'bytes', 'licence'].forEach(key => {
+          'cycles', 'bytes', 'licence', 'originalAuthor'].forEach(key => {
           if (original[key] !== undefined) {
             copy[key] = JSON.parse(JSON.stringify(original[key]));
           }

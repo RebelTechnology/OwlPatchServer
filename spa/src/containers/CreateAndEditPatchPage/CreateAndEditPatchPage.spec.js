@@ -19,6 +19,7 @@ vi.mock('actions', async () => {
     loadPatchInToEditPatchForm: patch => ({ type: 'LOAD_PATCH_INTO_EDIT_PATCH_FORM', patch }),
     updatePatchName: patchName => ({ type: 'UPDATE_PATCH_NAME', patchName }),
     updatePatchGithubUrl: githubUrl => ({ type: 'UPDATE_PATCH_GITHUB_URL', githubUrl }),
+    updatePatchOriginalAuthor: originalAuthor => ({ type: 'UPDATE_PATCH_ORIGINAL_AUTHOR', originalAuthor }),
     serverCreateOrUpdatePatch: (patch, options) => { saved.calls.push({ patch, options }); return { type: 'NOOP' }; },
   };
 });
@@ -71,5 +72,36 @@ describe('CreateAndEditPatchPage GitHub link', () => {
     fireEvent.change(input, { target: { value: '' } });
     fireEvent.click(container.querySelector('.btn-large'));
     expect(saved.calls[0].patch.githubUrl).toBe('');
+  });
+});
+
+describe('CreateAndEditPatchPage original author', () => {
+  it('is an empty optional field on a new patch, and is saved with the patch when set', () => {
+    const { container } = setup('/patches/create');
+    const input = container.querySelector('#frm-patch-original-author-input');
+    expect(input.value).toBe('');
+    expect(input.getAttribute('maxlength')).toBe('100');
+    fireEvent.change(input, { target: { value: 'Emilie Gillet' } });
+    fireEvent.click(container.querySelector('.btn-large'));
+    expect(saved.calls[0].patch.originalAuthor).toBe('Emilie Gillet');
+  });
+
+  it('sends none for a new patch that has none', () => {
+    const { container } = setup('/patches/create');
+    fireEvent.click(container.querySelector('.btn-large'));
+    expect(saved.calls[0].patch).not.toHaveProperty('originalAuthor');
+  });
+
+  it('is prefilled when editing, changed on save, and an emptied field is sent empty so the API clears it', () => {
+    const { container } = setup('/patch/foo/edit', { foo: { ...stored, originalAuthor: 'Emilie Gillet' } });
+    const input = container.querySelector('#frm-patch-original-author-input');
+    expect(input.value).toBe('Emilie Gillet');
+    fireEvent.change(input, { target: { value: 'Mutable' } });
+    fireEvent.click(container.querySelector('.btn-large'));
+    expect(saved.calls[0].patch.originalAuthor).toBe('Mutable');
+    saved.calls.length = 0;
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.click(container.querySelector('.btn-large'));
+    expect(saved.calls[0].patch.originalAuthor).toBe('');
   });
 });

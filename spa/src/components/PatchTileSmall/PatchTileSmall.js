@@ -198,7 +198,11 @@ class PatchTileSmall extends Component {
             </datalist>
           </div>
         ) : (
-          <div styleName="patch-licence" id="patch-licence">Licence: {licenceLabel(licence)}</div>
+          licenceLabel(licence) ? <div styleName="patch-licence" id="patch-licence">Licence: {licenceLabel(licence)}</div> : null
+        )}
+
+        { patch.originalAuthor && (
+          <div styleName="patch-licence" id="patch-original-author">Original author: {patch.originalAuthor}</div>
         )}
 
         <div styleName="tags-wrapper">

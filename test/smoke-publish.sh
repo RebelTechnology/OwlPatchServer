@@ -137,10 +137,11 @@ expect_text '.patch-visibility' "PUBLISHED"
 ab screenshot "$OUT/published.png" >/dev/null 2>&1
 check_errors
 
-step="not specified"
+step="no licence line when none is specified"
 visit "patch/Publish_Draft"
-wait_for "!!document.querySelector('#patch-licence')" "the patch page"
-expect_text '#patch-licence' "not specified"
+wait_for "!!document.querySelector('.patch-visibility')" "the patch page"
+expect_js "String(!!document.querySelector('#patch-licence'))" false "the licence line of a patch that has none"
+expect_no_text '.patch-library' "Licence"
 check_errors
 
 if [ $status -eq 0 ]; then echo "publish smoke ok (screenshots in $OUT)"; else echo "publish smoke FAILED (screenshots in $OUT)"; fi
