@@ -1,4 +1,4 @@
-// issue66: the mini player selects and plays the audio input: no input, the loops, the microphone.
+// The mini player selects and plays the audio input: no input, the loops, the microphone.
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, act } from '@testing-library/react';
@@ -48,7 +48,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('the mini player', () => {
-  it('replaces the AUDIO INPUT drop-down, and is on the Play tab with the sound off as well (issue99)', () => {
+  it('replaces the AUDIO INPUT drop-down, and is on the Play tab with the sound off as well', () => {
     const c = mount();
     expect(q(c, '.mini-player')).not.toBeNull();
     expect(q(c, 'select, #patch-test-source')).toBeNull();
@@ -78,7 +78,7 @@ describe('the mini player', () => {
     expect(instance.useFileInput).not.toHaveBeenCalled();
   });
 
-  // issue106: the title opens a drop-down of every input.
+  // The title opens a drop-down of every input.
   it('opens a drop-down of every input from the title, and chooses one with it', () => {
     const c = mount();
     expect(q(c, '.mini-player-select')).toBeNull();

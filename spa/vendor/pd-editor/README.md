@@ -2,7 +2,7 @@
 
 Eleven `@pd-editor/*` tarballs (`pnpm pack`), the Pd editor the SPA mounts at
 `/patch/:patchSeoName/editor` (decisions D13 and D32; design in
-`docs/pd-editor-route.md`). **Never edit these files by hand.** They are
+`docs/pd-editor.md`). **Never edit these files by hand.** They are
 produced by the pd-editor repository's `scripts/pack-for-owlps.sh <tag> <dir>`
 (run in its pinned container) from a clean checkout of a tag `owlps-pack-<n>`,
 and copied here with the `MANIFEST.json` the script writes (package, version,

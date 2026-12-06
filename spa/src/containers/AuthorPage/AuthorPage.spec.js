@@ -45,7 +45,7 @@ describe('AuthorPage', () => {
     expect(container.querySelector('.patch-title').textContent).toBe('Delay');
   });
 
-  it('links the author of each patch tile to the author page (issue110)', () => {
+  it('links the author of each patch tile to the author page', () => {
     const { container } = setup('Alice', [ { name: 'Alice' } ]);
     expect(container.querySelector('.patch-tile a.author-name, .patch-tile [class*="author-name"]').getAttribute('href')).toBe('/patches/authors/Alice');
   });

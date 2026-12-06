@@ -1,7 +1,7 @@
 'use strict';
 // The Pd seed: the 11 tracked `.pd` files stored as patches, with their files in the API's upload
 // storage (UPLOAD_PATH/<patchId>/<name>, served by GET /patch/:id/files/:name with strong ETags), byte for byte.
-// This is "the library seed set" of DEL7's round-trip gate (docs/pd-editor-route.md, sections 4 and 5, task T5).
+// This is "the library seed set" of the editor's round-trip check (docs/pd-editor.md).
 //
 // seed.js adds these patches to whichever seed it loads (fixtures or synthetic) and writes their files, unless it
 // is given --no-pd. `node check-pd-seed.js <api base>` checks a seeded stack serves every file back identical.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# The one-off licence analysis tool (tools/licence-analysis, DEL18): its unit tests (each licence family, conflicts,
+# The one-off licence analysis tool (tools/licence-analysis): its unit tests (each licence family, conflicts,
 # no evidence), then the tool over the API fixtures and the migration's synthetic dump with its source files,
 # CSV and JSON. Offline, a second or two.
 set -u

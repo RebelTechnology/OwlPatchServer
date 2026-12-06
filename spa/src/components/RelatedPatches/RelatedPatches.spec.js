@@ -39,13 +39,13 @@ describe('RelatedPatches', () => {
     expect(failing.container.querySelector('#related-patches')).to.equal(null);
   });
 
-  it('links each author to the author page (issue110)', async () => {
+  it('links each author to the author page', async () => {
     const { container } = show(() => Promise.resolve([ { _id: '1', name: 'D', seoName: 'D', author: { name: 'Alice B' }, sharedTags: [] } ]));
     await waitFor(() => expect(container.querySelector('.related-patch-author a')).to.exist);
     expect(container.querySelector('.related-patch-author a').getAttribute('href')).to.equal('/patches/authors/Alice%20B');
   });
 
-  it('uses the same background and text colours as the Instructions box (issue108)', async () => {
+  it('uses the same background and text colours as the Instructions box', async () => {
     const { container } = show(() => Promise.resolve([ { _id: '1', name: 'D', seoName: 'D', author: { name: 'A' }, sharedTags: [] } ]));
     await waitFor(() => expect(container.querySelector('.related-patch')).to.exist);
     const li = container.querySelector('.related-patch');

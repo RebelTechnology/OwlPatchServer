@@ -26,7 +26,7 @@ const fakeInstance = (name, extra = {}) => {
   return i;
 };
 
-// The same knobs and buttons for both patches (issue115).
+// The same knobs and buttons for both patches.
 const PARAMS = [
   { id: 0, name: 'Level', io: 'input', type: 'float' },
   { id: 1, name: 'Tone', io: 'input', type: 'float' },
@@ -78,7 +78,7 @@ const pressed = c => [...c.querySelectorAll('.compare-pick')].filter(b => b.getA
 afterEach(() => { cleanup(); unmounts = 0; vi.clearAllMocks(); delete globalThis.__owlCompare; });
 
 describe('Compare', () => {
-  it('has no A/B switch bar and no Leave compare, and no RECORD note (issue113, issue114)', async () => {
+  it('has no A/B switch bar and no Leave compare, and no RECORD note', async () => {
     const { container } = setup();
     await pickB(container);
     await waitFor(() => expect(q(container, '.compare-active')).not.toBeNull());
@@ -87,7 +87,7 @@ describe('Compare', () => {
     expect(container.textContent).not.toMatch(/RECORD/);
   });
 
-  it('chooses the second patch with the sound off, and runs it once the sound is on (issue113)', async () => {
+  it('chooses the second patch with the sound off, and runs it once the sound is on', async () => {
     const { container, createInstance, setSound, a } = setup({ soundOn: false });
     expect(q(container, '.compare-side-b .compare-search')).not.toBeNull();
     await pickB(container);
@@ -102,7 +102,7 @@ describe('Compare', () => {
     expect(globalThis.__owlCompare.gains()).toEqual({ A: 1, B: 0 });
   });
 
-  it('chooses the second patch with the sound on, and it runs at once (issue113)', async () => {
+  it('chooses the second patch with the sound on, and it runs at once', async () => {
     const { container, createInstance, a, bs } = setup();
     await pickB(container);
     await waitFor(() => expect(q(container, '.compare-active')).not.toBeNull());
@@ -114,7 +114,7 @@ describe('Compare', () => {
     expect(q(container, '.compare-side-a .compare-side-name').textContent).toBe('Self');
   });
 
-  it('a click on a title hears that patch; the A and B buttons in the titles show which (issue113)', async () => {
+  it('a click on a title hears that patch; the A and B buttons in the titles show which', async () => {
     const { container, bs } = setup();
     await pickB(container);
     await waitFor(() => expect(q(container, '.compare-active')).not.toBeNull());
@@ -216,7 +216,7 @@ describe('Compare', () => {
     expect(createInstance).toHaveBeenCalledTimes(2);
   });
 
-  it('shows the second patch\'s parameters as the same knobs and buttons as the first patch\'s (issue115)', async () => {
+  it('shows the second patch\'s parameters as the same knobs and buttons as the first patch\'s', async () => {
     const s = store();
     const sideA = <PatchParameters parameters={PARAMS} values={{ 0: 50, 1: 50 }} patchIsActive stopAudio={() => {}} />;
     const { container, bs } = setup({ sideA: <Provider store={s}>{sideA}</Provider> });

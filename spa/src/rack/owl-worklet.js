@@ -1,4 +1,4 @@
-// owl-gen-patches web page (DEL6): the AudioWorklet that runs the OWL patches of a rack, one per slot, and the
+// owl-gen-patches web page: the AudioWorklet that runs the OWL patches of a rack, one per slot, and the
 // cables patched between them. GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
 //
 // A patch is the OwlProgram web build (`make web`, WebSource/web.cpp): the same C++ the device runs, compiled
@@ -8,10 +8,9 @@
 //
 // Signal path: source (a built-in test signal, or the node's input: microphone or file) -> the patches (2 in / 2
 // out) -> the master: DC blocker (5 Hz) -> master gain (and the fade around a load) -> soft clip above -2 dBFS.
-// The DC blocker and the clip are for listening only: they are not part of the patch. On the rack page (task R2,
-// D133-D137) a player module carries the source and a speaker module is the master, joined to the builds by
+// The DC blocker and the clip are for listening only: they are not part of the patch. On the rack page (D133-D137) a player module carries the source and a speaker module is the master, joined to the builds by
 // audio cables; without them (the patch page) every build hears the source and the master is the sum of
-// every build (D127), number for number the patch page's path.
+// every build, number for number the patch page's path.
 
 const BLOCK = 128;
 // A screen patch's frame (docs/screen.md, D187): the Genius and Magus OLED, 128 x 64, 1 bit, the firmware's layout
@@ -109,7 +108,7 @@ async function instantiate(code, sr) {
     decode(a) { let s = ""; for (let i = 0; i < (a ? a.length : 0); i++) s += String.fromCharCode(a[i]); return s; }
   }
   // The undefined names keep emscripten from taking this scope for a browser window, a worker or node. Emscripten
-  // 7 (D189) asks globalThis (globalThis.window, .process, .WorkerGlobalScope), so globalThis is shadowed too, by
+  // 7 asks globalThis (globalThis.window, .process, .WorkerGlobalScope), so globalThis is shadowed too, by
   // a view of the real one without those names (in node, where the tests run the worklet, process is real).
   const hidden = new Set(["window", "document", "process", "require", "importScripts", "WorkerGlobalScope"]);
   const scope = new Proxy(globalThis, {
@@ -135,7 +134,7 @@ async function instantiate(code, sr) {
 }
 
 /**
- * An empty device's stand-in for a build (issue118, D212): the build's shape (`Module`, `bufs`, `view`) over four
+ * An empty device's stand-in for a build: the build's shape (`Module`, `bufs`, `view`) over four
  * plain blocks, whose block copies its audio ins to its outs, sample for sample; no parameter, no button, no screen.
  */
 function passThrough() {
@@ -147,7 +146,7 @@ function passThrough() {
   return { Module, bufs: [0, 1, 2, 3], view: (i) => blocks[i], str: () => null, screen: 0, empty: true };
 }
 
-/** An empty device's CV and gate pass-through (D212): each CV out takes the CV in of its rank among the device's
+/** An empty device's CV and gate pass-through: each CV out takes the CV in of its rank among the device's
  * jacks (the first CV out the first CV in, ...), each gate out the gate in of its rank; {out jack: in jack}. */
 function throughPairs(spec) {
   const jacks = (spec && spec.jacks) || [], pairs = {};
@@ -165,19 +164,19 @@ function throughPairs(spec) {
 // D114-D117, D126-D128). The worklet holds the rack: a map from a slot id (a small integer the page assigns) to a
 // build, and the order of the slots. Per quantum it runs every slot's build in that order, then applies the CV and
 // gate cables for the next block: every cable, forward, backward, a self-patch or any loop, takes the previous
-// block's value whatever the order (approved by the operator, ESC10), as on the hardware, where two devices'
+// block's value whatever the order (as agreed for the rack), as on the hardware, where two devices'
 // blocks are not in step.
 //
-// Audio (task R2, D133-D137): audio cables join audio jacks (one channel each: the Witch's stereo In and Out take
+// Audio: audio cables join audio jacks (one channel each: the Witch's stereo In and Out take
 // two cables, a channel each, D133); the cables into one input are summed, sanitised and clamped to -1..1 (a
 // codec's full scale). Audio needs the order: the slots run in a topological order of the audio cables between
 // slots, ties by the row's order (`order`), so a forward chain is heard in the same quantum; a cable whose source
-// runs later (one closing a loop, or a self-patch) carries its source's previous block (D134). A slot is a build
-// or a module (D135): a player, whose outs L and R carry the source (once a rack has one, a build input without
-// a cable is silent, even after the player is removed: issue84), or a speaker, whose ins L and R, summed over every speaker, are the master (once a rack has
+// runs later (one closing a loop, or a self-patch) carries its source's previous block. A slot is a build
+// or a module: a player, whose outs L and R carry the source (once a rack has one, a build input without
+// a cable is silent, even after the player is removed), or a speaker, whose ins L and R, summed over every speaker, are the master (once a rack has
 // one, a build is heard only through it).
 //
-// MIDI (G6a, issue90, D205): a keyboard module (`load {module: "keyboard"}`) has one MIDI out, `midi`,
+// MIDI: a keyboard module (`load {module: "keyboard"}`) has one MIDI out, `midi`,
 // carrying every event it plays; MIDI cables join it to MIDI inputs (the devices' USB sockets, the Genius's TRS
 // jacks), MIDI to MIDI only. A `midi` message to a keyboard's slot puts the event on the queue of every build its
 // cables reach, and each queue is drained through the build's WEB_processMidi just before that build's next block:
@@ -185,14 +184,14 @@ function throughPairs(spec) {
 // blocks. A MIDI cable that goes (removed, or its keyboard or patch replaced) first sends a note off for every note
 // its keyboard holds, so no note hangs.
 //
-// The keyboard's tones (issue125, D216): three audio outs, Saw, Sine and Square, one voice made here from the same
+// The keyboard's tones: three audio outs, Saw, Sine and Square, one voice made here from the same
 // `midi` messages: last-note priority (a note on puts its note last; a note off goes back to the latest note still
 // held), silent (exactly 0) when none is held; the note's equal-tempered frequency (A4 = 440 Hz) moved by the last
 // pitch bend (0xE0, +-2 semitones); a linear level ramp of KB_RAMP s on each note on from silence and on the last
 // note off; the level scales with the note's velocity on OwlProgram's default velocity curve (velocityGain: velocity 127 is full level); KB_LEVEL (-6 dBFS) peak; saw and square band-limited by polyBLEP, all three from one phase. A keyboard
 // with no audio cable only advances its phase and its ramp once a quantum.
 //
-// The sequencer (G6b, issue91, D208): a module with its own clock (`seq {bpm}`: a step a sixteenth note, bpm / 15
+// The sequencer: a module with its own clock (`seq {bpm}`: a step a sixteenth note, bpm / 15
 // steps a second, measured in quanta as the LFO is), or, while a gate cable reaches its clock in, one step on each
 // rising edge there. It runs `length` (8 or 16) of its 16 steps, each a note (semitones above 0 V, 0..48) and a gate
 // on or off. Its pitch out is the step's note at 1 V/octave (note / 12 V, on the LFO's 0..10 V scale) and its gate out
@@ -202,25 +201,25 @@ function throughPairs(spec) {
 // Messages (the page to the worklet; `slot` absent means slot 0, the patch page's messages):
 //   load {id, slot, code, values}   instantiate a build into the slot (replacing its build); answers ready or error
 //   load {id, slot, module}         a module, "player" or "speaker", into the slot (at once, no fade); answers ready
-//   load {id, slot, empty, name}    an empty device (issue118, D212): no build; its audio ins copied to its outs,
+//   load {id, slot, empty, name}    an empty device: no build; its audio ins copied to its outs,
 //                                   its CV and gate ins to its outs by rank (throughPairs); untimed, no parameter;
 //                                   at once, no fade; answers ready {empty: true}
 //   unload {id, slot}               drop the slot and its cables; answers cables (them dropped, "no such build")
 //   param {slot, pid, value}        a control's value; button {slot, ids, value}: a press on the page
 //   play {slot, on}                 a player's own output on or off (silent while off; the rack runs on, D175)
-//   level {slot, db}                a player's output level (D178)
+//   level {slot, db}                a player's output level
 //   lfo {slot, hz, shape}           an LFO module's speed and shape (sine, triangle, saw, square, random; D178)
-//   seq {slot, bpm, length, notes, gates}  a sequencer's clock (BPM 20..300), length (8, 16) and steps (D208); any
+//   seq {slot, bpm, length, notes, gates}  a sequencer's clock (BPM 20..300), length (8, 16) and steps; any
 //                                   of them may be left out
-//   midi {slot, status, d1, d2}     a keyboard module's event (D205): a channel message (status 0x80..0xef, its data
+//   midi {slot, status, d1, d2}     a keyboard module's event: a channel message (status 0x80..0xef, its data
 //                                   bytes 0..127), queued for every build the keyboard's MIDI cables reach; its
-//                                   notes and pitch bend also play the keyboard's own tones (D216)
+//                                   notes and pitch bend also play the keyboard's own tones
 //   order {id, slots}               the processing order; answers order (the order kept)
 //   cables {id, builds, cables, gains}, source {kind[, slot]}, gain {db}   the cables, the test signal (a player's own with `slot`, D181), the master volume
-//   modules {on}                    the rack page's rack (issue92): a device input with no cable is silent even when the
+//   modules {on}                    the rack page's rack: a device input with no cable is silent even when the
 //                                   row has no player; off (the default, the patch page's), it hears the source
 //   budget {id, limit, grace, hold}  the CPU watchdog's limit (a share of the quantum), grace and hold (seconds)
-//   screen {id, slot, pixels}       a screen patch's frame (D187): `pixels` (an ArrayBuffer of 1024 bytes, the
+//   screen {id, slot, pixels}       a screen patch's frame: `pixels` (an ArrayBuffer of 1024 bytes, the
 //                                   firmware page drawn by web/oled.js) is drawn on by the build's processScreen
 //                                   and sent back, transferred, in the answer screen {id, slot, pixels, drawn}
 //                                   (`drawn` false, the bytes unchanged, when the slot holds no screen patch)
@@ -232,11 +231,11 @@ function throughPairs(spec) {
 // (events played)}}}; from the watchdog, overload {slot, name, cpu, limit, slots,
 // message} followed by the cables answer of an unload.
 //
-// The CPU budget (task R5, docs/patching-multi.md section 2): each build's WEB_processBlock is timed (`clock`:
+// The CPU budget (docs/patching-multi.md section 2): each build's WEB_processBlock is timed (`clock`:
 // performance.now where the scope has it, else Date.now) and reported as a share of the quantum (128 /
 // sampleRate), averaged over a window of about a second (`WINDOW` quanta); the rack's `cpu` is the sum of its
 // builds' shares (the worklet's own work is not counted, as in web/data/rack-cost.json). The watchdog: when the sum
-// stays over the limit (70%, ESC10) for `hold` seconds (2) of whole windows, counted only once the newest build is
+// stays over the limit (70%) for `hold` seconds (2) of whole windows, counted only once the newest build is
 // `grace` seconds old (5: V8's transient after a load, D139), the newest build is unloaded and the page told why,
 // as tools/owl-bench unloads a patch over 85%. The only build of a rack is never unloaded (the patch page).
 //
@@ -248,11 +247,11 @@ function throughPairs(spec) {
 // writes back every control value a cable had moved and lets go of every gate a cable held, and then nothing
 // differs from a page without cables.
 //
-// Scaling (D104): a cable carries volts. An output at v (0..1) gives v x its device's CV out range, a gate out its
-// gate level when high. An input sums the volts of its cables (D105), limits them to its range (0..Vin, the inputs
+// Scaling: a cable carries volts. An output at v (0..1) gives v x its device's CV out range, a gate out its
+// gate level when high. An input sums the volts of its cables, limits them to its range (0..Vin, the inputs
 // are unipolar), and adds volts / Vin x its attenuation to its control's value, clamped 0..1. A gate in is high
 // while any of its cables carries at least the input's threshold (2 V; gates are OR-ed, D105). Audio, CV and gate
-// patch to each other; MIDI only to MIDI (D205). Audio to audio is full scale to full scale (ESC10). A gate out into a
+// patch to each other; MIDI only to MIDI. Audio to audio is full scale to full scale. A gate out into a
 // CV in gives 0 V low and its level (5 V) high. A CV out into a gate in reads low below 1 V and high above 2.5 V, the
 // state held between the two (per cable). Control and audio convert at AUDIO_VOLTS volts for full scale (1.0), the
 // control value read once per block: an audio out into a CV or gate in takes the last sample of the block, and a CV or
@@ -295,12 +294,12 @@ function resolveJacks(spec) {
   const jacks = {}, v = spec.volts || {}, map = spec.map || {}, params = spec.params || [];
   for (const j of spec.jacks || []) {
     if (j.signal === "audio") {
-      // an audio jack: its channel of the build (0 or 1), or "LR" for a stereo jack (D133)
+      // an audio jack: its channel of the build (0 or 1), or "LR" for a stereo jack
       if (j.dir === "in" || j.dir === "out") jacks[j.id] = { signal: "audio", dir: j.dir, ch: audioChannel(j) };
       continue;
     }
     if (j.signal === "midi") {
-      // a MIDI jack (D205): a USB socket or the Genius's TRS jacks, a MIDI input of the build
+      // a MIDI jack: a USB socket or the Genius's TRS jacks, a MIDI input of the build
       if (j.dir === "in" || j.dir === "out") jacks[j.id] = { signal: "midi", dir: j.dir };
       continue;
     }
@@ -325,8 +324,8 @@ function audioChannel(j) {
   return /L$/.test(j.id) ? 0 : /R$/.test(j.id) ? 1 : "LR";
 }
 
-// the modules' jacks (D135): the player's outs carry the source, the speaker's ins are the master; the LFO's out
-// has three outs (D178): `out`, a unipolar CV of 0 to 10 V, `bipolar`, a CV of -5 to +5 V (the same signal less
+// the modules' jacks: the player's outs carry the source, the speaker's ins are the master; the LFO's out
+// has three outs: `out`, a unipolar CV of 0 to 10 V, `bipolar`, a CV of -5 to +5 V (the same signal less
 // half the range), and `gate`, high (5 V) for the first half of the cycle
 const LFO_VOLTS = 10, LFO_GATE_VOLTS = 5;
 const MODULE_JACKS = {
@@ -335,12 +334,12 @@ const MODULE_JACKS = {
   lfo: { out: { signal: "cv", dir: "out", pid: null, bit: null, vmax: LFO_VOLTS },
     bipolar: { signal: "cv", dir: "out", pid: null, bit: null, vmax: LFO_VOLTS / 2, bipolar: true },
     gate: { signal: "gate", dir: "out", pid: null, bit: null, vmax: LFO_GATE_VOLTS } },
-  // the keyboard's MIDI out (D205), carrying every event it plays, and its tones (issue125, D216): mono audio
+  // the keyboard's MIDI out, carrying every event it plays, and its tones: mono audio
   // outs, `ch` the index of the keyboard's buffer
   keyboard: { midi: { signal: "midi", dir: "out" },
     saw: { signal: "audio", dir: "out", ch: 0 }, sine: { signal: "audio", dir: "out", ch: 1 }, square: { signal: "audio", dir: "out", ch: 2 } },
   // the sequencer's clock in (a gate, 2 V), pitch out (CV, 1 V/octave on the LFO's 10 V scale), gate out (5 V) and
-  // MIDI out (D208)
+  // MIDI out
   sequencer: { clock: { signal: "gate", dir: "in", pid: null, presses: [], vmax: 2 },
     pitch: { signal: "cv", dir: "out", pid: null, bit: null, vmax: LFO_VOLTS },
     gate: { signal: "gate", dir: "out", pid: null, bit: null, vmax: 5 }, midi: { signal: "midi", dir: "out" } },
@@ -352,7 +351,7 @@ const MIDI_QUEUE = 256;
 // the most quanta of an LFO's trace kept between two meter messages
 const LFO_TRACE_MAX = 4096;
 const LFO_SHAPES = ["sine", "triangle", "saw", "square", "random"];
-// the keyboard's tones (issue125, D216): their peak level (-6 dBFS), the level ramp (s) and the pitch bend's range
+// the keyboard's tones: their peak level (-6 dBFS), the level ramp (s) and the pitch bend's range
 // (semitones)
 const KB_LEVEL = 0.5, KB_RAMP = 0.005, KB_BEND = 2;
 // OwlProgram's default velocity curve (LibSource/VelocityCurve.h, the 72 dB range): gain = (m * velocity + b)^2
@@ -388,7 +387,7 @@ function lfoValue(shape, ph, held, from) {
 }
 
 /**
- * The processing order (D134): the slots of `order` that `has`, in a topological order of the audio `edges`
+ * The processing order: the slots of `order` that `has`, in a topological order of the audio `edges`
  * ([from, to] slot pairs; a self-patch is no edge), ties by `order`. When every slot left has a source still to
  * run (a loop), the first of them in `order` runs next: its cables from the slots after it carry their previous
  * block.
@@ -424,14 +423,14 @@ function slotId(x) {
   return Number.isInteger(n) && n >= 0 && n <= 0xffff ? n : -1;
 }
 
-// the fade of the master around a load (D128): out over the quantum before the instantiation, in over FADE_IN
+// the fade of the master around a load: out over the quantum before the instantiation, in over FADE_IN
 // quanta after the last pending build is ready
 const FADE_IN = 4;
 
 const clock = typeof performance !== "undefined" && performance && typeof performance.now === "function"
   ? () => performance.now() : () => Date.now();
 
-// the CPU budget (task R5): the timing window, about a second of quanta; the watchdog's defaults
+// the CPU budget: the timing window, about a second of quanta; the watchdog's defaults
 const WINDOW = M.max(1, M.round(sampleRate / BLOCK));
 const QUANTUM_MS = BLOCK / sampleRate * 1000;
 const BUDGET = { limit: 0.7, grace: 5, hold: 2 };
@@ -447,21 +446,21 @@ class OwlProcessor extends AudioWorkletProcessor {
     // the slots of the row, loaded or loading, in the row's order
     this.slots = new Map();
     this.order = [];
-    this.plan = null; // the processing order and every input's audio sources, made again after any change (D134)
+    this.plan = null; // the processing order and every input's audio sources, made again after any change
     this.tokens = new Map(); // slot -> the number of its latest load or unload (a newer one cancels an older load)
     this.queue = []; // loads waiting for the master's fade-out
     this.inFlight = 0; // loads instantiating
-    this.fade = 1; // the master's fade, 0..1 (D128)
+    this.fade = 1; // the master's fade, 0..1
     this.cables = [];
     this.gains = {};
     this.source = new Source(sampleRate);
     this.useInput = false;
     this.src = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
-    // the device input channels a removed module's cable fed ("slot:ch", issue87): the module is gone from the audio
+    // the device input channels a removed module's cable fed ("slot:ch"): the module is gone from the audio
     // path and the input stays silent, not on the rack's own source
     this.cut = new Set();
     // the rack page's rack (`modules` message): its modules are the only sources, so a device input with no cable is
-    // silent whether or not the row still has a player (issue92: a Player removed before the audio started)
+    // silent whether or not the row still has a player (a Player removed before the audio started)
     this.modular = false;
     this.mix = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
     this.gain = M.pow(10, -6 / 20);
@@ -524,23 +523,23 @@ class OwlProcessor extends AudioWorkletProcessor {
       b.control[m.pid] = m.value;
       b.p.Module._WEB_setParameter(m.pid, m.pid in b.cv ? clamp01(m.value + b.cv[m.pid]) : m.value);
     } else if (m.type === "play") {
-      // a player's output on or off (D175): off, its outs are silent and the rest of the rack plays on
+      // a player's output on or off: off, its outs are silent and the rest of the rack plays on
       const b = this.slots.get(slot);
       if (!b || b.kind !== "player") return undefined;
       b.off = !m.on;
     } else if (m.type === "level") {
-      // a player's output level, in dB (D178)
+      // a player's output level, in dB
       const b = this.slots.get(slot);
       if (!b || b.kind !== "player" || !isFin(m.db)) return undefined;
       b.gain = M.pow(10, m.db / 20);
     } else if (m.type === "lfo") {
-      // an LFO's speed (Hz, 0.01..20) and shape (D178)
+      // an LFO's speed (Hz, 0.01..20) and shape
       const b = this.slots.get(slot);
       if (!b || b.kind !== "lfo") return undefined;
       if (isFin(m.hz)) b.hz = M.min(20, M.max(0.01, m.hz));
       if (LFO_SHAPES.includes(m.shape)) b.shape = m.shape;
     } else if (m.type === "seq") {
-      // a sequencer's clock, length and steps (D208)
+      // a sequencer's clock, length and steps
       const b = this.slots.get(slot);
       if (!b || b.kind !== "sequencer") return undefined;
       if (isFin(m.bpm)) b.bpm = M.min(300, M.max(20, m.bpm));
@@ -611,10 +610,10 @@ class OwlProcessor extends AudioWorkletProcessor {
 
   /**
    * A `load`: while another slot plays, the master fades out over the next quantum and the build is
-   * instantiated after it (D128); else at once, as the patch page did. Loading into a slot that has a build
+   * instantiated after it; else at once, as the patch page did. Loading into a slot that has a build
    * replaces it: the old build plays until its replacement starts instantiating, and its cables go with it
    * (silently: the page sends the list again after `ready`, D114). The slot keeps its place in the order; a new
-   * slot joins at the end. A module (`m.module`) needs no code and does not stall: it is put in at once (D135).
+   * slot joins at the end. A module (`m.module`) needs no code and does not stall: it is put in at once.
    * Resolves once the build is ready or has failed (for the tests).
    */
   load(slot, m) {
@@ -645,7 +644,7 @@ class OwlProcessor extends AudioWorkletProcessor {
     this.place(slot, m.module === "player" ? { kind: "player", out: two(), peak: [0, 0], gain: 1, source: own, useInput: this.useInput }
       : m.module === "lfo" ? { kind: "lfo", hz: 0.5, shape: "sine", ph: 0, from: 0.5, held: 0.5, value: 0, high: false, peak: [0, 0], trace: { out: [], bipolar: [], gate: [] } }
       : m.module === "keyboard" ? { kind: "keyboard", notes: new Map(), sent: 0, peak: [0, 0],
-        // its tones (D216): the buffers of Saw, Sine and Square; the phase, the level ramp, the note (`top`, kept
+        // its tones: the buffers of Saw, Sine and Square; the phase, the level ramp, the note (`top`, kept
         // after its note off for the ramp down) and the bend in semitones
         out: [new Float32Array(BLOCK), new Float32Array(BLOCK), new Float32Array(BLOCK)], ph: 0, env: 0, top: 69, bend: 0, vel: 1 }
       : m.module === "sequencer" ? { kind: "sequencer", bpm: 120, length: 16, pitch: new Array(SEQ_STEPS).fill(0), on: new Array(SEQ_STEPS).fill(false),
@@ -655,7 +654,7 @@ class OwlProcessor extends AudioWorkletProcessor {
   }
 
   /**
-   * An empty device into a slot (`load {empty: true}`, issue118, D212), replacing what it held (whose cables go): a
+   * An empty device into a slot (`load {empty: true}`, D212), replacing what it held (whose cables go): a
    * build record over passThrough(), so its jacks and cables are a build's, put in at once (nothing instantiates:
    * no fade) and answered `ready` (`empty`); its block is not timed and the watchdog leaves it out, so it costs no
    * CPU budget.
@@ -697,7 +696,7 @@ class OwlProcessor extends AudioWorkletProcessor {
       // name not ending in ">"); a new build starts without cables (the page sends them again)
       const control = { ...values, ...(m.values || {}) };
       const inputs = Object.keys(names).map(Number).filter((pid) => !names[pid].endsWith(">"));
-      // its timing (task R5): `t` ms and `q` quanta in the current window, `cpu` the last whole window's share,
+      // its timing: `t` ms and `q` quanta in the current window, `cpu` the last whole window's share,
       // `born` the quantum it joined at
       const name = p.str(p.Module._WEB_getPatchName());
       this.place(slot, { kind: "build", p, name, control, inputs, held: 0, cv: {}, gates: {}, pressed: {}, presses: {},
@@ -725,7 +724,7 @@ class OwlProcessor extends AudioWorkletProcessor {
     // what the slot fed with audio goes silent; what fed the slot, and the slot itself, are forgotten
     for (const k of gone) if (k.audio && k.from.b === slot && k.to.b !== slot) this.cut.add(`${k.to.b}:${k.to.ch}`);
     for (const x of [...this.cut]) if (x.startsWith(`${slot}:`)) this.cut.delete(x);
-    // a keyboard's notes still held end on the builds its cables reached (D205)
+    // a keyboard's notes still held end on the builds its cables reached
     this.releaseMidi(gone);
     if (gone.length) this.cables = this.cables.filter((k) => !gone.includes(k));
     this.slots.delete(slot);
@@ -802,7 +801,7 @@ class OwlProcessor extends AudioWorkletProcessor {
       if (this.queue.length) this.flush();
       return true;
     }
-    // the source, once per quantum: for every build (D127), or the players' outs (D135)
+    // the source, once per quantum: for every build, or the players' outs
     const [sl, sr] = this.src;
     const input = inputs[0];
     if (this.useInput) {
@@ -815,7 +814,7 @@ class OwlProcessor extends AudioWorkletProcessor {
     }
     const mix = this.mix;
     mix[0].fill(0); mix[1].fill(0);
-    // what is heard: the speakers' ins when the rack has a speaker, else every build's outs (D127)
+    // what is heard: the speakers' ins when the rack has a speaker, else every build's outs
     const heard = plan.speaker ? "speaker" : "build";
     for (const [s, b] of run) {
       const feeds = plan.feeds.get(s);
@@ -823,7 +822,7 @@ class OwlProcessor extends AudioWorkletProcessor {
       if (b.kind === "player") {
         if (b.off) { b.out[0].fill(0); b.out[1].fill(0); }
         else {
-          // its own source (D181): a test signal, or the node's input (the microphone or a file)
+          // its own source: a test signal, or the node's input (the microphone or a file)
           const [l, r] = b.out;
           if (b.useInput) {
             if (input && input.length) { l.set(input[0]); r.set(input[1] || input[0]); } else { l.fill(0); r.fill(0); }
@@ -833,7 +832,7 @@ class OwlProcessor extends AudioWorkletProcessor {
         }
         o = b.out;
       } else if (b.kind === "lfo") {
-        // a control-rate LFO (D178): its value once a quantum; a new random point at each wrap, the one the random shape
+        // a control-rate LFO: its value once a quantum; a new random point at each wrap, the one the random shape
         // has been moving to becoming the one it moves from
         b.ph += b.hz * n / sampleRate;
         if (b.ph >= 1) { b.ph -= M.floor(b.ph); b.from = b.held; b.held = M.random(); }
@@ -851,7 +850,7 @@ class OwlProcessor extends AudioWorkletProcessor {
         this.sequence(s, b, n);
         continue;
       } else if (b.kind === "keyboard") {
-        // its tones (D216), made only while an audio cable takes them; its meter: the level of its audio outs
+        // its tones, made only while an audio cable takes them; its meter: the level of its audio outs
         const before = b.env;
         this.tones(b, n, plan.sources.has(s));
         const level = M.max(before, b.env) * KB_LEVEL;
@@ -869,9 +868,9 @@ class OwlProcessor extends AudioWorkletProcessor {
           else if (plan.player || this.modular || this.cut.has(`${s}:${c}`)) dst.fill(0);
           else dst.set(this.src[c]);
         }
-        // the MIDI its cables brought since its last block (D205), before this block
+        // the MIDI its cables brought since its last block, before this block
         if (b.empty) {
-          // an empty device (D212): its ins copied to its outs, untimed (no CPU share); MIDI it takes is dropped
+          // an empty device: its ins copied to its outs, untimed (no CPU share); MIDI it takes is dropped
           if (b.midi.length) this.drainMidi(b);
           p.Module._WEB_processBlock();
         } else {
@@ -945,7 +944,7 @@ class OwlProcessor extends AudioWorkletProcessor {
       // each input parameter's effective value (its control plus its cables' CV, D104)
       const effective = {};
       for (const pid of b.inputs) effective[pid] = pid in b.cv ? clamp01(b.control[pid] + b.cv[pid]) : b.control[pid];
-      // its share of the quantum: the last whole window's, else the current one's so far (task R5)
+      // its share of the quantum: the last whole window's, else the current one's so far
       const cpu = b.cpu !== null ? b.cpu : b.q ? b.t / (b.q * QUANTUM_MS) : 0;
       cpuSum += cpu;
       slots[s] = { kind: "build", peak: b.peak.slice(), buttons, gated: Object.keys(b.pressed).reduce((m, id) => m | (1 << +id), 0), values, effective, presses: { ...b.presses },
@@ -986,7 +985,7 @@ class OwlProcessor extends AudioWorkletProcessor {
     this.wq = 0;
     let sum = 0, n = 0, newest = null;
     for (const [s, b] of this.slots) {
-      // an empty device (D212) costs nothing and is never the one unloaded
+      // an empty device costs nothing and is never the one unloaded
       if (b.kind !== "build" || b.empty) continue;
       if (b.q) b.cpu = b.t / (b.q * QUANTUM_MS);
       b.t = 0; b.q = 0;
@@ -1039,7 +1038,7 @@ class OwlProcessor extends AudioWorkletProcessor {
         to: { b: tb, key: `${tb}:${c.to.jack}`, jack: c.to.jack, role: z, ch: z.ch }, volts: 0, high: false, edges: 0 });
     }
     kept = this.channels(kept, dropped);
-    // the MIDI cables this list no longer has: their keyboards' held notes end first (D205)
+    // the MIDI cables this list no longer has: their keyboards' held notes end first
     const key = (k) => `${k.from.key}>${k.to.key}`, now = new Set(kept.filter((k) => k.midi).map(key));
     this.releaseMidi(this.cables.filter((k) => k.midi && !now.has(key(k))));
     this.cables = kept;
@@ -1052,7 +1051,7 @@ class OwlProcessor extends AudioWorkletProcessor {
   }
 
   /**
-   * The channels of the audio cables on stereo jacks (D133): an end on a stereo jack takes the channel it names
+   * The channels of the audio cables on stereo jacks: an end on a stereo jack takes the channel it names
    * (`ch` 0 or 1), else the first one free, in the list's order after the named ones; a cable that finds both
    * channels of a stereo end taken is dropped. The kept cable is answered with its ends' channels. Returns the
    * kept list.
@@ -1121,7 +1120,7 @@ class OwlProcessor extends AudioWorkletProcessor {
         const buf = OwlProcessor.outBuf(rec, k.from.ch);
         volts = buf ? M.min(1, M.max(-1, finite(buf[buf.length - 1]))) * AUDIO_VOLTS : 0;
       } else if (rec.empty) {
-        // an empty device's CV or gate out (D212): its paired in's last block, the gate at the out's level
+        // an empty device's CV or gate out: its paired in's last block, the gate at the out's level
         const x = rec.thru[rec.pairs[k.from.jack]];
         volts = r.signal === "gate" ? (x ? r.vmax || 0 : 0) : r.signal === "cv" && x ? M.min(x, isFin(r.vmax) ? r.vmax : x) : 0;
       } else if (rec.kind === "lfo") volts = r.signal === "gate" ? (rec.high ? r.vmax : 0) : r.bipolar ? rec.value * LFO_VOLTS - LFO_VOLTS / 2 : outVolts(rec.value, r.vmax);
@@ -1152,7 +1151,7 @@ class OwlProcessor extends AudioWorkletProcessor {
         thru.get(e.b)[e.jack] = r.signal === "gate" ? e.high : M.min(M.max(finite(e.volts), 0), isFin(r.vmax) ? r.vmax : Infinity);
         continue;
       }
-      // a sequencer's clock in (D208): read by its next step
+      // a sequencer's clock in: read by its next step
       if (b.kind === "sequencer") { b.clockHigh = e.high; continue; }
       if (r.signal === "gate") { this.gate(b, e.key, r.presses, e.high); continue; }
       if (r.pid === null) continue;
@@ -1170,7 +1169,7 @@ class OwlProcessor extends AudioWorkletProcessor {
   }
 
   /**
-   * A `midi` message (D205): an event the keyboard in `slot` plays, a channel message (status 0x80..0xef, data bytes
+   * A `midi` message: an event the keyboard in `slot` plays, a channel message (status 0x80..0xef, data bytes
    * 0..127; anything else is ignored). The keyboard keeps its held notes (for releaseMidi); the event goes on the
    * queue of every build one of its MIDI cables reaches, once per cable.
    */
@@ -1181,7 +1180,7 @@ class OwlProcessor extends AudioWorkletProcessor {
     const byte = (x) => Number.isInteger(x) && x >= 0 && x <= 127;
     if (!Number.isInteger(st) || st < 0x80 || st > 0xef || !byte(d1) || !byte(d2)) return;
     const kind = st & 0xf0, note = (st & 0x0f) * 128 + d1;
-    // last-note priority (D216): a note on goes last in the held notes; the tone plays the last one held
+    // last-note priority: a note on goes last in the held notes; the tone plays the last one held
     if (kind === 0x90 && d2 > 0) { kb.notes.delete(note); kb.notes.set(note, velocityGain(d2)); kb.top = note; kb.vel = velocityGain(d2); }
     else if (kind === 0x80 || kind === 0x90) {
       kb.notes.delete(note);
@@ -1193,7 +1192,7 @@ class OwlProcessor extends AudioWorkletProcessor {
   }
 
   /**
-   * One quantum of keyboard `kb`'s tones (D216) into its buffers out[0..2] (Saw, Sine, Square), when `heard` (an
+   * One quantum of keyboard `kb`'s tones into its buffers out[0..2] (Saw, Sine, Square), when `heard` (an
    * audio cable takes one); else only its phase and ramp advance. The level ramps linearly to the held note's velocity gain (0..1, the
    * last note on's velocityGain; the last note held) while a note is held, to 0 when none is, over KB_RAMP seconds; at 0 every buffer is exactly 0.
    */
@@ -1228,7 +1227,7 @@ class OwlProcessor extends AudioWorkletProcessor {
   }
 
   /**
-   * One quantum of the sequencer `b` in `slot` (D208): a step on its clock (bpm / 15 steps a second; its first step at
+   * One quantum of the sequencer `b` in `slot`: a step on its clock (bpm / 15 steps a second; its first step at
    * once), or, while a gate cable reaches its clock in, on each rising edge there; then its outs: the pitch the step's
    * note (held while the gate is low), the gate high for the first half of a gated step (clocked: while the clock in is
    * high), and on the MIDI out a note on as the gate goes high, its note off as it goes low.

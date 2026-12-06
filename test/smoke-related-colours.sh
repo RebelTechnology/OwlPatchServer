@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser check of the More like this row (issue91) against the fixture mock (test/spa-server.js): on the About tab of
+# Browser check of the More like this row against the fixture mock (test/spa-server.js): on the About tab of
 # a patch with related patches, the text of each related patch (its link, author and tags) must not have the colour of
 # what it sits on (its own background, or the nearest ancestor's that is not transparent, else the white page), and must
 # keep a readable contrast (at least 4.5:1). Saves a screenshot of the About tab.
@@ -12,7 +12,7 @@ OUT="$ROOT/test/out/related-colours"
 mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT"/*.port "$OUT"/*.log
 
-SESSION="${LOOP_SESSION:-${OPL_SESSION:-local}}-related-colours"
+SESSION="${OPL_SESSION:-local}-related-colours"
 : "${AGENT_BROWSER_DEFAULT_TIMEOUT:=20000}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 
-// What a private patch needs before it can be published (DEL10): one line per check, ticked when it passes.
+// What a private patch needs before it can be published: one line per check, ticked when it passes.
 // `checks` is the result of publishChecks (lib/publishCheck.js).
 const PublishChecklist = ({ checks }) => {
   const done = checks.every(check => check.ok);

@@ -1,13 +1,13 @@
-// owl-gen-patches web page (DEL6): the five OWL devices, drawn as SVG panels, and how their controls drive a
+// owl-gen-patches web page: the five OWL devices, drawn as SVG panels, and how their controls drive a
 // patch. GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
 //
-// The panels follow the real devices' layout and proportions, simplified and flat (issues 6edc654d, 818e719a).
+// The panels follow the real devices' layout and proportions, simplified and flat.
 // Sources, from Rebel Technology's hardware repo (github.com/RebelTechnology/RebelTechnology, GPLv3, read at
 // commit f01210b) and product pages:
 //   - positions and sizes, in millimetres: the drill files OwlModular/drawings/module.xml, Genius/drawings/
 //     Genius.xml, Witch/drawings/Witch.xml and Magus/drawings/Magus.xml (inches from the panel centre, converted),
 //     checked against the panel drawings OwlModularPanel.svg, Genius.svg and MagusEurorack.svg;
-//   - the print (issues c8bd79e7, 7f75ef99): copied from Rebel Technology's panel files (the operator's, GPLv3,
+//   - the print: copied from Rebel Technology's panel files (Rebel Technology's own, GPLv3,
 //     prompts/common.md, Rights) into panel-art.js by scripts/panel-art.py, as outlined paths in each panel's mm:
 //     the logo (drawings/RebelTechnologyLogo.svg) on the Modular, Genius, Witch and Magus; the Modular's owl,
 //     drips and labels (OwlModular.svg); the Genius's diamonds and signal symbols (GeniusMockup.svg); the Magus's
@@ -18,44 +18,43 @@
 //     OwlModularLabels.svg and MagusEuroLabels.svg are sticker sheets (logo, name, barcode), not panel labels;
 //   - the colours and knob caps, which the line drawings do not give: the product photos on rebeltech.org
 //     (OWL Modular and Genius: brushed aluminium, black print, white knobs and caps; Magus: white encoders). The
-//     Eurorack Magus's panel is natural aluminium too, with dark print, the Modular's colours (operator, 2026-11-20,
-//     issue 755bfbf7; it was drawn black before), its web of lines as drawn;
-//   - the USB sockets (issue 755bfbf7): their cut-outs in the drill files; which socket, its orientation and its
+//     Eurorack Magus's panel is natural aluminium too, with dark print, the Modular's colours (as the panel files have it; it was drawn black before), its web of lines as drawn;
+//   - the USB sockets: their cut-outs in the drill files; which socket, its orientation and its
 //     tongue from the photos rebeltech.org/wp-content/uploads/2017/08/OWLModular.jpg and 2022/01/Genius-Front.png
 //     (read 2026-11-20) and the Genius board (Genius/schematics/GeniusTop.brd: X2 USB-B-PTH-VERTICAL, X1 KUSBVX
 //     at R180). The Modular has one, USB B; the Genius USB B (device) over USB A (host), flat;
-//   - the Witch, also from witch.rebeltech.org (read 2026-11-18; issue 7909e08c): its panel drawings
+//   - the Witch, also from witch.rebeltech.org (read 2026-11-18): its panel drawings
 //     img/WitchSubTract.svg, WitchVosim.svg, WitchWaveBank.svg and WitchQuadSampler.svg (the positions, to within
 //     about 1 mm of Witch.xml; the symbols over the input, output and 9 V jacks), the photo img/WitchProfile.jpg
 //     (black knobs with a white pointer and a printed scale, white translucent buttons, the hex-nut DC jack, the
 //     metal USB A and B sockets, the web of lines) and instructions.html (the takeover LEDs, the Mode functions,
 //     the jack levels);
 //   - the Lich, from Befaco's Lich v1 user manual (befaco.org/docs/Lich/Lich_v1_User_Manual.pdf, Rev 12/2020,
-//     read 2026-11-19; backlog 5ca7dc0a): its page 2 panel overview, rendered at 300 dpi and measured (the panel
+//     read 2026-11-19): its page 2 panel overview, rendered at 300 dpi and measured (the panel
 //     edges scaled to 60.6 x 128.5 mm; centres to about 0.3 mm), for the positions, sizes, the grey zones, the
 //     printed labels, the scale rings, the lines from the attenuators to their jacks, the white output pads and
 //     the red output jacks; page 3 for what each part does. Rebel Technology's hardware repo has no Lich drawing.
 // Apart from the print, every shape is drawn by this file, at the positions measured on those drawings. The Lich
 // keeps a neutral lettering (system sans): its print is Befaco's, not copied.
 //
-// Labels (the shared layout, issue 818e719a): a panel shows only what the device prints. Which parameter a control
+// Labels (the shared layout): a panel shows only what the device prints. Which parameter a control
 // drives is shown apart from the print, the same way on every device: a mapped control is lit (its value arc,
 // ring or LED in the highlight colour), its tooltip names the parameter and value, and the legend under the panel
 // lists every mapped control with its parameter and live value; pointing at a control, its legend row or its
 // row in the mapping table highlights the other two.
 //
-// The controls each device has and their OwlProgram ids are those of docs/devices.md (DEL1, device inventory);
+// The controls each device has and their OwlProgram ids are those of docs/devices.md (device inventory);
 // which parameter a control drives comes from the model's data (data/models.json, generated by
 // scripts/web-data.py from docs/mappings.md). Nothing here is per model: a new model only adds data.
 
 import { LOGO, PANEL_ART } from "./panel-art.js";
 // the Magus firmware's port LED colours (scripts/magus-leds.py; the choice: MAGUS_LEDS)
 import { LED_TABLES, STEP as LED_STEP } from "./magus-leds.js";
-// the readable OwlProgram names, "Parameter F", "Button A", "Pushbutton" (issue 2470592c, D95)
+// the readable OwlProgram names, "Parameter F", "Button A", "Pushbutton"
 import { buttonName, byId, idName, paramName } from "./names.js";
 // the generic device's ids and outputs (G6c, D209)
 import { GENERIC, bareId, buttonKey, genericOut, genericPresses } from "./rack-mapping.js";
-// the Genius and Magus OLED, drawn as their firmware draws it (issue82, D184-D186, docs/screen.md)
+// the Genius and Magus OLED, drawn as their firmware draws it (D184-D186, docs/screen.md)
 import { Screen, WIDTH as OLED_W, HEIGHT as OLED_H, drawGenius, drawMagus, firmwareNames, firmwareValue } from "./oled.js";
 
 /** The Magus port columns (Magus.xml: x = -1.75..1.75 in, 0.5 in apart). */
@@ -121,7 +120,7 @@ export const DEVICES = {
     hl: "#0a6fd6", knobs: "white", small: 2.7, lettering: "art",
     holes: euroHoles(101.3), print: null, brand: "logo",
     // the operator takes the Modular to be the same as the Genius (2026-11-20)
-    volts: { cvIn: 10, cvOut: null, gateIn: 2, gateOut: 5, audio: 10, source: "docs/devices.md, Voltages: the operator, 2026-11-20 (ESC6, c8c16bf7); the Modular taken to be the Genius" },
+    volts: { cvIn: 10, cvOut: null, gateIn: 2, gateOut: 5, audio: 10, source: "docs/devices.md, Voltages: 2026-11-20; the Modular taken to be the Genius" },
     note: "20HP. Four knobs A-D (the top row), each summed with its CV jack; the four pots under them are the CV attenuators (hardware; which row is which is from docs/devices.md, the panel prints one letter between them); the pushbutton between the owl's eyes (also the push gate in) with a red/green LED: green while a patch runs, red while the button is pressed or the push gate is high (in, or out from the patch); an expression jack; USB B between jacks B and C.",
     controls: [
       ...["A", "B", "C", "D"].map((s, i) => ({ kind: "knob", slot: s, x: MOD_X[i], y: 19.8, r: 9.4, ticks: true, tick: [0.1, 1, 2] })),
@@ -148,7 +147,7 @@ export const DEVICES = {
     title: "Genius", platform: "OWL3", w: 50.5, h: 128.5, face: "#b9bdc2", face2: "#d5d8dc", ink: "#16171a",
     hl: "#0a6fd6", encoders: "white", small: 2.82, lettering: "helvetica",
     holes: euroHoles(50.5), print: null, brand: "logo",
-    volts: { cvIn: 10, cvOut: 10, gateIn: 2, gateOut: 5, audio: 10, source: "docs/devices.md, Voltages: the operator, 2026-11-20 (ESC6, c8c16bf7)" },
+    volts: { cvIn: 10, cvOut: 10, gateIn: 2, gateOut: 5, audio: 10, source: "docs/devices.md, Voltages: 2026-11-20" },
     note: "10HP. Two push encoders around buttons 1 and 2, under a 128x64 OLED: each encoder drives one parameter; a short click (push) chooses its parameter, a drag turns it. Inputs on the left, outputs on the right: triggers 1, 2, CV A, B (CV A/B in add to the first two parameters assigned at load), audio L, R; MIDI in/out, USB device and host in the middle.",
     controls: [
       // the name, as printed (GeniusMockup.svg: Caviar Dreams, a thin geometric sans), redrawn as strokes
@@ -159,7 +158,7 @@ export const DEVICES = {
       { kind: "button", label: "2", name: "Button 2 (B)", ids: [BUTTON_B], x: 32.9, y: 58.5, r: 2.5, cap: "#f1f1ee", ly: 64.75 },
       { kind: "encoder", slot: 2, label: "2", x: 25.25, y: 70.6, r: 5.5 },
       { kind: "label", x: 25.25, y: 82.24, text: "MIDI" },
-      // the TRS MIDI jacks: MIDI inputs in the rack (D205), a keyboard's notes reach the patch
+      // the TRS MIDI jacks: MIDI inputs in the rack, a keyboard's notes reach the patch
       { kind: "jack", label: "", name: "MIDI in/out (TRS)", short: "MIDI 1 (TRS)", x: 18.9, y: 85.8, cv: null, id: "midi1", signal: "midi", dir: "in" },
       { kind: "jack", label: "", name: "MIDI in/out (TRS)", short: "MIDI 2 (TRS)", x: 31.6, y: 85.8, cv: null, id: "midi2", signal: "midi", dir: "in" },
       // the USB sockets (Genius.xml: the cut-outs; GeniusTop.brd: X2 a vertical USB B, unrotated, X1 a vertical
@@ -175,8 +174,8 @@ export const DEVICES = {
     title: "Witch", platform: "OWL2", w: 119.5, h: 94, rx: 6, face: "#17171c", face2: "#26262e", ink: "#f4f1fa",
     jackOut: "#d0213a", holes: [[5, 5], [114.5, 5], [5, 89], [114.5, 89]], print: null, brand: "logo", lettering: "art",
     knobs: "black",
-    // the trigger ins (D210, issue103): the operator's 2 V for every gate input; the schematic wires each across its button
-    volts: { cvIn: 5, cvOut: 5, gateIn: 2, gateOut: 5, audio: null, source: "docs/devices.md, Voltages: the operator, 2026-11-20 (ESC6, c8c16bf7); the Witch manual (witch.rebeltech.org, Specifications); trigger ins: the operator's 2 V for every gate input, the schematic (RebelTechnology Witch.sch: J -> 100k/1M -> NPN on the button's switch line; D210)" },
+    // the trigger ins: the operator's 2 V for every gate input; the schematic wires each across its button
+    volts: { cvIn: 5, cvOut: 5, gateIn: 2, gateOut: 5, audio: null, source: "docs/devices.md, Voltages: 2026-11-20; the Witch manual (witch.rebeltech.org, Specifications); trigger ins: the operator's 2 V for every gate input, the schematic (RebelTechnology Witch.sch: J -> 100k/1M -> NPN on the button's switch line; D210)" },
     note: "A desktop box (Hammond 1590BB lid). Knobs A-D, each summed with its CV in A-D (attenuverted), and knob E; the Mode button; four lit buttons 1-4 over trigger jacks 1-4; CV outs F, G and gate outs 5, 6 (red jacks). The red LEDs follow the patch: by A-D the parameter's level (knob plus CV), by F and G the CV outs, by 5 and 6 the gates (on the device the firmware lights A-D by the CV alone, and A-D, or F and G for E, fully during a knob's takeover). With Mode held: buttons 1-4 select patches, knob E sets the output volume, knobs A-D the CV attenuation (witch.rebeltech.org, instructions).",
     controls: [
       // the knobs, printed A-D and E (Witch.svg); the data numbers them 1-5 (docs/mappings.md)
@@ -195,13 +194,13 @@ export const DEVICES = {
           { kind: "jack", label: "", name: `CV in ${l} (adds to knob ${l}, attenuverted)`, key: `CV in ${l} (${i + 1})`, cv: i + 1, x, y: 31.8,
             // the attenuation: Parameter BA..BD of the patch, else CV_ATTENUATION_DEFAULT 2186 of 4096 (docs/devices.md, D67)
             id: `cv${l}i`, signal: "cv", dir: "in", via: { cv: i + 1 }, atten: { pid: 16 + i, init: 2186 / 4096 } },
-          // live (issue 7fbe0a23): Parameter A-D as the patch gets it, knob plus CV; the device's firmware lights it
+          // live: Parameter A-D as the patch gets it, knob plus CV; the device's firmware lights it
           // by the attenuated CV alone, and fully during the knob's takeover, which the page has not (no Mode)
           { kind: "led", x, y: 39.4, level: { knob: i + 1 }, title: `LED ${l}: the level of Parameter ${l}, knob ${l} plus CV in ${l} (attenuverted), as the patch gets it. On the device the firmware lights it by CV in ${l} alone (after its attenuation), and fully while knob ${l} is in takeover (Witch/Src/Witch.cpp:284-292)` },
         ];
       }),
       // the trigger ins over buttons 1-4: each an NPN across its button's switch (Witch.sch: the jack through 100k, 1M
-      // to ground, into the base; the collector on the switch line), so a gate presses the button (D210)
+      // to ground, into the base; the collector on the switch line), so a gate presses the button
       ...[["1", 21.6], ["2", 35.6], ["3", 83.9], ["4", 97.9]].map(([l, x], i) => ({ kind: "jack", label: "", x, y: 69.9,
         name: `Jack ${l}, over button ${l} (trigger in, ORed with button ${l} in hardware)`, short: `Trigger in ${l}`, id: `g${l}i`, signal: "gate", dir: "in",
         presses: [[PUSHBUTTON, BUTTON_A], [BUTTON_B], [BUTTON_C], [BUTTON_D]][i] })),
@@ -210,7 +209,7 @@ export const DEVICES = {
         .flatMap(([l, x, y, ly, name, out]) => [
           { kind: "jack", label: l, name, out: true, outs: [out], x, y, lx: x < 59.75 ? 47.8 : 71.7, ly: ly + 1.1,
             id: l === "F" || l === "G" ? `cv${l}o` : `g${l}o`, signal: l === "F" || l === "G" ? "cv" : "gate", dir: "out" },
-          // live (issue 7fbe0a23): F and G the CV outs' values, 5 and 6 the gates
+          // live: F and G the CV outs' values, 5 and 6 the gates
           l === "F" || l === "G"
             ? { kind: "led", x, y: ly, level: { out }, title: `LED ${l}: the level of ${name}, Parameter ${l} as the patch sets it. On the device also fully lit, with LED ${l === "F" ? "G" : "F"}, while knob E is in takeover (Witch/Src/Witch.cpp:293-299)` }
             : { kind: "led", x, y: ly, bits: l === "5" ? [PUSHBUTTON, BUTTON_E] : [BUTTON_F],
@@ -226,7 +225,7 @@ export const DEVICES = {
     hl: "#0a6fd6", encoders: "white",
     holes: euroHoles(101.3), print: null, brand: "logo", lettering: "art",
     // every port 0 to +10 V as the firmware sets it (the hardware can also be bipolar); no gates
-    volts: { cvIn: 10, cvOut: 10, gateIn: null, gateOut: null, audio: null, source: "docs/devices.md, Voltages: the operator, 2026-11-20 (ESC6, c8c16bf7); OpenWare Magus3/Src/Magus.cpp:188-191, 201-202" },
+    volts: { cvIn: 10, cvOut: 10, gateIn: null, gateOut: null, audio: null, source: "docs/devices.md, Voltages: 2026-11-20; OpenWare Magus3/Src/Magus.cpp:188-191, 201-202" },
     note: "20HP. Six push encoders and an OLED; 20 ports (0-10 V CV in, or out), 16 with an RGB LED showing the port's value, in four blocks of four (an X joins each), one per encoder 1-4; ports 17-20 on the top row between the audio jacks (In L, In R; Out L, Out R), joined by a line. Encoder n drives one parameter of its block (a short click, a push, chooses it); encoder L (top left) any parameter, chosen with encoder R. The panel prints no port numbers: the legend and the tooltips give them (ports 1-8 the upper row of the blocks, 9-16 the lower).",
     controls: [
       // each block's X (printed: panel-art.js), for its tooltip
@@ -250,7 +249,7 @@ export const DEVICES = {
     jackOut: "#d0213a", jackRing: 4.3, knobs: "grey", encoders: "white", small: 2.8,
     holes: euroHoles(60.6), print: "LICH", printY: 4.8, printW: 7.5, printSize: 5.1,
     // the CV out's "approximately 10 V positive" taken as 10 V
-    volts: { cvIn: 10, cvOut: 10, gateIn: 2, gateOut: 5, audio: null, source: "docs/devices.md, Voltages: Befaco's Lich v1 user manual (CV); the operator, 2026-11-20 (gates; ESC6, c8c16bf7)" },
+    volts: { cvIn: 10, cvOut: 10, gateIn: 2, gateOut: 5, audio: null, source: "docs/devices.md, Voltages: Befaco's Lich v1 user manual (CV); 2026-11-20 (gates)" },
     brand: { x: 29.6, y: 126.4, w: 28, size: 3, text: "BEFACO REBEL" },
     note: "12HP (Befaco, with Rebel Technology). Knobs A-D; under them a hardware attenuator and a CV in for each, the CV summed with the knob (0-10 V); two lit buttons (ORed with gate in 1, 2); an encoder and a 7-segment digit for patch select, USB A (host) and B (device) at the top. Inputs in black, outputs red: gate out (with its LED), CV out 1, 2 (about 0-10 V), audio out L, R. Laid out after Befaco's Lich v1 user manual (page 2, panel overview).",
     controls: lichPanel(),
@@ -297,7 +296,7 @@ const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 /**
  * The generic device's panel for `spec` (G6c, D209), in DEVICES' shape: a dark Eurorack panel, 3U, as wide as its
  * controls need (genericLayout), each cell printed with its id and name; at the bottom the audio In L, R (left), Out
- * L, R (right) and a USB B socket, the MIDI input (D205), between them. Every control drives its own id: knob
+ * L, R (right) and a USB B socket, the MIDI input, between them. Every control drives its own id: knob
  * <id> the parameter <id> (summed with CV in <id>), button <key> the OwlProgram button (and gate in <key>), the CV
  * and gate outs the patch's outputs; the mapping is rack-mapping.js's (firmwareMap, GENERIC). The volts are the
  * Genius's (0 to 10 V CV, 2 V gate threshold, 5 V gates).
@@ -521,7 +520,7 @@ function witchPorts() {
 }
 
 /**
- * A socket's MIDI input (G6a, D205): with an `id`, the socket is also a jack of the rack, signal "midi", at its
+ * A socket's MIDI input: with an `id`, the socket is also a jack of the rack, signal "midi", at its
  * centre, drawn as the socket itself (`usb`: its box), so a keyboard's MIDI cable plugs into it.
  */
 function usbJack(id, x, y, w, h, title) {
@@ -533,7 +532,7 @@ function usbJack(id, x, y, w, h, title) {
 /**
  * A USB A socket in its cut-out (x, y: top left; w, h in mm): the metal shell, its opening and the tongue, along
  * one side of the opening: `tongue` "top" or "bottom" (a flat socket) or "left" (upright). The Witch, Lich and
- * Genius (issue 755bfbf7), and the rack keyboard's MIDI A (issue124). With an `id`, also its MIDI input (usbJack).
+ * Genius, and the rack keyboard's MIDI A. With an `id`, also its MIDI input (usbJack).
  */
 export function usbA(x, y, w, h, tongue, title, id = null) {
   const f = (v) => +v.toFixed(2);
@@ -551,8 +550,8 @@ export function usbA(x, y, w, h, tongue, title, id = null) {
 
 /**
  * A USB B socket, upright (x, y: top left of the shell; w, h in mm): the square shell with its top corners cut,
- * its opening, and the tongue in the middle. The Witch, Lich, Genius and Modular (issue 755bfbf7), and the rack
- * keyboard's MIDI B (issue124). With an `id`, also its MIDI input (usbJack).
+ * its opening, and the tongue in the middle. The Witch, Lich, Genius and Modular, and the rack
+ * keyboard's MIDI B. With an `id`, also its MIDI input (usbJack).
  */
 export function usbB(x, y, w, h, title, id = null) {
   const f = (v) => +v.toFixed(2);
@@ -711,7 +710,7 @@ export function renderDevice(host, device, model, api) {
   for (const [slot, e] of Object.entries(a.encoders)) sel[slot] = e.initial;
   let lastTouched = null;
   // every change of a value or of an encoder's selection: the highlight follows it (refresh, below)
-  // the OLED's page (D185, issue e783071a): "standard", or for OLED_LIST_MS after the last step of the control
+  // the OLED's page: "standard", or for OLED_LIST_MS after the last step of the control
   // that opens it, or until another control moves (touch from it, leave()), the firmware page shown while an
   // encoder is held: the Magus "global" (encoder R stepping, a click on L), "block" (a click on encoder 1-4), the
   // Genius "select1", "select2" (a click on encoder 1 or 2). `block`: the Magus's last used encoder (selectedBlock:
@@ -813,7 +812,7 @@ export function renderDevice(host, device, model, api) {
     }
     // only on the controls the keyboard reaches (knobs, encoders, buttons: a tabindex): Chrome makes an SVG
     // element with a focus or blur listener focusable, so a click on a used jack or port focused it and drew
-    // Chrome's focus ring round it, a big blue-and-white box (issue 657db4c3)
+    // Chrome's focus ring round it, a big blue-and-white box
     if (entry.g.hasAttribute("tabindex")) {
       entry.g.addEventListener("focus", () => focus(entry, true));
       entry.g.addEventListener("blur", () => focus(entry, false));
@@ -855,7 +854,7 @@ export function renderDevice(host, device, model, api) {
       const k = [1, 2, 3, 4].find((n) => sel[n] === p);
       if (k) oled.block = k + 1; else if (sel.L === p) oled.block = 0;
     },
-    /** the OLED's frame (D184): its Screen (oled.js), null on a device without one */
+    /** the OLED's frame: its Screen (oled.js), null on a device without one */
     screen: () => screenOf.current,
     /** a screen patch's frame from its build (D187: 1024 bytes, the firmware's layout), shown on the standard page;
      * null goes back to the firmware page alone */
@@ -895,7 +894,7 @@ function draggable(g, getV, setV, opts = {}) {
   g.setAttribute("tabindex", "0");
   g.addEventListener("pointerdown", (e) => {
     dragging = true; moved = false; startY = e.clientY; startV = getV(); lastDy = 0; t0 = e.timeStamp;
-    // an encoder's Shift + drag scrolls through its assignments (opts.scroll; issue113, D213), decided at the press
+    // an encoder's Shift + drag scrolls through its assignments (opts.scroll, D213), decided at the press
     scrolling = !!(opts.scroll && e.shiftKey); acc = 0;
     capture(g, e); e.preventDefault(); focusOn(g);
   });
@@ -932,24 +931,24 @@ function draggable(g, getV, setV, opts = {}) {
     else if (k === "ArrowDown" || k === "ArrowLeft") { turn(-step); setV(clamp(getV() - step)); e.preventDefault(); }
     else if ((k === "Enter" || k === " ") && opts.click) { opts.click(); e.preventDefault(); }
   });
-  // a double-click restores a knob's default; an encoder has none (issue112, D211: each click a step)
+  // a double-click restores a knob's default; an encoder has none (D211: each click a step)
   if (opts.reset) g.addEventListener("dblclick", opts.reset);
 }
 const clamp = (v) => Math.min(1, Math.max(0, v));
 /**
- * The longest press that counts as a click (ms; issue 74dad660): an encoder's push, released sooner without a drag,
+ * The longest press that counts as a click (ms): an encoder's push, released sooner without a drag,
  * chooses its next parameter; a longer press without a drag does nothing, and a drag only turns it.
  */
 export const SHORT_CLICK_MS = 300;
 /**
- * How far a Shift + drag on an encoder moves for one step through its assignments (CSS px; issue113, D213): the
+ * How far a Shift + drag on an encoder moves for one step through its assignments (CSS px, D213): the
  * Magus encoder R's drag steps as far.
  */
 export const SCROLL_STEP_PX = 20;
-/** How long the Magus OLED shows encoder L's list after encoder R's last turn or push (ms; issue e783071a). */
+/** How long the Magus OLED shows encoder L's list after encoder R's last turn or push (ms). */
 export const OLED_LIST_MS = 1500;
 /**
- * A press on a control focuses it, so that the arrow keys then turn it (issue 53c0e3b1): the pointerdown's
+ * A press on a control focuses it, so that the arrow keys then turn it: the pointerdown's
  * preventDefault (no text selection, no scrolling on a touch drag) also stops the browser's own focus on press. Not
  * scrolled into view; after a press the browsers do not show :focus-visible until a key is used.
  */
@@ -972,7 +971,7 @@ function tip(node, text) {
 }
 
 /** Decoration: a rect (x, y = top left), circle, ellipse or path, with a CSS class; `clip`: clipped to the face. The
- * rack keyboard draws its USB sockets with it too (issue124). */
+ * rack keyboard draws its USB sockets with it too. */
 export function deco(svg, c, clip) {
   let n;
   if (c.shape === "rect") n = el("rect", { x: c.x, y: c.y, width: c.w, height: c.h, rx: c.rx ?? 0.6, class: c.cls }, svg);
@@ -1048,7 +1047,7 @@ function knob(ctx, c, p) {
 }
 
 /**
- * An encoder's body (D176, the operator's answer to ESC11, issue 382ec991): the encoders are Davies 1900H knobs,
+ * An encoder's body (D176): the encoders are Davies 1900H knobs,
  * drawn in the knobs' own stylised look (knobShape: the skirt and the cap, in the device's knob colours) with a dot
  * in place of the knob's line, and no scale, track or value arc: an encoder is endless. Returns the dot, which
  * turns with the encoder (how far it has turned, not the value).
@@ -1079,7 +1078,7 @@ function encoder(ctx, c, e) {
     sel[slot] = list[(i + 1) % list.length];
     touch(sel[slot], `c${slot}`);
   };
-  // Shift + drag (issue113, D213), the page's hold-and-turn: a step through the choices in the clicks' pid order for
+  // Shift + drag, the page's hold-and-turn: a step through the choices in the clicks' pid order for
   // each SCROLL_STEP_PX, up to the next, down to the one before, stopping at the ends as the firmware's held turn
   // does; the select page shows, as for a click
   const scroll = (k) => {
@@ -1087,7 +1086,7 @@ function encoder(ctx, c, e) {
     sel[slot] = list[Math.min(list.length - 1, Math.max(0, (i < 0 ? 0 : i + k)))];
     touch(sel[slot], `c${slot}`);
   };
-  // no double-click action (issue112, D211): a double-click is two clicks, two steps, and the select page stays (a
+  // no double-click action: a double-click is two clicks, two steps, and the select page stays (a
   // reset on dblclick set the value back and left the select page after every second fast click)
   draggable(g, () => (sel[slot] ? api.values()[sel[slot].pid] ?? 0 : 0), (v) => { if (sel[slot]) { api.set(sel[slot], v); touch(sel[slot], `${slot}`); } },
     { click: choose, turn: turnCap, scroll });
@@ -1116,7 +1115,7 @@ function selector(ctx, c, e) {
     touch(sel.L, "R");
   };
   // a drag turns it (a step each 20 px); a short click (no drag, SHORT_CLICK_MS) pushes it, a step on; a long
-  // press without a drag does nothing (issue 74dad660)
+  // press without a drag does nothing
   let y0 = null, yStart = 0, acc = 0, moved = false, t0 = 0;
   g.addEventListener("pointerdown", (ev) => { y0 = yStart = ev.clientY; acc = 0; moved = false; t0 = ev.timeStamp; capture(g, ev); ev.preventDefault(); focusOn(g); });
   g.addEventListener("pointermove", (ev) => {
@@ -1174,7 +1173,7 @@ function button(ctx, c) {
       // push gate in is high (onChangePin, 201-215), while the patch sets the Pushbutton or Button A (setGateValue,
       // 241-247: red at 512 or more, else green) and while it sets RED_BUTTON (bit 3, 259-264). GREEN_BUTTON (bit
       // 2, 252-257) lights it green, which is the colour it shows otherwise. `buttons` has the page's presses too
-      // (app.js: the build's buttons or the held ones). Issue 755bfbf7.
+      // (app.js: the build's buttons or the held ones).
       const red = buttons & ((1 << PUSHBUTTON) | (1 << RED_BUTTON) | (1 << BUTTON_A));
       cap.style.fill = red ? "#ff3b30" : "#34c759";
     } else {
@@ -1187,7 +1186,7 @@ function button(ctx, c) {
 function jack(ctx, c, p) {
   const { svg, d, reg, regOut } = ctx;
   if (c.usb) {
-    // a USB socket's MIDI input (D205): the socket is the drawing; the group holds its box, for the rack's highlight
+    // a USB socket's MIDI input: the socket is the drawing; the group holds its box, for the rack's highlight
     const g = el("g", { class: "jack usb" }, svg);
     el("rect", { x: c.usb.x, y: c.usb.y, width: c.usb.w, height: c.usb.h, rx: 0.6, class: "jack-usb" }, g);
     el("title", {}, g).textContent = c.name;
@@ -1291,7 +1290,7 @@ export function ledColour(name, v) {
   return `rgb(${ch(20)}, ${ch(10)}, ${ch(0)})`;
 }
 
-/** Which firmware page an encoder's move opens on the OLED (D185): see touch() in renderDevice. */
+/** Which firmware page an encoder's move opens on the OLED: see touch() in renderDevice. */
 function oledPage(device, from) {
   if (device === "Magus") return from === "R" || from === "cL" ? "global" : /^c[1-4]$/.test(from || "") ? "block" : "standard";
   if (device === "Genius") return from === "c1" ? "select1" : from === "c2" ? "select2" : "standard";
@@ -1347,7 +1346,7 @@ function screen(ctx, c, model, a) {
     const reg = api.registered ? api.registered() : null;
     const { title: t, names } = firmwareNames(reg ? reg.name || routeName() : routeName(), reg ? reg.names || own : own);
     // user[]: the control's own value; parameters[]: that plus the CV of a cable on its CV input (api.cv(), the
-    // meter's effective value; D215, issue111), which the bar's in-fill shows
+    // meter's effective value; D215), which the bar's in-fill shows
     const cv = api.cv ? api.cv() : {};
     const user = (pid) => firmwareValue(values[pid] ?? outs[pid] ?? 0);
     const value = (pid) => (cv[pid] !== undefined ? firmwareValue(cv[pid]) : user(pid));

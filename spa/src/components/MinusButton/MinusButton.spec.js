@@ -6,7 +6,7 @@ import MinusButton, { MINUS_PATH, PLUS_PATH } from './MinusButton';
 afterEach(cleanup);
 
 describe('MinusButton', () => {
-  it('draws a minus while expanded and a plus while collapsed, and says what the next press does (issue116)', () => {
+  it('draws a minus while expanded and a plus while collapsed, and says what the next press does', () => {
     const props = { minimiseLabel: 'Minimise it', restoreLabel: 'Restore it' };
     const { container, rerender } = render(<MinusButton {...props} />);
     const path = () => container.querySelector('path').getAttribute('d');

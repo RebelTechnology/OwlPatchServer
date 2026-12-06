@@ -1,4 +1,4 @@
-// Records the emulator's output as a short clip (DEL15, "Record a clip").
+// Records the emulator's output as a short clip ("Record a clip").
 //
 // A small state machine around MediaRecorder:
 //

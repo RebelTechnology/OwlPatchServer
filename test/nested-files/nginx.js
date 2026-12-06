@@ -1,7 +1,7 @@
 'use strict';
 
 // '/' in a patch's file names through the real deploy/nginx/default.conf and security-headers.conf (review F5 of the
-// cycle 32 nested-names security review). nginx is not the preview front door: it decodes %2F, resolves `..` and
+// nested-names security review). nginx is not the preview front door: it decodes %2F, resolves `..` and
 // `.`, merges slashes and refuses NUL and bad escapes itself, before the API sees the path. Every row of TABLE is one
 // raw path below /api/patch/<id>/files/, sent as GET (signed out) and as PUT (If-None-Match: *, the owner), with
 // the answer nginx gives in front of the API; the flow fails on any deviation. At the end nothing was written

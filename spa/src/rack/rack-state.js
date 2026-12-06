@@ -1,5 +1,5 @@
-// owl-gen-patches web page (DEL6): the rack page's state as plain data, its checks and its link (the URL hash's
-// `rack` form; graphical patching task R6, docs/patching-multi.md section 3; docs/decisions.md D159-D163). No DOM:
+// owl-gen-patches web page: the rack page's state as plain data, its checks and its link (the URL hash's
+// `rack` form; graphical patching, docs/patching-multi.md section 3; docs/decisions.md D159-D163). No DOM:
 // node tests it (scripts/test-rack-state.mjs), and the JSON export and import (toFile, fromFile; D166) use the same state.
 // GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
 //
@@ -13,30 +13,30 @@
 //
 // - devices: left to right, numbered from 0; `route` only when it is not the model's chosen one; `vals` the
 //   controls that differ from their defaults, keyed as phase 1's link (a parameter by its OwlProgram id, an
-//   attenuator by its jack's id); `patch: null` an empty device (issue118, D212: no patch, its ins passed to its
+//   attenuator by its jack's id); `patch: null` an empty device (D212: no patch, its ins passed to its
 //   outs; only its attenuators in `vals`), written `rack=Genius` (the device alone) in the link;
 // - players: the row's players, left to right at its start (D181: up to MAX_MODULES), each with its source and
-//   level in dB (D178); lfos: its LFOs after them, each {shape, hz} (D178, D181); speaker: whether the row has the
-//   speaker (one, at its end); keyboards: its MIDI keyboards after the LFOs, each {octave, velocity} (G6a, D205);
-//   sequencers: its sequencers after the keyboards (G6b, D208), each its loop (SEQ_LOOPS), seed (the random walk's),
+//   level in dB; lfos: its LFOs after them, each {shape, hz}; speaker: whether the row has the
+//   speaker (one, at its end); keyboards: its MIDI keyboards after the LFOs, each {octave, velocity};
+//   sequencers: its sequencers after the keyboards, each its loop (SEQ_LOOPS), seed (the random walk's),
 //   BPM, length (8 or 16) and its 16 steps: `notes` (semitones above 0 V, 0..48) and `gates` ("x" on, "." off; the
 //   clean state has a list of booleans). The file's older keys read too: `player` (a boolean), `playerDb`, `lfo`;
 // - cables: output to input; an end's `dev` is a device's number or "player" / "lfo" / "keyboard" / "sequencer" / "speaker", `n` the module's
-//   index among its kind when it is not the first (D181); `ch` (0 left, 1 right)
+//   index among its kind when it is not the first; `ch` (0 left, 1 right)
 //   only on a stereo jack's end (the Witch's In and Out, D133, D145); `color` an index into the palette.
 //
-// The link (D160-D162):
+// The link:
 //
 //   #v=2&rack=Lich:offset-spline-random:gen,Genius:zdf-diode-ladder&cables=p.outL-0.inL.0,0.cv1o-1.cvAi.4,...
 //       &vals=0.A:0.42,1.A:0.3[&modules=speaker][&players=bass:0,drums:-6][&lfo=sine:0.5,saw:2][&keys=0:100,-1:64]
 //       [&seq=arp:120:16:1,walk:90:8:4711:<32 hex digits>]
 //
-// - rack: each device `device:patch[:route]`, or `device` alone for an empty device (D212); cables: `n.jack[/L|R]` ends (n a device's number, `p` the player, `s`
+// - rack: each device `device:patch[:route]`, or `device` alone for an empty device; cables: `n.jack[/L|R]` ends (n a device's number, `p` the player, `s`
 //   the speaker; /L or /R a stereo end's channel) and the colour; vals: `n.key:value`; modules: written only when
 //   one is missing (`player`, `speaker` or `none`); players: each player's `source:db`, when the row has more than
 //   one or one off its default (bass, 0 dB); lfo: each LFO's `shape:hz`; keys: each keyboard's `octave:velocity`
-//   (D205); seq: each sequencer's `loop:bpm:length:seed`, and its steps only when they are not its loop's (D208): two
-//   hex digits a step, its note x 2 + its gate. A cable end of the second player is `p1`, of the third LFO `l2` (D181),
+//; seq: each sequencer's `loop:bpm:length:seed`, and its steps only when they are not its loop's: two
+//   hex digits a step, its note x 2 + its gate. A cable end of the second player is `p1`, of the third LFO `l2`,
 //   of a keyboard `k` (`k.midi`, its MIDI out, D205; `k.sine`, its Sine out, D216), of a sequencer `q` (`q.pitch`). An LFO's outs are `l.out` (unipolar), `l.bipolar` and `l.gate`. An older link's `pdb` (the one
 //   player's level) reads too, and its `k.A` and `k.B` (the keyboard's two MIDI outs) read as `k.midi`.
 // - A rack of one device, both modules and the default audio chain (player -> device -> speaker, D141) is written
@@ -56,15 +56,15 @@ export const MODULE_JACKS = {
   // the LFO: a unipolar CV (0 to 10 V; `out`, as it was when the LFO had only this one), a bipolar CV (-5 to +5 V) and a gate
   lfo: { out: { dir: "out", name: "Unipolar", signal: "cv" }, bipolar: { dir: "out", name: "Bipolar", signal: "cv" },
     gate: { dir: "out", name: "Gate", signal: "gate" } },
-  // the MIDI keyboard (G6a, D205): one MIDI out (a USB-C socket), carrying every note it plays; its tones (issue125, D216):
+  // the MIDI keyboard: one MIDI out (a USB-C socket), carrying every note it plays; its tones:
   // three mono audio outs
   keyboard: { midi: { dir: "out", name: "MIDI", signal: "midi" },
     saw: { dir: "out", name: "Saw" }, sine: { dir: "out", name: "Sine" }, square: { dir: "out", name: "Square" } },
-  // the sequencer (G6b, D208): a clock in, a pitch out (1 V/octave), a gate out and a MIDI out
+  // the sequencer: a clock in, a pitch out (1 V/octave), a gate out and a MIDI out
   sequencer: { clock: { dir: "in", name: "Clock", signal: "gate" }, pitch: { dir: "out", name: "Pitch", signal: "cv" },
     gate: { dir: "out", name: "Gate", signal: "gate" }, midi: { dir: "out", name: "MIDI", signal: "midi" } },
 };
-/** The sequencer (D208): its steps (16, `length` of them run), lengths, notes (semitones above 0 V: 0..4 V at
+/** The sequencer: its steps (16, `length` of them run), lengths, notes (semitones above 0 V: 0..4 V at
  * 1 V/octave), BPM (a step a sixteenth note), the random walk's seed and the built-in loops, in its menu's order. */
 export const SEQ_STEPS = 16, SEQ_LENGTHS = [8, 16];
 export const SEQ_NOTE = { min: 0, max: 48 };
@@ -87,7 +87,7 @@ export function seeded(seed) {
 const PENTA = [0, 3, 5, 7, 10];
 const gatesOf = (text) => [...text].map((c) => c === "x");
 /**
- * A built-in loop's 16 steps (D208): {notes, gates}. `arp` a C minor arpeggio over two octaves, every step gated; `bass`
+ * A built-in loop's 16 steps: {notes, gates}. `arp` a C minor arpeggio over two octaves, every step gated; `bass`
  * a bass line on C with its rests; `gates` a gate pattern on one note (3-3-4-3-3, a sixteen-step clave); `walk` a random
  * walk on the C minor pentatonic scale, a step of up to two notes each, about one step in five a rest, from `seed`.
  */
@@ -112,10 +112,10 @@ const stepsText = (q) => q.notes.map((n, i) => (n * 2 + (q.gates[i] ? 1 : 0)).to
 /** Whether sequencer `q`'s steps are its loop's. */
 const isLoop = (q) => { const l = seqLoop(q.loop, q.seed); return l.notes.every((n, i) => n === q.notes[i] && l.gates[i] === q.gates[i]); };
 /** The keyboard's octave shift (its two octaves start at C4, MIDI note 60, plus 12 per octave) and its velocity
- * (D205). */
+ *. */
 export const KEY_OCTAVE = { min: -3, max: 3, init: 0 };
 export const KEY_VELOCITY = { min: 1, max: 127, init: 100 };
-/** The LFO module's shapes, its speed range (Hz) and default (D178); the player's level range (dB). */
+/** The LFO module's shapes, its speed range (Hz) and default; the player's level range (dB). */
 export const LFO_SHAPES = ["sine", "triangle", "saw", "square", "random"];
 export const LFO_HZ = { min: 0.01, max: 20, init: 0.5 };
 export const PLAYER_DB = { min: -40, max: 6 };
@@ -165,7 +165,7 @@ function audioEnds(roles, dev, dir) {
 }
 
 /**
- * The default audio chain of a rack of one device (D141): the player's outs into the device's ins and its outs into
+ * The default audio chain of a rack of one device: the player's outs into the device's ins and its outs into
  * the speaker, a cable per channel, coloured from 0 in that order, as a new rack page patches it.
  */
 export function defaultChain(device, devices) {
@@ -198,7 +198,7 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
   const src = state && typeof state === "object" ? state : {};
   const list = Array.isArray(src.devices) ? src.devices : [];
   const out = { devices: [], players: [], speaker: src.speaker !== false, lfos: [], keyboards: [], sequencers: [], cables: [] };
-  // the players (D181), or an older state's one `player` and its `playerDb`
+  // the players, or an older state's one `player` and its `playerDb`
   const players = Array.isArray(src.players) ? src.players : src.player === false ? [] : [{ db: src.playerDb }];
   for (const [i, p0] of players.entries()) {
     if (out.players.length >= MAX_MODULES) { note(`the row holds at most ${MAX_MODULES} players: player ${i + 1} is left out with its cables`); break; }
@@ -212,7 +212,7 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
     }
     out.players.push({ source: source || "bass", db });
   }
-  // the LFOs (D178, D181), or an older state's one `lfo`: a bad shape or speed replaced by the default with a note
+  // the LFOs, or an older state's one `lfo`: a bad shape or speed replaced by the default with a note
   const lfos = Array.isArray(src.lfos) ? src.lfos : src.lfo !== undefined && src.lfo !== null && src.lfo !== false ? [src.lfo] : [];
   for (const [i, l0] of lfos.entries()) {
     if (out.lfos.length >= MAX_MODULES) { note(`the row holds at most ${MAX_MODULES} LFOs: LFO ${i + 1} is left out with its cables`); break; }
@@ -223,7 +223,7 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
     if (l.hz !== undefined && !ok) note(`LFO ${i + 1}'s speed ${JSON.stringify(l.hz)} is not ${LFO_HZ.min} to ${LFO_HZ.max} Hz: it is ${LFO_HZ.init} Hz`);
     out.lfos.push({ shape, hz: ok ? +hzText(l.hz) : LFO_HZ.init });
   }
-  // the keyboards (D205): an octave or velocity out of its range replaced by the default with a note
+  // the keyboards: an octave or velocity out of its range replaced by the default with a note
   for (const [i, k0] of (Array.isArray(src.keyboards) ? src.keyboards : []).entries()) {
     if (out.keyboards.length >= MAX_MODULES) { note(`the row holds at most ${MAX_MODULES} keyboards: keyboard ${i + 1} is left out with its cables`); break; }
     const k = k0 && typeof k0 === "object" ? k0 : {};
@@ -232,7 +232,7 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
     if (k.velocity !== undefined && !int(k.velocity, KEY_VELOCITY)) note(`keyboard ${i + 1}'s velocity ${JSON.stringify(k.velocity)} is not ${KEY_VELOCITY.min} to ${KEY_VELOCITY.max}: it is ${KEY_VELOCITY.init}`);
     out.keyboards.push({ octave: int(k.octave, KEY_OCTAVE) ? k.octave : KEY_OCTAVE.init, velocity: int(k.velocity, KEY_VELOCITY) ? k.velocity : KEY_VELOCITY.init });
   }
-  // the sequencers (D208): a bad loop, seed, BPM or length replaced by the default with a note; steps missing or bad
+  // the sequencers: a bad loop, seed, BPM or length replaced by the default with a note; steps missing or bad
   // are the loop's
   for (const [i, q0] of (Array.isArray(src.sequencers) ? src.sequencers : []).entries()) {
     if (out.sequencers.length >= MAX_MODULES) { note(`the row holds at most ${MAX_MODULES} sequencers: sequencer ${i + 1} is left out with its cables`); break; }
@@ -242,7 +242,7 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
   const known = (d) => typeof d === "string" && Object.prototype.hasOwnProperty.call(devices, d) && (!offered || offered.includes(d));
   list.forEach((e0, i) => {
     const e = e0 && typeof e0 === "object" ? e0 : {};
-    // `patch: null` is an empty device (issue118, D212); a device that names none (undefined) takes the fallback's
+    // `patch: null` is an empty device; a device that names none (undefined) takes the fallback's
     const device = e.device ?? fallback.device ?? null, patch = e.patch ?? fallback.patch ?? null, empty = e.patch === null;
     const what = `device ${i}${typeof device === "string" ? ` (${device})` : ""}`;
     if (e.invalid !== undefined) { note(`${what}: "${e.invalid}" is not device:patch:route: left out with its cables`); return; }
@@ -266,7 +266,7 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
     }
     const m = models.find((x) => x.model === patch);
     if (!m) { note(`no patch "${patch}": ${what} is left out with its cables`); return; }
-    // a screen patch draws its own OLED: on the Genius and the Magus only (D202)
+    // a screen patch draws its own OLED: on the Genius and the Magus only
     if (!offersOn(m, device)) { note(`${patch} draws its own screen, which the ${device} has not (the Genius and the Magus have): ${what} is left out with its cables`); return; }
     let route = e.route ?? null;
     if (route !== null && !((route === "faust" || route === "gen") && m.files && m.files[route])) {
@@ -274,7 +274,7 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
     }
     if (out.devices.length >= max) { note(`the row holds at most ${max} devices: ${what} is left out with its cables`); return; }
     if (route === m.route) route = null;
-    // the controls: a parameter by its OwlProgram id, an attenuator by its jack's id (D122)
+    // the controls: a parameter by its OwlProgram id, an attenuator by its jack's id
     const params = new Set((m.parameters || []).map((p) => p.id));
     const pots = new Set((devices[device].controls || []).filter((c) => c.kind === "pot" && c.jack).map((c) => c.jack));
     const vals = {};
@@ -320,7 +320,7 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
     if (a.r.dir === "in") [a, b] = [b, a];
     const c = { from: a.end, to: b.end, color: Number.isInteger(k.color) && k.color >= 0 && k.color < colors ? k.color : null };
     if (k.color !== null && k.color !== undefined && c.color === null) note(`cable ${text}: colour ${k.color} is not one of the ${colors}: the next one is used`);
-    // a stereo end: a cable per channel, the one it names or the first one free (D133, D145)
+    // a stereo end: a cable per channel, the one it names or the first one free
     let why = null;
     for (const [side, x] of [["from", a], ["to", b]]) {
       if (!stereoCh(x.r)) continue;

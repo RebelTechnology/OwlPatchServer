@@ -90,7 +90,7 @@ class MidiKeyboard extends Component {
 
     this.state = {
       // The page can hold the mode (`mode`, `onModeChange`), so it stays the same when the keyboard is mounted again on
-      // another tab (issue118).
+      // another tab.
       mode: KEY_MODES.some(m => m.id === props.mode) ? props.mode : 'midi',
       mouseIsDown: false,
       notesDown: [],

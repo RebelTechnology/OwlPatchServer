@@ -1,5 +1,5 @@
 #!/bin/sh
-# browser check that the More like this row is readable (issue91). See test/smoke-related-colours.sh.
+# browser check that the More like this row is readable. See test/smoke-related-colours.sh.
 set -eu
 cd "$(dirname "$0")/../.."
 command -v agent-browser >/dev/null 2>&1 || { echo "agent-browser not found"; exit 1; }

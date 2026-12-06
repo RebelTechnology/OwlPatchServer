@@ -1,4 +1,4 @@
-// The patch's optional GitHub link (`githubUrl`, issue52): an https link on github.com, set by the owner, returned
+// The patch's optional GitHub link (`githubUrl`): an https link on github.com, set by the owner, returned
 // with the patch. Not `github`, which holds the patch's source file paths.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { patchFixture, startApi } from './helpers/harness.js';

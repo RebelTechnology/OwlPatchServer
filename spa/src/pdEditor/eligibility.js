@@ -1,4 +1,4 @@
-// Which patches the Pd editor route opens (docs/pd-editor-route.md, section 3; D32). This module has
+// Which patches the Pd editor route opens (docs/pd-editor.md). This module has
 // no editor import, so the patch page can use it without loading the editor chunk.
 
 const EDITOR_TYPES = ['pd', 'heavy', 'pdlang'];

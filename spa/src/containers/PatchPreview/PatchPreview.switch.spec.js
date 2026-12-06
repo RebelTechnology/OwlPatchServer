@@ -1,5 +1,5 @@
-// issue117: switching between the Compare and Play tabs keeps the sound on, in both directions: the output stays
-// connected, nothing sets the sound off, and the button reads STOP. issue118: the keyboard mode stays the same.
+// Switching between the Compare and Play tabs keeps the sound on, in both directions: the output stays
+// connected, nothing sets the sound off, and the button reads STOP. The keyboard mode stays the same.
 import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
@@ -60,7 +60,7 @@ const tree = detailsState => (
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-describe('switching between the Play and Compare tabs (issue117)', () => {
+describe('switching between the Play and Compare tabs', () => {
   const cases = [['Play', 'Compare', { showingPlay: true }, { showingCompare: true }],
     ['Compare', 'Play', { showingCompare: true }, { showingPlay: true }]];
   cases.forEach(([from, to, a, b]) => {
@@ -105,7 +105,7 @@ describe('switching between the Play and Compare tabs (issue117)', () => {
   });
 });
 
-describe('the keyboard mode between the Play and Compare tabs (issue118)', () => {
+describe('the keyboard mode between the Play and Compare tabs', () => {
   const pressed = c => [...c.querySelectorAll('.midi-keyboard-mode-icon')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute('aria-label'));
 
   it('is the same after switching tabs, in both directions', () => {

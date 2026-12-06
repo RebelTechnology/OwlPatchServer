@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Publish validation (DEL10): what a patch needs before it can go from private to published.
+ * Publish validation: what a patch needs before it can go from private to published.
  *
  * The SPA has the same function in `spa/src/lib/publishCheck.js` (it cannot import from here). The two are kept in
  * sync by `api/test/publish-check-sync.test.js`, which runs the same cases through both and compares the answers.
  * Change one and the test fails until you change the other.
  *
- * Not a check: a badge for a device-confirmed run (DEL11). It never blocks publishing.
+ * Not a check: a badge for a device-confirmed run. It never blocks publishing.
  */
 
 // What a new patch gets when it names no parameters (`Patch#sanitize`). A patch whose parameters are only these

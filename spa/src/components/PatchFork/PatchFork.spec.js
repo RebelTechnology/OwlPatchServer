@@ -56,7 +56,7 @@ describe('PatchFork', () => {
     expect(container.querySelector('#fork-button').disabled).to.equal(false);
   });
 
-  it('hides the Fork button when the page says it is not the Code tab, keeping the count and the link (issue121)', () => {
+  it('hides the Fork button when the page says it is not the Code tab, keeping the count and the link', () => {
     const forked = { ...patch, forkCount: 2, forkOf: { seoName: 'Orig', name: 'Orig', author: { name: 'Zed Q' } } };
     const c = show({ patch: forked, signedIn: true, showButton: false });
     expect(c.container.querySelector('#fork-button')).to.equal(null);
@@ -66,7 +66,7 @@ describe('PatchFork', () => {
     expect(show({ patch: forked, signedIn: true, showButton: true }).container.querySelector('#fork-button')).to.exist;
   });
 
-  it('links the author of the original to the author page (issue110)', () => {
+  it('links the author of the original to the author page', () => {
     const forked = { ...patch, forkOf: { seoName: 'Orig', name: 'Orig', author: { name: 'Zed Q' } } };
     expect(show({ patch: forked }).container.querySelector('.fork-of-author').getAttribute('href')).to.equal('/patches/authors/Zed%20Q');
   });

@@ -1,4 +1,4 @@
-// issue96: a MIDI controller reaches the emulated patch, the connected device and the Play tab keyboard.
+// A MIDI controller reaches the emulated patch, the connected device and the Play tab keyboard.
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';

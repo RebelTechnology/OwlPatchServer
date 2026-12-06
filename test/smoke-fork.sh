@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser smoke of More like this and Fork (DEL16) on the patch page, against the fixture mock (test/spa-server.js):
+# Browser smoke of More like this and Fork on the patch page, against the fixture mock (test/spa-server.js):
 # the More like this row on a published patch, no Fork button when anonymous, the Fork button when signed in, and
 # forking: the copy opens as a private patch that links back to the original, and the original counts one fork.
 #

@@ -1,4 +1,4 @@
-// Builds per platform (DEL9): the build record {compiledAt, compilerImage, compilerCommit} and failed attempts
+// Builds per platform: the build record {compiledAt, compilerImage, compilerCommit} and failed attempts
 // {failedAt, compilerImage, log} kept per patch and platform, the last good build surviving a failed compile,
 // and who sees what. The compiler services are stubs on 127.0.0.1, one per platform.
 import fs from 'node:fs';

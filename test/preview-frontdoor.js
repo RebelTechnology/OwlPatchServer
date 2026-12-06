@@ -1,17 +1,17 @@
 'use strict';
 // The preview front door: one origin that serves the built SPA (spa/dist) at /, proxies
 // /api/<path> to the API as /<path>, and proxies /oidc/<path> to the mock OIDC provider as
-// /<path>. This is what test/hw-sample.sh exposes over the tunnel and what ci/full.d/73-preview.sh
+// /<path>. This is what a remote browser reaches through an HTTPS tunnel and what ci/full.d/73-preview.sh
 // points agent-browser at. Keeping the SPA, the API and the provider behind a single origin lets a
 // remote browser (through the HTTPS tunnel) complete the whole login flow without ever reaching a
 // loopback port directly, and lets the SPA call //<host>/api as it always does.
 //
 //   node test/preview-frontdoor.js <listen port> <api port> <oidc port> [--dist DIR]
 //
-// Binds 127.0.0.1 only (FRONTDOOR_HOST sets another address: bin/testserver's container binds 0.0.0.0 inside it
+// Binds 127.0.0.1 only (FRONTDOOR_HOST sets another address: a container binds 0.0.0.0 inside it
 // and publishes the port on 127.0.0.1). All methods pass through to /api and /oidc; static serving is GET/HEAD
 // only. It is the same idea as test/flow-server.js with the extra /oidc proxy; it is a new file so
-// it does not change the cycle-4 flow server.
+// it does not change the flow server.
 
 const http = require('http');
 const fs = require('fs');
@@ -47,7 +47,7 @@ const TYPES = {
   '.wasm': 'application/wasm', '.o': 'application/octet-stream',
 };
 
-// /pdlang/ (the in-browser compiler, docs/pd-editor-run.md 2.2), as deploy/nginx/default.conf serves it:
+// /pdlang/ (the in-browser compiler, docs/pd-editor.md), as deploy/nginx/default.conf serves it:
 // version.json never cached; pdlang.{wasm,js} under the 40-hex pdlang commit immutable; anything else 404, never
 // the SPA's index.html. These answers carry the headers of deploy/nginx/security-headers.conf (copied here: the
 // front door runs with only test/ mounted in pd-editor's owlps-local; ci/full.d/76-pdlang-serving.sh checks they

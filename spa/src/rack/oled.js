@@ -1,4 +1,4 @@
-// owl-gen-patches web page (DEL6): the OLED of the Genius and the Magus, as their firmware draws it (issue82,
+// owl-gen-patches web page: the OLED of the Genius and the Magus, as their firmware draws it (
 // D184-D186, docs/screen.md). GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
 //
 // A port of OpenWare's mono ScreenBuffer (github.com/RebelTechnology/OpenWare, commit 36eaf1c4,
@@ -191,7 +191,7 @@ export function drawGenius(s, st) {
     y -= 7;
     const x = 64, v = st.value(pid);
     if ((st.cv || []).indexOf(pid) >= 0) {
-      // a CV input's parameter (D215, issue111): the outline the encoder's own value (user[]), the in-fill the
+      // a CV input's parameter: the outline the encoder's own value (user[]), the in-fill the
       // parameter's (the encoder's plus the CV), so that the in-fill follows the CV: drawParameter's #else branch
       // (GeniusParameterController.hpp:385-392), with the #if 1 branch's in-fill width (value/64 - 2, :379-383),
       // the approved look with no cable (user and value the same)
@@ -256,7 +256,7 @@ export function drawMagus(s, st) {
     s.print(x, y, names[pid]);
     y -= 7; x += 64;
     // the outline the encoder's own value (user[]), the in-fill the parameter's (parameters[], the encoder's plus the
-    // CV), so that the in-fill follows the CV (D215, issue111): the firmware's two swapped (drawParameter,
+    // CV), so that the in-fill follows the CV: the firmware's two swapped (drawParameter,
     // MagusParameterController.hpp:205-206), as the Genius's #else branch has them; the same with no cable
     const outline = Math.max(1, Math.min(64, idiv(st.user(pid), 64))), fill = Math.max(1, Math.min(64, idiv(st.value(pid), 64)));
     s.drawRectangle(x, y, outline, 6, WHITE);

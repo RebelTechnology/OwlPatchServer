@@ -1,7 +1,7 @@
 // The rack's stylesheets (the rack's style.css, tables.css and rack.css, owl-gen-patches web/) are a whole
 // page's: variables on :root, rules for body, header, main, button, select, .note, .button... Put on the site
 // as they are, they would restyle the patch library. So the Rack page puts them inside a CSS @scope of its own
-// element (D203): :root and body become the scope's root, and every other rule matches only inside it.
+// element: :root and body become the scope's root, and every other rule matches only inside it.
 
 /** `css` with its :root and body selectors on `scope`'s root, wrapped in `@scope (scope) { ... }`. */
 export function scopeCss(css, scope) {

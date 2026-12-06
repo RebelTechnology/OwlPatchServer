@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser smoke of shareable links and parameter sync (DEL15) against the fixture mock (test/spa-server.js): the
+# Browser smoke of shareable links and parameter sync against the fixture mock (test/spa-server.js): the
 # Play tab has a Share control that builds a link with the knob values and audio input; opening such a link
 # applies them with sound and MIDI still off; connecting a device sends every parameter value to it.
 #
@@ -103,7 +103,7 @@ wait_for "/64/.test(document.body.innerText)" "the knob value 64"
 expect_text '.toggle-sound' "SOUND"
 [ "$(ab eval "document.querySelector('.toggle-sound').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "SOUND is on in a shared link"
 expect_text '.connect-device' "CONNECT"
-# The mini player is on the Play tab with the sound off (issue99), and is not playing the shared input yet.
+# The mini player is on the Play tab with the sound off, and is not playing the shared input yet.
 [ "$(ab eval "String(document.querySelectorAll('.mini-player').length)" 2>&1)" = '"1"' ] || fail "the audio input player is not shown before sound is enabled"
 [ "$(ab eval "String(document.querySelector('.mini-player-track').classList.contains('playing'))" 2>&1)" = '"false"' ] || fail "the shared audio input plays before sound is enabled"
 ab click '.share-button' >/dev/null 2>&1

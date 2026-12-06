@@ -30,7 +30,7 @@ API side and the hardware sample are still to come (see "Not done yet").
 ## The images: one per platform
 
 OwlProgram's libraries are built for one platform, so each platform has its own image and its own
-compiler service. `image.conf` pins two local images (issue122), by image id: the tags OwlProgram's
+compiler service. `image.conf` pins two local images, by image id: the tags OwlProgram's
 `docker-publish.yml` built from the `v24.1` release (`a17e2531`, 2026-11-28; `OWLPROGRAM_BASE_*` in
 `image.conf`) with hvcc's two c2owl templates replaced by the upstream fix `be7acce4` (docs/install.md,
 "The compiler image", says how to rebuild them):
@@ -207,7 +207,7 @@ spaces, quotes or non-ASCII characters:
   `escapeshellarg`, so make got `PATCHNAME=My Patch` and the unquoted `printf` wrote two `.string`
   lines; the device saw `My`. A name with a quote or `$` broke the build or the shell.
 
-Matrix B (real patches, cycle 5) shows the same: `Juhana's GVerb` is `Juhana_s_GVerb`,
+Matrix B (real patches) shows the same: `Juhana's GVerb` is `Juhana_s_GVerb`,
 `Basic "String"` `Basic__String_`, and `Zita Rev1 «Réverbération» 日本` is
 `Zita_Rev1__R_verb_ration____` in the web build and, cut to 23 characters,
 `Zita_Rev1__R_verb_ratio` on the device. Every one compiles, with a valid `.syx` and web build.
@@ -302,6 +302,6 @@ The full gate runs matrices A and C on OWL2 (`71`), B on OWL2 (`74`) and A and B
   the hardware sample for the operator.
 - Time-out and concurrency tuning against real patches.
 - OWL3 builds on demand (a queue, `202`), the background queue for missing OWL3 builds, and the
-  upload picking the build for the connected device's platform (DEL9's later parts). The API builds
+  upload picking the build for the connected device's platform. The API builds
   OWL3 when `PUT /builds/:id` asks for `platform: "OWL3"`.
 - A read-only root file system (needs emscripten's cache moved to a writable volume).

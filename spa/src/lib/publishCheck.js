@@ -1,9 +1,9 @@
-// Publish validation (DEL10): what a patch needs before it can go from private to published.
+// Publish validation: what a patch needs before it can go from private to published.
 //
 // The API has the same function in `api/lib/publish-check.js`. `api/test/publish-check-sync.test.js` runs the same
 // cases through both and compares the answers: change one and the test fails until you change the other.
 //
-// Not a check: the badge for a device-confirmed run (DEL11). It never blocks publishing.
+// Not a check: the badge for a device-confirmed run. It never blocks publishing.
 
 // What a new patch gets when it names no parameters. A patch whose parameters are only these has named nothing.
 export const DEFAULT_PARAMETERS = [

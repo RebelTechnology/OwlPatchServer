@@ -893,7 +893,7 @@ const copyTree = (from, to, prefix = '') => {
 };
 
 /**
- * Copies the files of one patch to another (a fork, DEL16) and returns the `github` list with the URLs of the
+ * Copies the files of one patch to another (a fork) and returns the `github` list with the URLs of the
  * original's files pointing at the copy's. Other URLs (GitHub) are kept. `copy()` performs the copy.
  *
  * @return {{github: Array<string>, copy: Function}}

@@ -1,7 +1,7 @@
 #!/bin/sh
 # The Pd editor route, signed in, end to end on the Pd seed: the real, built SPA in a real browser against
 # the real API, a throwaway Mongo seeded with the Pd seed (test/seed/pd-seed.js, files in the API's upload
-# storage) and the mock OpenID Connect provider, all on 127.0.0.1 (docs/pd-editor-route.md, section 4).
+# storage) and the mock OpenID Connect provider, all on 127.0.0.1 (docs/pd-editor.md).
 #
 #   test/pd-editor-flow.sh        (from the repo root or anywhere; builds spa/dist and api deps if missing)
 #
@@ -14,16 +14,16 @@
 #   reload       a fresh load of the route shows the box; the rest of the file is unchanged
 #   Source tab   the patch page's Source tab shows the same editor (D33 (1)): read-only signed out, its button
 #                row above the file tabs and no canvas tabs (D34 (2), (5)); signed in,
-#                its Run and Compile are site buttons in one row (B32; Save is the editor's own button), an edit survives a page tab change
+#                its Run and Compile are site buttons in one row (Save is the editor's own button), an edit survives a page tab change
 #                (the editor stays mounted), Save writes one more box, and a reload shows it
-#   nav guard    (B37) with an unsaved edit in the Source tab a nav bar link asks first: dismissed, the page and
+#   nav guard with an unsaved edit in the Source tab a nav bar link asks first: dismissed, the page and
 #                the edit stay; accepted, it leaves; a clean page never asks
-#   Run          (B24 L2) the Run button is in the editor's row, signed out and signed in, route and Source tab. With no
+#   Run the Run button is in the editor's row, signed out and signed in, route and Source tab. With no
 #                /pdlang/ artefact (the front door answers 404) Run says plainly that it is unavailable because the
 #                compiler file is not installed on this server, sends nothing to /api/compile/ (signed out) and
 #                the button comes back; with a stub artefact (version.json and a few bytes, never the real 26 MB wasm)
 #                Run starts the in-browser compiler, which cannot load the stub: a clear message, no page error
-#   New Pd patch (B24 L4) My Patches has a "New Pd patch" entry next to "Create patch"; its dialog refuses a blank
+#   New Pd patch My Patches has a "New Pd patch" entry next to "Create patch"; its dialog refuses a blank
 #                name, creates an unpublished pdlang patch with main.pd (the empty canvas) and opens
 #                /patch/<seo>/editor; the same name again is a field error "Patch name already taken."
 #   not mine     a seed patch of another user (Pd Seed HeavyTest) opens read-only while signed in
@@ -246,7 +246,7 @@ ab click '.pd-editor-run' >/dev/null 2>&1 || fail "could not press Run"
 wait_for "document.querySelector('.pd-editor-run-note') !== null" "the Run message"
 expect_text '.pd-editor-run-note' "Run unavailable: the compiler file (pdlang.wasm) is not installed on this server."
 expect_no_text '.pd-editor-run-note' "Sign in"
-# signed out, the in-browser compiler only (D9, D37): no request to the online compile proxy
+# signed out, the in-browser compiler only: no request to the online compile proxy
 expect_eval "performance.getEntriesByType('resource').some(e => e.name.includes('/api/compile'))" "false" \
   "a signed-out Run sent a request to /api/compile/"
 expect_eval "document.querySelector('.pd-editor-run').textContent.trim()" "Run" "the Run button did not come back"
@@ -340,7 +340,7 @@ check_errors "$NOART"
 
 # (The Source tab steps of OwlPatchServer's flow are not part of this check: this SPA's patch page differs.)
 
-step="New Pd patch: create from My Patches and open the editor (B24 L4)"
+step="New Pd patch: create from My Patches and open the editor"
 NEWNAME="Flow New Pd Patch"
 NEWSEO="Flow_New_Pd_Patch"
 visit "patches/my-patches"

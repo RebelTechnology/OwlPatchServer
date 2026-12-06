@@ -14,7 +14,7 @@ import CollectionPage from './CollectionPage';
 
 afterEach(cleanup);
 
-describe('CollectionPage (issue110)', () => {
+describe('CollectionPage', () => {
   it('links the collection author to the author page', async () => {
     const store = configureStore([])({ currentUser: {} });
     const { container } = render(

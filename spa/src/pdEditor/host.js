@@ -2,7 +2,7 @@ import { createOwlPatchServerHost } from '@pd-editor/host-owlps';
 import newDialog from '../actions/newDialog';
 import closeDialog from '../actions/closeDialog';
 
-// The compile proxy (D30): same-origin, session cookie, signed-in users only.
+// The compile proxy: same-origin, session cookie, signed-in users only.
 export const COMPILE_BASE_URL = '/api/compile/';
 
 // Shows an editor notification in the SPA's dialog. Returns the function that removes it, which

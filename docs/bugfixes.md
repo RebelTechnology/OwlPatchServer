@@ -106,7 +106,7 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - A patch with no `author` field answered `GET /patch/:id` and `?seoName=` with a 500 (`patch.author.wordpressId`
   of `undefined`), on the live API as here; deleting or compiling it as a non-admin did the same instead of a 401.
   The live data has one (Simple_Sampler, `56bb64169bb151272d3b7a32`, an unpublished draft of 2016); the parity
-  run on the operator's subset found it. The routes now treat a missing author as no author: the page is
+  run on the live-data subset found it. The routes now treat a missing author as no author: the page is
   returned without one, and only an admin may change the patch. Fixed in "api: answer a patch without an author
   instead of a 500".
 - Signing in through the live WordPress failed at the callback with `OPError 401` at `Client.grant`: the API sent
@@ -134,7 +134,7 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   'NoneType' and 'int'`). OwlProgram's own templates, before v24.1, skipped it. Fixed upstream in hvcc
   be7acce47f108570aed432459f011cd838941d49 "c2owl: build parameters without a default value" (#489, in no
   release); the compiler runs on two local images (`owlprogram-local:v24.1-hvccfix-owl2|owl3`, pinned by id in
-  `compiler/image.conf`) that carry it, and matrix B passes the four patches on both platforms (issue122).
+  `compiler/image.conf`) that carry it, and matrix B passes the four patches on both platforms.
 - With the compiler on OwlProgram v24.1, no in-browser preview started: the v24.1 web builds call `TextDecoder`
   (and `TextEncoder`, `performance`) unconditionally, and the AudioWorkletGlobalScope that runs the preview has
   none of them ("TextDecoder is not defined"). The worklet now defines minimal UTF-8 versions where the scope lacks
@@ -145,85 +145,70 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   the answer is 200 and the failure is shown in the error dialog. Fixed in 66bb4bd "SPA: OWL3 builds on demand,
   platform question, second device via the main button" (`spa/src/lib/owlCmd.spec.js`, `test/smoke-spa.sh`).
 - `POST /patches` accepted `published: true`, which skipped the publish checks that `PUT` applies (a new patch has no
-  build). It now answers the same `422 publish_checks`. Fixed with DEL16 "Related patches and fork"
-  (`api/test/patches-write.test.js`, "refuses published: true").
+  build). It now answers the same `422 publish_checks`. Tests: `api/test/patches-write.test.js`, "refuses published: true".
 - Opening another patch from a patch page (a link in More like this, or from a fork to its original) changed only the
   route parameter: the page kept the old patch's state and did not fetch the new one, and a cached patch was never
   refetched, so its fork count stayed stale. The page is now mounted afresh per patch and always fetches. Fixed with
-  DEL16 (`test/smoke-fork.sh`).
+  `test/smoke-fork.sh`.
 - "More like this" matched the same author only by WordPress ID, so a patch whose author has a name and no ID got
-  no same-author patches (19 published patches in the operator's dump had an empty row). Such a patch now matches
-  published patches under the same author name. Fixed with issue79 (`api/test/related-fork.test.js`).
+  no same-author patches (19 published patches in the live dump had an empty row). Such a patch now matches
+  published patches under the same author name. Tests (`api/test/related-fork.test.js`).
 - Rack: removing the last Player left the rack's own source playing in its place: a device input with no cable heard it
   (stopped Players started to sound, playing ones played on), because the worklet only silenced such inputs while a
   Player was in the row. A rack that has had a Player now keeps them silent after it is removed; the patch page, which
-  has no Player, still hears the source. Fixed with issue84 (`test/rack-worklet.mjs`, both cases, in the quick gate).
-- Rack: removing a Player (or any module) still left its sound in the rack. The issue84 fix remembered that the rack
+  has no Player, still hears the source. Tests (`test/rack-worklet.mjs`, both cases, in the quick gate).
+- Rack: removing a Player (or any module) still left its sound in the rack. The earlier fix remembered that the rack
   had had a Player, which kept only that case silent. The worklet now disconnects a removed module fully: the audio
   inputs its cables fed go silent instead of falling back to the rack's own source, whether the Player was stopped or
   playing, and the "has had a Player" memory is gone. The patch page, which has no Player and no removed module, still
-  hears the source. Fixed with issue87 (`test/rack-worklet.mjs`: stopped, playing, a removed keyboard, one of two
+  hears the source. Tests (`test/rack-worklet.mjs`: stopped, playing, a removed keyboard, one of two
   Players, and the patch page; in the quick gate).
 - Rack: the Play button read Play, and stayed black (dark text on the accent) while it said Stop. It now reads Sound
   while stopped and Stop while running, as the patch page's button does, in the page's normal button colours in both
-  states. Fixed with issue82 (`spa/src/containers/RackPage/playButton.spec.js`: both labels, the colours in both states,
+  states. Tests (`spa/src/containers/RackPage/playButton.spec.js`: both labels, the colours in both states,
   and no rule for a running look).
 - Patch page: the More like this row on the About tab was white text on a white page (inline `#fff` over a 8% white
   background), so only the heading showed. Each related patch is now a tile in the patch title's own colours (white on
-  `#231f20`). Fixed with issue91 (`test/smoke-related-colours.sh`, in the quick gate: fails when a related patch's text
+  `#231f20`). Tests (`test/smoke-related-colours.sh`, in the quick gate: fails when a related patch's text
   colour equals its background or its contrast is under 4.5:1, and saves a screenshot of the About tab).
 
-- Rack: a removed Player still played its sound on the test server. The issue84 and issue87 fixes silenced the inputs
+- Rack: a removed Player still played its sound on a preview server. The two earlier fixes silenced the inputs
   a removed module's cables fed, but only when the worklet had known the module: it cut the inputs on the `unload`
   message. A Player removed before the audio started (Play not yet pressed, or a rack opened from a link without one)
   was never loaded into the worklet, so no input was cut and every device input with no cable fell back to the rack's
   own test signal (the bass line), which is the Player's sound. The rack page now tells the worklet its rack is one of
   modules (`modules {on}`, sent when the audio starts): a device input with no cable is silent whatever the row holds;
-  the patch page, which does not send it, still hears the source. Fixed with issue92 (`test/rack-browser.mjs`, built SPA
+  the patch page, which does not send it, still hears the source. Tests (`test/rack-browser.mjs`, built SPA
   in Chrome: the Player removed while playing and before the audio starts, the speaker measured silent after;
   `test/rack-worklet.mjs`, in the quick gate).
 - Rack: the keyboard's Saw, Sine and Square outputs ignored the note's velocity (always the full level). Their level now
   scales with the velocity of the note held (the last note on; the earlier note's again when the last is let go); the
-  MIDI outs are unchanged. Fixed with issue93 (`test/rack-worklet.mjs`: each output at velocity 40 against 127, and the
+  MIDI outs are unchanged. Tests (`test/rack-worklet.mjs`: each output at velocity 40 against 127, and the
   MIDI events as played).
-- Test server: signing in through the tunnel did not work. The API's `PUBLIC_BASE_URL`, the OIDC redirect and the
-  provider's issuer were `http://127.0.0.1:8750`, which a browser on the tunnel cannot reach, and the mock provider
-  signed in one fixed admin. `bin/testserver` now starts the tunnel first and gives its URL as the public base; the API
-  discovers the provider on loopback, whose discovery document keeps the issuer and authorize URL public and the token,
-  userinfo and key endpoints on loopback. The sign-in page offers an admin, an author who owns three fixtures and a plain
-  user. Fixed with issue97 (`ci/quick.d/55-testserver-login.sh`, `ci/quick.d/52-testserver.sh`).
-- Test server: the six fixture patches were reported without a web build (`GET /api/builds/<id>?format=js` 404). Not
-  reproduced: on two fresh starts of the unchanged code (the served commit's, and this one with the real-data load) all six
-  and the 36 other patches with a web build answer 200, the fixtures' files in `build-js/` beside the loaded ones, and nothing in the
-  staging, `seed-real.js` or `migrate/lib/apply.js` removes or replaces a file it does not plan (it only copies the
-  selection's own builds). So the server now checks itself: `test/preview/check-builds.js` runs after seeding and fails
-  the start, naming the patch, when any patch with a web build does not answer 200; the gate checks that a fixture's
-  build survives the real-data load and that the check fails on a 404. Fixed with issue95
-  (`ci/quick.d/55-testserver-builds.sh`).
 
-- **Play tab meter, restored with sound off (issue100).** Minimising the meter row, turning the sound off and restoring
+- **Play tab meter, restored with sound off.** Minimising the meter row, turning the sound off and restoring
   the row left the meter area empty, because a display drew only when data arrived. A display with the sound off now
-  draws itself at rest when it is mounted. Fixed with issue100 (`PlayDisplays.spec.js`, `PatchPreview.collapse.spec.js`).
+  draws itself at rest when it is mounted. Tests (`PlayDisplays.spec.js`, `PatchPreview.collapse.spec.js`).
 
-- **Play tab knobs and buttons did nothing (issue105).** `PatchParameters.sendValue(parameter, value)` took the value as its second argument but the knob and the push button called it with one, so the emulated patch got `NaN` (a knob) or `undefined` (a button); the knob also sent `p.value || v`, so a stored value beat the new one; and with a device connected only the device was sent, without the new value. Each knob and button now sends its new value to the emulated patch (a float as 0 to 100 percent, divided to 0 to 1; a button as 1 or 0) and, with a device connected, to the device as well. Fixed with issue105 (`PatchParameters.send.spec.js`, `test/smoke-play-params.sh`, `ci/quick.d/39-play-params-smoke.sh`).
+- **Play tab knobs and buttons did nothing.** `PatchParameters.sendValue(parameter, value)` took the value as its second argument but the knob and the push button called it with one, so the emulated patch got `NaN` (a knob) or `undefined` (a button); the knob also sent `p.value || v`, so a stored value beat the new one; and with a device connected only the device was sent, without the new value. Each knob and button now sends its new value to the emulated patch (a float as 0 to 100 percent, divided to 0 to 1; a button as 1 or 0) and, with a device connected, to the device as well. Tests (`PatchParameters.send.spec.js`, `test/smoke-play-params.sh`, `ci/quick.d/39-play-params-smoke.sh`).
 
-- **Switching between Compare and Play stopped the sound (issue117).** Leaving the Compare tab while a second patch
+- **Switching between Compare and Play stopped the sound.** Leaving the Compare tab while a second patch
   ran unmounted the compare, whose cleanup was a passive effect: it ran after the page's `componentDidUpdate` had
   connected the first patch to the speakers again, and its `dispose()` disconnected the first patch, so the sound
   stopped while the page still counted it as playing. The cleanup is now a layout effect, which React runs before
   `componentDidUpdate`. The SOUND label itself could not be reproduced in the browser; the tests check that the button
-  still reads STOP and that nothing sets the sound off in either direction. Fixed with issue117
+  still reads STOP and that nothing sets the sound off in either direction. Tests
   (`PatchPreview.switch.spec.js`, `test/smoke-compare.sh`).
 
-- **About tab: More like this and Instructions colours (issue108).** The More like this row was `#231f20` while the Instructions box was set to `grey` inline (`#808080`, which also has too little contrast with white text). Both now use `#5d5d5d` with white text, from `spa/src/lib/tileColours.js`. Fixed with issue108 (`RelatedPatches.spec.js`, `PatchDetailsPage.spec.js`).
+- **About tab: More like this and Instructions colours.** The More like this row was `#231f20` while the Instructions box was set to `grey` inline (`#808080`, which also has too little contrast with white text). Both now use `#5d5d5d` with white text, from `spa/src/lib/tileColours.js`. Tests (`RelatedPatches.spec.js`, `PatchDetailsPage.spec.js`).
 
-- **About tab: no instructions for patches with an empty instructions field (issue109).** Patches such as Buchla288Delay keep their usage text in the description and have empty instructions, so the Instructions box was not shown. The data is left as it is; the display now shows the description in the box when the instructions are empty or blank (editing still edits the instructions field). Fixed with issue109 (`PatchDetailsPage.spec.js`).
+- **About tab: no instructions for patches with an empty instructions field.** Patches such as Buchla288Delay keep their usage text in the description and have empty instructions, so the Instructions box was not shown. The data is left as it is; the display now shows the description in the box when the instructions are empty or blank (editing still edits the instructions field). Tests (`PatchDetailsPage.spec.js`).
 
-- **Author names did not all open the author page (issue110).** The author in More like this, the "Forked from ... by" line, the collection page and a collection's patch cards was plain text. Each now opens `/patches/authors/<name>`, like the tile and patch page author links. Fixed with issue110 (`AuthorLink.spec.js`, `RelatedPatches.spec.js`, `PatchFork.spec.js`, `CollectionBody.spec.js`, `CollectionPage.spec.js`, `AuthorPage.spec.js`, `PatchTileSmall.spec.js`).
+- **Author names did not all open the author page.** The author in More like this, the "Forked from ... by" line, the collection page and a collection's patch cards was plain text. Each now opens `/patches/authors/<name>`, like the tile and patch page author links. Tests (`AuthorLink.spec.js`, `RelatedPatches.spec.js`, `PatchFork.spec.js`, `CollectionBody.spec.js`, `CollectionPage.spec.js`, `AuthorPage.spec.js`, `PatchTileSmall.spec.js`).
 
-- **Author page: contact link without a community username (issue111).** With no community username the page showed a generic link to the forum home. It now shows nothing; with a username it shows "To get in touch, message <username> on the OWL community forum". Fixed with issue111 (`AuthorPage.spec.js`, `test/smoke-spa.sh`).
+- **Author page: contact link without a community username.** With no community username the page showed a generic link to the forum home. It now shows nothing; with a username it shows "To get in touch, message <username> on the OWL community forum". Tests (`AuthorPage.spec.js`, `test/smoke-spa.sh`).
 
-- **FORK button on every tab (issue121).** The button showed on About, Play, Compare and Code. It now shows only on the Code tab; the fork count and the "Forked from" link stay on every tab. Fixed with issue121 (`PatchFork.spec.js`, `PatchDetailsPage.spec.js`).
+- **FORK button on every tab.** The button showed on About, Play, Compare and Code. It now shows only on the Code tab; the fork count and the "Forked from" link stay on every tab. Tests (`PatchFork.spec.js`, `PatchDetailsPage.spec.js`).
 
 - **Licence line shown for patches with no licence.** The patch page showed "Licence: not specified" when the patch had no licence. It now shows no licence line at all in that case (no label, no placeholder); the licence field on the editor is unchanged. (`PatchTileSmall.spec.js`, `test/smoke-publish.sh`).
 

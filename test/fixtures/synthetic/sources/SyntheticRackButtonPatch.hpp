@@ -5,7 +5,7 @@
 // by make-builds.sh for the Rack page's checks (owl-gen-patches docs/rack-library.md D193). Not a live patch.
 // The input passes through; a sine at A's pitch (110 to 880 Hz) is added, quiet, and loud while button A is
 // held; the push gate out follows the button. A starts at 0.25 (185 Hz), not in the middle, so that the Rack page's
-// check sees a library patch start at its build's own value (owl-gen-patches D207).
+// check sees a library patch start at its build's own value.
 #include "OpenWareLibrary.h"
 
 class SyntheticRackButtonPatch : public Patch {

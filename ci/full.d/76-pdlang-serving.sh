@@ -1,5 +1,5 @@
 #!/bin/sh
-# end to end: /pdlang/, the in-browser compiler's files (docs/pd-editor-run.md 2.2), as the web layers serve them:
+# end to end: /pdlang/, the in-browser compiler's files (docs/pd-editor.md), as the web layers serve them:
 # nginx (deploy/nginx/default.conf and security-headers.conf) twice, in the web image's nginx base (the FROM line of
 # deploy/web.Dockerfile, an nginx without the brotli module) and in the web image's `nginx` stage (that base with
 # ngx_brotli's static module and deploy/nginx/pdlang-brotli-*.conf, built here with docker build --target nginx),

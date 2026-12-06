@@ -1,4 +1,4 @@
-/* The Rack page (RackPage.js) in the patch library's design (issue120; owl-gen-patches docs/rack-library.md
+/* The Rack page (RackPage.js) in the patch library's design (owl-gen-patches docs/rack-library.md
    section 12a): put in the document after the rack's own styles, scoped to .owl-rack-page with them (scopeCss.js,
    D203), so that a rule here wins over the rack's rule it repeats. The rack's files are not changed for the page; every value below is the library's (public/site/patch-library/
    css/app-style.css and the Shopkeeper theme), named where it comes from. */
@@ -63,7 +63,7 @@ button:disabled, button:disabled:hover, .rack-head button[disabled] { color: #ff
   opacity: 1; cursor: default; }
 button.rack-play { min-width: 90px; font-weight: 400; }
 .rack-head button { padding: 0 6px; height: 22px; line-height: 20px; }
-/* the cables' Colour and Remove fit their fixed columns (D174) */
+/* the cables' Colour and Remove fit their fixed columns */
 table.cables button { padding: 0 6px; text-transform: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .mapping td.val button.hold[aria-pressed="true"] { background: #ff453a; border-bottom-color: #b3261e; color: #fff; }
 /* selects and fields: white, the library's grey edge */

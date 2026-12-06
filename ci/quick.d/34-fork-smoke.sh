@@ -1,5 +1,5 @@
 #!/bin/sh
-# browser smoke of the More like this and Fork (DEL16) against the fixture mock.
+# browser smoke of the More like this and Fork against the fixture mock.
 # See test/smoke-fork.sh.
 set -eu
 cd "$(dirname "$0")/../.."

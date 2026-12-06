@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser smoke of the device runs (DEL11) against the fixture mock (test/spa-server.js): on the Play tab a
+# Browser smoke of the device runs against the fixture mock (test/spa-server.js): on the Play tab a
 # signed-in user with a connected device (a Web MIDI stub that answers a status message with CPU and memory)
 # gets Works and Fails buttons and a note field and reports a run; the patch page then shows the badge with the
 # compiler, and a note when the CPU rose after a compiler change. Anonymous users get no buttons.

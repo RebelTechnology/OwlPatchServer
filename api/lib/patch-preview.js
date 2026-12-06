@@ -7,7 +7,7 @@ const path = require('path');
 const config = require('./config');
 
 /**
- * The preview audio of a patch (DEL15, "Record a clip"): a recording of the web emulator that the patch's author
+ * The preview audio of a patch ("Record a clip"): a recording of the web emulator that the patch's author
  * (or an admin) keeps as the patch's preview. One per patch, stored as
  * `<UPLOAD_PATH>/patch-previews/<patchId>-<16 hex>.<ext>` and described on the patch by
  * `previewAudio: { name, type, version, size }`. Served as `/api/patch/<patchId>/preview-audio`.

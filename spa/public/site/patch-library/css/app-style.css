@@ -385,7 +385,7 @@ span.parameter-label {
     display: flex;
     flex: 0 0 auto;
 }
-/* Collapsed, the row leaves only its restore button, at the right, as the keyboard does (issue116) */
+/* Collapsed, the row leaves only its restore button, at the right, as the keyboard does */
 .patch-preview-buttons .play-meter-collapsed .play-display-minimise {
     box-sizing: border-box;
     margin: 0;
@@ -1812,7 +1812,7 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     text-transform: none;
 }
 
-/** Device runs (DEL11): the report buttons on the Play tab, and the badges on the patch page **/
+/** Device runs: the report buttons on the Play tab, and the badges on the patch page **/
 .report-run {
     clear: both;
     margin: 25px 0 15px 0;
@@ -1905,7 +1905,7 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     margin: 0;
 }
 
-/** RECORD (DEL15): on the Play tab, and the kept preview on the About tab **/
+/** RECORD: on the Play tab, and the kept preview on the About tab **/
 .record-clip {
     clear: both;
     margin: 15px 0;
@@ -1953,7 +1953,7 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     line-height: 1.3em;
 }
 
-/** A/B compare (DEL15): on the Play tab **/
+/** A/B compare: on the Play tab **/
 .compare {
     clear: both;
     margin: 15px 0;
@@ -1976,7 +1976,7 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     color: #c0392b;
 }
 /* Each side's title: the side's letter (pressed for the side that is heard), the patch's name and a Change link. A click
-   on the title hears that side (issue113). */
+   on the title hears that side. */
 .compare-note {
     color: #777;
 }

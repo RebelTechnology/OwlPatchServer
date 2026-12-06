@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser smoke of RECORD (DEL15) against the fixture mock (test/spa-server.js), on the synthetic web patch:
+# Browser smoke of RECORD against the fixture mock (test/spa-server.js), on the synthetic web patch:
 # with sound on, the Play tab records the emulator output, stops, and plays the clip back; the patch's author keeps
 # it as the patch preview (offered on the About tab); another user can record and listen but not keep.
 #

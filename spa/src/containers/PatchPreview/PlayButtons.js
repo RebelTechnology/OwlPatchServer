@@ -5,7 +5,7 @@ import PropTypes from 'prop-types';
 // until switched on.
 //
 // SOUND is a toggle for the sound output: it reads STOP while the sound is on, and SOUND when it is off, and has no
-// state colour of its own (issue75). MIDI is a toggle for MIDI into the emulated patch; while no MIDI device is
+// state colour of its own. MIDI is a toggle for MIDI into the emulated patch; while no MIDI device is
 // connected the same control reads CONNECT and connects to one.
 const PlayButtons = ({
   soundOnly, soundOn, soundLoading, soundDisabled,

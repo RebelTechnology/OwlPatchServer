@@ -5,7 +5,7 @@
 # creates a patch, PUTs and GETs lib/voice.pd through the front door (ETag, 412, the github list, the file on disk
 # as UPLOAD_PATH/<id>/lib/voice.pd), checks that traversal attempts (.., %2e%2e, %2F, backslash, NUL, too deep) are
 # refused and write or read nothing outside the patch's directory, and deletes the patch with its folder.
-# Then the same API behind the real nginx (review F5 of the cycle 32 nested-names review): the nginx image of
+# Then the same API behind the real nginx (review finding F5 of the nested-names review): the nginx image of
 # deploy/web.Dockerfile (read from that file) with deploy/nginx/default.conf and security-headers.conf mounted
 # unchanged, published on 127.0.0.1. default.conf proxies to `api:3000`; inside the nginx container `api` is
 # 127.0.0.1 and a stream block added to the image's own nginx.conf forwards 127.0.0.1:3000 to the API on the host

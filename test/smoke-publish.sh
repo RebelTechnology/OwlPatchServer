@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser smoke of the publish checklist (DEL10) and the licence field (DEL18) on the patch page in edit mode,
+# Browser smoke of the publish checklist and the licence field on the patch page in edit mode,
 # against the fixture mock (test/spa-server.js): a private patch failing every check (Publish disabled, items
 # tick as the form is filled in), and one passing (Publish enabled, published, licence saved and shown).
 #

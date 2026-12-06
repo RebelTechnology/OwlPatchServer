@@ -1,6 +1,6 @@
 #!/bin/sh
-# scripts/build-pdlang-wasm.sh [--cached-only] [<output-dir>]   (issue40)
-# scripts/build-pdlang-wasm.sh --candidates <n>                  (issue107)
+# scripts/build-pdlang-wasm.sh [--cached-only] [<output-dir>]
+# scripts/build-pdlang-wasm.sh --candidates <n>
 #
 # Builds the in-browser pdlang compiler (pdlang.wasm and pdlang.js, pdlang built for wasm32-unknown-emscripten)
 # from a pinned commit of the pdlang repo (PDLANG_COMMIT, see below), and writes it in the layout that
@@ -24,19 +24,18 @@
 # so a run for a commit already built only compresses and installs (seconds).
 #
 # Options and environment:
-#   --candidates <n>       print the n newest commits of PDLANG_BRANCH, newest first, one per line, and exit: bin/testserver
-#                          builds the first, and the next one when that does not build (docs/testserver.md)
+#   --candidates <n>       print the n newest commits of PDLANG_BRANCH, newest first, one per line, and exit, so that a caller can
+#                          build the first and fall back to the next one when that does not build
 #   --cached-only          never build: exit 77 when the cache has no artefact for the newest commit
-#   PDLANG_REPO            the pdlang clone to read (default /home/klamart/workplace/pdlang-10km/central/pdlang,
-#                          or $LOOP_ROOT/../pdlang-10km/central/pdlang when that exists)
-#   PDLANG_COMMIT          the pdlang commit to build. Default: the pin below (issue83). "tip" builds the tip of
+#   PDLANG_REPO            the pdlang clone to read (required; it is only read, never built in)
+#   PDLANG_COMMIT          the pdlang commit to build. Default: the pin below. "tip" builds the tip of
 #                          PDLANG_BRANCH instead.
 #   PDLANG_BRANCH          the branch whose tip is built with PDLANG_COMMIT=tip (default pdlang-loop)
 #   PDLANG_WASM_CACHE      the artefact cache (default ${XDG_CACHE_HOME:-~/.cache}/opl/pdlang-wasm)
 #   PDLANG_WASM_WORK       the build tree (default ${TMPDIR:-/tmp}/opl-pdlang-wasm-work): under TMPDIR because
 #                          pdlang's ci/container.sh bind-mounts it
 #   PDLANG_WASM_PATCH      the source patch to apply (default scripts/pdlang-wasm.patch in this repo, the commit's own
-#                          research/wasm-compiler/pdlang-wasm.patch refreshed for the pin; issue85)
+#                          research/wasm-compiler/pdlang-wasm.patch refreshed for the pin)
 #   PDLANG_WASM_BUILDER    TESTING: a command run instead of the docker build, as `$PDLANG_WASM_BUILDER <source
 #                          tree> <dir>`; it must write pdlang.js and pdlang.wasm into <dir>. test/pdlang-wasm-script.sh
 #                          uses it to check this script without a 15 minute build.
@@ -47,9 +46,9 @@
 # Exit: 0 written, 1 build failed, 2 usage or a missing prerequisite, 77 (--cached-only) not cached.
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -eu
-# The pinned pdlang commit (issue83, issue85): a pdlang-loop commit that scripts/pdlang-wasm.patch applies to. That
+# The pinned pdlang commit: a pdlang-loop commit that scripts/pdlang-wasm.patch applies to. That
 # patch is pdlang's research/wasm-compiler/pdlang-wasm.patch, refreshed for fc569d17 (the copy in pdlang stopped
-# applying at 2b583a05) and carried here because the pdlang repo is read only for this loop. Move the pin to a newer
+# applying at 2b583a05) and carried here until the pdlang repo has a patch that applies. Move the pin to a newer
 # commit only after `git apply --check scripts/pdlang-wasm.patch` passes there (or refresh the patch).
 PINNED_COMMIT=fc569d1727be1e826b43b7952ec6db9f4f791771
 here=$(cd "$(dirname "$0")/.." && pwd -P)
@@ -74,11 +73,6 @@ for tool in git gzip sha256sum node; do
 done
 
 repo=${PDLANG_REPO:-}
-if [ -z "$repo" ]; then
-  for t in ${LOOP_ROOT:+"$LOOP_ROOT/../../pdlang-10km/central/pdlang"} /home/klamart/workplace/pdlang-10km/central/pdlang; do
-    if [ -d "$t" ]; then repo=$t; break; fi
-  done
-fi
 [ -n "$repo" ] && [ -d "$repo" ] || die "no pdlang clone found (set PDLANG_REPO)"
 branch=${PDLANG_BRANCH:-pdlang-loop}
 if [ -n "$candidates" ]; then

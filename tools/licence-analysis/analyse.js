@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * One-off licence analysis (DEL18): proposes a licence for each patch, with its evidence, for the operator to
+ * One-off licence analysis: proposes a licence for each patch, with its evidence, for the operator to
  * review. Read-only: it reads patch records, source files and pre-fetched GitHub data, and writes one report
  * file. It has no database or network code. See README.md.
  */

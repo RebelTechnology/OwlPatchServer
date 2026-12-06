@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Rack page's pick mode (owl-gen-patches D214, issue114; this spec issue121): a slot's patch menu entry
+// The Rack page's pick mode: a slot's patch menu entry
 // "Search the library…" (the rack's pickPatch option, RackPage.pickFor) shows a banner naming the slot and a
 // "Load on the <slot>" button on each search result; Cancel leaves the mode; Load on the slot loads the result's
 // patch on that slot in place (rack.setPatch, no device added) and leaves the mode once it has loaded. The rack is

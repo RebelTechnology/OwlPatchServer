@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser smoke of the collections pages (DEL17) against the fixture mock: the Collections link in the header, the list (a draft hidden from the
+# Browser smoke of the collections pages against the fixture mock: the Collections link in the header, the list (a draft hidden from the
 # public), a collection with a patch card, a YouTube frame, an audio player and raw HTML shown as text, and an
 # editor creating and editing a collection with the live preview, cover and inserted media.
 #

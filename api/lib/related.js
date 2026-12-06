@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * "More like this" (DEL16): the published patches that share tags with a patch or have the same author.
+ * "More like this": the published patches that share tags with a patch or have the same author.
  *
  * Score: 2 for each shared tag (compared without regard to case) and 1 for the same author. Highest first; a tie
  * goes to the patch with more stars, then the newer one, then the name, so the order is stable.
@@ -42,7 +42,7 @@ const rank = (patch, candidates, limit) => {
   const mine = tagSet(patch);
   const authorId = patch.author && patch.author.wordpressId;
   const hasId = typeof authorId === 'number';
-  // A patch whose author has no WordPress ID is matched by the author's name (issue79).
+  // A patch whose author has no WordPress ID is matched by the author's name.
   const authorName = !hasId && patch.author && typeof patch.author.name === 'string' && patch.author.name.trim() ? patch.author.name : null;
   return candidates
     .filter(c => c && c.published === true && String(c._id) !== String(patch._id))

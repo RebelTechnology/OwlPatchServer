@@ -6,7 +6,7 @@ import { createPdEditorHost } from './host';
 import { editorKindOf } from './eligibility';
 import PdEditorPanel from './PdEditorPanel';
 
-// The editor page (docs/pd-editor-route.md, section 3), loaded lazily by the route
+// The editor page (docs/pd-editor.md), loaded lazily by the route
 // /patch/:patchSeoName/editor. A patch that is not an editor kind goes back to the patch page; the
 // editor itself, its Save and Compile row and their rules are PdEditorPanel's, shared with the patch
 // page's Source tab.

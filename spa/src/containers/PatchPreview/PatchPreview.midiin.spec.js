@@ -1,4 +1,4 @@
-// issue96: MIDI from a controller goes to the connected device, but not on the Compare tab, and the device's own ports are skipped.
+// MIDI from a controller goes to the connected device, but not on the Compare tab, and the device's own ports are skipped.
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, waitFor, act } from '@testing-library/react';

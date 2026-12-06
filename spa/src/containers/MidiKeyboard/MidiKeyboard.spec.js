@@ -188,7 +188,7 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
     expect(minus.querySelectorAll('path').length).toBe(1);
     expect(minus.querySelector('path').getAttribute('d')).toBe('M4 10 L16 10');
     fireEvent.click(getByRole('button', { name: 'Minimise keyboard' }));
-    expect(container.querySelector('.midi-keyboard-restore path').getAttribute('d')).toBe('M4 10 L16 10 M10 4 L10 16'); // a plus (issue116)
+    expect(container.querySelector('.midi-keyboard-restore path').getAttribute('d')).toBe('M4 10 L16 10 M10 4 L10 16'); // a plus
     expect(queryByRole('button', { name: 'Minimise keyboard' })).toBeNull();
     expect(container.querySelector('svg[viewBox$=" 400"]')).toBeNull();
     expect(queryByRole('slider', { name: 'Pitch bend' })).toBeNull();
@@ -200,7 +200,7 @@ describe('MidiKeyboard pitch bend, modulation and collapse', () => {
   });
 });
 
-// issue71: the controls beside the keys are laid out vertically to the full height of the keys. jsdom has no layout, so
+// The controls beside the keys are laid out vertically to the full height of the keys. jsdom has no layout, so
 // these test the layout rule: the columns stretch to the row, put their first control at the top and their last at the
 // bottom, and the keys stretch to the same height.
 describe('MidiKeyboard side columns', () => {
@@ -735,7 +735,7 @@ describe('MidiKeyboard octave transpose', () => {
     expect(shown(container)).toBe('C4');
   });
 
-  // issue77: the indicator is the note name of the lowest note the computer keys play, which is the note of the A key.
+  // The indicator is the note name of the lowest note the computer keys play, which is the note of the A key.
   it('shows the name of the lowest computer-key note at each octave shift, from C0 to C6', () => {
     expect([-3, -2, -1, 0, 1, 2, 3].map(baseNoteName)).toEqual(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6']);
     const { container, getByLabelText } = setup();

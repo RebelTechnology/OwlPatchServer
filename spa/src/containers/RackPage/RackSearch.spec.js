@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// issue74: the Rack page shows the Search the library box only while the rack has no devices, or while a module's
+// The Rack page shows the Search the library box only while the rack has no devices, or while a module's
 // patch menu has asked to search the library to choose that module's patch (pickFor).
 import React, { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';

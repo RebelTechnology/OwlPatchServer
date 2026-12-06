@@ -449,7 +449,7 @@ describe('the move at POST /patches', () => {
   });
 });
 
-// The findings of the cycle 32 nested-names security review (F1 to F4); each test fails on the code before the fix.
+// The findings of the nested-names security review (F1 to F4); each test fails on the code before the fix.
 describe('canonical patch ids (review F1)', () => {
   const files = (patchId, name) => `/patch/${patchId}/files/${name}`;
 

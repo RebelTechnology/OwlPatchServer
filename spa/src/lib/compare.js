@@ -1,4 +1,4 @@
-// A/B compare on the Play tab (DEL15): two patches run on the same audio input and MIDI, and a switch selects
+// A/B compare on the Play tab: two patches run on the same audio input and MIDI, and a switch selects
 // which one is heard. Both keep running; the switch only changes two output gains, with a short crossfade.
 //
 // This file holds the parts that need no page: the state machine, the gain logic, the audio wiring and the
@@ -19,7 +19,7 @@ export const FADE_SECONDS = 0.03;
 //
 // `other` is the second patch ({ _id, seoName, name }); `side` is the side that is heard; `message` says why the
 // last attempt failed. A result for a patch that is no longer the one being loaded is ignored. `waiting` is a second
-// patch chosen while the sound is off (issue113): it loads once the sound is on. The side can be chosen whenever there
+// patch chosen while the sound is off: it loads once the sound is on. The side can be chosen whenever there
 // is a second patch.
 export const initialCompare = () => ({ status: 'off', other: null, side: 'A', message: '' });
 

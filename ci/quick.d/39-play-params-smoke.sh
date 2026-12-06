@@ -1,5 +1,5 @@
 #!/bin/sh
-# browser check of the Play tab's knob, button and audio input drop-down (issue105, issue106).
+# browser check of the Play tab's knob, button and audio input drop-down.
 # See test/smoke-play-params.sh.
 set -eu
 cd "$(dirname "$0")/../.."

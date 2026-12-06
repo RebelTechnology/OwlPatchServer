@@ -1,4 +1,4 @@
-// issue68: the message box beside SHARE says why the patch failed to load or to play, and is empty otherwise.
+// The message box beside SHARE says why the patch failed to load or to play, and is empty otherwise.
 import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, act } from '@testing-library/react';
@@ -39,7 +39,7 @@ const mount = (webAudioPatch = base.webAudioPatch) => {
 afterEach(() => { cleanup(); initPatchAudio.mockReset(); });
 
 describe('the Play tab message box', () => {
-  // issue73: the box is the last item of the row, at the far right after SHARE
+  // The box is the last item of the row, at the far right after SHARE
   it('is the last item of the row of buttons, after SHARE', () => {
     const { container, box } = mount();
     const row = container.querySelector('.play-buttons');

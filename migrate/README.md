@@ -185,7 +185,7 @@ node migrate/migrate.js --source build/live-data --no-mongo --quiet
 ci/full.d/92-parity-real.sh
 ```
 
-What it gave (cycle 8): 7020 patches, 1201 users (of the 70959 WordPress users, the authors and starrers),
+What it gave: 7020 patches, 1201 users (of the 70959 WordPress users, the authors and starrers),
 `SUMMARY mode=dry-run changes=8229 patch=7020 user=1201 file=4 build=4 warnings=11196`; a second apply changes
 nothing; parity `ok lists=1161 pages=7020/7020 sources=4 builds=4 compiled=1`. The warnings are what a subset
 gives: 11194 uploaded sources whose files are not in the 10 directories (rewritten anyway; 404 on both sides),

@@ -1,8 +1,8 @@
 #!/bin/sh
-# Browser check of the Play tab's parameters (issue105) on the built SPA against the fixture mock: with sound on,
+# Browser check of the Play tab's parameters on the built SPA against the fixture mock: with sound on,
 # dragging the Gain knob and pressing the Pushbutton with the mouse reach the running patch (the AudioWorklet), which
 # is read back as its parameter value, its button state and its output level, and the page logs no NaN or undefined.
-# Opens the audio input drop-down from the mini player title (issue106) and leaves a screenshot of it.
+# Opens the audio input drop-down from the mini player title and leaves a screenshot of it.
 #
 #   test/smoke-play-params.sh      (builds spa/dist if missing; screenshots in test/out/play-params)
 set -u
@@ -12,7 +12,7 @@ OUT="$ROOT/test/out/play-params"
 mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT"/*.port "$OUT"/*.log
 
-SESSION="${LOOP_SESSION:-${OPL_SESSION:-local}}-params"
+SESSION="${OPL_SESSION:-local}-params"
 : "${AGENT_BROWSER_DEFAULT_TIMEOUT:=30000}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT
 

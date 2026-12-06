@@ -1,6 +1,6 @@
 'use strict';
 
-// A per-user rate limit on POST /runs (issue34, docs/api.md "Device runs and stats"): at most `limit` requests per
+// A per-user rate limit on POST /runs (docs/api.md "Device runs and stats"): at most `limit` requests per
 // user in a fixed window that starts at the user's first request; the next one is refused with 429 and Retry-After
 // until the window ends. Counts are kept in memory (one API process), so a restart resets them.
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# The rack component's layout (panels top-aligned, issue88) and the keyboard Add's USB cable (issue89), in node with a
+# The rack component's layout (panels top-aligned) and the keyboard Add's USB cable, in node with a
 # stub DOM (test/rack-layout.mjs). Offline, about a second.
 set -u
 cd "$(dirname "$0")/../.." || exit 2

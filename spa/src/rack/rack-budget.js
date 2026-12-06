@@ -1,20 +1,19 @@
-// owl-gen-patches web page (DEL6): the rack's CPU budget before a load, the estimate (task R5 of the rack page;
-// docs/patching-multi.md section 2, The CPU budget; docs/decisions.md D138-D140, D148-D150).
+// owl-gen-patches web page: the rack's CPU budget before a load, the estimate (docs/patching-multi.md section 2, The CPU budget; docs/decisions.md D138-D140, D148-D150).
 // GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
 //
 // A build's cost is not known until it runs, and a heavy one can stall the rack at once, so the page estimates it
 // first from data/rack-cost.json (each build's steady-state share of the quantum in node, `share`, D138), scaled by
 // this machine's ratio of measured to node cost over the builds already running and past their transient (D140;
-// 1 when none), and refuses a load or a model change that would push the rack's sum past the limit (70%, ESC10)
+// 1 when none), and refuses a load or a model change that would push the rack's sum past the limit (70%)
 // with a message naming the cost. The worklet's watchdog (owl-worklet.js) catches what the estimate misses.
 //
 // No DOM: the page and node (scripts/test-rack-budget.mjs) use it alike. `table` is data/rack-cost.json as parsed;
 // `running` is the rack's builds as the worklet's meter reports them, [{slot, model, route, cpu, age}] (`cpu` the
 // slot's measured share, `age` its seconds since the load; `young: true` may stand for an age under YOUNG_S).
 
-/** The rack's limit, a share of the audio thread (the operator, ESC10). */
+/** The rack's limit, a share of the audio thread . */
 export const LIMIT = 0.7;
-/** A build younger than this (seconds) is still in its transient (D139): its measured cost is not used. */
+/** A build younger than this (seconds) is still in its transient: its measured cost is not used. */
 export const YOUNG_S = 5;
 /** The ratio is 1 while the running builds' node cost sums to less than this: their timing is mostly noise. */
 export const MIN_BASIS = 0.01;
@@ -44,7 +43,7 @@ const isYoung = (r) => (r.young !== undefined ? !!r.young : !(r.age >= YOUNG_S))
 const measured = (r) => (Number.isFinite(r.cpu) && r.cpu >= 0 ? r.cpu : null);
 
 /**
- * This machine's ratio of measured to node cost (D140): over the running builds past their transient, with a
+ * This machine's ratio of measured to node cost: over the running builds past their transient, with a
  * table entry and a measured share, the sum of their measured shares over the sum of their `share`s; 1 when there
  * are none or their `share`s sum to under MIN_BASIS.
  */

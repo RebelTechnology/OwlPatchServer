@@ -1,4 +1,4 @@
-// Device runs, counters and stats (DEL11): POST /runs, GET /runs/:patchId, GET /stats, GET /stats/regressions.
+// Device runs, counters and stats: POST /runs, GET /runs/:patchId, GET /stats, GET /stats/regressions.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

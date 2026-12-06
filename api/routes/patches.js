@@ -50,7 +50,7 @@ router.post('/', requireUser('Access denied.'), (req, res) => {
   const patchModel = new PatchModel(req.db);
   const newPatch = new Patch();
   Object.assign(newPatch, req.body.patch);
-  delete newPatch.forkOf; // server-owned (DEL16)
+  delete newPatch.forkOf; // server-owned
 
   const user = res.locals.userInfo;
   const isAdmin = user.isAdmin;
@@ -83,7 +83,7 @@ router.post('/', requireUser('Access denied.'), (req, res) => {
     })
     .then(() => newPatch.validate()) // will throw an error if patch is not valid
     .then(() => {
-      // A new patch has no build, so it can never pass the publish checks (DEL10, issue33): same 422 as PUT.
+      // A new patch has no build, so it can never pass the publish checks: same 422 as PUT.
       if (publishCheck.wantsPublished(newPatch.published)) {
         const error = publishCheck.refusal(newPatch, { hasSysex: false });
         if (error) {

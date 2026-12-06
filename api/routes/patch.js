@@ -84,7 +84,7 @@ const processPatch = (db, user) => result => {
 };
 
 /**
- * Adds the fork fields (DEL16): `forkCount` (how many patches were forked from this one) and, for a fork, `forkOf`
+ * Adds the fork fields: `forkCount` (how many patches were forked from this one) and, for a fork, `forkOf`
  * with the original's current name, seoName and author name (the stored copy and `deleted: true` when the original is gone).
  */
 const forkInfo = (db, patch) => {
@@ -278,7 +278,7 @@ router.get('/:id', requireValidPatchId, (req, res) => {
 });
 
 /**
- * "More like this" (DEL16): published patches that share tags with the patch or have its author, ranked.
+ * "More like this": published patches that share tags with the patch or have its author, ranked.
  *
  * GET /patch/{id}/related[?limit=6]
  */
@@ -303,7 +303,7 @@ router.get('/:id/related', requireValidPatchId, (req, res) => {
 });
 
 /**
- * Forks a patch (DEL16): a private copy owned by the caller, linked to the original, with its OWL2 build queued.
+ * Forks a patch: a private copy owned by the caller, linked to the original, with its OWL2 build queued.
  *
  * POST /patch/{id}/fork
  */
@@ -382,13 +382,13 @@ router.put('/:id', requireValidPatchId, requireUser('Access denied (1).'), (req,
   const updatedPatch = new Patch();
   Object.assign(updatedPatch, req.body.patch);
   let stored = null; // the patch before the update
-  delete updatedPatch.forkOf; // server-owned (DEL16)
-  delete updatedPatch.previewAudio; // server-owned (DEL15)
+  delete updatedPatch.forkOf; // server-owned
+  delete updatedPatch.previewAudio; // server-owned
   delete updatedPatch.previewAudioUrl;
 
   Promise.resolve()
     .then(() => updatedPatch.generateSeoName()) // throws a validation error if the name is not a valid string
-    .then(() => checkPublishable(patchModel, user, updatedPatch)) // private -> published needs the publish checks (DEL10)
+    .then(() => checkPublishable(patchModel, user, updatedPatch)) // private -> published needs the publish checks
     .then(() => updatedPatch.validate()) // will throw an error if patch is not valid
     .then(() => patchModel.patchNameTaken(updatedPatch.name, updatedPatch.seoName, updatedPatch._id))
     .then(nameAlreadyTaken => {
@@ -585,7 +585,7 @@ router.post('/:id/files', requireValidPatchId, requireUser('Access denied (1).')
 });
 
 /**
- * The preview audio of a patch (DEL15): the recording its author kept from the Play tab.
+ * The preview audio of a patch: the recording its author kept from the Play tab.
  *
  * GET /patch/{id}/preview-audio      anybody (as the patch itself); 404 when there is none. Range requests work.
  */

@@ -115,7 +115,7 @@ const runBtn = async (container) => {
   return container.querySelector('.pd-editor-run');
 };
 
-describe('PdEditorPanel Run (B24 L2)', () => {
+describe('PdEditorPanel Run', () => {
   it('shows Run for pd and pdlang patches, signed in or not, and gives the controller the set', async () => {
     for (const [kind, loggedIn] of [['pd', true], ['pdlang', false]]) {
       const run = fakeRunFactory();
@@ -162,7 +162,7 @@ describe('PdEditorPanel Run (B24 L2)', () => {
     expect(container.querySelector('.pd-editor-run').textContent).toBe('Run');
   });
 
-  it('says plainly that Run is unavailable when the server has no compiler file (D37), signed out', async () => {
+  it('says plainly that Run is unavailable when the server has no compiler file, signed out', async () => {
     const run = fakeRunFactory();
     const { container } = showRun(run, { loggedIn: false });
     fireEvent.click(await runBtn(container));
@@ -249,7 +249,7 @@ describe('PdEditorPanel Run (B24 L2)', () => {
     expect(run.controller.setInput).toHaveBeenCalledWith('gtr-jazz', undefined);
   });
 
-  it("shows the controller's OWL parameters in Run mode, signed in and out, and a move calls setParameter (B64)", async () => {
+  it("shows the controller's OWL parameters in Run mode, signed in and out, and a move calls setParameter", async () => {
     for (const loggedIn of [true, false]) {
       const run = fakeRunFactory();
       const { container, unmount } = showRun(run, { loggedIn });

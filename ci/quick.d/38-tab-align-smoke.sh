@@ -1,5 +1,5 @@
 #!/bin/sh
-# the Play and Compare tabs share one alignment (issue94).
+# the Play and Compare tabs share one alignment.
 # See test/smoke-tab-align.sh.
 set -eu
 cd "$(dirname "$0")/../.."

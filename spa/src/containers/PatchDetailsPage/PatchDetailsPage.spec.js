@@ -126,7 +126,7 @@ describe('PatchDetailsPage tabs', () => {
     });
 });
 
-describe('PatchDetailsPage Add to rack (issue57)', () => {
+describe('PatchDetailsPage Add to rack', () => {
   afterEach(cleanup);
   const has = c => !!c.container.querySelector('button.add-to-rack-button');
 
@@ -146,7 +146,7 @@ describe('PatchDetailsPage Add to rack (issue57)', () => {
   });
 });
 
-describe('PatchDetailsPage FORK button (issue121)', () => {
+describe('PatchDetailsPage FORK button', () => {
   afterEach(cleanup);
   it.each([['', 'false'], ['#Play', 'false'], ['#Compare', 'false'], ['#Code', 'true']])(
     'on %s the Fork button is shown: %s', (hash, shown) => {
@@ -154,7 +154,7 @@ describe('PatchDetailsPage FORK button (issue121)', () => {
     });
 });
 
-describe('PatchDetailsPage Instructions box (issues 108 and 109)', () => {
+describe('PatchDetailsPage Instructions box (109)', () => {
   afterEach(cleanup);
   const box = c => c.container.querySelector('.details-tile[data-title="Instructions"]');
 

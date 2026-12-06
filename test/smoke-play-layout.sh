@@ -13,7 +13,7 @@ OUT="$ROOT/test/out/play-layout"
 mkdir -p "$OUT"
 rm -f "$OUT"/*.png "$OUT"/*.port "$OUT"/*.log
 
-SESSION="${LOOP_SESSION:-${OPL_SESSION:-local}}-layout"
+SESSION="${OPL_SESSION:-local}-layout"
 : "${AGENT_BROWSER_DEFAULT_TIMEOUT:=20000}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT
 

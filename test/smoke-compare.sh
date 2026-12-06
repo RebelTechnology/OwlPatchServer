@@ -1,9 +1,9 @@
 #!/bin/sh
-# Browser smoke of the A/B compare (DEL15) against the fixture mock (test/spa-server.js): on a patch's Compare tab, pick a
-# second patch with the sound off (it starts with the sound, issue113), switch A/B by the titles and their A and B buttons
-# (output routing follows, both patches keep running), the meters and the Play tab's bottom row (issue114), open a link
+# Browser smoke of the A/B compare against the fixture mock (test/spa-server.js): on a patch's Compare tab, pick a
+# second patch with the sound off (it starts with the sound), switch A/B by the titles and their A and B buttons
+# (output routing follows, both patches keep running), the meters and the Play tab's bottom row, open a link
 # with a compare (sound off until enabled, then the compare starts on the shared side), go to the Play tab with the sound
-# still on (issue117), and a patch with no web build fails clearly.
+# still on, and a patch with no web build fails clearly.
 #
 #   test/smoke-compare.sh      (builds spa/dist if missing; screenshots in test/out/compare)
 #
@@ -93,7 +93,7 @@ ab open "$BASE/" >/dev/null 2>&1
 
 pressed() { ab eval "[...document.querySelectorAll('.compare-pick')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent).join()" 2>&1; }
 
-# --- pick the second patch with the sound off (issue113) ------------------------------------------------
+# --- pick the second patch with the sound off ------------------------------------------------
 step="pick with sound off"
 visit "patch/$PATCH#Compare"
 wait_for "!!document.querySelector('.play-buttons')" "the Compare tab"
@@ -123,9 +123,9 @@ expect_text '.compare-side-b .compare-side-name' "Synthetic Pd Delay"
 expect_text '.compare-output' "Output: A"
 [ "$(gains)" = '"{\"A\":1,\"B\":0}"' ] || fail "unexpected gains after starting: $(gains)"
 [ "$(ab eval "document.querySelectorAll('.compare-side-a .param-wrapper, .compare-side-a input, .compare-side-a [class*=arameter]').length > 0" 2>&1)" = 'true' ] || fail "side A shows no parameter controls"
-[ "$(ab eval "document.querySelectorAll('.compare-side-b input[type=range]').length" 2>&1)" = '0' ] || fail "side B shows sliders (issue115)"
-[ "$(ab eval "document.querySelectorAll('.compare-side-b svg').length > 0" 2>&1)" = 'true' ] || fail "side B shows no knobs (issue115)"
-wait_for "!!document.querySelector('.play-meter-row .play-displays canvas')" "the meter on the Compare tab (issue114)"
+[ "$(ab eval "document.querySelectorAll('.compare-side-b input[type=range]').length" 2>&1)" = '0' ] || fail "side B shows sliders"
+[ "$(ab eval "document.querySelectorAll('.compare-side-b svg').length > 0" 2>&1)" = 'true' ] || fail "side B shows no knobs"
+wait_for "!!document.querySelector('.play-meter-row .play-displays canvas')" "the meter on the Compare tab"
 check_errors
 
 # --- switch: only the gains change, both keep running ------------------------------------------------
@@ -146,7 +146,7 @@ ab click '.compare-pick-b' >/dev/null 2>&1
 wait_for "window.__owlCompare.gains().B === 1" "B again"
 check_errors
 
-# --- the Play tab's functions and bottom row, without MIDI or CONNECT, SHARE and RECORD (issue69, issue114) -------
+# --- the Play tab's functions and bottom row, without MIDI or CONNECT, SHARE and RECORD -------
 step="play functions"
 for sel in '.toggle-sound' '.audio-input-selector .mini-player' '.midi-keyboard svg' '.midi-keyboard-mode-icon' \
            '.midi-keyboard-sustain' '.midi-keyboard-transpose' '.play-meter-row .play-displays' '.play-display-minimise'; do
@@ -175,7 +175,7 @@ expect_text '.compare-output' "Output: B"
 wait_for "window.__owlCompare.gains().B === 1" "B to be heard"
 check_errors
 
-# --- to the Play tab and back: the sound stays on (issue117), the keyboard mode too (issue118) -----------------
+# --- to the Play tab and back: the sound stays on, the keyboard mode too -----------------
 step="tabs keep the sound"
 tab() { ab eval "[...document.querySelectorAll('ul.tab-nav li')].find(l => l.textContent === '$1').click()" >/dev/null 2>&1; }
 ab click '.midi-keyboard-mode-icon[aria-label=Saw]' >/dev/null 2>&1 || fail "no Saw mode"

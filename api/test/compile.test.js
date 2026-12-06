@@ -342,7 +342,7 @@ describe('PUT /builds/:id', () => {
     expect((await compile(id)).body).toMatchObject({ success: false, stderr: 'Download of https://github.com/pingdynasty/OwlPatches/blob/master/Phaser/PhaserPatch.hpp failed.\n' });
   });
 
-  // Review F6 (cycle 32 nested-names review): the blob's path is split, checked and encoded before it reaches GitHub.
+  // Review finding F6 (nested names): the blob's path is split, checked and encoded before it reaches GitHub.
   it('never sends a GitHub blob path with dot or empty segments, or an unsafe file name, to the contents API', async () => {
     github.reply = () => ({ status: 200, body: { content: b64('class X {};') } });
     const refused = [

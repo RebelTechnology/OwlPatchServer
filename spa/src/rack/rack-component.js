@@ -1,10 +1,10 @@
-// owl-gen-patches web page (DEL6, G6): the rack as a component (docs/rack-library.md sections 5, 6 and 11, D191,
+// owl-gen-patches web page: the rack as a component (docs/rack-library.md sections 5, 6 and 11, D191,
 // D198-D200): createRack(host, options) draws a row of up to four devices between players and a speaker inside
 // `host`, each device playing its own build in one rack worklet (owl-worklet.js: slots, audio, CV and gate cables,
 // D126-D137), patched with cables; its patches come from the catalogue the page passes. It reads and writes nothing
 // outside `host` and its options: no element by id, no address, no global, and the listeners it puts on the
 // document and the window are removed by destroy(). web/rack.html's page script (rack.js) is its first user.
-// The body of createRack is rack.js's former module body, not indented again (D198).
+// The body of createRack is rack.js's former module body, not indented again.
 // GPLv3, owl-gen-patches (see ../LICENSE, ../ATTRIBUTIONS.md).
 import { DEVICES, deviceOf, renderDevice, format, focusOn, keyOf, POT_DEFAULT, valueOf, usbA, usbB, usbC, deco } from "./devices.js";
 import { byId, idName, paramName } from "./names.js";
@@ -17,10 +17,10 @@ import { formatValue } from "./hash.js";
 import { meterColour } from "./meter.js";
 import { withMappings, offersOn, OLED_DEVICES } from "./rack-mapping.js";
 
-// the device menu's order (issue bde5fcd9), as on the patch page; a new rack's device is the first
+// the device menu's order, as on the patch page; a new rack's device is the first
 // then the generic device (G6c, D209), laid out from its patch
 export const DEVICE_ORDER = ["Modular", "Lich", "Genius", "Magus", "Witch", "Generic"];
-/** An empty device's name (issue118, D212): a device with no patch, its ins passed to its outs, until one is chosen. */
+/** An empty device's name: a device with no patch, its ins passed to its outs, until one is chosen. */
 export const NO_PATCH = "No patch";
 // its spec: no parameter, button or output, mapped on every device (so its panel, jacks and tables are a patch's);
 // `ref` null in the state, `empty` marks it
@@ -30,10 +30,10 @@ Object.keys(DEVICES)), { ref: null, empty: true }));
 const isEmpty = (s) => !!(s && s.spec && s.spec.empty);
 // the patch menu's entry for the page's own choice (options.pickPatch, D214): no patch's name or ref starts with a space
 const PICK = " pick";
-// a screen patch's frames (D187, D202): the firmware's screen rate (OpenWare Source/device.h: SCREEN_LOOP_SLEEP_MS 40,
+// a screen patch's frames: the firmware's screen rate (OpenWare Source/device.h: SCREEN_LOOP_SLEEP_MS 40,
 // 25 frames a second)
 const SCREEN_MS = 40;
-// at most four devices in the row (ESC10, question 5)
+// at most four devices in the row 
 // the gap between two panels, mm; the largest scale (CSS px per mm, about the patch page's panel)
 const GAP = 4, MAX_MM = 5.6, MIN_MM = 1.6;
 // zoom (docs/patching-multi.md, Scrolling and zoom): 100% is CSS millimetres (96 px per 25.4 mm), 200% twice that
@@ -51,39 +51,39 @@ const EDGE = 40, EDGE_STEP = 18;
 const PATCHABLE = ["cv", "gate", "audio", "midi"];
 const EURO_H = 128.5;
 
-// The player and the speaker (D135): the worklet's modules, drawn as 6HP panels of the page's own (30 x 128.5 mm),
+// The player and the speaker: the worklet's modules, drawn as 6HP panels of the page's own (30 x 128.5 mm),
 // with the worklet's jacks (outL, outR; inL, inR)
 const MODULES = {
   player: { title: "Player", w: 30, h: EURO_H, dir: "out",
     jacks: [{ id: "outL", name: "Out L", ch: 0, x: 8.5, y: 111 }, { id: "outR", name: "Out R", ch: 1, x: 21.5, y: 111 }] },
   speaker: { title: "Speaker", w: 30, h: EURO_H, dir: "in",
     jacks: [{ id: "inL", name: "In L", ch: 0, x: 8.5, y: 111 }, { id: "inR", name: "In R", ch: 1, x: 21.5, y: 111 }] },
-  // the LFO (D178): three outs, a unipolar CV of 0 to 10 V, a bipolar CV of -5 to +5 V and a gate; its speed, shape and
+  // the LFO: three outs, a unipolar CV of 0 to 10 V, a bipolar CV of -5 to +5 V and a gate; its speed, shape and
   // tap tempo in its header, a trace of each out in place of a meter. `label` is what is printed over a jack.
   lfo: { title: "LFO", w: 30, h: EURO_H, dir: "out",
     jacks: [{ id: "out", name: "Unipolar", label: "0-10V", signal: "cv", x: 5.5, y: 111 }, { id: "bipolar", name: "Bipolar", label: "+-5V", signal: "cv", x: 15, y: 111 },
       { id: "gate", name: "Gate", label: "GATE", signal: "gate", x: 24.5, y: 111 }] },
-  // the MIDI keyboard (G6a, D205): two octaves and a top C, played with the mouse, touch or the computer's keys; one
+  // the MIDI keyboard: two octaves and a top C, played with the mouse, touch or the computer's keys; one
   // MIDI out, a USB-C socket, carrying every note; its octave shift and velocity in its header, octave buttons under
-  // its keys (issue126, D219). 18HP. Its tones
-  // (issue125, D216): three mono audio outs, Saw, Sine and Square, one voice (last-note priority) the worklet plays
+  // its keys. 18HP. Its tones
+  //: three mono audio outs, Saw, Sine and Square, one voice (last-note priority) the worklet plays
   // from its notes, left of the MIDI out in the jack row. The MIDI out is a USB-C socket (`usb`: devices.js usbC),
   // centred on the jack's place.
   keyboard: { title: "Keyboard", w: 91.4, h: EURO_H, dir: "out",
     jacks: [{ id: "saw", name: "Saw", signal: "audio", x: 12.7, y: 111 }, { id: "sine", name: "Sine", signal: "audio", x: 26.7, y: 111 },
       { id: "square", name: "Square", signal: "audio", x: 40.7, y: 111 },
       { id: "midi", name: "MIDI", signal: "midi", x: 70.7, y: 111, usb: "C" }] },
-  // the sequencer (G6b, D208): 16 steps (a note and a gate each), edited on its panel; a clock in (a gate: one step a
+  // the sequencer: 16 steps (a note and a gate each), edited on its panel; a clock in (a gate: one step a
   // rising edge), a pitch out (1 V/octave), a gate out and a MIDI out; its loop, length and BPM in its header. 20HP.
   sequencer: { title: "Sequencer", w: 101.6, h: EURO_H, dir: "out",
     jacks: [{ id: "clock", name: "Clock", signal: "gate", dir: "in", x: 14, y: 111 }, { id: "pitch", name: "Pitch", signal: "cv", x: 44, y: 111 },
       { id: "gate", name: "Gate", signal: "gate", x: 64, y: 111 }, { id: "midi", name: "MIDI", signal: "midi", x: 87.6, y: 111 }] },
 };
-// the sequencer's steps on its panel (D208): 5.6 mm each, the note's bar from y 22 (its highest, SEQ_NOTE.max) to 72
+// the sequencer's steps on its panel: 5.6 mm each, the note's bar from y 22 (its highest, SEQ_NOTE.max) to 72
 // (0 V), the gate's box below it, the step's light under that
 const SEQ_X0 = (101.6 - SEQ_STEPS * 5.6) / 2, SEQ_TOP = 22, SEQ_BOTTOM = 72, SEQ_GATE_Y = 75, SEQ_LED_Y = 85;
 const SEQ_NAMES = { arp: "Arpeggio", bass: "Bass line", gates: "Gate pattern", walk: "Random walk" };
-// the keyboard's keys (D205): 25, C to C, the first at MIDI note 60 + 12 x its octave; the computer's keys by their
+// the keyboard's keys: 25, C to C, the first at MIDI note 60 + 12 x its octave; the computer's keys by their
 // place (KeyboardEvent.code, any layout), the tracker's two rows: Z to / the lower octave (S, D, G, H, J, L, ; its black
 // keys), Q to I the upper (2, 3, 5, 6, 7)
 const KEYS = 25, KEY_BASE = 60, WHITE = [0, 2, 4, 5, 7, 9, 11];
@@ -106,7 +106,7 @@ export function refKey(ref) {
   return JSON.stringify(norm(ref));
 }
 
-// the component's DOM (D199): every element it looks up has a `data-part`; with `ids: true` (one rack on its page,
+// the component's DOM: every element it looks up has a `data-part`; with `ids: true` (one rack on its page,
 // web/rack.html) each also gets that name as its id, the ids rack.html had, for its tests and its style sheet
 const PARTS_HTML = `
 <div class="bar" data-part="bar">
@@ -215,7 +215,7 @@ host.appendChild(root);
 const $ = (name) => parts[name] || null;
 
 const rack = {
-  // the patches: the catalogue's list ([{ref, name, description}]) and the specs described, by refKey (D200)
+  // the patches: the catalogue's list ([{ref, name, description}]) and the specs described, by refKey
   list: [], specs: new Map(), lastRef: null,
   // the row, left to right: {slot, kind: "player" | "speaker" | "device", ...}; a slot id is never reused
   row: [], nextSlot: 0, focus: null,
@@ -228,7 +228,7 @@ const rack = {
   // the row's drawing: its SVG (the panels as nested SVGs at their x, y in row mm, the cable layer last), the scale
   // (CSS px per mm), the zoom ("fit", "1", "2"), the narrow layout, the row's size and its lowest panel bottom (mm)
   svg: null, layer: null, mm: 3, zoom: "fit", narrow: false, size: { w: 0, h: 0 }, bottom: EURO_H, laneX: 0, hit: HIT_MM,
-  // the screen patches' frames (D202): the timer while playing, and the frames shown since the rack was made
+  // the screen patches' frames: the timer while playing, and the frames shown since the rack was made
   screen: { timer: 0, frames: 0 },
 };
 // the cable layer's state: a cable being dragged, a jack picked up (Enter or a tap), the pointed-at cable and jack
@@ -236,7 +236,7 @@ const cab = { drag: null, pick: null, hoverCable: -1, hoverJack: null, opacity: 
 
 // ---------------------------------------------------------------- the patches (the catalogue, D200)
 
-/** A spec as the rack keeps it: its mappings filled in for every device the rack offers (D195), its ref kept. */
+/** A spec as the rack keeps it: its mappings filled in for every device the rack offers, its ref kept. */
 function keep(ref, spec) {
   const s = withMappings(spec, Object.keys(DEVICES));
   s.ref = ref;
@@ -266,7 +266,7 @@ async function describeAll(refs) {
 }
 
 /** Run `fn` once every ref in `refs` is described: at once (synchronously) when they all are, which a page whose
- * catalogue lists its specs relies on (D200); the result as a Promise either way. */
+ * catalogue lists its specs relies on; the result as a Promise either way. */
 function withSpecs(refs, fn) {
   if (refs.every((r) => !r || specOf(r))) {
     try { return Promise.resolve(fn()); } catch (err) { return Promise.reject(err); }
@@ -324,20 +324,20 @@ function setModel(s, m, route) {
   s.route = routeOf(m, route);
   s.model = routeView(m, s.route);
   s.values = defaults(s.model);
-  // the parameters whose spec has no `init` (D207): their build's own values, which the first load's `ready` gives
+  // the parameters whose spec has no `init`: their build's own values, which the first load's `ready` gives
   // (a library patch starts as on the device); a value set before then (a link's, a file's, a control's) is kept
   s.pending = new Set(s.model.parameters.filter(fromBuild).map((p) => p.pid));
   s.roles = jackRoles(s.device, s.model);
 }
 
-/** Slot `s`'s values to load with: all but those its build gives (D207). */
+/** Slot `s`'s values to load with: all but those its build gives. */
 function loadValues(s) {
   const v = {};
   for (const [pid, x] of Object.entries(s.values)) if (!s.pending.has(+pid)) v[pid] = x;
   return v;
 }
 
-/** The build's own values from its `ready` (`values`, by pid) for the parameters still waiting for them (D207): each
+/** The build's own values from its `ready` (`values`, by pid) for the parameters still waiting for them: each
  * one's value, and its default (its `init` on the slot's view, so that a reset and the state go back to it). */
 function takeBuildValues(s, values) {
   for (const pid of s.pending) {
@@ -354,11 +354,11 @@ function newModule(kind) {
   for (const j of M.jacks) roles[j.id] = { c: { ...j, kind: "jack", short: j.name }, id: j.id, signal: j.signal || "audio", dir: j.dir || M.dir, ch: j.ch, name: j.name, g: null };
   const s = { slot: rack.nextSlot++, kind, peak: [0, 0], roles, loaded: null, loadId: 0 };
   if (kind === "lfo") { s.shape = "sine"; s.hz = LFO_HZ.init; }
-  // the keyboard (D205): its octave shift and velocity; `down` the notes it holds, `by` what holds each key (a pointer
+  // the keyboard: its octave shift and velocity; `down` the notes it holds, `by` what holds each key (a pointer
   // id, or "key:<code>" for the computer's keys)
   if (kind === "keyboard") { s.octave = KEY_OCTAVE.init; s.velocity = KEY_VELOCITY.init; s.down = new Map(); }
   if (kind === "player") { s.db = 0; s.source = "bass"; }
-  // the sequencer (D208): its loop and seed, BPM, length and its steps (the loop's at first); `sel` the step the keys
+  // the sequencer: its loop and seed, BPM, length and its steps (the loop's at first); `sel` the step the keys
   // edit, `now` the step playing (from the meter)
   if (kind === "sequencer") {
     Object.assign(s, { loop: "arp", seed: SEQ_SEED.init, bpm: SEQ_BPM.init, length: 16, sel: 0, now: -1 }, seqLoop("arp"));
@@ -392,7 +392,7 @@ const cablesAt = (end) => rack.cables.map((k, i) => (sameEnd(k.from, end) || sam
 /**
  * A cable between ends a and b (either order): {from, to} (output, input), or {why} it cannot be made. Audio, CV and
  * gate patch to each other (the worklet converts), MIDI only to MIDI; an output to an input, in any slots (D120 per slot). A stereo jack (the Witch's In and Out)
- * takes two cables, a channel each (D133). `skip`: a cable not counted as there (the one being moved).
+ * takes two cables, a channel each. `skip`: a cable not counted as there (the one being moved).
  */
 function cableBetween(a, b, skip = -1) {
   const x = roleOf(a), y = roleOf(b);
@@ -487,7 +487,7 @@ function announce(text) { const n = $("rackNote"); if (n) n.textContent = text; 
 
 // ---------------------------------------------------------------- the row: add, remove, move
 
-/** Add `device` after the last device (D141, D142): the speaker's cables from the previous device (or the player)
+/** Add `device` after the last device: the speaker's cables from the previous device (or the player)
  * now feed the new device's ins, and its outs feed the speaker. Refused with a message when the row is full. */
 /** Why `device` playing spec `pick` (null: the last patch chosen, else the list's first, else none: an empty device,
  * D212) cannot be added, or null. */
@@ -497,9 +497,9 @@ function addRefusal(device, pick) {
   if (media(NARROW).matches && devicesIn().length >= NARROW_MAX) {
     return `A narrow screen holds ${NARROW_MAX} devices (the panels stack under 860 px): widen the window to add the ${DEVICES[device].title}.`;
   }
-  // the CPU estimate first (D156): a refused device leaves the row as it was
+  // the CPU estimate first: a refused device leaves the row as it was
   const m = pick || defaultPick(device) || EMPTY;
-  // an empty device (issue118, D212) costs nothing: only the row's limits refuse it
+  // an empty device costs nothing: only the row's limits refuse it
   if (m.empty) return null;
   if (!offersOn(m, device)) return `${m.model} draws its own screen, which the ${DEVICES[device].title} has not (${OLED_DEVICES.join(" and ")} only): the ${DEVICES[device].title} was not added.`;
   const no = refusal(rack.row, rack.meter, { model: m.model, route: m.route });
@@ -549,9 +549,9 @@ function addDevice(device, pick = null, values = null) {
 }
 
 /** Add a player (after the players, at the left end) or the speaker (at the right end), the first of them patched to
- * the nearest device; or an LFO (after the players and LFOs), unpatched (D178); or a keyboard (after the players, LFOs
- * and keyboards), its MIDI out patched to the first free USB socket (keyboardUsb, issue89); or a sequencer (after them all), unpatched (D208). Up to MAX_MODULES players, LFOs,
- * keyboards and sequencers, one speaker (D181). */
+ * the nearest device; or an LFO (after the players and LFOs), unpatched; or a keyboard (after the players, LFOs
+ * and keyboards), its MIDI out patched to the first free USB socket (keyboardUsb); or a sequencer (after them all), unpatched. Up to MAX_MODULES players, LFOs,
+ * keyboards and sequencers, one speaker. */
 function addModule(kind) {
   const same = modulesOf(kind);
   if (kind === "speaker" ? same.length : same.length >= MAX_MODULES) return null;
@@ -578,7 +578,7 @@ function addModule(kind) {
 }
 
 /**
- * The cable a keyboard `kb` just added takes (issue89): from its MIDI out to the first free USB socket of the row's
+ * The cable a keyboard `kb` just added takes: from its MIDI out to the first free USB socket of the row's
  * devices, in row order (on each device its USB A, a host socket, before its USB B; a socket with any cable at it is
  * taken), through the rules a drag's cable takes; null when no device has one free. Only an Add: a restored rack or
  * link keeps its own cables.
@@ -599,7 +599,7 @@ function keyboardUsb(kb) {
 
 /**
  * Remove slot `s`: its cables go, with a notice naming them (as D120's), its build is unloaded and the others keep
- * playing. Its audio neighbours are joined again (D143): every audio cable into it is joined to every audio cable
+ * playing. Its audio neighbours are joined again: every audio cable into it is joined to every audio cable
  * out of it on the same channel, so that removing an effect from a chain keeps the chain playing.
  */
 function removeSlot(s) {
@@ -629,7 +629,7 @@ function removeSlot(s) {
 }
 
 /** The worklet's watchdog unloaded a build (`overload`, D149): its device leaves the row as a removal does (its
- * cables dropped, its neighbours joined, D143), with the worklet's reason first in the notice (D155). */
+ * cables dropped, its neighbours joined, D143), with the worklet's reason first in the notice. */
 function overloaded(m) {
   rack.overloads = (rack.overloads || 0) + 1;
   const s = slotOf(m.slot);
@@ -659,7 +659,7 @@ function rowChanged() {
 
 /** The scale, CSS px per mm (docs/patching-multi.md, Scrolling and zoom): the row fits the page's width (side by
  * side: and the panels to 80% of the window's height; stacked: the widest panel and the side lane), at most
- * MAX_MM. The page has no zoom of its own (D180): a pinch or the browser's zoom scales it. */
+ * MAX_MM. The page has no zoom of its own: a pinch or the browser's zoom scales it. */
 function scaleFor(narrow) {
   const view = $("rack").parentElement;
   const avail = Math.max(200, (view.clientWidth || 1000) - 8);
@@ -676,7 +676,7 @@ const panelSize = (s) => (s.kind === "device" ? { w: panelOf(s).w, h: panelOf(s)
 /**
  * Lay the row out at the scale: each panel's place in row mm (s.x, s.y), its header strip above it (HTML, as wide as
  * its panel), the row SVG's size, the Add column; then the hit radius and the cables. Side by side, the panels are
- * top-aligned 4 mm apart under the tallest header (issue88: devices of different heights have their tops, and their
+ * top-aligned 4 mm apart under the tallest header (devices of different heights have their tops, and their
  * top drawers, on one line); on a narrow screen they are stacked at the page's width, each
  * under its header, with a lane on the right for the cables between two panels.
  */
@@ -744,7 +744,7 @@ function drawRow() {
   const keep = col && act.dataset.act ? { slot: +col.dataset.slot, act: act.dataset.act } : null;
   host.textContent = "";
   // the row: one SVG whose children are the panels (nested SVGs at their places, row mm) and, last, the cable layer
-  // (D151); the header strips are HTML over it, the Add column at its end
+  //; the header strips are HTML over it, the Add column at its end
   const svg = svgEl("svg", { class: "rack-svg", ...(options.ids ? { id: "rackSvg" } : {}), role: "group", "aria-label": "The row's panels" }, host);
   rack.svg = svg;
   const heads = document.createElement("div");
@@ -774,7 +774,7 @@ function drawRow() {
     // no value arc and no tooltip until they were touched)
     if (s.kind === "device" && s.panel) s.panel.update(s.values, s.buttons | s.held, s.gated);
     // focusin on the header only: Chrome makes an SVG element with a focus listener focusable, so a click on a
-    // panel focused it and drew its focus ring round the panel (issue 657db4c3); the panels' focus is the
+    // panel focused it and drew its focus ring round the panel; the panels' focus is the
     // document's focusin below
     c.addEventListener("focusin", () => { if (s.kind === "device" && rack.focus !== s.slot) setFocus(s); });
     for (const el of [c, s.svg]) el.addEventListener("pointerdown", () => { if (s.kind === "device" && rack.focus !== s.slot) setFocus(s); });
@@ -823,7 +823,7 @@ function header(s) {
   top.appendChild(button("×", `Remove ${name}`, "remove", () => removeSlot(s)));
   h.appendChild(top);
   if (s.kind === "device") {
-    // the device menu (D214): the slot becomes another device in place, its patch, values and the cables its jacks
+    // the device menu: the slot becomes another device in place, its patch, values and the cables its jacks
     // still have kept (setDevice); a device the patch cannot play on (a screen patch, D202) is listed, disabled
     const dev = document.createElement("select");
     dev.dataset.act = "device";
@@ -840,20 +840,20 @@ function header(s) {
     const sel = document.createElement("select");
     sel.dataset.act = "patch";
     sel.setAttribute("aria-label", `Patch on ${name}`);
-    // the catalogue's list, keyed by ref (D200), then the patches the rack has described that it does not list (a
+    // the catalogue's list, keyed by ref, then the patches the rack has described that it does not list (a
     // library rack's patches added from its search, D214), so that a slot may take any patch of the row; the slot's
     // own is always among them
     const inList = new Set(rack.list.map((e) => refKey(e.ref)));
     const extra = [...rack.specs.values()].filter((m) => !m.empty && !inList.has(refKey(m.ref))).map((m) => ({ ref: m.ref, name: m.model }));
     if (!isEmpty(s) && !inList.has(refKey(s.spec.ref)) && !extra.some((e) => refKey(e.ref) === refKey(s.spec.ref))) extra.push({ ref: s.spec.ref, name: s.spec.model });
     const listed = [...rack.list, ...extra];
-    // a screen patch only on the Genius and the Magus (D202), in its own group after the others, as on the patch page
+    // a screen patch only on the Genius and the Magus, in its own group after the others, as on the patch page
     const screenOf = (e) => { const m = specOf(e.ref); return !!(m && m.screen); };
     const entries = listed.filter((e) => !screenOf(e) || offersOn(specOf(e.ref), s.device));
     // an option's value: the patch's name when the names are unique (this page's models, as before), else its ref
     const unique = new Set(entries.map((e) => e.name)).size === entries.length;
     const valueOf = (e) => (unique ? e.name : refKey(e.ref));
-    // first, no patch (D212): the device empty, its ins passed to its outs (value "": no patch's name or ref)
+    // first, no patch: the device empty, its ins passed to its outs (value "": no patch's name or ref)
     const none = new Option(NO_PATCH, "");
     none.title = "no patch: the device passes its ins to its outs";
     sel.add(none);
@@ -914,7 +914,7 @@ function header(s) {
     sel.value = s.source;
     sel.onchange = () => setSource(s, sel.value);
     h.appendChild(sel);
-    // the player's own level (D178), as the speaker's volume
+    // the player's own level, as the speaker's volume
     const lab = document.createElement("label"), inp = document.createElement("input"), val = document.createElement("span");
     inp.type = "range"; inp.min = PLAYER_DB.min; inp.max = PLAYER_DB.max; inp.step = 0.5; inp.value = s.db; inp.dataset.act = "level";
     inp.setAttribute("aria-label", "The player's level");
@@ -927,7 +927,7 @@ function header(s) {
     lab.append("Level ", inp, val);
     h.appendChild(lab);
   } else if (s.kind === "keyboard") {
-    // the keyboard's octave shift and velocity (D205)
+    // the keyboard's octave shift and velocity
     const sel = document.createElement("select");
     sel.dataset.act = "octave";
     sel.setAttribute("aria-label", "The keyboard's octave");
@@ -951,7 +951,7 @@ function header(s) {
   } else if (s.kind === "sequencer") {
     seqHead(s, h);
   } else if (s.kind === "lfo") {
-    // the LFO's shape and speed (D178)
+    // the LFO's shape and speed
     const sel = document.createElement("select");
     sel.dataset.act = "shape";
     sel.setAttribute("aria-label", "The LFO's shape");
@@ -1018,12 +1018,12 @@ function header(s) {
     drawTrace(s);
   } else s.meters = [0, 1].map(() => { const o = document.createElement("span"), i = document.createElement("span"); o.className = "meter"; o.appendChild(i); m.appendChild(o); return i; });
   h.appendChild(m);
-  // a device's CPU share (D157)
+  // a device's CPU share
   if (s.kind === "device") h.appendChild(cpuBadge(s));
   return h;
 }
 
-/** "+ Add device" in the bar (D180) opens its menu: the devices, then the modules the row lacks. */
+/** "+ Add device" in the bar opens its menu: the devices, then the modules the row lacks. */
 function openAddMenu(open) {
   const menu = $("addMenu");
   menu.hidden = !open;
@@ -1031,14 +1031,14 @@ function openAddMenu(open) {
   if (open) { const b = menu.querySelector("button:not(:disabled)"); if (b) b.focus(); }
 }
 
-/** The Add menu's entries, made again with the row: every device, then the modules the row has not (D179). */
+/** The Add menu's entries, made again with the row: every device, then the modules the row has not. */
 function fillAddMenu() {
   const menu = $("addMenu"), open = $("addDevice");
   menu.textContent = "";
   for (const d of offered) {
     menu.appendChild(button(DEVICES[d].title, `Add the ${DEVICES[d].title}`, `add-${d}`, () => { openAddMenu(false); addDevice(d); }));
   }
-  // the modules at the bottom (D179-D181): always listed; the speaker disabled while the row has it, a player or an
+  // the modules at the bottom: always listed; the speaker disabled while the row has it, a player or an
   // LFO once the row has MAX_MODULES of them
   const sep = document.createElement("span"); sep.className = "add-sep"; menu.appendChild(sep);
   for (const kind of ["player", "speaker", "lfo", "keyboard", "sequencer"]) {
@@ -1048,7 +1048,7 @@ function fillAddMenu() {
     if (full) b.title = kind === "speaker" ? "the row has the speaker (one)" : `the row has ${MAX_MODULES} ${{ lfo: "LFOs", keyboard: "keyboards", sequencer: "sequencers" }[kind] || "players"}, the most`;
     menu.appendChild(b);
   }
-  // on a narrow screen the Add button says why it adds no more (D154)
+  // on a narrow screen the Add button says why it adds no more
   const why = $("addWhy"), full = media(NARROW).matches && devicesIn().length >= NARROW_MAX;
   why.hidden = !full;
   why.textContent = full ? `${NARROW_MAX} devices fit a narrow screen: widen the window to add more.` : "";
@@ -1062,10 +1062,10 @@ function drawDevice(s, host) {
     set: (p, v) => setParam(s, p, v),
     button: (ids, down) => press(s, ids, down),
     touched: () => updateSlot(s),
-    // the OLED's title and names (D185): what the slot's loaded build registered, else the model's for its route
+    // the OLED's title and names: what the slot's loaded build registered, else the model's for its route
     route: () => s.route,
     registered: () => (s.loaded && s.loaded.model === s.model.model && s.loaded.route === s.route ? s.loaded : null),
-    // the OLED's bars: a CV-driven parameter's in-fill follows its effective value (D215, issue111)
+    // the OLED's bars: a CV-driven parameter's in-fill follows its effective value
     cv: () => cvValues(s),
     hover: (key) => { if (rack.focus === s.slot) for (const tr of [...$("mapping").children, ...$("outputs").children]) tr.classList.toggle("hl", key !== null && tr.dataset.hkey === key); },
   });
@@ -1073,7 +1073,7 @@ function drawDevice(s, host) {
   s.legend = host.querySelector("ul.legend");
   if (s.legend) s.legend.remove();
   s.svg = host.querySelector("svg.panel");
-  // a screen patch's last frame, kept across a redraw of the row (D202): shown until the next one
+  // a screen patch's last frame, kept across a redraw of the row: shown until the next one
   if (s.frame && s.loaded && s.loaded.screen) s.panel.frame(s.frame);
 }
 
@@ -1086,7 +1086,7 @@ function drawModule(s, host) {
   const t = svgEl("text", { x: M.w / 2, y: 14, "text-anchor": "middle", class: "mod-title" }, svg);
   t.textContent = M.title.toUpperCase();
   if (s.kind === "player") {
-    // the symbol plays and stops the player's own output (D175): a square while it plays, a triangle when it is
+    // the symbol plays and stops the player's own output: a square while it plays, a triangle when it is
     // stopped or the rack is; the rest of the rack plays on. Play on a stopped rack starts the rack too.
     const g = svgEl("g", { class: "mod-play", role: "button", tabindex: 0 }, svg);
     svgEl("rect", { x: 7, y: 26, width: 16, height: 16, class: "mod-hit" }, g);
@@ -1096,7 +1096,7 @@ function drawModule(s, host) {
     s.playSym = g;
     showPlaySym(s);
   } else if (s.kind === "lfo") {
-    // the LFO's symbol: its shape, drawn (D178)
+    // the LFO's symbol: its shape, drawn
     s.lfoSym = svgEl("path", { d: "", class: "mod-sym mod-wave" }, svg);
     drawLfoSym(s);
   } else if (s.kind === "keyboard") {
@@ -1105,7 +1105,7 @@ function drawModule(s, host) {
   } else if (s.kind === "sequencer") {
     drawSteps(s, svg);
   } else {
-    // the speaker's symbol mutes and unmutes the master (D173): crossed out while muted
+    // the speaker's symbol mutes and unmutes the master: crossed out while muted
     const g = svgEl("g", { class: "mod-mute", role: "button", tabindex: 0 }, svg);
     svgEl("rect", { x: 7, y: 26, width: 16, height: 16, class: "mod-hit" }, g);
     for (const r of [2, 4.5, 7]) svgEl("circle", { cx: 15, cy: 34, r, class: "mod-sym" }, g);
@@ -1122,7 +1122,7 @@ function drawModule(s, host) {
       return svgEl("rect", { x: x + 1, y: 90, width: 5, height: 0, class: "mod-meter" }, svg);
     });
   }
-  // the panel's legend: the keyboard's over each of its two groups of outs (D216), audio and MIDI
+  // the panel's legend: the keyboard's over each of its two groups of outs, audio and MIDI
   const legends = s.kind === "keyboard" ? [[26.7, "AUDIO OUT"], [70.7, "MIDI OUT"]]
     : [[M.w / 2, s.kind === "speaker" ? "MASTER" : s.kind === "lfo" || s.kind === "sequencer" ? "" : "SOURCE"]];
   for (const [x, t] of legends) svgEl("text", { x, y: 95, "text-anchor": "middle", class: "mod-label" }, svg).textContent = t;
@@ -1138,11 +1138,11 @@ function drawModule(s, host) {
   s.svg = svg;
 }
 
-// a module's USB socket (issue124, D218): the Genius's sizes (devices.js: its USB A flat, the tongue at the top; its
+// a module's USB socket: the Genius's sizes (devices.js: its USB A flat, the tongue at the top; its
 // USB B upright), mm
 const USB_SOCKET = { A: { w: 14.75, h: 7 }, B: { w: 13, h: 11 }, C: { w: 9.5, h: 4 } };
 
-/** A module's MIDI out `j` drawn as a USB socket (issue124, D218): the shell, opening and tongue from devices.js's
+/** A module's MIDI out `j` drawn as a USB socket: the shell, opening and tongue from devices.js's
  * usbA or usbB (the Genius's), then the jack's group over it, its box the socket's (style.css .jack-usb: the
  * highlights), as a device's USB socket is drawn; the label over the socket. The hit area stays the jack's circle at
  * its centre (attachJacks). */
@@ -1217,7 +1217,7 @@ function tapTempo(s) {
 /** The LFO's speed and shape to the worklet. */
 function sendLfo(s) { post({ type: "lfo", slot: s.slot, hz: s.hz, shape: s.shape }); }
 
-// ---------------------------------------------------------------- the sequencer (G6b, D208)
+// ---------------------------------------------------------------- the sequencer
 
 /** The sequencer's clock, length and steps to the worklet. */
 function sendSeq(s) { post({ type: "seq", slot: s.slot, bpm: s.bpm, length: s.length, notes: s.notes.slice(), gates: s.gates.slice() }); }
@@ -1280,7 +1280,7 @@ function setStep(s, i, { note, gate } = {}, now = true) {
 }
 
 /**
- * The sequencer's steps (D208), in one group the Tab key reaches: a press of the mouse or a touch on a step's bar sets
+ * The sequencer's steps, in one group the Tab key reaches: a press of the mouse or a touch on a step's bar sets
  * its note (dragging across the bars draws them), one on its gate box turns its gate on or off; with the group
  * focused, the left and right arrows choose a step, up and down change its note (with Shift an octave), Space or Enter
  * its gate. The steps past its length are dimmed; the step playing is lit.
@@ -1359,13 +1359,13 @@ function showSteps(s) {
   if (s.stepLabel) s.stepLabel.textContent = `STEP ${s.sel + 1}: ${noteName(SEQ_MIDI_BASE + s.notes[s.sel])}, ${(s.notes[s.sel] / 12).toFixed(2)} V, GATE ${s.gates[s.sel] ? "ON" : "OFF"}`;
 }
 
-// ---------------------------------------------------------------- the keyboard (G6a, D205)
+// ---------------------------------------------------------------- the keyboard
 
 /**
  * The keyboard's keys, y 22 to 80 (the white keys 5.6 mm wide, the black ones 3.4 mm, 60% as long), in one group the
  * Tab key reaches: a press of the mouse or a touch on a key plays it until it is let go (each pointer its own key), and
  * with the group focused the computer's keys play (KEY_CODES), the left and right arrows shift the octave. A pointer
- * held down slides (issue127, D217): moved onto another key, its key's note off, then the new key's note on; moved off
+ * held down slides: moved onto another key, its key's note off, then the new key's note on; moved off
  * the keys, its note ends (moved back on, it plays again); let go, cancelled or its capture lost, its note ends. With
  * the pointer captured by the group the event's target stays the group, so the key under it is found from its place
  * (keyAt: the event's point through the group's screen matrix onto the keys' rectangles, a black key over the white
@@ -1385,7 +1385,7 @@ function drawKeys(s, svg) {
   for (const i of black) s.keys[i] = svgEl("rect", { x: x0 + 5.6 * place(i - 1) + 5.6 - bw / 2, y: y0, width: bw, height: bh, rx: 0.4, class: "mod-key black", "data-key": i }, g);
   // the keys held across a redraw of the row stay down
   for (const note of s.down.keys()) { const k = s.keys[note - noteOf(s, 0)]; if (k) k.classList.add("down"); }
-  // the octave shift and the keys' range, centred between the octave buttons (issue126)
+  // the octave shift and the keys' range, centred between the octave buttons
   s.keyLabel = svgEl("text", { x: MODULES.keyboard.w / 2, y: y0 + wh + 5.4, "text-anchor": "middle", class: "mod-label" }, svg);
   showOctave(s);
   // the keys' rectangles in the group's space, the black keys first (they lie over the white ones)
@@ -1442,7 +1442,7 @@ function drawKeys(s, svg) {
 }
 
 /**
- * The keyboard's octave buttons (issue126, D219): on the line under the keys, down at the left end, up at the right,
+ * The keyboard's octave buttons: on the line under the keys, down at the left end, up at the right,
  * the shift and the keys' range between them (showOctave). Each is a button the Tab key reaches, pressed by a click,
  * a touch, Enter or Space, and drives setOctave as the header's select and the arrow keys do; at KEY_OCTAVE's limit
  * it is disabled (aria-disabled, dimmed, a press does nothing) and stays focusable, so the focus is not lost there.
@@ -1484,7 +1484,7 @@ function showOctave(s) {
 /** The MIDI note of key `i` (0..24) of keyboard `s`, at its octave. */
 const noteOf = (s, i) => KEY_BASE + 12 * s.octave + i;
 
-/** Key `i` of keyboard `s` goes down, held by `by` (a pointer, a computer key): a note on at its velocity (D205). A key
+/** Key `i` of keyboard `s` goes down, held by `by` (a pointer, a computer key): a note on at its velocity. A key
  * already held is not played again. */
 function keyDown(s, i, by) {
   if (i < 0 || i >= KEYS) return;
@@ -1570,7 +1570,7 @@ function drawInfo() {
   const uq = m.parameters.filter((p) => (p.unquantized || []).includes(s.route));
   $("routeNote").hidden = !uq.length;
   $("routeNote").textContent = uq.length
-    ? `On the ${s.route === "gen" ? "Gen" : "Faust"} route, the menu${uq.length > 1 ? "s" : ""} ${uq.map((p) => p.name).join(" and ")} ${uq.length > 1 ? "are" : "is"} not quantized, as on a device (marked * in the table; docs/decisions.md D26, issue 0b92aa72).`
+    ? `On the ${s.route === "gen" ? "Gen" : "Faust"} route, the menu${uq.length > 1 ? "s" : ""} ${uq.map((p) => p.name).join(" and ")} ${uq.length > 1 ? "are" : "is"} not quantized, as on a device (marked * in the table; docs/decisions.md D26).`
     : "";
   for (const tr of tb.children) if (uq.some((p) => p.pid === +tr.dataset.pid)) tr.classList.add("unquantized");
   drawButtons(s);
@@ -1578,7 +1578,7 @@ function drawInfo() {
   updateInfo();
 }
 
-/** What an empty device (D212) passes, as the worklet does (owl-worklet.js throughPairs): its audio ins to its outs by
+/** What an empty device passes, as the worklet does (owl-worklet.js throughPairs): its audio ins to its outs by
  * channel, each CV out its CV in of the same rank among the device's jacks, each gate out its gate in of that rank. */
 function throughText(s) {
   const rs = Object.values(s.roles), pairs = [];
@@ -1682,15 +1682,15 @@ function press(s, ids, down) {
 /** A device's patch menu or route switch: load the other build into the same slot (its cables kept where they still
  * can be made, D120). */
 /** Load spec `m` on `route` (null: its chosen one) into device `s`; false, with the row as it was, when the CPU
- * estimate refuses it (D156). The spec becomes the one an Add plays. */
+ * estimate refuses it. The spec becomes the one an Add plays. */
 function changeModel(s, m, route) {
   const r = routeOf(m, route);
-  // an empty device costs nothing (D212); emptying a device leaves the patch an Add plays as it was
+  // an empty device costs nothing; emptying a device leaves the patch an Add plays as it was
   const no = m.empty ? null : refusal(rack.row, rack.meter, { model: m.model, route: r }, s.slot);
   if (no) { announce(`${no}: ${theName(s)} keeps ${isEmpty(s) ? "no patch" : s.model.model}.`); return false; }
   if (s.held) press(s, BITS.filter((n) => s.held & (1 << n)), false);
   if (!m.empty) rack.lastRef = m.ref;
-  // the values set on the old patch (D214): those that differ from its defaults, by OwlProgram id, as the device's
+  // the values set on the old patch: those that differ from its defaults, by OwlProgram id, as the device's
   // knobs stay where they are when it loads another patch
   const set = s.model.parameters.filter((p) => !s.pending.has(p.pid) && s.values[p.pid] !== undefined
     && formatValue(s.values[p.pid]) !== formatValue(defaultOf(p))).map((p) => ({ id: p.id, name: p.name, v: s.values[p.pid] }));
@@ -1714,14 +1714,14 @@ function changeModel(s, m, route) {
 }
 
 /** Device `s` plays the patch `ref` (described first if need be): true when loaded, false when refused. `ref` null:
- * no patch, the device empty (D212). */
+ * no patch, the device empty. */
 function setPatch(s, ref, route = null) {
   if (ref === null) return Promise.resolve(s.removed ? false : changeModel(s, EMPTY, null));
   return withSpecs([ref], () => {
     const m = specOf(ref);
     if (!m) throw new Error(`the catalogue has no patch ${refKey(ref)}`);
     if (s.removed) return false;
-    // a screen patch on a device without its OLED (D202): refused, as the CPU estimate refuses
+    // a screen patch on a device without its OLED: refused, as the CPU estimate refuses
     if (!offersOn(m, s.device)) { announce(`${m.model} draws its own screen, which ${theName(s)} has not (${OLED_DEVICES.join(" and ")} only): ${theName(s)} keeps ${isEmpty(s) ? "no patch" : s.model.model}.`); return false; }
     return changeModel(s, m, route);
   });
@@ -1745,7 +1745,7 @@ function attachJacks(s) {
     g.setAttribute("role", "button");
     g.insertBefore(svgEl("circle", { cx: c.x, cy: c.y, r: rack.hit, class: "jack-hit" }), g.firstChild);
     const end = { build: s.slot, jack: c.id };
-    // a click must not focus the jack (issue 657db4c3); the keyboard reaches it with Tab
+    // a click must not focus the jack; the keyboard reaches it with Tab
     g.addEventListener("mousedown", (e) => e.preventDefault());
     g.addEventListener("pointerdown", (e) => dragStart(e, s, c.id));
     g.addEventListener("pointermove", dragMove);
@@ -1771,7 +1771,7 @@ function intoView(el) {
   else if (r2.bottom > window.innerHeight - m) window.scrollBy(0, r2.bottom - (window.innerHeight - m));
 }
 
-/** The Lich's and Modular's CV attenuators set their jacks' gains (D115, D121), keyed "<slot>:<jack>". */
+/** The Lich's and Modular's CV attenuators set their jacks' gains, keyed "<slot>:<jack>". */
 function attachPots(s) {
   const d = panelOf(s), gs = s.svg.querySelectorAll(":scope > g.pot"), cs = d.controls.filter((c) => c.kind === "pot");
   cs.forEach((c, i) => {
@@ -1818,7 +1818,7 @@ function attachPots(s) {
   });
 }
 
-/** The second arc (D121): a modulated knob's or encoder's effective value, from the meter. */
+/** The second arc: a modulated knob's or encoder's effective value, from the meter. */
 function attachModArcs(s) {
   s.mods = [];
   const d = panelOf(s);
@@ -1852,7 +1852,7 @@ function cvPids(s) {
   return pids;
 }
 
-/** The parameters a cable's CV drives, {pid: their effective value 0..1} from the meter: the OLED's bars (D215). */
+/** The parameters a cable's CV drives, {pid: their effective value 0..1} from the meter: the OLED's bars. */
 function cvValues(s) {
   const out = {}, eff = s.effective || {};
   for (const pid of cvPids(s)) if (Number.isFinite(eff[pid])) out[pid] = eff[pid];
@@ -1872,7 +1872,7 @@ function updateModArcs(s) {
   }
 }
 
-/** The jacks' hit radius (mm): at least 12 CSS px (24 across, WCAG 2.2 2.5.8) at every zoom (D153), at least the
+/** The jacks' hit radius (mm): at least 12 CSS px (24 across, WCAG 2.2 2.5.8) at every zoom, at least the
  * socket's nut; where two hit areas overlap, the nearest jack takes the pointer. */
 function hitRadius() {
   const r = Math.max(HIT_MM, HIT_PX / rack.mm);
@@ -1881,7 +1881,7 @@ function hitRadius() {
   return r;
 }
 
-// ---------------------------------------------------------------- patching on the panels (D119)
+// ---------------------------------------------------------------- patching on the panels
 
 /** A pointer's place in row mm. */
 function svgPoint(e) {
@@ -1926,7 +1926,7 @@ function markTargets(fixed, skip = -1) {
 }
 
 /**
- * A press on a jack (D119, D152): a drag from it to a jack of any panel. The jack is the nearest one to the pointer
+ * A press on a jack: a drag from it to a jack of any panel. The jack is the nearest one to the pointer
  * (hit areas overlap at a small zoom), not the one whose area took the press.
  */
 function dragStart(e, s, id) {
@@ -1955,7 +1955,7 @@ function dragAt(cx, cy) {
   renderCables();
 }
 
-/** Autoscroll (D153): the pointer within EDGE px of the row view's left or right edge scrolls it that way, faster
+/** Autoscroll: the pointer within EDGE px of the row view's left or right edge scrolls it that way, faster
  * nearer the edge; 0 elsewhere or when the view cannot scroll further. */
 function edgeStep(cx) {
   const view = $("rack").parentElement, v = view.getBoundingClientRect();
@@ -2060,7 +2060,7 @@ function cancelPick() {
 
 /**
  * The nearest jack from `from` in direction (dx, dy), on any panel (row mm): the arrow keys cross panel edges
- * (D152). The score favours the direction: the distance along it plus twice the distance across.
+ *. The score favours the direction: the distance along it plus twice the distance across.
  */
 function jackToward(from, dx, dy) {
   const at = jackPos(from);
@@ -2098,8 +2098,8 @@ function jackKey(e, s, id) {
 
 /**
  * A wire from a to b (jack places in row mm, jackPos), D118's Bezier: within a panel its sag cut above that panel's
- * bottom, between two panels side by side above the lowest panel bottom of the row (D151); stacked (a narrow
- * screen), a wire between two panels runs down the lane at the side of the upper one (D154), `lane` its place in it.
+ * bottom, between two panels side by side above the lowest panel bottom of the row; stacked (a narrow
+ * screen), a wire between two panels runs down the lane at the side of the upper one, `lane` its place in it.
  */
 function wirePath(a, b, lane = 0) {
   if (a.s === b.s) return cablePath(a.x, a.y, b.x, b.y, a.s.y + panelSize(a.s).h);
@@ -2292,7 +2292,7 @@ function screenFrames(on) {
 }
 
 /** The `cables` message: the whole list, with each device's jacks (patching.js buildSpec) by slot; the stereo ends
- * with their channels (D133). */
+ * with their channels. */
 function sendCables() {
   if (!rack.node) return;
   const builds = {}, gains = {};
@@ -2310,7 +2310,7 @@ async function load(s) {
   const id = ++rack.msgId;
   s.loadId = id;
   s.loaded = null;
-  // a screen patch's frames are the build's: none until the new one is ready (D202)
+  // a screen patch's frames are the build's: none until the new one is ready
   s.frame = null; s.screenPending = false;
   if (s.kind !== "device") {
     post({ type: "load", id, slot: s.slot, module: s.kind });
@@ -2321,7 +2321,7 @@ async function load(s) {
     return;
   }
   if (isEmpty(s)) {
-    // an empty device (D212): nothing to fetch; the worklet passes its ins to its outs
+    // an empty device: nothing to fetch; the worklet passes its ins to its outs
     post({ type: "load", id, slot: s.slot, empty: true, name: NO_PATCH });
     post({ type: "order", id: ++rack.msgId, slots: rack.row.map((x) => x.slot) });
     return;
@@ -2329,7 +2329,7 @@ async function load(s) {
   const m = s.model, route = s.route;
   status(`loading ${m.model}${route ? ` (${route})` : ""} on ${theName(s)}...`);
   try {
-    // the build's text from the catalogue (D200): the page's fetch of its file, the library's of its web build
+    // the build's text from the catalogue: the page's fetch of its file, the library's of its web build
     const code = await catalogue.code(s.spec.ref, route ?? null);
     if (typeof code !== "string") throw new Error("the catalogue gave no code");
     if (id !== s.loadId || s.removed) return;
@@ -2346,7 +2346,7 @@ function message(m) {
     const s = slotOf(m.slot);
     if (!s || m.id !== s.loadId) return;
     s.loaded = s.kind === "device" ? { model: s.model.model, route: s.route, name: m.name, names: m.names, values: m.values, ms: m.ms, screen: !!m.screen } : { module: m.module };
-    // a library patch's parameters with no `init` start at the build's values (D207), the first load only
+    // a library patch's parameters with no `init` start at the build's values, the first load only
     const own = s.kind === "device" && s.pending.size > 0;
     if (own) takeBuildValues(s, m.values);
     const how = s.route === "cpp" ? ", a C++ screen patch," : s.route ? `, the ${s.route === "gen" ? "Gen" : "Faust"} route,` : "";
@@ -2357,7 +2357,7 @@ function message(m) {
     // a new build starts without cables: patch the list in again
     sendCables();
   } else if (m.type === "screen") {
-    // a screen patch's frame (D187, D202), drawn by the slot's build over the firmware page; one of an old build is
+    // a screen patch's frame, drawn by the slot's build over the firmware page; one of an old build is
     // dropped
     const s = slotOf(m.slot);
     if (!s || s.kind !== "device") return;
@@ -2369,7 +2369,7 @@ function message(m) {
     rack.screen.frames++;
   } else if (m.type === "cables") {
     rack.cablesAnswer = { id: m.id, cables: m.cables, dropped: m.dropped, run: m.run };
-    // the stereo ends' channels as the worklet gave them (D133): sent back with every list
+    // the stereo ends' channels as the worklet gave them: sent back with every list
     for (const c of m.cables || []) {
       const k = rack.cables.find((x) => x.uid === c.uid);
       if (!k) continue;
@@ -2393,7 +2393,7 @@ function message(m) {
       if (!s) continue;
       s.peak = x.peak || [0, 0];
       if (x.kind === "lfo" && s.kind === "lfo") addTrace(s, x.trace);
-      // the sequencer's step playing (D208)
+      // the sequencer's step playing
       if (x.kind === "sequencer" && s.kind === "sequencer" && x.step !== s.now) { s.now = x.step; showSteps(s); }
       if (x.kind !== "build" || s.kind !== "device") continue;
       const changed = x.buttons !== s.buttons;
@@ -2415,7 +2415,7 @@ function showMeters(master) {
   const w = (x) => Math.max(0, Math.min(100, (dbfs(x) + 60) / 60 * 100)) || 0;
   const now = clock();
   for (const s of rack.row) {
-    // the LFO's meters show its value, 0..1 (D178); the others peaks in dBFS
+    // the LFO's meters show its value, 0..1; the others peaks in dBFS
     const value = s.kind === "lfo" || s.kind === "sequencer";
     const lw = (x) => (value ? Math.max(0, Math.min(100, 100 * x)) : w(x));
     const pk = s.kind === "speaker" ? master : s.peak;
@@ -2456,7 +2456,7 @@ async function start() {
       rack.fileEl = rack.fileEl || new Audio();
       rack.fileEl.loop = true;
       postGain();
-      // the rack's modules are its only sources: a Player removed before the audio started leaves no sound (issue92)
+      // the rack's modules are its only sources: a Player removed before the audio started leaves no sound
       post({ type: "modules", on: true });
       // the modules first (at once), then the builds, in the row's order
       for (const s of rack.row) if (s.kind !== "device") load(s);
@@ -2475,7 +2475,7 @@ async function start() {
   }
 }
 
-/** The Play button shows whether the rack runs (Sound when stopped, Stop when running; issue82), in the normal button colours both ways; the player's symbol whether the player is heard. */
+/** The Play button shows whether the rack runs (Sound when stopped, Stop when running), in the normal button colours both ways; the player's symbol whether the player is heard. */
 function showPlaying() {
   const on = !!rack.playing;
   $("play").textContent = on ? "Stop" : "Sound";
@@ -2501,7 +2501,7 @@ function showMuted(s) {
   s.muteSym.classList.toggle("on", rack.muted);
 }
 
-/** The player's own output on or off (D175); turned on while the rack is stopped, the rack starts. */
+/** The player's own output on or off; turned on while the rack is stopped, the rack starts. */
 function playPlayer(s, on) {
   s.off = !on;
   post({ type: "play", slot: s.slot, on });
@@ -2523,7 +2523,7 @@ async function stop() {
   if (rack.fileEl) rack.fileEl.pause();
   rack.playing = false;
   showPlaying();
-  // stopped (issue 5e61da43): the meters at zero, the outputs at 0 or off, the cables' Level "-"
+  // stopped: the meters at zero, the outputs at 0 or off, the cables' Level "-"
   for (const s of rack.row) {
     s.peak = [0, 0];
     if (s.trace) { s.trace = { out: [], bipolar: [], gate: [] }; drawTrace(s); }
@@ -2537,7 +2537,7 @@ async function stop() {
   cpuShow(null, { force: true });
 }
 
-/** Player `s`'s source (D181): a test signal, or the page's one input, the microphone or a file (the latest choice
+/** Player `s`'s source: a test signal, or the page's one input, the microphone or a file (the latest choice
  * of mic or file is the input of every player on either). */
 async function setSource(s, kind) {
   s.source = kind;
@@ -2585,7 +2585,7 @@ function cpuShow(meter, opts = {}) {
 
 // ---------------------------------------------------------------- the state (rack-state.js's, with refs: D200)
 //
-// The row as rack-state.js's state (D159-D163, D166): the devices (number = place among the devices), the modules
+// The row as rack-state.js's state: the devices (number = place among the devices), the modules
 // and the cables; each device with its catalogue `ref` too (the link's and the file's formats keep only `patch`, the
 // spec's name, and its route). The page keeps it where it wants (web/rack.html: the address's hash, written on
 // `change`) and gives it back with load().
@@ -2597,7 +2597,7 @@ function rowState() {
     const vals = {};
     for (const p of byId(s.model.parameters, (q) => q.id)) {
       const v = s.values[p.pid];
-      // a value its build has not given yet is left out (D207); one set before then is kept, even in the middle
+      // a value its build has not given yet is left out; one set before then is kept, even in the middle
       if (s.pending.has(p.pid)) continue;
       if (v !== undefined && (formatValue(v) !== formatValue(defaultOf(p)) || fromBuild(p))) vals[p.id] = v;
     }
@@ -2606,7 +2606,7 @@ function rowState() {
       const g = s.gains[c.jack];
       if (g !== undefined && formatValue(g) !== formatValue(POT_DEFAULT)) vals[c.jack] = g;
     }
-    // an empty device (D212): `patch` null, its attenuators only
+    // an empty device: `patch` null, its attenuators only
     if (isEmpty(s)) return { device: s.device, patch: null, vals, ref: null };
     const d = { device: s.device, patch: s.model.model, vals, ref: s.spec.ref };
     return s.route && s.route !== s.spec.route ? { device: s.device, patch: s.model.model, route: s.route, vals, ref: s.spec.ref } : d;
@@ -2639,7 +2639,7 @@ function refsOf(devs, fallback = {}) {
   return devs.map((d) => {
     if (!d || typeof d !== "object" || d.invalid !== undefined) return null;
     if (d.ref !== undefined && d.ref !== null) return d.ref;
-    // `patch: null`: an empty device (D212), which names no patch
+    // `patch: null`: an empty device, which names no patch
     if (d.patch === null) return null;
     const name = d.patch ?? fallback.patch;
     return typeof name === "string" ? refOfName(name) : null;
@@ -2671,7 +2671,7 @@ function loadState(st, { notes = [], fallback = null } = {}) {
 /**
  * Build the row from a checked state (validate's: a link's, an imported file's or an example's; D161, D167): each
  * device through the CPU estimate as an Add is (D156: a device it refuses is left out with its cables and the
- * message), then the cables through the rack's own rules (D145). Replaces the row: the old slots are unloaded;
+ * message), then the cables through the rack's own rules. Replaces the row: the old slots are unloaded;
  * while playing, the new ones are loaded. Returns `notes` with what this left out.
  */
 function buildRow(st, notes, models) {
@@ -2694,7 +2694,7 @@ function buildRow(st, notes, models) {
     rack.row.push(q);
   }
   for (const d of st.devices) {
-    // an empty device (D212): no patch, nothing to estimate
+    // an empty device: no patch, nothing to estimate
     const m = d.patch === null ? EMPTY : models.find((x) => x.model === d.patch), route = d.route || m.route;
     const no = m.empty ? null : refusal(rack.row, null, { model: m.model, route });
     if (no) { notes.push(`${no}: the ${DEVICES[d.device].title} playing ${m.model} is left out with its cables`); slots.push(null); continue; }
@@ -2728,7 +2728,7 @@ function buildRow(st, notes, models) {
   return notes;
 }
 
-// ---------------------------------------------------------------- the file (D166-D168)
+// ---------------------------------------------------------------- the file
 //
 // The row as a JSON file (rack-state.js toFile, fromFile; docs/patching-multi.md, JSON export and import): read as
 // a link is (the same validate, the same buildRow), it replaces the row; a file that is refused (too long, not JSON,
@@ -2763,14 +2763,14 @@ function importText(text, { what = "the file", said = "" } = {}) {
 // ---------------------------------------------------------------- the rack's own controls
 
 /** Why device `s` cannot become `device`, or null: a device not offered, or a screen patch on one without the OLED
- * (D202). */
+ *. */
 function deviceRefusal(s, device) {
   if (!DEVICES[device] || !offered.includes(device)) return `No device "${device}" offered.`;
   if (!offersOn(s.spec, device)) return `${s.model.model} draws its own screen, which the ${DEVICES[device].title} has not (${OLED_DEVICES.join(" and ")} only): ${theName(s)} stays.`;
   return null;
 }
 
-/** Device `s` becomes a `device` (D195): its patch and values kept, its attenuators where the new one has them, and
+/** Device `s` becomes a `device`: its patch and values kept, its attenuators where the new one has them, and
  * every cable whose jacks still exist, an audio cable on the new device's jack of its channel (D206: the Witch's
  * stereo In, Out ch 0/1 <-> In L/R, Out L/R); the rest dropped. The notice names the cables moved and dropped. False
  * when it is refused. */
@@ -2787,7 +2787,7 @@ function setDevice(s, device) {
   // a screen patch's frame was drawn over the other device's page: the new one's comes with the next frame
   s.frame = null;
   s.gains = Object.fromEntries(Object.entries(s.gains).filter(([j]) => pots.has(j)));
-  // its audio cables by channel (D206): each audio end on `s` with its direction and channel, before the roles change
+  // its audio cables by channel: each audio end on `s` with its direction and channel, before the roles change
   const mine = (e) => e.build === s.slot;
   const ends = [];
   for (const k of rack.cables) {
@@ -2877,7 +2877,7 @@ const reject = (why) => { announce(why); return Promise.reject(new Error(why)); 
 Object.assign(self, {
   ready: rack.ready,
   /** Add `device` playing `patch` (a ref; by default the last patch chosen, else the list's first, else none), with
-   * `values` ({id: 0..1}); `empty: true` adds it with no patch, its ins passed to its outs (D212). Resolves to its
+   * `values` ({id: 0..1}); `empty: true` adds it with no patch, its ins passed to its outs. Resolves to its
    * slot, or rejects with the reason it is refused. */
   addDevice({ device, patch = null, values = null, empty = false } = {}) {
     if (empty) patch = null;
@@ -2930,7 +2930,7 @@ Object.assign(self, {
     if (!p) throw new Error(`no parameter ${pid} on ${theName(s)}`);
     setParam(s, p, clamp(v));
   },
-  /** Device `slot`'s parameter values, {pid: 0..1}; those its build is still to give (D207) left out. */
+  /** Device `slot`'s parameter values, {pid: 0..1}; those its build is still to give left out. */
   values(slot) { return loadValues(live(slot, "device")); },
   press(slot, button, on) { press(live(slot, "device"), [button], !!on); },
   start() { return start(); },
@@ -2953,10 +2953,10 @@ rack.api = { showMeters, addDevice: (device, { empty = false } = {}) => addDevic
   setCables: (list) => { rack.cables = []; for (const c of list) addCable(c, false); cablesChanged(null); },
   rowState, exportFile, setDevice: (slot, device) => setDevice(slotOf(slot), device),
   setParam: (slot, pid, v) => { const s = slotOf(slot); setParam(s, s.model.parameters.find((p) => p.pid === pid), v); },
-  // the keyboard's keys (D205): key i (0..24) down or up, as a press of the mouse does; its octave
+  // the keyboard's keys: key i (0..24) down or up, as a press of the mouse does; its octave
   key: (slot, i, on) => { const s = slotOf(slot); if (on) keyDown(s, i, "api"); else noteUp(s, noteOf(s, i)); },
   setOctave: (slot, o) => setOctave(slotOf(slot), o),
-  // the sequencer's steps and loop (D208), as its panel and header set them
+  // the sequencer's steps and loop, as its panel and header set them
   setStep: (slot, i, step) => setStep(slotOf(slot), i, step), setLoop: (slot, loop, seed) => setLoop(slotOf(slot), loop, seed),
   setSeq: (slot, { bpm, length } = {}) => { const s = slotOf(slot); if (bpm !== undefined) s.bpm = bpm; if (length !== undefined) s.length = length; sendSeq(s); drawRow(); changed(); } };
 return self;

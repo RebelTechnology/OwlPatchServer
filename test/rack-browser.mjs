@@ -1,39 +1,39 @@
 #!/usr/bin/env node
-// The Rack page in a real browser (DEL8; owl-gen-patches docs/rack-library.md section 9): headless Chrome
+// The Rack page in a real browser (owl-gen-patches docs/rack-library.md section 9): headless Chrome
 // (Playwright's Chrome for Testing or any Chrome: CHROME=<path>) opens <site>/rack on a local stack
 // (test/rack-browser.sh brings up the preview stack: the real compiler's builds of its six patches), and
 //   - the page shows the rack (its bar, Play, the row of the player and the speaker) and the library's patches;
 //   - the search finds MaxiSine and CppTest; Add puts each on its default device (D195, the Witch), the second
 //     after the first in the row (player -> MaxiSine -> CppTest -> speaker, patched by the rack);
-//   - the rack kept within the SPA (issue115): a knob set, the nav bar's Latest and Device (no page load), and
+//   - the rack kept within the SPA: a knob set, the nav bar's Latest and Device (no page load), and
 //     Rack again finds the same state, row and cables, its link back in the address;
 //   - the second's device is changed to the Lich (the patch and its cables kept), and the Modular's note says
 //     it is untested there;
 //   - Play (a real click): the audio is finite and not silent; CppTest's Gain at 0 silences it (so both builds
 //     play, in series), and back at its middle it sounds again;
-//   - the start values (owl-gen-patches D207): CppTest's Gain has no `init` in the catalogue's spec, and the rack's
+//   - the start values: CppTest's Gain has no `init` in the catalogue's spec, and the rack's
 //     value is its build's own, from the build's `ready`;
 //   - the link (/rack#...) names both devices and patches, and opening it in a fresh page rebuilds the row;
-//   - the MIDI keyboard (owl-gen-patches D205, issue90): SineSynth (a SOUL synth, silent until a note) added after
+//   - the MIDI keyboard: SineSynth (a SOUL synth, silent until a note) added after
 //     CppTest (whose Gain at 0 silences what comes before it), a keyboard added and its MIDI out patched to
 //     SineSynth's USB socket: silent, a key held sounds, let go it fades; the link has the keyboard and its cable;
-//   - the sequencer (owl-gen-patches D208, issue91): the keyboard's cable removed, a sequencer's MIDI out on
+//   - the sequencer: the keyboard's cable removed, a sequencer's MIDI out on
 //     SineSynth's USB socket: silent with every step's gate off, sounding on the bass line (its MIDI events counted),
 //     silent with the gates off again; the link has the sequencer and its cable;
-//   - the generic device (owl-gen-patches D209, issue92): last in the Add menu; CppTest moved to it (the sequencer,
+//   - the generic device: last in the Add menu; CppTest moved to it (the sequencer,
 //     keyboard and SineSynth removed first), its panel a knob and CV in per parameter of its library details, its
 //     audio cables kept; its knob A (Gain) turned by real key events silences and restores the row, an LFO on its CV
 //     in A moves Gain's effective value; the link has Generic:CppTest;
-//   - the empty device (owl-gen-patches D212, issue118): the rest removed, the Add menu's Genius with no search result
+//   - the empty device: the rest removed, the Add menu's Genius with no search result
 //     added adds it with no patch (not "No patch to play"); the player's sine through it: the master's two channels
 //     the same samples, its meter peak the player's, its CPU 0; the link names the Genius alone;
-//   - a slot changed in place (owl-gen-patches D214, issue114): the empty Genius made a Lich from its device menu,
+//   - a slot changed in place: the empty Genius made a Lich from its device menu,
 //     its cables kept; its patch menu's Search the library... and a result's Load on the Lich load MaxiSine on it
 //     (sounding); its knob A set, CppTest from its patch menu keeps A; the link opens the same row in a fresh page;
-//   - Add to rack (issue117): MaxiSine's patch page (its About tab) and its Add to rack opens /rack: the kept rack (the
+//   - Add to rack: MaxiSine's patch page (its About tab) and its Add to rack opens /rack: the kept rack (the
 //     Lich:CppTest above) with MaxiSine added after it on its default device, the Witch; then CppTest's, appended after
 //     MaxiSine; the link has all three;
-//   - a removed Player (issue92): CppTest on the new rack, Play, the Player removed while it plays: the speaker goes
+//   - a removed Player: CppTest on the new rack, Play, the Player removed while it plays: the speaker goes
 //     silent; and with the Player removed before the audio starts, then Play: silent;
 //   - no page error or exception.
 // Node 22 or later, or Node 20 with --experimental-websocket (test/rack-browser.sh passes it); no npm
@@ -170,7 +170,7 @@ const listen = async (page, ms = 1500) => {
   await sleep(ms);
   return page.eval(`({ peak: window.__previewAudio.peak, finite: window.__previewAudio.finite, blocks: window.__previewAudio.blocks - ${b0}, taps: window.__previewAudio.taps })`);
 };
-// The audio steps wait for a condition rather than sleep a fixed time first (issue109: under host load the worklet
+// The audio steps wait for a condition rather than sleep a fixed time first (under host load the worklet
 // can take seconds to take a change): they listen in short windows until it holds, and fail after WAIT ms.
 const WAIT = 10000, WINDOW = 200;
 /**
@@ -230,7 +230,7 @@ const waitValue = async (page, slot, pid, v, what) => {
 /** Waits until the page's link `h` passes `test` (it is written within 350 ms of a change); the link, else `fail(link)`. */
 const waitLink = (page, test, fail) => page.waitFor(`(() => { const h = location.href; return (${test}) ? h : null; })()`, 'the link', WAIT)
   .catch(async () => { throw new Error(fail(await page.eval('location.href'))); });
-// Once the rack has a device the page hides the search box (issue74); a device's patch menu entry Search the
+// Once the rack has a device the page hides the search box; a device's patch menu entry Search the
 // library... shows it again (with an Add beside each Load), so addPatch opens it that way and cancels after.
 const addPatch = async (page, term, seo) => {
   const hidden = await page.eval("!document.querySelector('.rack-search input')");
@@ -244,7 +244,7 @@ const addPatch = async (page, term, seo) => {
   await page.waitFor(`!!document.querySelector('ul.rack-results li[data-seo-name="${seo}"] button')`, `${seo} in the search`);
   const before = await page.eval('owlRack.slots().filter((s) => s.patch === ' + JSON.stringify(seo) + ').length');
   await page.click(`ul.rack-results li[data-seo-name="${seo}"] button`);
-  // the search box hides once the rack has a device (issue74), so the result's own note may be gone: the rack's
+  // the search box hides once the rack has a device, so the result's own note may be gone: the rack's
   // row and its note say what was added
   await page.waitFor(`owlRack.slots().filter((s) => s.patch === ${JSON.stringify(seo)}).length > ${before}`, `${seo} added`);
   const added = await page.eval('owlRack.part("rackNote").textContent');
@@ -270,7 +270,7 @@ try {
   const chain = await page.eval('JSON.stringify(owlRack.cables().map((c) => c.from.slot + "." + c.from.jack + ">" + c.to.slot + "." + c.to.jack))');
   ok(`search and Add: ${a}, ${b}; row ${row}; cables ${chain}`);
 
-  // the rack kept within the SPA (issue115): a knob set, the page left by the nav bar's links (real clicks: the
+  // the rack kept within the SPA: a knob set, the page left by the nav bar's links (real clicks: the
   // router, no page load) for Latest and Device, and Rack again finds the same rack, its link back in the address
   await page.eval('owlRack.setParam(owlRack.slots().find((s) => s.patch === "MaxiSine").slot, 0, 0.25)');
   const kept = await page.eval('JSON.stringify(owlRack.state())');
@@ -304,7 +304,7 @@ try {
   await page.eval(`owlRack.setDevice(${cpp}, "Lich")`);
   const row2 = await page.eval('JSON.stringify(owlRack.slots().map((s) => s.patch ? s.device + ":" + s.patch : s.kind))');
   if (row2 !== JSON.stringify(['player', 'Witch:MaxiSine', 'Lich:CppTest', 'speaker'])) throw new Error(`after the device change: ${row2}`);
-  // a device change keeps the audio cables by channel (owl-gen-patches D205): the Witch's stereo In and Out on
+  // a device change keeps the audio cables by channel: the Witch's stereo In and Out on
   // channels 0 and 1 are the Modular's and the Lich's In L/R and Out L/R, so CppTest stays patched with no re-patching
   const changeNote = await page.eval('owlRack.part("rackNote").textContent');
   if (!/is now the Lich/.test(changeNote) || /removed/.test(changeNote)) throw new Error(`the device change's notice: ${changeNote}`);
@@ -317,7 +317,7 @@ try {
   const ncab = await page.eval('owlRack.cables().length');
   if (ncab !== ncab0) throw new Error(`${ncab} cables after the device change, ${ncab0} before`);
   ok(`device per module: CppTest on the Modular (its note: untested), then the Lich; row ${row2}; its ${ncab} cables kept by channel (${changeNote})`);
-  // issue88: the Witch (94 mm) and the Lich (128.5 mm) side by side have their tops on one line
+  // The Witch (94 mm) and the Lich (128.5 mm) side by side have their tops on one line
   const tops = JSON.parse(await page.eval('JSON.stringify([...document.querySelectorAll(".rack-host svg.rack-panel")].map((e) => ({ y: +e.getAttribute("y"), h: +e.getAttribute("height") })))'));
   if (new Set(tops.map((t) => t.h)).size < 2) throw new Error(`the panels are all one height: ${JSON.stringify(tops)}`);
   if (tops.some((t) => Math.abs(t.y - tops[0].y) > 1e-6)) throw new Error(`the panels' tops are not aligned: ${JSON.stringify(tops)}`);
@@ -336,11 +336,11 @@ try {
   const tv1 = await waitValue(page, cpp, 0, 0.5, 'the meter to report CppTest\'s Gain at 0.5');
   const back = await waitLoud(page, 1e-3, (r) => `CppTest's Gain back at 0.5: peak ${r.peak} (${r.ms} ms)`);
   ok(`Play: finite, peak ${on.peak.toFixed(3)} (builds loaded +${tLoad} ms, sounding +${on.ms} ms); CppTest's Gain at 0: ${off.peak.toExponential(1)} (meter +${tv0} ms, quiet 1500 ms by +${off.ms} ms); back: ${back.peak.toFixed(3)} (meter +${tv1} ms, sounding +${back.ms} ms)`);
-  // the start values (D207): the spec leaves Gain's init out; the rack's value was the build's own (its ready's)
+  // the start values: the spec leaves Gain's init out; the rack's value was the build's own (its ready's)
   const start = await page.eval(`(() => { const s = owlRack.internal.row.find((x) => x.slot === ${cpp}); return JSON.stringify({ init: s.spec.parameters[0].init ?? null, own: s.loaded && s.loaded.values ? s.loaded.values[0] : null, pending: s.pending.size }); })()`);
   const st0 = JSON.parse(start);
   if (st0.init !== null || !Number.isFinite(st0.own) || st0.pending !== 0) throw new Error(`CppTest's start value: ${start}`);
-  ok(`start values (D207): CppTest's Gain has no init in its spec; the build's own ${st0.own.toFixed(3)} taken from its ready`);
+  ok(`start values: CppTest's Gain has no init in its spec; the build's own ${st0.own.toFixed(3)} taken from its ready`);
   await page.shot('rack-playing.png');
 
   const href = await waitLink(page, '/\\/rack#/.test(h) && /MaxiSine/.test(h) && /CppTest/.test(h) && /Lich/.test(h)', (h) => `the link: ${h}`);
@@ -355,14 +355,14 @@ try {
   await page.send('Page.bringToFront');
   await page.waitFor('document.visibilityState === "visible"', 'the rack\'s page in front');
 
-  // the MIDI keyboard (D205): CppTest's Gain at 0, so only SineSynth (after it) can sound
+  // the MIDI keyboard: CppTest's Gain at 0, so only SineSynth (after it) can sound
   await page.eval(`owlRack.setParam(${cpp}, 0, 0)`);
   const tk0 = await waitValue(page, cpp, 0, 0, 'the meter to report CppTest\'s Gain at 0');
   const ss = await addPatch(page, 'sinesynth', 'SineSynth');
   const synth = await page.eval('owlRack.slots().find((s) => s.patch === "SineSynth").slot');
   const kb = await page.eval('owlRack.addModule("keyboard")');
   const dev = await page.eval(`owlRack.slots().find((s) => s.slot === ${synth}).device`);
-  // issue89: the Add patched the keyboard's MIDI out to the first free USB socket (the first device's: MaxiSine's);
+  // The Add patched the keyboard's MIDI out to the first free USB socket (the first device's: MaxiSine's);
   // that cable is taken off, to patch SineSynth's instead
   const autoCables = JSON.parse(await page.eval(`JSON.stringify(owlRack.cables().filter((c) => c.from.slot === ${kb}))`));
   if (autoCables.length !== 1 || autoCables[0].from.jack !== 'midi' || !/^usb/.test(autoCables[0].to.jack)) throw new Error(`the keyboard's Add cable: ${JSON.stringify(autoCables)}`);
@@ -381,7 +381,7 @@ try {
   ok(`MIDI keyboard: ${ss}; keyboard MIDI out to the ${dev}'s USB (SineSynth): before a key ${quiet.peak.toExponential(1)} (CppTest's Gain 0 on the meter +${tk0} ms, SineSynth loaded +${tss} ms, quiet 1000 ms by +${quiet.ms} ms), a key held ${held.peak.toFixed(3)} (sounding +${held.ms} ms), let go ${after.peak.toExponential(1)} (quiet 800 ms by +${after.ms} ms); the link ${href2.replace(site, '')}`);
   await page.shot('rack-keyboard.png');
 
-  // the sequencer (owl-gen-patches D208, issue91): the keyboard's cable off SineSynth, a sequencer's MIDI out on its USB
+  // the sequencer: the keyboard's cable off SineSynth, a sequencer's MIDI out on its USB
   // socket instead; with every step's gate off it is silent, on the bass line it plays, with the gates off again silent
   const kbCable = await page.eval(`owlRack.cables().find((c) => c.from.slot === ${kb} && c.to.slot === ${synth}).uid`);
   await page.eval(`owlRack.disconnect(${kbCable})`);
@@ -403,7 +403,7 @@ try {
   ok(`sequencer: its MIDI out to the ${dev}'s USB (SineSynth): every gate off ${seqQuiet.peak.toExponential(1)} (quiet 1000 ms by +${seqQuiet.ms} ms), the bass line ${seqOn.peak.toFixed(3)} (${took} MIDI events, sounding +${seqOn.ms} ms), gates off again ${seqOff.peak.toExponential(1)} (quiet 800 ms by +${seqOff.ms} ms); the link ${href3.replace(site, '')}`);
   await page.shot('rack-sequencer.png');
 
-  // the generic device (owl-gen-patches D209, issue92): the Add menu offers it last; the sequencer, the keyboard and
+  // the generic device: the Add menu offers it last; the sequencer, the keyboard and
   // SineSynth removed (the chain joined again, D143: MaxiSine -> CppTest -> speaker), CppTest moved to the generic
   // device, its panel laid out from the library's details (a knob and a CV in per parameter), its audio cables kept;
   // its knob A (Gain) turned by the keyboard (real key events) from 0: silent, then sounding; back to 0, an LFO on its
@@ -460,7 +460,7 @@ try {
   ok(`generic device: last in the Add menu (${acts.join(' ')}); CppTest on it (loaded +${tgen} ms), ${gp.knobs.length} knob(s) and CV in(s) from its details, its 4 audio cables kept; knob A by the keyboard: Gain 0 ${genQuiet.peak.toExponential(1)} (meter +${tg0} ms, quiet 800 ms by +${genQuiet.ms} ms), Gain ${g1.toFixed(2)} ${genOn.peak.toFixed(3)} (meter +${tg1} ms, sounding +${genOn.ms} ms); an LFO on CV in A: Gain took ${effs.size} values (+${te} ms), peak ${genCv.peak.toFixed(3)} (sounding +${genCv.ms} ms); the link ${href4.replace(site, '')}`);
   await page.shot('rack-generic.png');
 
-  // the empty device (owl-gen-patches D212, issue118): every device and module but the player and the speaker
+  // the empty device: every device and module but the player and the speaker
   // removed, the Add menu's Genius (a real click, no search result added) adds it with no patch, not "No patch to
   // play"; the player's sine through it into the speaker's left in and straight into its right: the master's two
   // channels the same samples, its meter peak the player's, its CPU 0, the speaker sounding; the link names the
@@ -498,7 +498,7 @@ try {
   ok(`empty device: the Add menu's Genius with no patch (${addNote}); the player's sine through it: the master's L - R ${lr.diff.toExponential(1)} (peak ${lr.top.toFixed(3)}), its meter peak the player's (${lr.peaks[0].toFixed(3)}), CPU ${lr.cpu}, the speaker ${thru.peak.toFixed(3)}; the link ${href5.replace(site, '')}`);
   await page.shot('rack-empty.png');
 
-  // a slot's device and patch changed in place (owl-gen-patches D214, issue114): the empty Genius made a Lich from its
+  // a slot's device and patch changed in place: the empty Genius made a Lich from its
   // device menu (its cables kept); its patch menu's Search the library... puts the search in its mode, and a result's
   // Load on the Lich (a real click) loads MaxiSine on it, in place, its cables kept, sounding; MaxiSine's knob A set,
   // its patch menu (which lists the patches the rack has described) sets CppTest, A's value kept; the link has
@@ -519,7 +519,7 @@ try {
   await page.type('.rack-search input', 'maxisine');
   await page.waitFor('!!document.querySelector(\'ul.rack-results li[data-seo-name="MaxiSine"] button[data-act="load"]\')', 'MaxiSine\'s Load on the Lich');
   await page.click('ul.rack-results li[data-seo-name="MaxiSine"] button[data-act="load"]');
-  // the search box hides again once the load is done (the target is cleared, issue74): the rack's status says it
+  // the search box hides again once the load is done (the target is cleared): the rack's status says it
   const loadedOn = await page.waitFor('(() => { const t = owlRack.part("status").textContent; return /^the Lich: MaxiSine loaded/.test(t) ? t : null; })()', 'MaxiSine loaded on the Lich');
   if ((await slotNow()) !== JSON.stringify([[eg.slot, 'Lich', 'MaxiSine']])) throw new Error(`Load on the Lich: the row's device ${await slotNow()}`);
   if ((await page.eval('owlRack.cables().length')) !== ncab5) throw new Error('Load on the Lich: a cable dropped');
@@ -549,7 +549,7 @@ try {
   ok(`slot change in place: the empty Genius made a Lich from its device menu (${devNote}); Search the library… then ${loadedOn} (sounding ${maxiOn.peak.toFixed(3)}), its ${ncab5} cables kept; MaxiSine's A at 0.25, then CppTest from its patch menu (${patchNote}); the link ${href6.replace(site, '')} opens the same row, its menus ${menus6}`);
   await page.shot('rack-slot-changed.png');
 
-  // Add to rack on a patch page's About tab (issue117): the rack above kept in the tab (its Lich:CppTest); MaxiSine's
+  // Add to rack on a patch page's About tab: the rack above kept in the tab (its Lich:CppTest); MaxiSine's
   // page opened (a page load), its Add to rack (a real click) opens /rack: the kept rack with MaxiSine added after its
   // devices, on its default device (the Witch), as the search's Add puts it, and the page says so; then CppTest's, with
   // the rack holding MaxiSine: appended after it; the link has all three
@@ -573,7 +573,7 @@ try {
   const href7 = await waitLink(page, '/Lich:CppTest/.test(h) && /Witch:MaxiSine/.test(h) && /Witch:CppTest/.test(h)', (h) => `the link after Add to rack has not the three devices: ${h}`);
   ok(`Add to rack from the patch pages' About tab: ${addSteps.join('; ')}; the link ${href7.replace(site, '')}`);
   await page.shot('rack-add-to-rack.png');
-  // a removed Player is silent (issue92): a new rack (player, speaker) with CppTest (it only processes its input, so
+  // a removed Player is silent: a new rack (player, speaker) with CppTest (it only processes its input, so
   // nothing but the Player's sound can be heard), played; the Player removed while it plays, the speaker goes quiet;
   // and again with the Player removed before the audio starts, then Play
   const p4 = await openPage();
