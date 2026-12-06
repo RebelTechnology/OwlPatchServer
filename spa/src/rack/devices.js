@@ -637,7 +637,8 @@ const byPid = (ps) => [...ps].sort((p, q) => p.pid - q.pid);
  *      hover(pid or null) (the pointer is on a mapped control, its legend row, or left them),
  *      cv() -> {pid: v} (optional: the parameters a cable's CV drives, their value with the CV, 0..1: the OLED's bars
  *      show it, D215; the rack's, from the meter; the one-device page has no cables and gives none).
- * Returns {update(values, buttons), selection, highlight(pid or null)}.
+ * Returns {update(values, buttons), selection, highlight(pid or null)}; `buttons` is a bit mask of the OwlProgram buttons
+ * set, and the optional `gated` one of those a gate input holds pressed: a button with such a bit shows pressed.
  */
 export function renderDevice(host, device, model, api) {
   const d = deviceOf(device, model);
@@ -797,7 +798,7 @@ export function renderDevice(host, device, model, api) {
       entry.g.addEventListener("blur", () => focus(entry, false));
     }
   }
-  let lastValues = {}, lastButtons = 0;
+  let lastValues = {}, lastButtons = 0, lastGated = 0;
   const redrawLegend = (values, buttons, only = null) => {
     for (const e of legend) {
       if (only && !only(e)) continue;
@@ -806,18 +807,19 @@ export function renderDevice(host, device, model, api) {
       e.valEl.textContent = e.text ? e.text(values, buttons) : p ? format(p, values[p.pid] ?? 0) : "";
     }
   };
-  const live = (buttons) => {
+  const live = (buttons, gated = lastGated) => {
     lastButtons = buttons;
+    lastGated = gated;
     const outs = api.outs ? api.outs() : {};
-    for (const u of lives) u(lastValues, buttons, outs);
+    for (const u of lives) u(lastValues, buttons, outs, gated);
     redrawLegend(lastValues, buttons, (e) => !!e.outKey);
   };
   return {
-    update(values, buttons) {
+    update(values, buttons, gated = lastGated) {
       lastValues = values;
       for (const u of updaters) if (u) u(values, buttons);
       redrawLegend(values, buttons);
-      live(buttons);
+      live(buttons, gated);
     },
     /** the outputs' values changed (the meter, about 20 Hz): their legend rows and the lights they drive */
     live,
@@ -1131,8 +1133,12 @@ function button(ctx, c) {
     + (xs.length ? `; its LED shows the patch's ${xs.map((x) => `${x.o.name} (${idName(x.o.id)})`).join(", ")}` : "");
   if (c.ids.length) {
     g.setAttribute("tabindex", "0");
-    const down = (e) => { e.preventDefault(); focusOn(g); g.classList.add("down"); ctx.oled.page = "standard"; clearTimeout(ctx.oled.timer); api.button(c.ids, true); };
-    const up = () => { if (g.classList.contains("down")) { g.classList.remove("down"); api.button(c.ids, false); } };
+    // pressed by the pointer or keys (`held`), or by a gate input that presses one of its buttons (`gated`)
+    let held = false, gated = false;
+    const show = () => g.classList.toggle("down", held || gated);
+    const down = (e) => { e.preventDefault(); focusOn(g); held = true; show(); ctx.oled.page = "standard"; clearTimeout(ctx.oled.timer); api.button(c.ids, true); };
+    const up = () => { if (held) { held = false; show(); api.button(c.ids, false); } };
+    ctx.lives.push((values, buttons, outs, mask = 0) => { gated = c.ids.some((b) => (mask & (1 << b)) !== 0); show(); });
     g.addEventListener("pointerdown", down);
     g.addEventListener("pointerup", up);
     g.addEventListener("pointerleave", up);

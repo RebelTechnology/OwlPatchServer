@@ -46,7 +46,7 @@ const NARROW = "(max-width: 860px)", NARROW_MAX = 2, LANE = 3, LANE_STEP = 1.6, 
 const HIT_PX = 12.5, HIT_MM = 3.4;
 // autoscroll while dragging a cable: the edge band of the row's view, CSS px, and the largest step per frame
 const EDGE = 40, EDGE_STEP = 18;
-// the signals the rack patches (D106: like to like; MIDI to MIDI, D205)
+// the signals the rack patches (audio, CV and gate patch to each other; MIDI to MIDI, D205)
 const PATCHABLE = ["cv", "gate", "audio", "midi"];
 const EURO_H = 128.5;
 
@@ -384,8 +384,8 @@ function audioEnds(s, dir) {
 const cablesAt = (end) => rack.cables.map((k, i) => (sameEnd(k.from, end) || sameEnd(k.to, end) ? i : -1)).filter((i) => i >= 0);
 
 /**
- * A cable between ends a and b (either order): {from, to} (output, input), or {why} it cannot be made. Like to like
- * (audio, CV, gate), an output to an input, in any slots (D106, D120 per slot). A stereo jack (the Witch's In and Out)
+ * A cable between ends a and b (either order): {from, to} (output, input), or {why} it cannot be made. Audio, CV and
+ * gate patch to each other (the worklet converts), MIDI only to MIDI; an output to an input, in any slots (D120 per slot). A stereo jack (the Witch's In and Out)
  * takes two cables, a channel each (D133). `skip`: a cable not counted as there (the one being moved).
  */
 function cableBetween(a, b, skip = -1) {
@@ -394,7 +394,7 @@ function cableBetween(a, b, skip = -1) {
   if (sameEnd(a, b)) return { why: "the same jack" };
   for (const r of [x, y]) if (!patchable(r)) return { why: `${r.name} is ${r.signal === "midi" ? "a MIDI jack" : "not patchable"}` };
   const sig = (r) => (r.signal === "cv" ? "CV" : r.signal === "gate" ? "a gate" : r.signal === "midi" ? "MIDI" : "audio");
-  if (x.signal !== y.signal) return { why: `${sig(x)} to ${sig(y)}: like to like only` };
+  if (!(x.signal === y.signal || (x.signal !== "midi" && y.signal !== "midi"))) return { why: `${sig(x)} to ${sig(y)}: MIDI patches only to MIDI` };
   if (x.dir === y.dir) return { why: `both are ${x.dir === "in" ? "inputs" : "outputs"}` };
   const [from, to] = x.dir === "out" ? [a, b] : [b, a];
   const others = rack.cables.filter((k, i) => i !== skip);
@@ -598,7 +598,7 @@ function keyboardUsb(kb) {
  */
 function removeSlot(s) {
   const mine = rack.cables.filter((k) => k.from.build === s.slot || k.to.build === s.slot);
-  const isAudio = (k) => (roleOf(k.from) || {}).signal === "audio";
+  const isAudio = (k) => (roleOf(k.from) || {}).signal === "audio" && (roleOf(k.to) || {}).signal === "audio";
   const ins = mine.filter((k) => isAudio(k) && k.to.build === s.slot && k.from.build !== s.slot);
   const outs = mine.filter((k) => isAudio(k) && k.from.build === s.slot && k.to.build !== s.slot);
   const joins = [];
@@ -766,7 +766,7 @@ function drawRow() {
     attachJacks(s);
     // every device's controls drawn at their values now, not only the focused one's (the knobs of the others had
     // no value arc and no tooltip until they were touched)
-    if (s.kind === "device" && s.panel) s.panel.update(s.values, s.buttons | s.held);
+    if (s.kind === "device" && s.panel) s.panel.update(s.values, s.buttons | s.held, s.gated);
     // focusin on the header only: Chrome makes an SVG element with a focus listener focusable, so a click on a
     // panel focused it and drew its focus ring round the panel (issue 657db4c3); the panels' focus is the
     // document's focusin below
@@ -1580,7 +1580,7 @@ function updateInfo() {
 
 function updateSlot(s) {
   if (!s.panel) return;
-  s.panel.update(s.values, s.buttons | s.held);
+  s.panel.update(s.values, s.buttons | s.held, s.gated);
   updateModArcs(s);
   if (rack.focus === s.slot) updateInfo();
 }
@@ -2053,7 +2053,7 @@ function renderCables() {
     svgEl("path", { d: p, class: "cable-edge" }, g);
     svgEl("path", { d: p, class: "cable-wire", stroke: col }, g);
     svgEl("path", { d: p, class: "cable-hit" }, g);
-    for (const r of [a, z]) plug(g, r.x, r.y, sig, col);
+    for (const r of [a, z]) plug(g, r.x, r.y, r.r.signal, col);
     g.addEventListener("pointerenter", () => hoverCable(i, true));
     g.addEventListener("pointerleave", () => hoverCable(i, false));
     g.addEventListener("pointerdown", (e) => {
@@ -2274,7 +2274,7 @@ function message(m) {
     const how = s.route === "cpp" ? ", a C++ screen patch," : s.route ? `, the ${s.route === "gen" ? "Gen" : "Faust"} route,` : "";
     if (s.kind === "device" && m.empty) status(`${theName(s)}: no patch, its ins passed to its outs`);
     else if (s.kind === "device") status(`${theName(s)}: ${s.model.model}${how} loaded in ${Math.round(m.ms)} ms${m.screen ? ", its OLED at 25 fps while playing" : ""}`);
-    if (s.kind === "device" && s.panel) s.panel.update(s.values, s.buttons | s.held); // the OLED's registered names
+    if (s.kind === "device" && s.panel) s.panel.update(s.values, s.buttons | s.held, s.gated); // the OLED's registered names
     if (own) updateSlot(s); // the state is as it was: these values are its defaults now
     // a new build starts without cables: patch the list in again
     sendCables();
@@ -2318,10 +2318,10 @@ function message(m) {
       if (x.kind === "sequencer" && s.kind === "sequencer" && x.step !== s.now) { s.now = x.step; showSteps(s); }
       if (x.kind !== "build" || s.kind !== "device") continue;
       const changed = x.buttons !== s.buttons;
-      s.buttons = x.buttons; s.outValues = x.values || {}; s.effective = x.effective || {};
+      s.buttons = x.buttons; s.gated = x.gated | 0; s.outValues = x.values || {}; s.effective = x.effective || {};
       if (changed) updateSlot(s);
       updateModArcs(s);
-      if (s.panel) s.panel.live(s.buttons | s.held);
+      if (s.panel) s.panel.live(s.buttons | s.held, s.gated);
     }
     showMeters(m.peak);
     updateCableLevels();
@@ -2431,8 +2431,8 @@ async function stop() {
   for (const s of rack.row) {
     s.peak = [0, 0];
     if (s.kind !== "device") continue;
-    s.buttons = 0; s.outValues = {}; s.effective = {};
-    if (s.panel) s.panel.live(s.held);
+    s.buttons = 0; s.gated = 0; s.outValues = {}; s.effective = {};
+    if (s.panel) s.panel.live(s.held, 0);
     updateSlot(s);
   }
   showMeters([0, 0]);

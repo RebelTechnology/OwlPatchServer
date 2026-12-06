@@ -251,11 +251,19 @@ function throughPairs(spec) {
 // Scaling (D104): a cable carries volts. An output at v (0..1) gives v x its device's CV out range, a gate out its
 // gate level when high. An input sums the volts of its cables (D105), limits them to its range (0..Vin, the inputs
 // are unipolar), and adds volts / Vin x its attenuation to its control's value, clamped 0..1. A gate in is high
-// while any of its cables carries at least the input's threshold (2 V; gates are OR-ed, D105). Like to like only
-// (D106): CV to CV, gate to gate, audio to audio (full scale to full scale, ESC10), MIDI to MIDI (D205). Every value read from
-// a build is sanitised first: a non-finite one counts as 0.
+// while any of its cables carries at least the input's threshold (2 V; gates are OR-ed, D105). Audio, CV and gate
+// patch to each other; MIDI only to MIDI (D205). Audio to audio is full scale to full scale (ESC10). A gate out into a
+// CV in gives 0 V low and its level (5 V) high. A CV out into a gate in reads low below 1 V and high above 2.5 V, the
+// state held between the two (per cable). Control and audio convert at AUDIO_VOLTS volts for full scale (1.0), the
+// control value read once per block: an audio out into a CV or gate in takes the last sample of the block, and a CV or
+// gate out into an audio in is that value over AUDIO_VOLTS (limited to -1..1) held for the block. Every value read
+// from a build is sanitised first: a non-finite one counts as 0.
 
 const finite = (x) => (isFin(x) ? x : 0);
+// the volts of an audio signal at full scale (1.0): 5 V, the peak of the 10 V peak-to-peak the devices' audio ports carry
+const AUDIO_VOLTS = 5;
+// a CV out read by a gate in: low below GATE_LOW volts, high above GATE_HIGH, the state kept between
+const GATE_LOW = 1, GATE_HIGH = 2.5;
 const clamp01 = (x) => M.min(1, M.max(0, finite(x)));
 
 /** The volts of a CV output at `v` (0..1), on a device whose CV outs reach `vmax` volts (0 when it has none). */
@@ -390,8 +398,9 @@ function cableProblem(a, b) {
   if (!b) return "no such input jack";
   if (a.dir !== "out") return "its source is not an output";
   if (b.dir !== "in") return "its destination is not an input";
-  if (a.signal !== b.signal) return `${a.signal} to ${b.signal}: like to like only (D106)`;
-  if (a.signal !== "cv" && a.signal !== "gate" && a.signal !== "audio" && a.signal !== "midi") return `${a.signal} cables are not patched`;
+  const known = (x) => x === "cv" || x === "gate" || x === "audio" || x === "midi";
+  if (!known(a.signal) || !known(b.signal)) return `${known(a.signal) ? b.signal : a.signal} cables are not patched`;
+  if ((a.signal === "midi") !== (b.signal === "midi")) return `${a.signal} to ${b.signal}: MIDI patches only to MIDI`;
   return null;
 }
 
@@ -471,16 +480,18 @@ class OwlProcessor extends AudioWorkletProcessor {
    * player, speaker}), made again after a load, an unload, a `cables` or an `order` message. */
   wiring() {
     if (this.plan) return this.plan;
-    const audio = this.cables.filter((k) => k.audio);
-    const run = runOrder(this.order, audio.map((k) => [k.from.b, k.to.b]), (s) => this.slots.has(s))
+    // the cables into an audio input; those from an audio output order the run and are sources heard (a control
+    // cable's value is read once a block, after every build has run, and reaches its audio input a block later)
+    const audio = this.cables.filter((k) => k.audio), fromAudio = audio.filter((k) => k.fromAudio);
+    const run = runOrder(this.order, fromAudio.map((k) => [k.from.b, k.to.b]), (s) => this.slots.has(s))
       .map((s) => [s, this.slots.get(s)]);
     const feeds = new Map();
     for (const k of audio) {
       if (!feeds.has(k.to.b)) feeds.set(k.to.b, [[], []]);
-      feeds.get(k.to.b)[k.to.ch].push({ b: k.from.b, ch: k.from.ch });
+      feeds.get(k.to.b)[k.to.ch].push(k.fromAudio ? { b: k.from.b, ch: k.from.ch } : { k });
     }
     this.plan = { run, feeds, player: run.some(([, r]) => r.kind === "player"), speaker: run.some(([, r]) => r.kind === "speaker"),
-      sources: new Set(audio.map((k) => k.from.b)) };
+      sources: new Set(fromAudio.map((k) => k.from.b)) };
     return this.plan;
   }
 
@@ -760,6 +771,8 @@ class OwlProcessor extends AudioWorkletProcessor {
   gather(dst, from, clampIt) {
     dst.fill(0);
     for (const f of from) {
+      // a CV or gate cable: its value as a constant
+      if (f.k) { if (f.k.dc) for (let i = 0; i < dst.length; i++) dst[i] += f.k.dc; continue; }
       const r = this.slots.get(f.b), src = r && OwlProcessor.outBuf(r, f.ch);
       if (!src) continue;
       for (let i = 0; i < dst.length; i++) { const x = src[i]; if (isFin(x)) dst[i] += x; }
@@ -911,7 +924,7 @@ class OwlProcessor extends AudioWorkletProcessor {
       // its share of the quantum: the last whole window's, else the current one's so far (task R5)
       const cpu = b.cpu !== null ? b.cpu : b.q ? b.t / (b.q * QUANTUM_MS) : 0;
       cpuSum += cpu;
-      slots[s] = { kind: "build", peak: b.peak.slice(), buttons, values, effective, presses: { ...b.presses },
+      slots[s] = { kind: "build", peak: b.peak.slice(), buttons, gated: Object.keys(b.pressed).reduce((m, id) => m | (1 << +id), 0), values, effective, presses: { ...b.presses },
         cpu, age: (this.quanta - b.born) * BLOCK / sampleRate, midi: b.midiIn };
       b.peak = [0, 0];
     }
@@ -998,7 +1011,7 @@ class OwlProcessor extends AudioWorkletProcessor {
       const missing = [fb, tb].find((s) => !this.slots.has(s));
       const why = missing !== undefined ? (this.order.includes(missing) ? "its build is loading" : "no such build") : cableProblem(a, z);
       if (why) { dropped.push({ cable: c, reason: why }); continue; }
-      kept.push({ cable: c, audio: a.signal === "audio", midi: a.signal === "midi", from: { b: fb, key: `${fb}:${c.from.jack}`, jack: c.from.jack, role: a, ch: a.ch },
+      kept.push({ cable: c, audio: z.signal === "audio", fromAudio: a.signal === "audio", midi: a.signal === "midi", dc: 0, on: false, from: { b: fb, key: `${fb}:${c.from.jack}`, jack: c.from.jack, role: a, ch: a.ch },
         to: { b: tb, key: `${tb}:${c.to.jack}`, jack: c.to.jack, role: z, ch: z.ch }, volts: 0, high: false, edges: 0 });
     }
     kept = this.channels(kept, dropped);
@@ -1025,7 +1038,6 @@ class OwlProcessor extends AudioWorkletProcessor {
       const taken = new Map(), bad = new Set();
       const ends = [];
       for (const k of kept) {
-        if (!k.audio) continue;
         for (const [e, side] of [[k.from, "from"], [k.to, "to"]]) if (e.role.ch === "LR") ends.push({ k, e, side, want: k.cable[side].ch });
       }
       // the named channels first, then the others in the list's order
@@ -1049,7 +1061,7 @@ class OwlProcessor extends AudioWorkletProcessor {
       for (const k of kept) { k.from.ch = k.from.role.ch; k.to.ch = k.to.role.ch; }
     }
     for (const k of kept) {
-      if (!k.audio || (k.from.role.ch !== "LR" && k.to.role.ch !== "LR")) continue;
+      if (k.from.role.ch !== "LR" && k.to.role.ch !== "LR") continue;
       const c = k.cable;
       k.cable = { ...c, from: k.from.role.ch === "LR" ? { ...c.from, ch: k.from.ch } : c.from,
         to: k.to.role.ch === "LR" ? { ...c.to, ch: k.to.ch } : c.to };
@@ -1077,10 +1089,14 @@ class OwlProcessor extends AudioWorkletProcessor {
   applyCables() {
     const ins = new Map();
     for (const k of this.cables) {
-      if (k.audio || k.midi) continue;
+      if (k.midi || (k.audio && k.fromAudio)) continue;
       const rec = this.slots.get(k.from.b), r = k.from.role;
       let volts = 0;
-      if (rec.empty) {
+      if (k.fromAudio) {
+        // an audio out into a CV or gate in: the last sample of its block, over -1..1 at AUDIO_VOLTS
+        const buf = OwlProcessor.outBuf(rec, k.from.ch);
+        volts = buf ? M.min(1, M.max(-1, finite(buf[buf.length - 1]))) * AUDIO_VOLTS : 0;
+      } else if (rec.empty) {
         // an empty device's CV or gate out (D212): its paired in's last block, the gate at the out's level
         const x = rec.thru[rec.pairs[k.from.jack]];
         volts = r.signal === "gate" ? (x ? r.vmax || 0 : 0) : r.signal === "cv" && x ? M.min(x, isFin(r.vmax) ? r.vmax : x) : 0;
@@ -1092,9 +1108,15 @@ class OwlProcessor extends AudioWorkletProcessor {
       if (high && !k.high) k.edges++;
       k.high = high;
       k.volts = volts;
+      if (k.audio) { k.dc = M.min(1, M.max(-1, volts / AUDIO_VOLTS)); continue; }
       const e = ins.get(k.to.key) || { b: k.to.b, key: k.to.key, jack: k.to.jack, role: k.to.role, volts: 0, high: false };
-      if (r.signal === "gate") e.high = e.high || gateHigh(volts, e.role.vmax);
-      else e.volts += volts;
+      if (e.role.signal === "gate") {
+        // a gate out is high at its level; any other source (CV, audio) through the Schmitt trigger of this cable
+        if (r.signal === "gate") k.on = gateHigh(volts, e.role.vmax);
+        else if (volts > GATE_HIGH) k.on = true;
+        else if (volts < GATE_LOW) k.on = false;
+        e.high = e.high || k.on;
+      } else e.volts += volts;
       ins.set(k.to.key, e);
     }
     const sums = new Map(); // "<build>:<pid>" -> the CV fraction of every input jack on that parameter

@@ -309,7 +309,7 @@ export function validate(state, devices, models, { max = MAX_DEVICES, colors = 7
     }
     if (gone !== null) { if (gone) note(`cable ${text}: ${gone}: left out`); continue; }
     let [a, b] = ends;
-    if (a.r.signal !== b.r.signal) { note(`cable ${text}: ${a.r.signal} to ${b.r.signal}: like to like only: left out`); continue; }
+    if (a.r.signal !== b.r.signal && (a.r.signal === "midi" || b.r.signal === "midi")) { note(`cable ${text}: ${a.r.signal} to ${b.r.signal}: MIDI patches only to MIDI: left out`); continue; }
     if (a.r.dir === b.r.dir) { note(`cable ${text}: both are ${a.r.dir === "in" ? "inputs" : "outputs"}: left out`); continue; }
     if (a.r.dir === "in") [a, b] = [b, a];
     const c = { from: a.end, to: b.end, color: Number.isInteger(k.color) && k.color >= 0 && k.color < colors ? k.color : null };
@@ -470,7 +470,7 @@ export function formatRack(state, devices) {
     const rest = cables.filter((k) => !chain.some((c) => sameCable(c, k)));
     const roles = rolesOf(ds[0].device, null, devices);
     const ok = chain.every((c) => cables.some((k) => sameCable(c, k)))
-      && rest.every((k) => k.from.dev === 0 && k.to.dev === 0 && (roles[k.from.jack] || {}).signal !== "audio");
+      && rest.every((k) => k.from.dev === 0 && k.to.dev === 0 && (roles[k.from.jack] || {}).signal !== "audio" && (roles[k.to.jack] || {}).signal !== "audio");
     if (ok) {
       return formatHash({ device: ds[0].device, patch: ds[0].patch, route: ds[0].route || null,
         cables: rest.map((k) => ({ from: k.from.jack, to: k.to.jack, color: k.color })), vals: Object.entries(ds[0].vals || {}) });
