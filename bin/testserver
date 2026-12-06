@@ -30,6 +30,8 @@
 #   TESTSERVER_TUNNEL_BIN the tunnel command; default tunnel on PATH, then ~/.toolbox/bin/tunnel
 #   TESTSERVER_SERVE_CMD  replaces the serving script (stub for the gate; runs in the export dir)
 #   TESTSERVER_WAIT       seconds to wait for the stack, default 1200
+#   TESTSERVER_PDLANG_SCRIPT  the in-browser compiler build script, default scripts/build-pdlang-wasm.sh next to this one
+#   TESTSERVER_PDLANG_TRIES   how many of the newest pdlang-loop commits to try, newest first, default 5 (issue107)
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd) || exit 2
@@ -115,7 +117,7 @@ server_start() { # $1 the commit to serve
   cmd=${TESTSERVER_SERVE_CMD:-$state/site/test/testserver-serve.sh}
   : >"$state/server.log"
   ( cd "$state/site" && \
-    PREVIEW_WEB_PORT=$port TESTSERVER_PUBLIC_BASE=$(wanted_base) TESTSERVER_STATE=$state TESTSERVER_COMMIT=$c PREVIEW_NAME=testserver \
+    PREVIEW_WEB_PORT=$port TESTSERVER_PDLANG_DIR=$pdlang_dir TESTSERVER_PUBLIC_BASE=$(wanted_base) TESTSERVER_STATE=$state TESTSERVER_COMMIT=$c PREVIEW_NAME=testserver \
     exec setsid sh -c 'echo $$ >"$1"; shift; exec "$@"' sh "$spid" "$cmd" ) >>"$state/server.log" 2>&1 </dev/null 9>&- &
   i=0
   while [ "$i" -lt "$wait_s" ]; do
@@ -128,6 +130,67 @@ server_start() { # $1 the commit to serve
   done
   say "testserver: the server did not come up within ${wait_s}s; see $state/server.log"
   return 1
+}
+
+# ---- the in-browser compiler (issue107) -----------------------------------------------------------
+# The Pd editor's Run needs /pdlang/version.json and /pdlang/<commit>/pdlang.{js,wasm.gz,wasm.br}. ensure installs the
+# output of scripts/build-pdlang-wasm.sh for the newest pdlang-loop commit that builds into $state/pdlang (which
+# survives restarts; the build script caches by commit, so a commit built before installs in seconds), and
+# test/testserver-serve.sh copies it into the served SPA (spa/dist/pdlang). A commit that fails to build is
+# remembered in $state/pdlang-bad and not tried again; ensure then uses the next older one. When the tip moves, the
+# next ensure builds the new tip and copies it into the running server without a restart.
+pdlang_script=${TESTSERVER_PDLANG_SCRIPT:-$here/../scripts/build-pdlang-wasm.sh}
+pdlang_dir=$state/pdlang
+pdlang_installed() { sed -n 's/.*"version": *"\([0-9a-f]\{40\}\)".*/\1/p' "$pdlang_dir/version.json" 2>/dev/null; }
+pdlang_sync() { # copy the installed compiler into the running server's SPA, when it differs
+  [ -f "$pdlang_dir/version.json" ] && [ -d "$state/site/spa/dist" ] || return 0
+  cmp -s "$pdlang_dir/version.json" "$state/site/spa/dist/pdlang/version.json" 2>/dev/null && return 0
+  rm -rf "$state/site/spa/dist/pdlang.new"
+  cp -R "$pdlang_dir" "$state/site/spa/dist/pdlang.new" && chmod -R a+rX "$state/site/spa/dist/pdlang.new" || return 1
+  v=$(pdlang_installed)
+  # version.json last, so a request never sees a version whose files are missing
+  if [ -d "$state/site/spa/dist/pdlang" ]; then
+    cp -R "$state/site/spa/dist/pdlang.new/$v" "$state/site/spa/dist/pdlang/" && cp "$state/site/spa/dist/pdlang.new/version.json" "$state/site/spa/dist/pdlang/version.json"
+    rm -rf "$state/site/spa/dist/pdlang.new"
+  else mv "$state/site/spa/dist/pdlang.new" "$state/site/spa/dist/pdlang"; fi
+  say "testserver: pdlang $(short "$v") copied into the running server"
+}
+pdlang_ensure() { # $1 = 1 for --safe (install only when nothing is installed). Returns 1 when none is installed.
+  have=$(pdlang_installed)
+  if [ ! -f "$pdlang_script" ]; then say "testserver: WARNING no $pdlang_script, so no in-browser compiler"; [ -n "$have" ]; return; fi
+  if ! cands=$(sh "$pdlang_script" --candidates "${TESTSERVER_PDLANG_TRIES:-5}" 2>>"$log") || [ -z "$cands" ]; then
+    say "testserver: WARNING could not read the pdlang-loop commits (PDLANG_REPO?); keeping ${have:-no pdlang}"
+    [ -n "$have" ]; return
+  fi
+  tip=$(printf '%s\n' "$cands" | head -n 1)
+  if [ "$1" = 1 ] && [ -n "$have" ]; then
+    [ "$have" = "$tip" ] || say "testserver: NOTE pdlang $(short "$have") is installed, the pdlang-loop tip is $(short "$tip"); --safe leaves it (run ensure)"
+    return 0
+  fi
+  mkdir -p "$state/pdlang-bad"
+  for c in $cands; do
+    if [ "$c" = "$have" ]; then
+      if [ "$c" = "$tip" ]; then say "testserver: pdlang $(short "$c") (the pdlang-loop tip) already installed"
+      else say "testserver: pdlang $(short "$c") installed: the newest pdlang-loop commit that builds; the tip $(short "$tip") does not (see $state/pdlang-bad)"; fi
+      return 0
+    fi
+    [ -e "$state/pdlang-bad/$c" ] && continue
+    say "testserver: building the in-browser compiler for pdlang $(short "$c") (about 15 minutes the first time; log $state/pdlang-build.log)"
+    rm -rf "$state/pdlang.new"
+    if PDLANG_COMMIT=$c sh "$pdlang_script" "$state/pdlang.new" >"$state/pdlang-build.log" 2>&1; then
+      rm -rf "$state/pdlang.old"
+      [ -d "$pdlang_dir" ] && mv "$pdlang_dir" "$state/pdlang.old"
+      mv "$state/pdlang.new" "$pdlang_dir" && rm -rf "$state/pdlang.old"
+      if [ "$c" = "$tip" ]; then say "testserver: pdlang $(short "$c") (the pdlang-loop tip) installed"
+      else say "testserver: pdlang $(short "$c") installed: the newest pdlang-loop commit that builds; the tip $(short "$tip") does not (see $state/pdlang-bad)"; fi
+      return 0
+    fi
+    rm -rf "$state/pdlang.new"
+    { echo "does not build or its patch does not apply"; tail -n 20 "$state/pdlang-build.log"; } >"$state/pdlang-bad/$c"
+    say "testserver: pdlang $(short "$c") did not build; see $state/pdlang-bad/$c; trying the next older commit"
+  done
+  say "testserver: WARNING no in-browser compiler could be built"
+  [ -n "$(pdlang_installed)" ]
 }
 
 # ---- the tunnel -------------------------------------------------------------------------------
@@ -195,6 +258,7 @@ do_status() { # prints the status lines; returns 1 when down or not serving HEAD
   else echo "server:    down ($url)"; rc=1; fi
   echo "commit:    ${sc:-none}"
   echo "sign-in:   public base $(served_base)"
+  pv=$(pdlang_installed); echo "pdlang:    ${pv:-not installed} (GET /pdlang/version.json)"
   tb=$(tunnel_bin)
   if [ -z "$tb" ]; then echo "tunnel:    not run (no tunnel command)"
   elif u=$(tunnel_url); then echo "tunnel:    $u connected (port $port)"
@@ -209,6 +273,7 @@ do_ensure() {
   say "testserver: HEAD is $(short "$hc")"
   fail=
   tunnel_start
+  pdlang_ensure "$safe" || fail="no in-browser compiler (pdlang) could be installed"
   base=$(wanted_base)
   if server_up; then
     sc=$(served_commit)
@@ -225,6 +290,7 @@ do_ensure() {
     server_stop
     server_start "$hc" || fail="server did not start"
   fi
+  pdlang_sync || say "testserver: WARNING could not copy pdlang into the running server"
   echo "--- status"
   do_status
   if [ -n "$fail" ]; then echo "ensure: FAILED: $fail"; return 1; fi

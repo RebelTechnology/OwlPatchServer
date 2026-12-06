@@ -34,6 +34,14 @@ chmod +x "$t/builder.sh"
 export PDLANG_COMMIT=tip PDLANG_REPO=$repo PDLANG_WASM_CACHE=$t/cache PDLANG_WASM_WORK=$t/work PDLANG_WASM_BUILDER=$t/builder.sh
 before=$(git -C "$repo" status --porcelain | wc -l)
 
+# --candidates: the newest commits of the branch, newest first (issue107)
+echo two > "$repo/f"; git -C "$repo" commit -q -am two
+c2=$(git -C "$repo" rev-parse HEAD)
+[ "$(sh $S --candidates 5)" = "$c2
+$c1" ] || fail "--candidates 5 is not the commits newest first"
+[ "$(sh $S --candidates 1)" = "$c2" ] || fail "--candidates 1 is not the tip"
+git -C "$repo" reset -q --hard "$c1"
+
 # --cached-only on an empty cache: 77, and no output written
 st=0; sh $S --cached-only "$t/o0" >/dev/null 2>&1 || st=$?
 [ "$st" -eq 77 ] || fail "--cached-only with an empty cache exited $st, not 77"
