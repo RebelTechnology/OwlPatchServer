@@ -340,6 +340,8 @@ export function genericDevice(spec) {
     title: "Generic", platform: "any (the patch's web build)", w, h: G.h, face: "#2b2f36", face2: "#3a3f48", ink: "#eceef1",
     hl: "#4ea6ff", jackOut: "#d0213a", knobs: "white", small: 2.1, holes: euroHoles(w), print: "GENERIC", printY: 7.4, printSize: 3.4,
     brand: null, generic: true, cols: L.cols, hp: L.hp,
+    // the selection halos, smaller than the others': a cell's knob and the jack under it (8.9 mm apart) must not overlap
+    halo: { knob: 4.5, jack: 3.3 },
     volts: { cvIn: 10, cvOut: 10, gateIn: 2, gateOut: 5, audio: 10, source: "docs/devices.md, Voltages: the Genius's; the generic device is virtual (G6c, D209)" },
     note: `${L.hp}HP, laid out from the patch (G6c, D209): a knob per input parameter with its CV in under it, a button per button with its gate in, a CV or gate out with its LED per output, ${L.cells.length ? `${L.cells.length} cells in ${L.cols} columns` : "no control"}; audio In L, R and Out L, R, a USB B socket (MIDI in). Every control drives its own id; CV 0 to 10 V, gates 2 V in and 5 V out (the Genius's). A virtual device: no OWL has this panel.`,
     controls,
@@ -700,13 +702,16 @@ export function renderDevice(host, device, model, api) {
   // Genius "select1", "select2" (a click on encoder 1 or 2). `block`: the Magus's last used encoder (selectedBlock:
   // 0 L, 2-5 encoders 1-4). `from`: the encoder that moved ("R", "L", "1".."4"; a click "cL", "c1".."c4"), else null
   const oled = { page: "standard", block: 0, timer: 0 };
+  let assigning = null; // the legend keys of the encoders being given a parameter, while the OLED shows its select page
   const redraw = () => { for (const u of updaters) if (u) u(lastValues, lastButtons); };
   const touch = (p, from = null) => {
     lastTouched = p; oled.page = oledPage(device, from);
+    // assigning: the encoder (and, for L, its selector R) that is being given its parameter
+    assigning = oled.page !== "standard" && from ? (/^c?L$|^R$/.test(from) ? ["Encoder L", "Encoder R"] : [`Encoder ${from.replace(/^c/, "")}`]) : null;
     if (from && /^c?[1-4]$/.test(from)) oled.block = +from.slice(-1) + 1;
     else if (from === "R" || from === "L" || from === "cL") oled.block = 0;
     clearTimeout(oled.timer);
-    if (oled.page !== "standard") oled.timer = setTimeout(() => { oled.page = "standard"; redraw(); }, OLED_LIST_MS);
+    if (oled.page !== "standard") oled.timer = setTimeout(() => { oled.page = "standard"; assigning = null; redraw(); refresh(); }, OLED_LIST_MS);
     api.touched && api.touched(p); refresh();
   };
   // the legend: one entry per mapped control, {g, key, param() (its parameter now), text(values)}
@@ -770,7 +775,9 @@ export function renderDevice(host, device, model, api) {
   const refresh = () => {
     const act = hovered || focused;
     const k = act ? hkey(act) : outside;
-    for (const e of legend) mark(e, e === act || (k !== null && hkey(e) === k));
+    // while a parameter is being assigned to an encoder, the encoders that already have it are not highlighted
+    const other = (e) => assigning !== null && e !== act && /^Encoder /.test(e.key) && !assigning.includes(e.key);
+    for (const e of legend) mark(e, !other(e) && (e === act || (k !== null && hkey(e) === k)));
     const s = act ? k : null;
     if (api.hover && (s !== null || sent !== null)) api.hover(s);
     sent = s;
@@ -825,7 +832,7 @@ export function renderDevice(host, device, model, api) {
     /** a control off the drawing moved (a table's Value or button): the Magus OLED goes back to its standard page,
      * which shows `p` (a parameter set) as the last edited */
     leave(p = null) {
-      oled.page = "standard"; clearTimeout(oled.timer);
+      oled.page = "standard"; clearTimeout(oled.timer); assigning = null; refresh();
       if (!p) return;
       lastTouched = p;
       // a parameter an encoder has: that encoder is the last used (the Magus standard page shows it)
@@ -1014,7 +1021,7 @@ function knob(ctx, c, p) {
   const cap = g.querySelector(".knob-cap");
   g.insertBefore(el("path", { d: arc(1), class: "knob-track", "stroke-width": c.r * 0.2 }), cap);
   const val = g.insertBefore(el("path", { d: arc(0), class: "knob-arc", "stroke-width": c.r * 0.2 }), cap);
-  reg({ g, key, x: c.x, y: c.y, r: c.r + (c.ring ? c.ring + 1 : c.ticks ? (c.tick || [0, 0, 3.6])[2] + 0.8 : 1.2), param: () => p });
+  reg({ g, key, x: c.x, y: c.y, r: d.halo ? d.halo.knob : c.r + (c.ring ? c.ring + 1 : c.ticks ? (c.tick || [0, 0, 3.6])[2] + 0.8 : 1.2), param: () => p });
   draggable(g, () => api.values()[p.pid] ?? 0, (v) => { api.set(p, v); touch(p); }, { reset: () => { api.set(p, defaultPos(p)); touch(p); } });
   return (values) => {
     const v = values[p.pid] ?? 0;
@@ -1175,12 +1182,13 @@ function jack(ctx, c, p) {
   const what = c.name || c.label;
   const key = c.key || what.replace(/ \(.*\)$/, "");
   // an output jack: what the patch sends to it (data: outputs)
-  const xs = regOut(g, c, key, Math.max(4.2, (d.jackRing || 0) + 0.6));
+  const hr = d.halo ? d.halo.jack : Math.max(4.2, (d.jackRing || 0) + 0.6);
+  const xs = regOut(g, c, key, hr);
   title.textContent = p ? `${what}: adds to ${p.name} (${paramName(p.id)})`
     : xs.length ? `${what}: the patch's ${xs.map((x) => `${x.o.name} (${idName(x.o.id)})`).join(", ")}` : what;
   if (!p) return;
   g.classList.add("cv-used");
-  reg({ g, key, x: c.x, y: c.y, r: Math.max(4.2, (d.jackRing || 0) + 0.6), param: () => p, name: () => `adds to ${p.name}`, text: () => "" });
+  reg({ g, key, x: c.x, y: c.y, r: hr, param: () => p, name: () => `adds to ${p.name}`, text: () => "" });
 }
 
 /**

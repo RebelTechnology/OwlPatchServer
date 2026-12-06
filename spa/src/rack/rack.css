@@ -73,6 +73,9 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .mod-mute.on .mod-sym { stroke: #64748b; }
 .mod-meter-bg { fill: #10141a; stroke: #3a414d; stroke-width: .3; }
 .mod-meter { fill: #22c55e; }
+.mod-meter[data-level="yellow"] { fill: #eab308; }
+.mod-meter[data-level="orange"] { fill: #f97316; }
+.mod-meter[data-level="red"] { fill: #ef4444; }
 /* the keyboard's keys (D205): white and black, lit while held */
 .mod-keys { outline: none; cursor: pointer; touch-action: none; }
 .mod-key.white { fill: #f1f5f9; stroke: #0f172a; stroke-width: .3; }

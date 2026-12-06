@@ -10,7 +10,7 @@ import { defaultDevice } from '../../rack/rack-mapping.js';
 // the rack's device menu, in order (the component's DEVICE_ORDER); the generic device (owl-gen-patches D209, G6c)
 // last, laid out from its patch; the default device skips the Modular and the generic device
 export const GENERIC = 'Generic';
-export const DEVICE_ORDER = ['Witch', 'Modular', 'Lich', 'Genius', 'Magus', GENERIC];
+export const DEVICE_ORDER = ['Modular', 'Lich', 'Genius', 'Magus', 'Witch', GENERIC];
 
 // the library has no OWL1 build or memory figure per patch (rack-library.md section 8)
 export const MODULAR_NOTE = 'Untested on the Modular (64 kB): the library has no OWL1 build or memory figure for this patch, so it may not fit or run there.';
@@ -79,10 +79,11 @@ export function specOf(patch) {
 
 /** A patch's default device (rack-library.md section 8): the first device on which every input has a control,
  * never the Modular, and never the generic device (the Planner, PLAN.md PH11, cycle 38: the user picks it from the
- * device menu), so it is left out of the order: with it, rack-mapping's defaultDevice would choose it for a patch no
+ * device menu), so it is left out of the order tried: with it, rack-mapping's defaultDevice would choose it for a patch no
  * panel fits. */
 export function defaultDeviceOf(spec) {
-  return defaultDevice(spec, DEVICE_ORDER.filter((d) => d !== GENERIC));
+  // the panels are tried in this order, as the patch page always has: the Witch first
+  return defaultDevice(spec, ['Witch', 'Lich', 'Genius', 'Magus']);
 }
 
 /**

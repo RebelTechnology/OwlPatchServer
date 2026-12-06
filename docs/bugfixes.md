@@ -224,3 +224,11 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - **Author page: contact link without a community username (issue111).** With no community username the page showed a generic link to the forum home. It now shows nothing; with a username it shows "To get in touch, message <username> on the OWL community forum". Fixed with issue111 (`AuthorPage.spec.js`, `test/smoke-spa.sh`).
 
 - **FORK button on every tab (issue121).** The button showed on About, Play, Compare and Code. It now shows only on the Code tab; the fork count and the "Forked from" link stay on every tab. Fixed with issue121 (`PatchFork.spec.js`, `PatchDetailsPage.spec.js`).
+
+- **Rack level meters were yellow at -15 dBFS and never red on clipping.** The meter's colour was a gradient over the bar's width, so a bar turned yellow at about three quarters of its width. It is now green at moderate levels, yellow from -6 dBFS, orange from -3 dBFS, and red only for half a second after a level above 0 dBFS (`test/rack-ui.mjs`).
+
+- **Rack devices were offered with the Witch first.** The order is now Modular, Lich, Genius, Magus, Witch, Generic, and a new rack's default device is the Modular (`test/rack-ui.mjs`, `libraryCatalogue.spec.js`).
+
+- **Generic device: selection highlights too big and overlapping.** A selected knob's and its CV jack's highlights overlapped. They are smaller and leave a gap (`test/rack-ui.mjs`).
+
+- **Magus and Genius: mapped encoders highlighted while assigning.** While a parameter was being assigned to an encoder, every encoder that already had that parameter was highlighted too. Only the encoder being assigned (on the Magus, L and R) is highlighted now (`test/rack-ui.mjs`).
