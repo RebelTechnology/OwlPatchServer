@@ -76,12 +76,15 @@ class PatchParameters extends Component {
     return name ? name.replace(/^PARAMETER_/, '') : undefined;
   }
 
-  sendValue(parameter, value) {
+  // The emulated patch gets value (a float's percent, 0 to 100; a button's state, 1 or 0) and a connected device
+  // gets deviceValue (a float's MIDI value, 0 to 127; a button's 4095 or 0).
+  sendValue(parameter, value, deviceValue = value) {
     if (this.props.deviceIsConnected) {
-      this.props.setMIDIPatchParameter({ ...parameter, value });
-      owl.setParameter(parameter);
+      const devParameter = { ...parameter, value: deviceValue };
+      this.props.setMIDIPatchParameter(devParameter);
+      owl.setParameter(devParameter);
     }
-    else if (this.props.patchIsActive)
+    if (this.props.patchIsActive)
       this.props.setWebAudioPatchParameter({ ...parameter, value });
   }
 
@@ -128,7 +131,7 @@ class PatchParameters extends Component {
           <FloatParameter
             active={patchIsActive || deviceIsConnected}
             value={this.props.values ? (this.props.values[p.id] || 0) : undefined}
-            onParamValueChange={ (v, percent) => { this.props.onValueChange(p.id, percent); this.sendValue({ ...p, value: (p.value || v) }); }}
+            onParamValueChange={ (v, percent) => { this.props.onValueChange(p.id, percent); this.sendValue(p, percent, v); }}
             key={i}
             id={p.id}
             letter={showLetters ? this.letterOf(p.id) : undefined}
@@ -163,8 +166,8 @@ class PatchParameters extends Component {
             onDelete={ () => this.handleDeleteParam(p.id) }
             onEdit={ e => this.handleEditedParam(p,e) }
             availableIds={available_ids}
-            onPushButtonDown={() => this.sendValue({ ...p, value: 4095, press: 1 })}
-            onPushButtonUp={() => this.sendValue({ ...p, value: 0, press: 0 })}
+            onPushButtonDown={() => this.sendValue({ ...p, press: 1 }, 1, 4095)}
+            onPushButtonUp={() => this.sendValue({ ...p, press: 0 }, 0, 0)}
             param={this.consumeParam(p)}
           />);
       });
