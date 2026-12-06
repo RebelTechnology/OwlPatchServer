@@ -167,3 +167,7 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   while stopped and Stop while running, as the patch page's button does, in the page's normal button colours in both
   states. Fixed with issue82 (`spa/src/containers/RackPage/playButton.spec.js`: both labels, the colours in both states,
   and no rule for a running look).
+- Patch page: the More like this row on the About tab was white text on a white page (inline `#fff` over a 8% white
+  background), so only the heading showed. Each related patch is now a tile in the patch title's own colours (white on
+  `#231f20`). Fixed with issue91 (`test/smoke-related-colours.sh`, in the quick gate: fails when a related patch's text
+  colour equals its background or its contrast is under 4.5:1, and saves a screenshot of the About tab).
