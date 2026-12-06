@@ -114,6 +114,7 @@ class Note extends Component {
     const {
       noteIsOn
     } = this.state;
+    const pressed = noteIsOn || !!this.props.externalDown;
 
     return (
       <rect
@@ -122,7 +123,7 @@ class Note extends Component {
         onMouseEnter={ e => this.onMouseEnter() }
         onMouseLeave={ e => this.onMouseLeave() }
         stroke={ isWhiteKey ? '#555555' : '979797' }
-        fill={ noteIsOn ? '#e19758' : isWhiteKey ? '#FFFFF7' : '4B4B4B' }
+        fill={ pressed ? '#e19758' : isWhiteKey ? '#FFFFF7' : '4B4B4B' }
         x={x}
         y="0"
         width={ isWhiteKey ? width : Math.floor(width / 2) }
@@ -133,6 +134,7 @@ class Note extends Component {
 }
 
 Note.propTypes = {
+  externalDown: PropTypes.bool,
   mouseIsDown: PropTypes.bool,
   onNoteOn: PropTypes.func,
   onNoteOff: PropTypes.func,
