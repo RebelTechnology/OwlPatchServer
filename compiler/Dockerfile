@@ -1,8 +1,11 @@
 # The compiler service: the pinned OwlProgram toolchain image plus a small HTTP service.
 # Build with compiler/build.sh, which passes OWLPROGRAM_IMAGE from compiler/image.conf.
 # Never build OwlProgram's own Dockerfile here: it takes hours and tens of GB.
+# OWLPROGRAM_FROM is what to build on: the same as OWLPROGRAM_IMAGE, or for a local image pinned by id (which
+# BuildKit cannot name in FROM) a local tag build.sh puts on it. OWLPROGRAM_IMAGE is what the service reports.
 ARG OWLPROGRAM_IMAGE
-FROM ${OWLPROGRAM_IMAGE}
+ARG OWLPROGRAM_FROM=${OWLPROGRAM_IMAGE}
+FROM ${OWLPROGRAM_FROM}
 # The platform of the image's libraries, and what it is built on: the service reports all three.
 ARG OWL_PLATFORM=OWL2
 ARG OWLPROGRAM_IMAGE

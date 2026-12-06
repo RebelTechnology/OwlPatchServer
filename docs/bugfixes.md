@@ -131,9 +131,10 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   an output").
 - OwlProgram v24.1 (hvcc 0.17.3) cannot build a Pd patch whose parameters are classic `[r Channel-A]` receivers:
   hvcc's OWL templates compute a default the generator never sets (`c2owl: unsupported operand type(s) for -:
-  'NoneType' and 'int'`). OwlProgram's own templates, before v24.1, skipped it. Fixed in OwlProgram a402cef
-  "Docker: let hvcc's OWL generator build [r Channel-A] parameters" (branch `patch-library`, for the operator to
-  publish); compile matrix B records the four patches it hits as `imageBug` until a published image has it.
+  'NoneType' and 'int'`). OwlProgram's own templates, before v24.1, skipped it. Fixed upstream in hvcc
+  be7acce47f108570aed432459f011cd838941d49 "c2owl: build parameters without a default value" (#489, in no
+  release); the compiler runs on two local images (`owlprogram-local:v24.1-hvccfix-owl2|owl3`, pinned by id in
+  `compiler/image.conf`) that carry it, and matrix B passes the four patches on both platforms (issue122).
 - With the compiler on OwlProgram v24.1, no in-browser preview started: the v24.1 web builds call `TextDecoder`
   (and `TextEncoder`, `performance`) unconditionally, and the AudioWorkletGlobalScope that runs the preview has
   none of them ("TextDecoder is not defined"). The worklet now defines minimal UTF-8 versions where the scope lacks

@@ -83,11 +83,12 @@ change that makes one build shows up as a failure to update the table.
 A patch that builds with a working toolchain but not with the pinned OwlProgram image carries
 `imageBug` (`{ error, reason }`, like `exclude`): it is compiled on every run and must fail with that
 error, so pinning a fixed image shows up as a failure to drop the entry. The matrix prints these as
-`IMAGE BUG`.
-
-| Cases | Why |
-|---|---|
-| `B-pd-flanger`, `B-heavy-hypersaw`, `B-pd-kaosseq`, `B-heavy-kick` | OwlProgram v24.1 (both `v24.1-owl2` and `v24.1-owl3`) runs hvcc 0.17.3, whose OWL generator (c2owl) gives a classic `[r Channel-A]` parameter no default and then computes `(defvalue-minvalue)/(maxvalue-minvalue)` in its templates: hvcc stops with `c2owl: unsupported operand type(s) for -: 'NoneType' and 'int'`. The image pinned before v24.1 used OwlProgram's own templates, which skipped the default when there was none. OwlProgram commit `a402cef` (branch `patch-library`, `Tools/fix-hvcc-owl-defaults.py`) restores that guard; on an image derived from `v24.1-owl2` with it, all four build and pass as before (`B-pd-kaosseq` then fails in the web build as recorded above). Every Pd patch that names its parameters `Channel-X` without `@owl` attributes is hit, which is most Pd patches in the library. |
+`IMAGE BUG`. None carries it now. The four patches that did (`B-pd-flanger`, `B-heavy-hypersaw`,
+`B-pd-kaosseq`, `B-heavy-kick`) hit hvcc 0.17.3's OWL generator (c2owl), which gave a classic
+`[r Channel-A]` parameter no default and stopped with `c2owl: unsupported operand type(s) for -:
+'NoneType' and 'int'`. The pinned images (`compiler/image.conf`) are v24.1 with hvcc's upstream fix
+be7acce4 (#489), and all four build on OWL2 and OWL3 (`B-pd-kaosseq` still fails in the web build as
+recorded above).
 
 No real Maximilian patch was found in any public repository (Maximilian's own examples use
 `play(double*)`, OwlProgram's wrapper `play(float*)`); matrix A's `Maximilian` fixture is the only
