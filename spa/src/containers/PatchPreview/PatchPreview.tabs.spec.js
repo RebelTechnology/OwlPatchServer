@@ -74,11 +74,11 @@ describe('PatchPreview tabs', () => {
     expect([...container.querySelectorAll('button')].map(b => b.textContent.trim())).not.toContain('SHARE');
   });
 
-  it('the Compare tab shows the audio input only while the sound is on, like the Play tab', () => {
+  it('the Compare tab shows the audio input only while the sound is on; the Play tab always shows it (issue99)', () => {
     const off = { webAudioPatch: { isReady: true, isPlaying: false, instance } };
     expect(show({ showingCompare: true }, off).container.querySelector('.audio-input-selector')).toBeNull();
     cleanup();
-    expect(show({ showingPlay: true }, off).container.querySelector('.audio-input-selector')).toBeNull();
+    expect(show({ showingPlay: true }, off).container.querySelector('.audio-input-selector .mini-player')).not.toBeNull();
   });
 
   // issue94: the two tabs share one layout, in the same order and inside the same wrappers, so they line up.

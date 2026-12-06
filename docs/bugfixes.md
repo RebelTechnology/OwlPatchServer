@@ -199,3 +199,7 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   the start, naming the patch, when any patch with a web build does not answer 200; the gate checks that a fixture's
   build survives the real-data load and that the check fails on a 404. Fixed with issue95
   (`ci/quick.d/55-testserver-builds.sh`).
+
+- **Play tab meter, restored with sound off (issue100).** Minimising the meter row, turning the sound off and restoring
+  the row left the meter area empty, because a display drew only when data arrived. A display with the sound off now
+  draws itself at rest when it is mounted. Fixed with issue100 (`PlayDisplays.spec.js`, `PatchPreview.collapse.spec.js`).

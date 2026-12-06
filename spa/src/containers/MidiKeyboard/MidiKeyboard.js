@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import Note from './Note/Note';
 import Wheel from './Wheel';
 import MinusButton from 'components/MinusButton/MinusButton';
+import { modeIconStyle, SIDE_COLUMN_STYLE } from 'components/MinusButton/sideIconStyle';
 import * as owl from 'lib/owlCmd';
 import { createKeyTone, TONE_WAVEFORMS } from 'lib/keyTone';
 import { connect } from 'react-redux';
@@ -40,17 +41,6 @@ export const firstOctave = (count, octaveShift) => (
   Math.max(0, Math.min(TOTAL_OCTAVES - count, 4 + octaveShift - count))
 );
 
-const modeIconStyle = selected => ({
-  width: 28,
-  height: 28,
-  padding: 2,
-  lineHeight: 0,
-  cursor: 'pointer',
-  borderRadius: 4,
-  border: selected ? '2px solid #e19758' : '1px solid #999',
-  background: selected ? '#fbe9d9' : '#fff',
-});
-
 // Small icons for the keyboard modes: a MIDI connector, a sine wave and a sawtooth wave.
 const ModeIcon = ({ mode }) => (
   <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"
@@ -82,7 +72,7 @@ export const baseNoteName = octaveShift => noteName(COMPUTER_KEYS_BASE_NOTE + oc
 // The columns beside the keys run the full height of the keys: the first control is at the top of the keys and the
 // last at the bottom, with the rest spread between them. The keys' own height follows from their width, so the
 // columns only ever make the keyboard taller, and the keys then stretch to the same height.
-export const SIDE_COLUMN_STYLE = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch' };
+export { SIDE_COLUMN_STYLE };
 
 // A sustain pedal.
 const PedalIcon = () => (

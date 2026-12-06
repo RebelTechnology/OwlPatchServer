@@ -348,7 +348,7 @@ span.parameter-label {
     margin-bottom: 10px;
 }
 /* A display: the canvas, and to its right, one above the other, the minus (it collapses the audio player and the meter)
-   and the selector (it steps to the next display) */
+   and three small icons that choose the display, in the style of the keyboard's mode icons */
 .patch-preview-buttons .play-display {
     display: flex;
     align-items: flex-start;
@@ -356,24 +356,13 @@ span.parameter-label {
     margin-bottom: 0;
 }
 .play-display-side {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
     flex: none;
 }
 .patch-preview-buttons .play-display-side button {
     box-sizing: border-box;
     margin: 0;
-    line-height: normal;
-}
-.patch-preview-buttons .play-display-side .play-display-minimise {
-    width: 100%;
-    padding: 6px 0;
-}
-.patch-preview-buttons .play-display-side .play-display-toggle {
-    width: 100px;
-    padding: 6px 4px;
+    line-height: 0;
+    min-width: 0;
 }
 
 .patch-compile-button.isCompiling {

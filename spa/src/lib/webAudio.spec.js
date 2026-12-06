@@ -198,14 +198,14 @@ describe('webAudio (AudioWorklet)', () => {
 
     const offMeter = instance.onMeter(m => meters.push(m));
     const offScope = instance.onScope(s => scopes.push(s));
-    for (let i = 0; i < 16; i++) node.render();
+    for (let i = 0; i < 32; i++) node.render();
     expect(meters.length).toBeGreaterThanOrEqual(2);
     expect(meters[0].peak.out[0]).toBeGreaterThan(0.05);
     expect(meters[0].rms.out[0]).toBeGreaterThan(0.01);
     expect(meters[0].peak.in).toEqual([0, 0]);
-    expect(scopes).toHaveLength(2); // 16 quanta of 128 frames, one block per 1024
+    expect(scopes).toHaveLength(2); // 32 quanta of 128 frames, one block per 2048 (issue103)
     expect(scopes[0].samples).toHaveLength(2);
-    expect(scopes[0].samples[0]).toHaveLength(1024);
+    expect(scopes[0].samples[0]).toHaveLength(2048);
     expect(scopes[0].samples[0].some(v => Math.abs(v) > 0.01)).toBe(true);
     expect(scopes[0].sampleRate).toBe(SAMPLE_RATE);
 

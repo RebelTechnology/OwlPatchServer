@@ -48,13 +48,13 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('the mini player', () => {
-  it('replaces the AUDIO INPUT drop-down, and is there only while the sound is on', () => {
+  it('replaces the AUDIO INPUT drop-down, and is on the Play tab with the sound off as well (issue99)', () => {
     const c = mount();
     expect(q(c, '.mini-player')).not.toBeNull();
     expect(q(c, 'select, #patch-test-source')).toBeNull();
     expect(q(c, '.play-meter-row .mini-player')).not.toBeNull();
     cleanup();
-    expect(q(mount(false), '.mini-player')).toBeNull();
+    expect(q(mount(false), '.mini-player')).not.toBeNull();
   });
 
   it('starts on No input, with stop off and play off', () => {

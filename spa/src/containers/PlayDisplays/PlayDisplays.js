@@ -2,14 +2,15 @@ import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { fftMagnitudes } from 'lib/fft';
 import MinusButton from 'components/MinusButton/MinusButton';
+import { modeIconStyle, SIDE_COLUMN_STYLE } from 'components/MinusButton/sideIconStyle';
 
 // The Play tab's displays: VU meter, audio scope and frequency graph. One is shown at a time, and a
 // click on it (or on its title) steps to the next. A display that is not shown is not mounted: it
 // draws nothing, has no requestAnimationFrame pending, and has dropped its worklet subscription
 // (the worklet only measures and sends meter and scope data while something is subscribed).
 //
-// To the right of the display stand, one above the other, a minus and the selector (the title of the display, which
-// steps to the next). The minus collapses the display: nothing is mounted for it (no canvas, no frame, no worklet
+// To the right of the display stand, one above the other, a minus and three small icons, one for each display, in the
+// style of the keyboard's mode icons; the one shown is marked. The minus collapses the display: nothing is mounted for it (no canvas, no frame, no worklet
 // subscription), so no meter, scope or FFT work is done until it is restored. The Play tab uses the same minus for the
 // audio player to the left of the display too, so it holds the collapsed state (collapsed, onMinimise); without them
 // the display keeps the state itself.
@@ -90,6 +91,28 @@ export const drawMeter = (ctx, meter) => {
   return strongest;
 };
 
+// The scope draws half of a block, starting at a rising zero crossing of the first channel (edge triggering), so a steady
+// periodic signal stands still. The crossing is placed between samples (linear interpolation), so the start phase is the
+// same on every frame. A block with no crossing in its first half is drawn from its start.
+export const SCOPE_WINDOW = 0.5;
+
+export const findTrigger = (block, last) => {
+  for(let i = 1; i <= last; i++){
+    if(block[i - 1] < 0 && block[i] >= 0){
+      return i - 1 + (0 - block[i - 1]) / (block[i] - block[i - 1]);
+    }
+  }
+  return null;
+};
+
+const sampleAt = (block, pos) => {
+  const i = Math.floor(pos);
+  const f = pos - i;
+  const a = block[i] || 0;
+  const b = i + 1 < block.length ? block[i + 1] : a;
+  return a + (b - a) * f;
+};
+
 export const drawScope = (ctx, scope) => {
   const w = WIDTH;
   const h = HEIGHT;
@@ -101,12 +124,16 @@ export const drawScope = (ctx, scope) => {
   ctx.lineTo(w, h / 2);
   ctx.stroke();
   let strongest = 0;
-  (scope.samples || []).forEach((block, c) => {
+  const blocks = scope.samples || [];
+  const n = blocks.length ? blocks[0].length : 0;
+  const span = n * SCOPE_WINDOW;
+  const trigger = n ? findTrigger(blocks[0], Math.floor(n - span - 1)) : null;
+  const start = trigger === null ? 0 : trigger;
+  blocks.forEach((block, c) => {
     ctx.strokeStyle = c === 0 ? ORANGE : LIGHT;
     ctx.beginPath();
-    const n = block.length;
     for(let x = 0; x < w; x++){
-      const v = block[Math.floor(x * n / w)] || 0;
+      const v = sampleAt(block, start + x * span / w);
       strongest = Math.max(strongest, Math.abs(v));
       const y = h / 2 - v * h / 2;
       if(x === 0){
@@ -121,6 +148,9 @@ export const drawScope = (ctx, scope) => {
 };
 
 // Left and right averaged, magnitudes in dB on a log frequency axis, 20 Hz to Nyquist.
+// BANDS bands are drawn across the width, each WIDTH / BANDS pixels wide (twice as many as one per pixel).
+export const BANDS = WIDTH * 2;
+
 export const drawSpectrum = (ctx, scope) => {
   const w = WIDTH;
   const h = HEIGHT;
@@ -139,9 +169,9 @@ export const drawSpectrum = (ctx, scope) => {
   const fMax = scope.sampleRate / 2;
   ctx.fillStyle = ORANGE;
   let strongest = 0;
-  for(let x = 0; x < w; x++){
-    const f0 = fMin * Math.pow(fMax / fMin, x / w);
-    const f1 = fMin * Math.pow(fMax / fMin, (x + 1) / w);
+  for(let x = 0; x < BANDS; x++){
+    const f0 = fMin * Math.pow(fMax / fMin, x / BANDS);
+    const f1 = fMin * Math.pow(fMax / fMin, (x + 1) / BANDS);
     const k0 = Math.max(1, Math.floor(f0 / binHz));
     const k1 = Math.min(mags.length - 1, Math.max(k0, Math.floor(f1 / binHz)));
     let m = 0;
@@ -150,7 +180,7 @@ export const drawSpectrum = (ctx, scope) => {
     }
     strongest = Math.max(strongest, m);
     const bh = dbToFraction(20 * Math.log10(m || 1e-6)) * h;
-    ctx.fillRect(x, h - bh, 1, bh);
+    ctx.fillRect(x * w / BANDS, h - bh, w / BANDS, bh);
   }
   return strongest;
 };
@@ -162,11 +192,27 @@ export const drawSpectrum = (ctx, scope) => {
 export const MINIMISE_LABEL = 'Minimise the audio player and the meter';
 export const RESTORE_LABEL = 'Restore the audio player and the meter';
 
-export const Display = ({ id, title, instance, subscribe, draw, onNext, collapsed, onMinimise }) => {
+export const REST = {
+  'play-meter': { peak: { in: [0, 0], out: [0, 0] }, rms: { in: [0, 0], out: [0, 0] } },
+  'play-scope': { sampleRate: 48000, samples: [new Float32Array(2048), new Float32Array(2048)] },
+  'play-spectrum': { sampleRate: 48000, samples: [new Float32Array(2048), new Float32Array(2048)] },
+};
+
+export const Display = ({ id, title, instance, subscribe, draw, onNext, onSelect, selected, collapsed, onMinimise, soundOn = true }) => {
   const canvasRef = useRef(null);
 
   useEffect(() => {
     if(!instance || collapsed){
+      return undefined;
+    }
+    if(!soundOn){
+      // Sound off: nothing is measured. The display is drawn at rest (the meter at zero, the scope and the graph clear).
+      const canvas = canvasRef.current;
+      const ctx = canvas && canvas.getContext && canvas.getContext('2d');
+      if(ctx){
+        draw(ctx, REST[id]);
+        canvas.dataset.draws = String((Number(canvas.dataset.draws) || 0) + 1);
+      }
       return undefined;
     }
     let latest = null;
@@ -195,7 +241,7 @@ export const Display = ({ id, title, instance, subscribe, draw, onNext, collapse
         window.cancelAnimationFrame(frame);
       }
     };
-  }, [instance, subscribe, draw, collapsed]);
+  }, [instance, subscribe, draw, collapsed, soundOn, id]);
 
   return (
     <div className="play-display" id={id}>
@@ -207,22 +253,28 @@ export const Display = ({ id, title, instance, subscribe, draw, onNext, collapse
         aria-label={title}
         onClick={onNext}
         style={{display: 'block', cursor: 'pointer', maxWidth: '100%', minWidth: 0, height: 'auto', flex: '0 1 auto'}} /> }
-      <div className="play-display-side">
+      <div className="play-display-side" role="group" aria-label="Display" style={{...SIDE_COLUMN_STYLE, gap: 4}}>
         <MinusButton
           className="play-display-minimise"
           collapsed={!!collapsed}
           minimiseLabel={MINIMISE_LABEL}
           restoreLabel={RESTORE_LABEL}
           controls={id + '-canvas'}
+          style={modeIconStyle(false)}
           onClick={onMinimise} />
-        <button
-          type="button"
-          className="play-display-toggle"
-          title="Click to show the next display"
-          aria-controls={id + '-canvas'}
-          onClick={onNext}>
-          {title}
-        </button>
+        {DISPLAYS.map(d => (
+          <button
+            key={d.id}
+            type="button"
+            className={'play-display-select ' + d.id + '-select' + (d.id === id ? ' selected' : '')}
+            aria-label={d.title}
+            aria-pressed={d.id === id}
+            title={'Show the ' + d.title.toLowerCase()}
+            style={modeIconStyle(d.id === id)}
+            onClick={() => onSelect(d.id)}>
+            <DisplayIcon id={d.id} />
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -235,6 +287,9 @@ Display.propTypes = {
   subscribe: PropTypes.func.isRequired,
   draw: PropTypes.func.isRequired,
   onNext: PropTypes.func.isRequired,
+  onSelect: PropTypes.func.isRequired,
+  selected: PropTypes.bool,
+  soundOn: PropTypes.bool,
   collapsed: PropTypes.bool,
   onMinimise: PropTypes.func,
 };
@@ -242,28 +297,40 @@ Display.propTypes = {
 const subscribeMeter = (instance, cb) => instance.onMeter(cb);
 const subscribeScope = (instance, cb) => instance.onScope(cb);
 
+const DisplayIcon = ({ id }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"
+    fill="none" stroke="#333" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+    {id === 'play-meter' && <path d="M5 17 L5 9 M10 17 L10 4 M15 17 L15 11" />}
+    {id === 'play-scope' && <path d="M1 10 C4 0 7 0 10 10 S16 20 19 10" />}
+    {id === 'play-spectrum' && <path d="M2 17 L2 12 M5 17 L5 6 M8 17 L8 9 M11 17 L11 3 M14 17 L14 10 M17 17 L17 14" />}
+  </svg>
+);
+
+DisplayIcon.propTypes = { id: PropTypes.string.isRequired };
+
 export const DISPLAYS = [
   { id: 'play-meter', title: 'VU meter', subscribe: subscribeMeter, draw: drawMeter },
   { id: 'play-scope', title: 'Scope', subscribe: subscribeScope, draw: drawScope },
   { id: 'play-spectrum', title: 'Frequency', subscribe: subscribeScope, draw: drawSpectrum },
 ];
 
-const PlayDisplays = ({ instance, collapsed: collapsedProp, onMinimise }) => {
+const PlayDisplays = ({ instance, collapsed: collapsedProp, onMinimise, soundOn = true }) => {
   const [index, setIndex] = useState(0);
   const [ownCollapsed, setOwnCollapsed] = useState(false);
   const controlled = collapsedProp !== undefined;
   const collapsed = controlled ? !!collapsedProp : ownCollapsed;
   const minimise = () => (controlled ? onMinimise && onMinimise() : setOwnCollapsed(c => !c));
   const next = () => setIndex(i => (i + 1) % DISPLAYS.length);
+  const select = id => setIndex(DISPLAYS.findIndex(x => x.id === id));
   const d = DISPLAYS[index];
   return (
     <div className="play-displays" style={{marginBottom: 15}}>
-      <Display key={d.id} {...d} instance={instance} onNext={next}
+      <Display key={d.id} {...d} instance={instance} onNext={next} onSelect={select} soundOn={soundOn}
         collapsed={collapsed} onMinimise={minimise} />
     </div>
   );
 };
 
-PlayDisplays.propTypes = { instance: PropTypes.object, collapsed: PropTypes.bool, onMinimise: PropTypes.func };
+PlayDisplays.propTypes = { instance: PropTypes.object, collapsed: PropTypes.bool, onMinimise: PropTypes.func, soundOn: PropTypes.bool };
 
 export default PlayDisplays;

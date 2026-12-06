@@ -31,15 +31,18 @@ const instance = {
   disconnectFromOutput() {}, connectToOutput() {}, getParameter: () => 0, close() {}, createRecordingStream: () => ({}),
   onMeter: vi.fn(() => () => {}), onScope: vi.fn(() => () => {}),
 };
-const mount = detailsState => render(
-  <Provider store={createStore(s => s, { owlState: { isConnected: false, connections: [] }, patchJavaScript: {}, webAudioPatchParameters: [],
-    webAudioPatch: { isReady: true, isPlaying: true, instance } })}>
-    <PatchPreview patch={patch} parameters={[]} detailsState={detailsState} />
-  </Provider>);
+const mount = (detailsState, isPlaying = true) => {
+  const tree = playing => (
+    <Provider store={createStore(s => s, { owlState: { isConnected: false, connections: [] }, patchJavaScript: {}, webAudioPatchParameters: [],
+      webAudioPatch: { isReady: true, isPlaying: playing, instance } })}>
+      <PatchPreview patch={patch} parameters={[]} detailsState={detailsState} />
+    </Provider>);
+  return render(tree(isPlaying));
+};
 const q = (c, sel) => c.container.querySelector(sel);
 const minus = c => q(c, '.play-display-minimise');
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 
 describe('the Play tab minus', () => {
   it('stands to the right of the meter, above the selector, in the row with the audio player', () => {
@@ -47,7 +50,7 @@ describe('the Play tab minus', () => {
     const row = q(c, '.play-meter-row');
     expect([...row.children].map(k => k.className.split(' ')[0])).toEqual(['audio-input-selector', 'play-displays']);
     const side = q(c, '.play-display-side');
-    expect([...side.children].map(k => k.className)).toEqual(['play-display-minimise', 'play-display-toggle']);
+    expect([...side.children].map(k => k.className.split(' ')[0])).toEqual(['play-display-minimise', 'play-display-select', 'play-display-select', 'play-display-select']);
     expect(side.previousElementSibling.tagName).toBe('CANVAS');
     expect(row.querySelectorAll('.play-display-minimise').length).toBe(1);
   });
@@ -62,7 +65,7 @@ describe('the Play tab minus', () => {
     expect(q(c, 'canvas')).toBeNull();
     expect(minus(c).getAttribute('aria-expanded')).toBe('false');
     expect(minus(c).getAttribute('aria-label')).toBe(RESTORE_LABEL);
-    expect(q(c, '.play-display-toggle')).not.toBeNull();
+    expect(q(c, '.play-display-select')).not.toBeNull();
     fireEvent.click(minus(c));
     expect(q(c, '.mini-player')).not.toBeNull();
     expect(q(c, '#play-meter-canvas')).not.toBeNull();
@@ -78,6 +81,29 @@ describe('the Play tab minus', () => {
     expect(q(c, '#patch-test-audio')).not.toBeNull();
     fireEvent.click(minus(c));
     expect(q(c, '.mini-player-track').textContent).toBe(chosen);
+  });
+
+  it('shows the audio player with the sound off and on, and hides it only when the row is minimised (issue99)', () => {
+    for(const isPlaying of [false, true]){
+      const c = mount({ showingPlay: true }, isPlaying);
+      expect(q(c, '.mini-player')).not.toBeNull();
+      fireEvent.click(minus(c));
+      expect(q(c, '.mini-player')).toBeNull();
+      fireEvent.click(minus(c));
+      expect(q(c, '.mini-player')).not.toBeNull();
+      cleanup();
+    }
+  });
+
+  it('draws the restored meter with the sound off (issue100)', () => {
+    const ctx = { fillRect: vi.fn(), beginPath() {}, moveTo() {}, lineTo() {}, stroke() {} };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx);
+    const c = mount({ showingPlay: true }, false);
+    fireEvent.click(minus(c));
+    expect(q(c, 'canvas')).toBeNull();
+    fireEvent.click(minus(c));
+    expect(q(c, '#play-meter-canvas')).not.toBeNull();
+    expect(q(c, '#play-meter-canvas').dataset.draws).toBe('1');
   });
 
   it('leaves the Compare tab mini player without a minus', () => {
