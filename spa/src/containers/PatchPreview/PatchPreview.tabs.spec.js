@@ -126,18 +126,19 @@ describe('PatchPreview tabs', () => {
 describe('Play tab controls', () => {
   const labels = c => [...c.querySelectorAll('.play-buttons > button, .play-buttons .record-start')].map(b => b.textContent.trim());
 
-  it('are SOUND, CONNECT, RECORD and SHARE without a device, and SOUND, MIDI, RECORD and SHARE with one (issue67)', () => {
-    expect(labels(show({ showingPlay: true }).container)).toEqual(['STOP', 'CONNECT', 'RECORD', 'SHARE']);
+  it('are SOUND, CONNECT, RECORD, RACK and SHARE without a device, and SOUND, MIDI, RECORD, RACK and SHARE with one', () => {
+    expect(labels(show({ showingPlay: true }).container)).toEqual(['STOP', 'CONNECT', 'RECORD', 'RACK', 'SHARE']);
     cleanup();
     const connected = { owlState: { isConnected: true, connections: [{ id: 'i1', connectedMidiInputPort: {} }] } };
-    expect(labels(show({ showingPlay: true }, connected).container)).toEqual(['STOP', 'MIDI', 'RECORD', 'SHARE']);
+    expect(labels(show({ showingPlay: true }, connected).container)).toEqual(['STOP', 'MIDI', 'RECORD', 'RACK', 'SHARE']);
   });
 
-  it('has SHARE right after RECORD and the message box right after SHARE, all in the one row (issue67, issue68)', () => {
+  it('has RACK right after RECORD, SHARE after RACK and the message box right after SHARE, all in the one row', () => {
     const row = show({ showingPlay: true }).container.querySelector('.play-buttons');
     const kids = [...row.children].map(k => k.className.split(' ')[0]);
-    expect(kids).toEqual(['toggle-sound', 'connect-device', 'record-clip', 'share-button', 'play-message']);
-    expect(row.querySelector('.record-clip').nextElementSibling.textContent).toBe('SHARE');
+    expect(kids).toEqual(['toggle-sound', 'connect-device', 'record-clip', 'rack-button', 'share-button', 'play-message']);
+    expect(row.querySelector('.record-clip').nextElementSibling.textContent).toBe('RACK');
+    expect(row.querySelector('.rack-button').nextElementSibling.textContent).toBe('SHARE');
   });
 
   it('SOUND switches the sound output off and on', () => {

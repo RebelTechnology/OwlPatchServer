@@ -224,3 +224,5 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - **Author page: contact link without a community username (issue111).** With no community username the page showed a generic link to the forum home. It now shows nothing; with a username it shows "To get in touch, message <username> on the OWL community forum". Fixed with issue111 (`AuthorPage.spec.js`, `test/smoke-spa.sh`).
 
 - **FORK button on every tab (issue121).** The button showed on About, Play, Compare and Code. It now shows only on the Code tab; the fork count and the "Forked from" link stay on every tab. Fixed with issue121 (`PatchFork.spec.js`, `PatchDetailsPage.spec.js`).
+
+- **Play tab: meter and audio input of different heights.** When the meter row wrapped (a narrow screen) the audio input was shorter than the meter beside it. It now has the height of the meter in every mode and at every width (`test/smoke-play-layout.sh`). The Play tab also gets a RACK button between RECORD and SHARE that does what Add to rack does on the About tab (`RackButton.spec.js`).

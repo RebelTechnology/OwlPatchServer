@@ -112,7 +112,7 @@ describe('Compare tab functions of the Play tab (issue69)', () => {
     const { container } = show({ showingCompare: true });
     expect(container.querySelector('.toggle-sound')).not.toBeNull();
     expect(container.querySelector('.play-displays')).not.toBeNull();
-    expect(container.querySelector('.toggle-midi, .connect-device, .record-clip, .share-button, .share-url')).toBeNull();
+    expect(container.querySelector('.toggle-midi, .connect-device, .record-clip, .rack-button, .share-button, .share-url')).toBeNull();
     expect(container.textContent).not.toMatch(/RECORD/);
   });
 });

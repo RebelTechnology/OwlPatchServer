@@ -10,6 +10,7 @@ import PlayButtons from './PlayButtons';
 import MyDevices from './MyDevices';
 import BuildStatus from './BuildStatus';
 import RecordClip from './RecordClip';
+import RackButton from './RackButton';
 import Compare from './Compare';
 import ReportRun from './ReportRun';
 import TargetDevicePicker from './TargetDevicePicker';
@@ -604,6 +605,7 @@ class PatchPreview extends Component {
             patchId={patch._id}
             onKept={url => this.props.onPreviewKept(url)} />
         )}
+        { !soundOnly && <RackButton patch={patch} /> }
         { !soundOnly && this.renderShareButton() }
         { this.renderPlayMessage() }
       </PlayButtons>
