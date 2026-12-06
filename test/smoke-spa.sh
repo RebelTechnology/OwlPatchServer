@@ -142,12 +142,12 @@ list_check "patches/authors" "$PUBLIC_COUNT" "$AUTHOR_TOTAL"
 expect_text '#filter-bar' "$AUTHOR"
 
 # The old /patches/authors/<name> link resolves, now to the author page: the name, the
-# contact link, and that author's public patches.
+# author's public patches (no contact link: the fixture author has no community username).
 step="author page $AUTHOR"
 visit "patches/authors/$(enc "$AUTHOR")"
 wait_for "document.querySelectorAll('#author-patches .patch-tile').length === $AUTHOR_COUNT" "$AUTHOR_COUNT patch tiles on the author page"
 expect_text '#author-name' "$AUTHOR"
-expect_text '#author-contact' "community"
+expect_no_text '#author-page' "To get in touch"
 [ -n "$PRIVATE_NAME" ] && expect_no_text '#author-page' "$PRIVATE_NAME"
 check_errors
 # The SoundCloud and Bandcamp links of an author's profile: on the synthetic author that has

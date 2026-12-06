@@ -21,6 +21,7 @@ import { parseCompareParams } from '../../lib/shareLink';
 import { canKeepClip } from '../../lib/clipRecorder';
 import { publishChecks, hasSysexBuild } from '../../lib/publishCheck';
 import { safeGithubUrl } from '../../lib/githubUrl';
+import { TILE_BACKGROUND, TILE_COLOUR, instructionsText } from '../../lib/tileColours';
 
 class PatchDetailsPage extends Component {
 
@@ -467,7 +468,7 @@ class PatchDetailsPage extends Component {
               }
             </ul>
 
-            <PatchFork patch={patch} signedIn={!!currentUser.ID} />
+            <PatchFork patch={patch} signedIn={!!currentUser.ID} showButton={showingCode} />
 
             { safeGithubUrl(patch.githubUrl) && (
               <p id="patch-github" style={{ margin: '8px 10px', fontSize: '14px' }}>
@@ -502,11 +503,11 @@ class PatchDetailsPage extends Component {
                     savedSuccess={patchDetails.savedSuccess}
                     onChangeSoundCloudArr={ soundcloudArr => this.handleChangeSoundCloudArr(soundcloudArr)} />
 
-                  { (patch.instructions || canEdit) &&
+                  { (patch.instructions || patch.description || canEdit) &&
                     <PatchDetailsTile
-                      style={{background: 'grey'}}
+                      style={{background: TILE_BACKGROUND, color: TILE_COLOUR}}
                       title="Instructions"
-                      text={instructions}
+                      text={editMode ? instructions : instructionsText(instructions, patch.description)}
                       onTextChange={instructions => this.handlePatchDetailsInstructionsChange(instructions)}
                       isSaving={patchDetails.isSaving}
                       editMode={editMode}

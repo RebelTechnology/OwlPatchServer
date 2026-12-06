@@ -6,8 +6,6 @@ import PatchTile from '../PatchTile/PatchTile';
 import withRouter from '../../lib/withRouter';
 import { safeGithubUrl } from '../../lib/githubUrl';
 
-export const CONTACT_URL = 'https://community.rebeltech.org/';
-
 // The author's page on the community forum, built from the username (never from free text); null when it is not a valid name.
 export const communityUrl = username => (
   typeof username === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(username)
@@ -44,7 +42,7 @@ export const safeSoundcloudUrl = value => hostLink(value, host => host === 'soun
 export const safeBandcampUrl = value => hostLink(value, host => host === 'bandcamp.com' || host.endsWith('.bandcamp.com'));
 
 // /patches/authors/<name>: the author's profile (blurb, avatar, website, SoundCloud, Bandcamp and GitHub links: all optional, shown as text)
-// and their published patches, with a link to the community forum for contact.
+// and their published patches. The contact link to the community forum shows only when the profile has a community username.
 export class AuthorPage extends Component {
   constructor(props){
     super(props);
@@ -103,16 +101,11 @@ export class AuthorPage extends Component {
                   <a href={github} rel="noopener noreferrer" target="_blank">GitHub: {github}</a>
                 </p>
               )}
-              { community
-                ? (
-                  <p id="author-contact">
-                    <a id="author-community" href={community} rel="noopener noreferrer" target="_blank">{profile.community} on the OWL community forum</a>
-                  </p>
-                ) : (
-                  <p id="author-contact">
-                    To get in touch, visit the <a href={CONTACT_URL} rel="noopener noreferrer" target="_blank">OWL community forum</a>.
-                  </p>
-                )}
+              { community && (
+                <p id="author-contact">
+                  To get in touch, message <a id="author-community" href={community} rel="noopener noreferrer" target="_blank">{profile.community} on the OWL community forum</a>.
+                </p>
+              )}
             </div>
           </div>
           { this.state.loaded && !known && <p id="author-unknown">No author called {authorName} was found.</p> }

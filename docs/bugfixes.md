@@ -213,3 +213,13 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   `componentDidUpdate`. The SOUND label itself could not be reproduced in the browser; the tests check that the button
   still reads STOP and that nothing sets the sound off in either direction. Fixed with issue117
   (`PatchPreview.switch.spec.js`, `test/smoke-compare.sh`).
+
+- **About tab: More like this and Instructions colours (issue108).** The More like this row was `#231f20` while the Instructions box was set to `grey` inline (`#808080`, which also has too little contrast with white text). Both now use `#5d5d5d` with white text, from `spa/src/lib/tileColours.js`. Fixed with issue108 (`RelatedPatches.spec.js`, `PatchDetailsPage.spec.js`).
+
+- **About tab: no instructions for patches with an empty instructions field (issue109).** Patches such as Buchla288Delay keep their usage text in the description and have empty instructions, so the Instructions box was not shown. The data is left as it is; the display now shows the description in the box when the instructions are empty or blank (editing still edits the instructions field). Fixed with issue109 (`PatchDetailsPage.spec.js`).
+
+- **Author names did not all open the author page (issue110).** The author in More like this, the "Forked from ... by" line, the collection page and a collection's patch cards was plain text. Each now opens `/patches/authors/<name>`, like the tile and patch page author links. Fixed with issue110 (`AuthorLink.spec.js`, `RelatedPatches.spec.js`, `PatchFork.spec.js`, `CollectionBody.spec.js`, `CollectionPage.spec.js`, `AuthorPage.spec.js`, `PatchTileSmall.spec.js`).
+
+- **Author page: contact link without a community username (issue111).** With no community username the page showed a generic link to the forum home. It now shows nothing; with a username it shows "To get in touch, message <username> on the OWL community forum". Fixed with issue111 (`AuthorPage.spec.js`, `test/smoke-spa.sh`).
+
+- **FORK button on every tab (issue121).** The button showed on About, Play, Compare and Code. It now shows only on the Code tab; the fork count and the "Forked from" link stay on every tab. Fixed with issue121 (`PatchFork.spec.js`, `PatchDetailsPage.spec.js`).

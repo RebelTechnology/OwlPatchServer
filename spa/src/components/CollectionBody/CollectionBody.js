@@ -1,11 +1,28 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { authorPath } from '../../lib/authorPath';
 import { renderCollection } from '../../lib/collectionMarkdown';
 
 // The narrative of a collection: markdown rendered by lib/collectionMarkdown.js, with a card for each embedded
 // patch, an iframe for each video (built here from an address the renderer has checked) and a player for audio.
 // `cards` are patch list entries; a name that is not among them (unknown, or not published) is shown as plain text.
+// The author of a patch card. The card is itself a link, and a link cannot hold a link, so this is a button-like span that opens the author page.
+const CardAuthor = ({ name }) => {
+  const navigate = useNavigate();
+  const open = e => {
+    e.preventDefault();
+    e.stopPropagation();
+    navigate(authorPath(name));
+  };
+  return (
+    <span className="collection-patch-author" role="link" tabIndex={0} data-author-href={authorPath(name)}
+          onClick={open} onKeyDown={e => { if (e.key === 'Enter') open(e); }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>
+      by {name}
+    </span>
+  );
+};
+
 const CollectionBody = ({ narrative, cards }) => {
   const blocks = renderCollection(narrative);
   const find = name => (cards || []).find(card => card.seoName === name) || (cards || []).find(card => card.name === name);
@@ -20,7 +37,7 @@ const CollectionBody = ({ narrative, cards }) => {
           return patch ? (
             <Link key={i} className="collection-patch-card" to={`/patch/${encodeURIComponent(patch.seoName)}`}>
               <span className="collection-patch-name">{patch.name}</span>
-              { patch.author && patch.author.name && <span className="collection-patch-author">by {patch.author.name}</span> }
+              { patch.author && patch.author.name && <CardAuthor name={patch.author.name} /> }
               { patch.description && <span className="collection-patch-description">{patch.description}</span> }
             </Link>
           ) : (

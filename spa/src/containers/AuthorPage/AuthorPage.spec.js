@@ -30,7 +30,7 @@ const setup = (authorName, authors) => {
 };
 
 describe('AuthorPage', () => {
-  it('shows the profile, the published patches and the contact link', async () => {
+  it('shows the profile and the published patches', async () => {
     const { container, fetchPatchesAuthorsTags } = setup('Alice', [ { name: 'Alice', wordpressId: 7, blurb: 'I make <b>delays</b>', website: 'https://example.com/a', avatarUrl: '/api/users/7/avatar?v=1' } ]);
     expect(fetchPatchesAuthorsTags).toHaveBeenCalled();
     expect(container.querySelector('#author-name').textContent).toBe('Alice');
@@ -40,11 +40,14 @@ describe('AuthorPage', () => {
     expect(site.getAttribute('href')).toBe('https://example.com/a');
     expect(site.getAttribute('rel')).toBe('noopener noreferrer');
     expect(container.querySelector('.author-avatar').getAttribute('src')).toBe('/api/users/7/avatar?v=1');
-    const contact = container.querySelector('#author-contact a');
-    expect(contact.getAttribute('href')).toBe('https://community.rebeltech.org/');
-    expect(contact.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(container.querySelector('#author-contact')).toBeNull();
     expect(container.querySelectorAll('.patch-tile').length).toBe(1);
     expect(container.querySelector('.patch-title').textContent).toBe('Delay');
+  });
+
+  it('links the author of each patch tile to the author page (issue110)', () => {
+    const { container } = setup('Alice', [ { name: 'Alice' } ]);
+    expect(container.querySelector('.patch-tile a.author-name, .patch-tile [class*="author-name"]').getAttribute('href')).toBe('/patches/authors/Alice');
   });
 
   it('works without a profile', async () => {
@@ -53,7 +56,7 @@ describe('AuthorPage', () => {
     expect(container.querySelector('#author-blurb')).toBeNull();
     expect(container.querySelector('#author-website')).toBeNull();
     expect(container.querySelector('.author-avatar')).toBeNull();
-    expect(container.querySelector('#author-contact a')).not.toBeNull();
+    expect(container.querySelector('#author-contact')).toBeNull();
     expect(container.querySelectorAll('.patch-tile').length).toBe(1);
   });
 
@@ -108,20 +111,22 @@ describe('AuthorPage', () => {
     expect(safeGithubUrl('https://www.github.com/a/b/issues/1')).toBe('https://www.github.com/a/b/issues/1');
   });
 
-  it('links the community page of the username when set, else the plain community link', () => {
+  it('shows the community contact link only when the community username is known', () => {
     const set = setup('Alice', [ { name: 'Alice', community: 'alice_1.x-y' } ]);
     const a = set.container.querySelector('#author-community');
     expect(a.getAttribute('href')).toBe('https://community.rebeltech.org/u/alice_1.x-y/summary');
     expect(a.getAttribute('rel')).toBe('noopener noreferrer');
     expect(a.getAttribute('target')).toBe('_blank');
+    expect(set.container.querySelector('#author-contact').textContent).toContain('To get in touch');
     cleanup();
     const plain = setup('Alice', [ { name: 'Alice' } ]);
     expect(plain.container.querySelector('#author-community')).toBeNull();
-    expect(plain.container.querySelector('#author-contact a').getAttribute('href')).toBe('https://community.rebeltech.org/');
+    expect(plain.container.querySelector('#author-contact')).toBeNull();
+    expect(plain.container.textContent).not.toContain('To get in touch');
     cleanup();
     const bad = setup('Alice', [ { name: 'Alice', community: '../evil?x=1' } ]);
     expect(bad.container.querySelector('#author-community')).toBeNull();
-    expect(bad.container.querySelector('#author-contact a').getAttribute('href')).toBe('https://community.rebeltech.org/');
+    expect(bad.container.querySelector('#author-contact')).toBeNull();
     for (const name of [ '', 'a b', 'a/b', '../x', 'a@b', 'x'.repeat(41), undefined, 5 ]) {
       expect(communityUrl(name), String(name)).toBeNull();
     }

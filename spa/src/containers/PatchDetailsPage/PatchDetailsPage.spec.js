@@ -14,7 +14,7 @@ vi.mock('containers', () => ({
 vi.mock('components', () => {
   const Stub = () => <div />;
   return { Tag: Stub, PatchStats: () => <div id="about" />, PatchTileSmall: Stub,
-           PatchSoundcloud: Stub, PatchPreviewAudio: Stub, PatchDetailsTile: Stub, RunBadges: Stub, PatchFork: Stub, RelatedPatches: Stub };
+           PatchSoundcloud: Stub, PatchPreviewAudio: Stub, PatchDetailsTile: ({ title, text, style }) => <div className="details-tile" data-title={title} data-text={text} data-background={style && style.background} />, RunBadges: Stub, PatchFork: ({ showButton }) => <div id="fork" data-button={String(!!showButton)} />, RelatedPatches: Stub };
 });
 vi.mock('actions', () => {
   const a = () => ({ type: 'NOOP' });
@@ -24,6 +24,7 @@ vi.mock('actions', () => {
 
 import PatchDetailsPage from './PatchDetailsPage';
 import customHistory from '../../customHistory';
+import { TILE_BACKGROUND } from '../../lib/tileColours';
 
 const patch = { _id: '1', seoName: 'foo', name: 'Foo', description: '', instructions: '',
   author: { name: 'a' }, github: [], tags: [] };
@@ -142,5 +143,37 @@ describe('PatchDetailsPage Add to rack (issue57)', () => {
     expect(where.pathname).toBe('/rack');
     const { takeRackAdd } = await import('../RackPage/AddToRack');
     expect(takeRackAdd()).toEqual({ _id: '1', seoName: 'foo', name: 'Foo' });
+  });
+});
+
+describe('PatchDetailsPage FORK button (issue121)', () => {
+  afterEach(cleanup);
+  it.each([['', 'false'], ['#Play', 'false'], ['#Compare', 'false'], ['#Code', 'true']])(
+    'on %s the Fork button is shown: %s', (hash, shown) => {
+      expect(setup('/patch/foo' + hash).container.querySelector('#fork').dataset.button).toBe(shown);
+    });
+});
+
+describe('PatchDetailsPage Instructions box (issues 108 and 109)', () => {
+  afterEach(cleanup);
+  const box = c => c.container.querySelector('.details-tile[data-title="Instructions"]');
+
+  it('shows the instructions when there are some', () => {
+    const c = setup('/patch/foo', { ...patch, instructions: 'Turn it', description: 'About it' });
+    expect(box(c).dataset.text).toBe('Turn it');
+  });
+
+  it('shows the description in the box when the instructions are empty (Buchla288Delay)', () => {
+    const c = setup('/patch/foo', { ...patch, name: 'Buchla288Delay', instructions: '', description: 'Time global at Input A, Feedback on from right out' });
+    expect(box(c).dataset.text).toBe('Time global at Input A, Feedback on from right out');
+    cleanup();
+    const blank = setup('/patch/foo', { ...patch, instructions: '  ', description: 'Use it' });
+    expect(box(blank).dataset.text).toBe('Use it');
+  });
+
+  it('shows no box when there is neither instructions nor description, and the box uses the shared tile colour', () => {
+    expect(box(setup('/patch/foo'))).toBe(null);
+    cleanup();
+    expect(box(setup('/patch/foo', { ...patch, instructions: 'x' })).dataset.background).toBe(TILE_BACKGROUND);
   });
 });

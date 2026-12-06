@@ -1,7 +1,8 @@
 import React from 'react';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { fireEvent } from '@testing-library/react';
 import CollectionBody from './CollectionBody';
 
 afterEach(cleanup);
@@ -32,5 +33,18 @@ describe('CollectionBody', () => {
     expect(c.querySelector('iframe')).toBeNull();
     expect(c.querySelector('[onclick]')).toBeNull();
     expect(c.querySelector('a[href^="javascript"]')).toBeNull();
+  });
+
+  it('opens the author page from the author on a patch card, not the patch (issue110)', () => {
+    let where;
+    const Where = () => { where = useLocation(); return null; };
+    const c = render(
+      <MemoryRouter initialEntries={['/collections/x']}>
+        <Routes><Route path="*" element={<><Where /><CollectionBody narrative="{{patch: Big_Delay}}" cards={cards} /></>} /></Routes>
+      </MemoryRouter>).container;
+    const author = c.querySelector('.collection-patch-author');
+    expect(author.dataset.authorHref).toBe('/patches/authors/Alice');
+    fireEvent.click(author);
+    expect(where.pathname).toBe('/patches/authors/Alice');
   });
 });
