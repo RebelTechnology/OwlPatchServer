@@ -363,7 +363,7 @@ const gone = {};
       E.message({ type: 'load', id: 2, slot: 1, empty: true, name: 'No patch' });
       E.message({ type: 'load', id: 3, slot: 2, module: 'speaker' });
       E.message({ type: 'order', slots: [0, 1, 2] });
-      E.message({ type: 'cables', id: 4, builds: { 0: {}, 1: spec, 2: {} }, cables: [cable(0, jack, 1, 'inL'), cable(0, jack, 1, 'inR'), cable(0, 'A', 1, 'midi1'), ...out] });
+      E.message({ type: 'cables', id: 4, builds: { 0: {}, 1: spec, 2: {} }, cables: [cable(0, jack, 1, 'inL'), cable(0, jack, 1, 'inR'), cable(0, 'midi', 1, 'midi1'), ...out] });
       E.message({ type: 'midi', slot: 0, status: 0x90, d1: 69, d2: vel });
       const q = E.slots.get(1).midi.slice();
       return { peak: speakerPeak(E), midi: q };

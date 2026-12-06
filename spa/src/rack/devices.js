@@ -563,6 +563,20 @@ export function usbB(x, y, w, h, title, id = null) {
   ];
 }
 
+/**
+ * A USB-C socket, lying flat (x, y: top left of the shell; w, h in mm): the stadium-shaped metal shell, its opening
+ * and the thin tongue along the middle. The rack keyboard's MIDI out. With an `id`, also its MIDI input (usbJack).
+ */
+export function usbC(x, y, w, h, title, id = null) {
+  const f = (v) => +v.toFixed(2);
+  return [
+    { kind: "deco", shape: "rect", x, y, w, h, rx: f(h / 2), cls: "usb-shell", title },
+    { kind: "deco", shape: "rect", x: f(x + 0.6), y: f(y + 0.6), w: f(w - 1.2), h: f(h - 1.2), rx: f((h - 1.2) / 2), cls: "usb-open" },
+    { kind: "deco", shape: "rect", x: f(x + 1.9), y: f(y + h / 2 - 0.3), w: f(w - 3.8), h: 0.6, rx: 0.2, cls: "usb-tongue" },
+    ...usbJack(id, x, y, w, h, title),
+  ];
+}
+
 // ---------------------------------------------------------------- values
 
 /** The parameter's value for a normalised position v (0..1), as the patch maps it (linear, or log taper). */

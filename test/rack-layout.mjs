@@ -6,7 +6,7 @@
 //   panels, the modules) have every panel's top at one y, the panels 4 mm apart in row order, the header strips'
 //   tops on one line, the row SVG as tall as the tallest panel; a reorder keeps it. Narrow (stacked) rows are
 //   unchanged: each panel under the one before.
-// - issue89: a keyboard added is patched from its MIDI A to the first free USB socket in the row's order (a device's
+// - issue89: a keyboard added is patched from its MIDI out to the first free USB socket in the row's order (a device's
 //   USB A before its USB B): with one device, to it; with its socket taken, to the next device's; with every socket
 //   taken, with no device or with only a Magus (no USB socket), no cable; named in the Add's notice; the cable is
 //   in the state and the link; a restored link adds none.
@@ -97,7 +97,7 @@ await check('stacked (narrow): each panel under the one before it, at x 0', asyn
 
 // ---------------------------------------------------------------- issue89: the keyboard's USB cable
 
-await check('a keyboard added is patched from its MIDI A to the first free USB socket', async () => {
+await check('a keyboard added is patched from its MIDI out to the first free USB socket', async () => {
   const { rack } = await make(false);
   const notices = [];
   rack.addEventListener('notice', (e) => notices.push(e.detail.text));
@@ -107,21 +107,21 @@ await check('a keyboard added is patched from its MIDI A to the first free USB s
   await rack.load(link('v=2&rack=Witch:Synthetic_Rack_Gain'));
   let [witch] = devs(rack);
   const k0 = await rack.addModule('keyboard');
-  assert.deepEqual(kbCables(k0), [['A', witch, 'usbB']], 'one device');
+  assert.deepEqual(kbCables(k0), [['midi', witch, 'usbB']], 'one device');
   assert.match(notices.at(-1), /^Added the keyboard; cables: .*USB B/);
   // the cable is in the link, and loading the link keeps it and adds none
   const text = formatRack(rack.state(), DEVICES);
-  assert.match(text, /&keys=0:100&cables=k\.A-0\.usbB\.\d+$/);
+  assert.match(text, /&keys=0:100&cables=k\.midi-0\.usbB\.\d+$/);
   await rack.load(link(text));
   [witch] = devs(rack);
-  assert.deepEqual(rack.internal.cables.map((k) => [k.from.jack, k.to.build, k.to.jack]), [['A', witch, 'usbB']], "the link's cable");
+  assert.deepEqual(rack.internal.cables.map((k) => [k.from.jack, k.to.build, k.to.jack]), [['midi', witch, 'usbB']], "the link's cable");
 
   // the Witch's socket taken: the next keyboard goes to the Lich, its USB A, then its USB B, then none
   const lich = await rack.addDevice({ device: 'Lich', patch: { model: gain.model } });
   const k1 = await rack.addModule('keyboard');
-  assert.deepEqual(kbCables(k1), [['A', lich, 'usbA']], "the Witch's socket taken");
+  assert.deepEqual(kbCables(k1), [['midi', lich, 'usbA']], "the Witch's socket taken");
   const k2 = await rack.addModule('keyboard');
-  assert.deepEqual(kbCables(k2), [['A', lich, 'usbB']], "the Lich's USB A taken");
+  assert.deepEqual(kbCables(k2), [['midi', lich, 'usbB']], "the Lich's USB A taken");
   const k3 = await rack.addModule('keyboard');
   assert.deepEqual(kbCables(k3), [], 'every socket taken');
   assert.match(notices.at(-1), /^Added the keyboard( \d+)?\.$/);
@@ -132,7 +132,7 @@ await check('a keyboard added is patched from its MIDI A to the first free USB s
   const q = await rack.addModule('sequencer');
   rack.connect({ slot: q, jack: 'midi' }, { slot: l2, jack: 'usbA' });
   const k4 = await rack.addModule('keyboard');
-  assert.deepEqual(kbCables(k4), [['A', l2, 'usbB']], "a sequencer's cable on the USB A");
+  assert.deepEqual(kbCables(k4), [['midi', l2, 'usbB']], "a sequencer's cable on the USB A");
 
   // no device, and a Magus (no USB socket): no cable
   await rack.load(link('v=2&rack='));
