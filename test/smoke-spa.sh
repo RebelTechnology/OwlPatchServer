@@ -337,7 +337,7 @@ done
 ab click ".play-displays canvas" >/dev/null 2>&1
 wait_for "document.getElementById('play-meter-canvas') !== null && document.getElementById('play-spectrum-canvas') === null" "the click after the frequency graph to return to the VU meter"
 # One minus, to the right of the meter above the selector, collapses and restores the audio player and the meter.
-[ "$(ab eval "[...document.querySelector('.play-display-side').children].map(e => e.className).join()" 2>&1)" = '"play-display-minimise,play-display-toggle"' ] || fail "the minus is not above the selector"
+[ "$(ab eval "[...document.querySelector('.play-display-side').children].map(e => e.className).join()" 2>&1)" = '"play-display-minimise,play-display-select play-meter-select selected,play-display-select play-scope-select,play-display-select play-spectrum-select"' ] || fail "the minus is not above the three display icons"
 ab click ".play-display-minimise" >/dev/null 2>&1 || fail "no minus beside the meter"
 wait_for "!document.querySelector('.mini-player') && !document.querySelector('.play-display canvas')" "the audio player and the meter to collapse"
 ab click ".play-display-minimise" >/dev/null 2>&1 || fail "no minus to restore the meter"

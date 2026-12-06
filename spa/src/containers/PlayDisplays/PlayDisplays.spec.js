@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup, act } from '@testing-library/react';
-import PlayDisplays, { drawMeter, WIDTH, HEIGHT, MINIMISE_LABEL, RESTORE_LABEL } from './PlayDisplays';
+import PlayDisplays, { drawMeter, drawScope, drawSpectrum, BANDS, WIDTH, HEIGHT, MINIMISE_LABEL, RESTORE_LABEL } from './PlayDisplays';
 import { fftMagnitudes } from 'lib/fft';
 
 // A webAudio instance that records subscriptions and lets the test push data.
@@ -113,7 +113,9 @@ describe('PlayDisplays', () => {
     pending.forEach(f => f && f());
   });
   const setup = () => render(<PlayDisplays instance={instance} />);
-  const toggle = (container, id) => container.querySelector(`#${id} .play-display-toggle`);
+  const NAMES = { 'play-meter': 'VU meter', 'play-scope': 'Scope', 'play-spectrum': 'Frequency' };
+  const toggle = (container, id) => container.querySelector(`#${id} button[aria-label="${NAMES[id]}"]`);
+  const icon = (container, name) => container.querySelector(`.play-display-side button[aria-label="${name}"]`);
   const drawCalls = () => ctx.fillRect.mock.calls.length + ctx.stroke.mock.calls.length;
 
   beforeEach(() => {
@@ -152,10 +154,25 @@ describe('PlayDisplays', () => {
     expect(seen).toEqual([['play-scope'], ['play-spectrum'], ['play-meter'], ['play-scope']]);
   });
 
-  it('a click on the title steps too', () => {
+  it('the three icons choose the display directly, and mark the one shown (issue102)', () => {
     const { container } = setup();
-    fireEvent.click(toggle(container, 'play-meter'));
+    const side = container.querySelector('.play-display-side');
+    expect([...side.querySelectorAll('button')].map(b => b.getAttribute('aria-label')))
+      .toEqual([MINIMISE_LABEL, 'VU meter', 'Scope', 'Frequency']);
+    expect(side.querySelectorAll('button svg')).toHaveLength(4);
+    side.querySelectorAll('button').forEach(b => expect(b.getAttribute('title')).toBeTruthy());
+    expect(side.textContent).toBe('');
+    fireEvent.click(icon(container, 'Frequency'));
+    expect(shownIds(container)).toEqual(['play-spectrum']);
+    expect(icon(container, 'Frequency').getAttribute('aria-pressed')).toBe('true');
+    expect(icon(container, 'Frequency').className).toContain('selected');
+    expect(icon(container, 'Scope').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(icon(container, 'Scope'));
     expect(shownIds(container)).toEqual(['play-scope']);
+    fireEvent.click(icon(container, 'VU meter'));
+    expect(shownIds(container)).toEqual(['play-meter']);
+    expect(container.querySelector('.play-display-toggle')).toBeNull();
+    expect([...container.querySelectorAll('button')].every(b => b.querySelector('svg'))).toBe(true);
   });
 
   it('draws the display shown from its data', () => {
@@ -231,8 +248,7 @@ describe('PlayDisplays', () => {
     it('stands above the selector, to the right of the display, and collapses it', () => {
       const { container } = setup();
       const side = container.querySelector('.play-display-side');
-      expect([...side.children].map(c => c.className)).toEqual(['play-display-minimise', 'play-display-toggle']);
-      expect(side.querySelector('.play-display-toggle').textContent).toBe('VU meter');
+      expect([...side.children].map(c => c.className.split(' ')[0])).toEqual(['play-display-minimise', 'play-display-select', 'play-display-select', 'play-display-select']);
       expect(side.previousElementSibling.id).toBe('play-meter-canvas');
       expect(side.parentElement.lastElementChild).toBe(side);
       expect(minimise(container).querySelectorAll('path').length).toBe(1);
@@ -244,7 +260,7 @@ describe('PlayDisplays', () => {
       expect(minimise(container).querySelector('path').getAttribute('d')).toBe('M4 10 L16 10');
       expect(container.querySelector('canvas')).toBeNull();
       expect(minimise(container).getAttribute('aria-expanded')).toBe('false');
-      expect(container.querySelector('.play-display-toggle').textContent).toBe('VU meter');
+      expect(icon(container, 'VU meter').getAttribute('aria-pressed')).toBe('true');
     });
 
     it('does no meter, scope or FFT work while collapsed, and resumes when restored', () => {
@@ -268,8 +284,8 @@ describe('PlayDisplays', () => {
     it('stays collapsed when stepping to the scope and the frequency graph, with no subscription', () => {
       const { container } = setup();
       fireEvent.click(minimise(container));
-      fireEvent.click(toggle(container, 'play-meter'));
-      expect(container.querySelector('.play-display-toggle').textContent).toBe('Scope');
+      fireEvent.click(icon(container, 'Scope'));
+      expect(icon(container, 'Scope').getAttribute('aria-pressed')).toBe('true');
       expect(container.querySelector('canvas')).toBeNull();
       expect(instance.meter.size + instance.scope.size).toBe(0);
     });
@@ -296,10 +312,135 @@ describe('PlayDisplays', () => {
     });
   });
 
+  describe('sound off (issue100, issue101)', () => {
+    const lastRects = () => ctx.fillRect.mock.calls.map(c => c[3]);
+    const setupOff = () => render(<PlayDisplays instance={instance} soundOn={false} />);
+
+    it('draws the meter at rest, with no bar, and subscribes to nothing', () => {
+      const { container } = setupOff();
+      expect(container.querySelector('#play-meter-canvas').dataset.draws).toBe('1');
+      expect(instance.meter.size + instance.scope.size).toBe(0);
+      // only the background (full height) and bars of zero height
+      const heights = ctx.fillRect.mock.calls.slice(1).map(c => c[3]);
+      expect(heights.length).toBeGreaterThan(0);
+      heights.forEach(h => expect(h).toBeCloseTo(0, 5));
+    });
+
+    it('turning the sound off brings the meter to zero', () => {
+      const { container, rerender } = render(<PlayDisplays instance={instance} soundOn />);
+      act(() => { instance.pushMeter(METER); });
+      runFrames();
+      ctx.fillRect.mockClear();
+      rerender(<PlayDisplays instance={instance} soundOn={false} />);
+      expect(container.querySelector('#play-meter-canvas').dataset.draws).toBe('2');
+      ctx.fillRect.mock.calls.slice(1).forEach(c => expect(c[3]).toBeCloseTo(0, 5));
+      expect(instance.meter.size).toBe(0);
+      act(() => { instance.pushMeter(METER); });
+      expect(raf).toHaveBeenCalledTimes(1);
+    });
+
+    it('turning the sound off clears the scope to a flat line and the frequency graph to nothing', () => {
+      const { container, rerender } = render(<PlayDisplays instance={instance} soundOn />);
+      fireEvent.click(icon(container, 'Scope'));
+      act(() => { instance.pushScope(SCOPE); });
+      runFrames();
+      ctx.lineTo.mockClear();
+      rerender(<PlayDisplays instance={instance} soundOn={false} />);
+      const ys = ctx.lineTo.mock.calls.map(c => c[1]);
+      expect(ys.length).toBeGreaterThan(WIDTH - 1);
+      ys.forEach(y => expect(y).toBeCloseTo(HEIGHT / 2, 5));
+      fireEvent.click(icon(container, 'Frequency'));
+      expect(container.querySelector('#play-spectrum-canvas').dataset.draws).toBe('1');
+      ctx.fillRect.mock.calls.slice(-BANDS).forEach(c => expect(c[3]).toBeCloseTo(0, 5));
+      expect(instance.scope.size).toBe(0);
+    });
+
+    it('restoring the minimised row with the sound off draws the current display at rest', () => {
+      const props = { instance, soundOn: false, onMinimise: () => {} };
+      const { container, rerender } = render(<PlayDisplays {...props} collapsed />);
+      expect(container.querySelector('canvas')).toBeNull();
+      ctx.fillRect.mockClear();
+      rerender(<PlayDisplays {...props} collapsed={false} />);
+      expect(container.querySelector('#play-meter-canvas').dataset.draws).toBe('1');
+      expect(ctx.fillRect).toHaveBeenCalled();
+      expect(lastRects().length).toBeGreaterThan(4);
+      fireEvent.click(icon(container, 'Scope'));
+      expect(container.querySelector('#play-scope-canvas').dataset.draws).toBe('1');
+      expect(ctx.stroke).toHaveBeenCalled();
+    });
+  });
+
   it('unsubscribes everything on unmount', () => {
     const { unmount } = setup();
     unmount();
     expect(instance.meter.size).toBe(0);
     expect(instance.scope.size).toBe(0);
+  });
+});
+
+describe('the scope triggers on a rising zero crossing (issue104)', () => {
+  const traces = (block, count = 1) => {
+    const pts = [];
+    const ctx = { fillRect() {}, beginPath() {}, stroke() {}, moveTo: (x, y) => pts.push([x, y]), lineTo: (x, y) => pts.push([x, y]) };
+    const strongest = drawScope(ctx, { sampleRate: 48000, samples: Array.from({ length: count }, () => block) });
+    return { ys: pts.filter(p => p[0] === 0 || p[0] > 0).map(p => p[1]), pts, strongest };
+  };
+  // the first point of the trace (after the centre line's two points)
+  const firstY = block => {
+    const pts = [];
+    const ctx = { fillRect() {}, beginPath() {}, stroke() {}, moveTo: (x, y) => pts.push([x, y]), lineTo: (x, y) => pts.push([x, y]) };
+    drawScope(ctx, { sampleRate: 48000, samples: [block] });
+    return pts[2][1]; // 0: centre line start, 1: centre line end, 2: trace start
+  };
+  const wave = (f, n, offset, shape) => Float32Array.from({ length: n }, (_, i) => {
+    const phase = ((i + offset) * f / 48000) % 1;
+    return shape === 'saw' ? 0.8 * (2 * phase - 1) : 0.8 * Math.sin(2 * Math.PI * phase);
+  });
+
+  it('starts a sine at the same phase on consecutive frames, whatever the block starts at', () => {
+    const ys = [0, 137, 700, 1500, 2048 * 3 + 11].map(off => firstY(wave(1234.5, 2048, off, 'sine')));
+    ys.forEach(y => expect(y).toBeCloseTo(HEIGHT / 2, 0));
+  });
+
+  it('starts a saw at the same phase on consecutive frames', () => {
+    // a saw rises through zero in the middle of each period
+    const ys = [0, 91, 333, 2048, 5000].map(off => firstY(wave(777, 2048, off, 'saw')));
+    ys.forEach(y => expect(Math.abs(y - HEIGHT / 2)).toBeLessThan(3));
+  });
+
+  it('draws a block with no crossing, as before', () => {
+    const flat = new Float32Array(2048).fill(0.5);
+    const { strongest, pts } = traces(flat);
+    expect(strongest).toBeCloseTo(0.5);
+    expect(pts.length).toBeGreaterThan(WIDTH);
+    const down = Float32Array.from({ length: 2048 }, (_, i) => -i / 2048);
+    expect(traces(down).strongest).toBeGreaterThan(0.2);
+  });
+});
+
+describe('the frequency graph bands (issue103)', () => {
+  const bandsOf = block => {
+    const rects = [];
+    const ctx = { fillStyle: '', fillRect: (x, y, w, h) => rects.push({ x, y, w, h }), beginPath() {}, moveTo() {}, lineTo() {}, stroke() {} };
+    drawSpectrum(ctx, { sampleRate: 48000, samples: [block, block] });
+    return rects.slice(1);
+  };
+
+  it('draws twice as many bands as there are pixels, over the same range', () => {
+    const rects = bandsOf(sine(1000, 2048, 48000));
+    expect(BANDS).toBe(WIDTH * 2);
+    expect(rects).toHaveLength(BANDS);
+    expect(rects[0].x).toBe(0);
+    expect(rects[BANDS - 1].x + rects[BANDS - 1].w).toBeCloseTo(WIDTH);
+  });
+
+  it('puts a test tone in the right band', () => {
+    [440, 1000, 5000, 12000].forEach(f => {
+      const rects = bandsOf(sine(f, 2048, 48000));
+      let top = 0;
+      rects.forEach((r, i) => { if(r.h > rects[top].h){ top = i; } });
+      const centre = 20 * Math.pow(24000 / 20, (top + 0.5) / BANDS);
+      expect(Math.abs(Math.log(centre / f))).toBeLessThan(Math.log(24000 / 20) / BANDS * 4);
+    });
   });
 });

@@ -146,6 +146,10 @@ class PatchPreview extends Component {
 
   applyAudioSource(audioSelectValue){
     const { instance } = this.props.webAudioPatch;
+    if(!instance){
+      this.setState({ audioSelectValue });
+      return;
+    }
     this.setState({ audioSelectValue, inputPlaying: audioSelectValue !== 'none' });
     if(this.audioNode && !audioFileInput(audioSelectValue)) this.audioNode.pause();
 
@@ -311,9 +315,9 @@ class PatchPreview extends Component {
         webAudioPatch.instance.connectToOutput({ outputs: this.props.patch.outputs });
       }
     }
-    // The sound went off: the input is not playing any more (the player's element goes with it).
+    // The sound went off: the input is stopped (the player itself stays on the Play tab).
     if(prevProps.webAudioPatch.isPlaying && !webAudioPatch.isPlaying && this.state.inputPlaying){
-      this.setState({ inputPlaying: false });
+      this.stopAudioSource();
     }
     // The audio input element belongs to the tab; the other tab's element takes over the input.
     if(webAudioPatch.isPlaying && webAudioPatch.instance && !this.pendingInput && this.state.inputPlaying
@@ -383,12 +387,13 @@ class PatchPreview extends Component {
     return !!compare && compare.status === 'active';
   }
 
-  // The audio input of the emulator: a mini player, shown while the sound is on, on the Play and Compare tabs. On the Play
+  // The audio input of the emulator: a mini player, on the Play tab (always) and the Compare tab (while the sound is on). On the Play
   // tab the minus beside the meter hides it (collapsed): the input goes on playing, and stops with its own controls.
-  renderAudioInput(collapsed){
+  // On the Play tab (`always`) it is shown whether the sound is on or off, and goes only when its row is minimised.
+  renderAudioInput(collapsed, always = false){
     const { webAudioPatch } = this.props;
     const { audioSelectValue, inputPlaying } = this.state;
-    if(!webAudioPatch.isPlaying) return null;
+    if(!webAudioPatch.isPlaying && !always) return null;
 
     const playAudioFile = !!audioFileInput(audioSelectValue);
     const audioSampleBasePath = import.meta.env.BASE_URL + 'audio/';
@@ -426,10 +431,10 @@ class PatchPreview extends Component {
     return (
       <div className="patch-preview-buttons">
         <div className="play-meter-row">
-          { this.renderAudioInput(meter && playerCollapsed) }
+          { this.renderAudioInput(meter && playerCollapsed, meter) }
 
           { meter && webAudioPatch.isReady && webAudioPatch.instance && (
-            <PlayDisplays instance={webAudioPatch.instance} collapsed={playerCollapsed}
+            <PlayDisplays instance={webAudioPatch.instance} collapsed={playerCollapsed} soundOn={!!webAudioPatch.isPlaying}
               onMinimise={() => this.setState({ playerCollapsed: !this.state.playerCollapsed })} />
           )}
         </div>

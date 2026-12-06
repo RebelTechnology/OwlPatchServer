@@ -53,7 +53,7 @@ if (typeof globalThis.performance === 'undefined') {
 const STATE_INTERVAL = 4096;
 // Frames between two 'meter' messages, and the frames of audio each 'scope' block holds.
 const METER_INTERVAL = 1024;
-const SCOPE_FRAMES = 1024;
+const SCOPE_FRAMES = 2048;
 const CHANNELS = 2;
 const PARAMETER_NAMES = 5;
 
