@@ -68,15 +68,23 @@ The sign-in page (`/oidc/authorize`) offers three test users, no password; each 
 
 | User | wpUserId | Role | Patches |
 | --- | --- | --- | --- |
-| Preview Admin | 4242 | administrator | owns SineSynth, MIDItestMinMax and MaxiSine; can edit every patch |
+| Preview Admin | 4242 | administrator | owns SineSynth and MIDItestMinMax; can edit every patch |
 | Preview Author | 4243 | none | owns CppTest, FaustTest and HeavyPd |
 | Preview Plain User | 4244 | none | none: can edit nothing |
 
-Real patches by 4242 to 4244 are not loaded, so the test users own only the fixtures. Checked with the real stack
+The author OWL (wpUserId 4245) is not a sign-in choice; it is seeded for the author page (issue112, below). Real patches by 4242 to 4245 are not loaded, so the test users own only the fixtures. Checked with the real stack
 (`GET /api/login`, the choice, the callback through the public URLs, `GET /api/me`, `PUT /api/patch/<id>`): the admin
 edits any patch, the author edits its own and gets 401 on the admin's, the plain user gets 401 on any. The gate
 check `ci/quick.d/55-testserver-login.sh` covers the public base and the choice with the tunnel stubbed (and
 `52-testserver.sh` the tunnel URL becoming the base).
+
+## The OWL author (issue112)
+
+`test/preview/seed-owl-author.js` runs after the fixtures and the real patches are loaded. It makes the author OWL
+(wpUserId 4245) with every profile setting: blurb, website, SoundCloud, Bandcamp, GitHub and community username (placeholder
+values on `example.com`, `owl-example`) and an avatar (`spa/public/site/apple-touch-icon.png`), set through the API so its
+validation applies. OWL owns the MaxiSine fixture and any real patch whose author is the name "OWL" with no WordPress id.
+`/patches/authors/OWL` shows every field. Check: `ci/quick.d/57-testserver-owl-author.sh` (the API in-process, no containers).
 
 ## Web builds (issue95)
 

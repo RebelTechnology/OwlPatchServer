@@ -81,6 +81,9 @@ echo "== seeding and compiling the preview patches (one per type)"
 API_URL="$_preview_api_url" MONGO_URL="$_preview_mongo_url" SESSION_SECRET="$_preview_secret" API_DIR="$ROOT/api" \
   node "$ROOT/test/preview/seed-and-build.js" "$PREVIEW_OUT/patches.json" || die "seeding/compiling the patches failed"
 preview_stack_real_patches || die "could not load the real patches"
+echo "== the OWL author with every profile setting (issue112)"
+API_URL="$_preview_api_url" MONGO_URL="$_preview_mongo_url" SESSION_SECRET="$_preview_secret" API_DIR="$ROOT/api" \
+  node "$ROOT/test/preview/seed-owl-author.js" "$PREVIEW_OUT/patches.json" || die "seeding the OWL author failed"
 echo "== checking that every web build is served"
 node "$ROOT/test/preview/check-builds.js" "$_preview_api_url" "$PREVIEW_OUT/patches.json" || die "a web build is not served (issue95)"
 printf '%s\n' "$TS_PUBLIC_BASE" > "$TESTSERVER_STATE/public-base"
