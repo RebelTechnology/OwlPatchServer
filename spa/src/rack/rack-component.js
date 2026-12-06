@@ -14,11 +14,12 @@ import { cpu, setBudget, refusal, cpuBadge, showCpu } from "./rack-cpu.js";
 import { MAX_DEVICES, MAX_MODULES, validate, fileText, fromFile, FILE_MAX, LFO_SHAPES, LFO_HZ, PLAYER_DB, KEY_OCTAVE, KEY_VELOCITY,
   SEQ_STEPS, SEQ_LENGTHS, SEQ_NOTE, SEQ_BPM, SEQ_SEED, SEQ_LOOPS, seqLoop } from "./rack-state.js";
 import { formatValue } from "./hash.js";
+import { meterColour } from "./meter.js";
 import { withMappings, offersOn, OLED_DEVICES } from "./rack-mapping.js";
 
 // the device menu's order (issue bde5fcd9), as on the patch page; a new rack's device is the first
 // then the generic device (G6c, D209), laid out from its patch
-export const DEVICE_ORDER = ["Witch", "Modular", "Lich", "Genius", "Magus", "Generic"];
+export const DEVICE_ORDER = ["Modular", "Lich", "Genius", "Magus", "Witch", "Generic"];
 /** An empty device's name (issue118, D212): a device with no patch, its ins passed to its outs, until one is chosen. */
 export const NO_PATCH = "No patch";
 // its spec: no parameter, button or output, mapped on every device (so its panel, jacks and tables are a patch's);
@@ -189,6 +190,7 @@ if (!catalogue || typeof catalogue.describe !== "function" || typeof catalogue.c
 const tapNow = options.now || (() => performance.now());
 const media = options.media || ((q) => window.matchMedia(q));
 const workletUrl = options.workletUrl || new URL("./owl-worklet.js", import.meta.url).href;
+const clock = options.now || (() => performance.now());
 const offered = (options.devices || DEVICE_ORDER).filter((d) => DEVICES[d]);
 if (options.costs !== undefined && cpu.table === undefined) cpu.table = options.costs;
 if (Number.isFinite(options.limit) && options.limit > 0) cpu.limit = options.limit;
@@ -2407,16 +2409,33 @@ function message(m) {
   }
 }
 
-/** The meters: every slot's peaks on its header; the master's on the speaker's panel. */
+/** The meters: every slot's peaks on its header; the master's on the speaker's panel. A level meter is green, yellow
+ * or orange by its peak, and red for CLIP_HOLD_MS after a peak above 0 dBFS (meter.js). */
 function showMeters(master) {
   const w = (x) => Math.max(0, Math.min(100, (dbfs(x) + 60) / 60 * 100)) || 0;
+  const now = clock();
   for (const s of rack.row) {
     // the LFO's meters show its value, 0..1 (D178); the others peaks in dBFS
-    const lw = (x) => (s.kind === "lfo" || s.kind === "sequencer" ? Math.max(0, Math.min(100, 100 * x)) : w(x));
-    (s.meters || []).forEach((el, c) => { el.style.width = `${lw(s.peak[c] || 0).toFixed(1)}%`; });
+    const value = s.kind === "lfo" || s.kind === "sequencer";
+    const lw = (x) => (value ? Math.max(0, Math.min(100, 100 * x)) : w(x));
+    const pk = s.kind === "speaker" ? master : s.peak;
+    if (!s.clipAt) s.clipAt = [-Infinity, -Infinity];
+    // one colour per channel, from the peak the slot's bars show (the speaker's: the master)
+    const col = [0, 1].map((c) => {
+      if (value) return null;
+      const r = meterColour(pk[c] || 0, now, s.clipAt[c]);
+      s.clipAt[c] = r.clipAt;
+      return r.colour;
+    });
+    (s.meters || []).forEach((el, c) => {
+      el.style.width = `${lw(s.peak[c] || 0).toFixed(1)}%`;
+      if (col[c]) el.setAttribute("data-level", col[c]);
+    });
     if (s.bars) {
-      const pk = s.kind === "speaker" ? master : s.peak;
-      s.bars.forEach((b, c) => { const hh = 40 * lw(pk[c] || 0) / 100; b.setAttribute("y", (90 - hh).toFixed(2)); b.setAttribute("height", hh.toFixed(2)); });
+      s.bars.forEach((b, c) => {
+        const hh = 40 * lw(pk[c] || 0) / 100; b.setAttribute("y", (90 - hh).toFixed(2)); b.setAttribute("height", hh.toFixed(2));
+        if (col[c]) b.setAttribute("data-level", col[c]);
+      });
     }
   }
 }
@@ -2929,7 +2948,7 @@ Object.assign(self, {
 });
 rack.self = self;
 rack.cpu = cpu;
-rack.api = { addDevice: (device, { empty = false } = {}) => addDevice(device, empty ? EMPTY : null), isEmpty: (slot) => isEmpty(slotOf(slot)), addModule, layoutRow, jackAt, jackPos, removeSlot: (slot) => removeSlot(slotOf(slot)), moveSlot: (slot, dir) => moveSlot(slotOf(slot), dir),
+rack.api = { showMeters, addDevice: (device, { empty = false } = {}) => addDevice(device, empty ? EMPTY : null), isEmpty: (slot) => isEmpty(slotOf(slot)), addModule, layoutRow, jackAt, jackPos, removeSlot: (slot) => removeSlot(slotOf(slot)), moveSlot: (slot, dir) => moveSlot(slotOf(slot), dir),
   setFocus: (slot) => setFocus(slotOf(slot)), slotName: (slot) => slotName(slotOf(slot)), cableText,
   setCables: (list) => { rack.cables = []; for (const c of list) addCable(c, false); cablesChanged(null); },
   rowState, exportFile, setDevice: (slot, device) => setDevice(slotOf(slot), device),
