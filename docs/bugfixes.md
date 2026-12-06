@@ -226,3 +226,7 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - **FORK button on every tab (issue121).** The button showed on About, Play, Compare and Code. It now shows only on the Code tab; the fork count and the "Forked from" link stay on every tab. Fixed with issue121 (`PatchFork.spec.js`, `PatchDetailsPage.spec.js`).
 
 - **Licence line shown for patches with no licence.** The patch page showed "Licence: not specified" when the patch had no licence. It now shows no licence line at all in that case (no label, no placeholder); the licence field on the editor is unchanged. (`PatchTileSmall.spec.js`, `test/smoke-publish.sh`).
+
+- **Keyboard: Sine and Saw ignored the pitch bend wheel.** In Sine and Saw modes the wheel moved but the tone did not change. The tone now bends by up to two semitones, springs back with the wheel, and a bend already applied carries to notes played afterwards (`keyTone.spec.js`, `MidiKeyboard.spec.js`).
+
+- **Keyboard: held keys stayed drawn on the old key after an octave shift.** Keys held by shift-click, shift plus a computer key or the sustain pedal kept their colour on the key they were pressed on. A shift now moves each held note an octave (released and played again at the new pitch, in MIDI, Sine and Saw modes) and draws it on the key that now carries it (`MidiKeyboard.spec.js`).

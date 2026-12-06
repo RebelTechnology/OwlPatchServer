@@ -7,10 +7,24 @@ export const TONE_WAVEFORMS = { sine: 'sine', saw: 'sawtooth' };
 const GAIN = 0.2;
 const RELEASE_SECONDS = 0.03;
 
+// Pitch bend as in MIDI: 14 bits, centre 8192, and the full wheel bends by two semitones.
+export const PITCH_BEND_CENTRE = 8192;
+export const PITCH_BEND_RANGE_SEMITONES = 2;
+export const bendCents = value => (
+  ((Number(value) - PITCH_BEND_CENTRE) / PITCH_BEND_CENTRE) * PITCH_BEND_RANGE_SEMITONES * 100
+);
+
 export const noteFrequency = note => 440 * Math.pow(2, (note - 69) / 12);
 
 export const createKeyTone = (audioContext, target, waveform = 'sine') => {
   const voices = new Map();
+  let bend = 0;
+
+  const applyBend = osc => {
+    if(osc.detune){
+      osc.detune.value = bend;
+    }
+  };
 
   const noteOn = note => {
     if(voices.has(note)){
@@ -20,6 +34,7 @@ export const createKeyTone = (audioContext, target, waveform = 'sine') => {
     const gain = audioContext.createGain();
     osc.type = waveform;
     osc.frequency.value = noteFrequency(note);
+    applyBend(osc);
     gain.gain.value = GAIN;
     osc.connect(gain);
     gain.connect(target);
@@ -44,7 +59,13 @@ export const createKeyTone = (audioContext, target, waveform = 'sine') => {
     };
   };
 
+  // Bends every sounding note, and the ones played after, by the pitch bend wheel value (0 to 16383).
+  const setPitchBend = value => {
+    bend = bendCents(value);
+    voices.forEach(({ osc }) => applyBend(osc));
+  };
+
   const allOff = () => Array.from(voices.keys()).forEach(noteOff);
 
-  return { noteOn, noteOff, allOff, waveform };
+  return { noteOn, noteOff, allOff, setPitchBend, waveform };
 };

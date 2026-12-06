@@ -153,6 +153,7 @@ class MidiKeyboard extends Component {
       const create = this.props.createTone || createKeyTone;
       this.tone = create(instance.audioContext, instance.inputTarget, TONE_WAVEFORMS[mode]);
       this.toneInstance = instance;
+      this.tone.setPitchBend && this.tone.setPitchBend(this.state.pitchBend);
     }
     return this.tone;
   }
@@ -253,6 +254,10 @@ class MidiKeyboard extends Component {
   handlePitchBend(value){
     const v = Math.max(0, Math.min(PITCH_BEND_MAX, Math.round(Number(value))));
     this.setState({ pitchBend: v });
+    // Sine and Saw bend their own tone; MIDI mode sends the bend on
+    if(this.state.mode !== 'midi' && this.tone && this.tone.setPitchBend){
+      this.tone.setPitchBend(v);
+    }
     this.sendMidi(0xE0, v & 0x7F, v >> 7, () => owl.sendPitchBend(v));
   }
 
@@ -335,9 +340,18 @@ class MidiKeyboard extends Component {
       return;
     }
 
-    this.setState({
-      octaveShift: octaveShift + amount
-    });
+    // Held notes move with the shift: each is released and played again an octave on, and drawn on its new key.
+    const { heldNotes } = this.state;
+    const moved = heldNotes.map(n => n + amount * 12);
+    const kept = moved.filter(n => n >= 0 && n <= 127);
+    heldNotes.forEach(n => this.handleNoteOff(n));
+    kept.forEach(n => this.handleNoteOn(n));
+
+    this.setState(({ notesDown }) => ({
+      octaveShift: octaveShift + amount,
+      heldNotes: kept,
+      notesDown: notesDown.filter(n => heldNotes.indexOf(n) === -1)
+    }));
 
   }
 
@@ -562,7 +576,7 @@ class MidiKeyboard extends Component {
             <Note
               key={i}
               noteIsDown={noteIsDown}
-              externalDown={midiNotes.indexOf(note) > -1}
+              externalDown={midiNotes.indexOf(note) > -1 || heldNotes.indexOf(note) > -1}
               mouseIsDown={mouseIsDown}
               held={heldNotes.indexOf(note) > -1}
               sustain={sustain}
@@ -582,7 +596,7 @@ class MidiKeyboard extends Component {
             <Note
               key={i}
               noteIsDown={noteIsDown}
-              externalDown={midiNotes.indexOf(note) > -1}
+              externalDown={midiNotes.indexOf(note) > -1 || heldNotes.indexOf(note) > -1}
               mouseIsDown={mouseIsDown}
               held={heldNotes.indexOf(note) > -1}
               sustain={sustain}
