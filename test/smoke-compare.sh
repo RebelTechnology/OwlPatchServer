@@ -110,6 +110,11 @@ for sel in '.compare-bar' '.compare-switch' '.compare-leave'; do
   [ "$(ab eval "String(!!document.querySelector('$sel'))" 2>&1)" = '"false"' ] || fail "the Compare tab still has $sel"
 done
 ab eval "String(document.querySelector('.compare').textContent.includes('RECORD'))" 2>&1 | grep -q false || fail "the RECORD note is still there"
+# side B shows its controls with the sound off, as A does
+wait_for "document.querySelectorAll('.compare-side-b svg').length > 0" "side B's controls with the sound off"
+[ "$(ab eval "document.querySelectorAll('.compare-side-a svg').length > 0" 2>&1)" = 'true' ] || fail "side A shows no controls with the sound off"
+ab screenshot "$OUT/compare-sound-off.png" >/dev/null 2>&1
+wait_for "!!document.querySelector('.play-meter-row .play-displays canvas')" "the meter on the Compare tab with the sound off"
 check_errors
 
 # --- the sound starts both patches -------------------------------------------------------------------------
@@ -126,6 +131,14 @@ expect_text '.compare-output' "Output: A"
 [ "$(ab eval "document.querySelectorAll('.compare-side-b input[type=range]').length" 2>&1)" = '0' ] || fail "side B shows sliders"
 [ "$(ab eval "document.querySelectorAll('.compare-side-b svg').length > 0" 2>&1)" = 'true' ] || fail "side B shows no knobs"
 wait_for "!!document.querySelector('.play-meter-row .play-displays canvas')" "the meter on the Compare tab"
+# a peaking bar is green up to the threshold, and yellow or red only above it
+ab eval "$(cat test/meter-probe.js)" >/dev/null 2>&1
+ab eval "window.__meterProbe.peak()" >/dev/null 2>&1
+ab eval "window.__meterProbe.show()" >/dev/null 2>&1
+sleep 1
+c=$(ab eval "window.__meterProbe.colours([0.3, 0.8, 0.93, 0.975]).join()" 2>&1 | tr -d '"')
+[ "$c" = "green,green,yellow,red" ] || fail "a peaking bar is not green up to the threshold and yellow or red only above it: $c"
+ab screenshot "$OUT/compare-peaking.png" >/dev/null 2>&1
 check_errors
 
 # --- switch: only the gains change, both keep running ------------------------------------------------

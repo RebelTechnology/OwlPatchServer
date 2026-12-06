@@ -102,6 +102,19 @@ describe('Compare', () => {
     expect(globalThis.__owlCompare.gains()).toEqual({ A: 1, B: 0 });
   });
 
+  it('shows the second patch\'s controls with the sound off, keeps a change, and sends it when the patch runs', async () => {
+    const { container, setSound, bs } = setup({ soundOn: false });
+    await pickB(container);
+    await waitFor(() => expect(container.querySelectorAll('.compare-side-b svg').length).toBeGreaterThan(0));
+    setSound(true);
+    await waitFor(() => expect(q(container, '.compare-active')).not.toBeNull());
+    expect(container.querySelectorAll('.compare-side-b svg').length).toBeGreaterThan(0);
+    expect(bs).toHaveLength(1);
+    setSound(false);
+    await waitFor(() => expect(q(container, '.compare').dataset.status).toBe('waiting'));
+    expect(container.querySelectorAll('.compare-side-b svg').length).toBeGreaterThan(0);
+  });
+
   it('chooses the second patch with the sound on, and it runs at once', async () => {
     const { container, createInstance, a, bs } = setup();
     await pickB(container);

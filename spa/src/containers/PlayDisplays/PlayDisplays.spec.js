@@ -93,10 +93,31 @@ describe('drawMeter (vertical bars)', () => {
     coloured(rects).forEach((r, i) => expect(r.h).toBeLessThanOrEqual(bars[i].h + 1e-9));
   });
 
-  it('marks a clipping channel red', () => {
+  it('draws a bar green up to the yellow threshold and yellow or orange only above it', () => {
     const { ctx, rects } = recordingCtx();
-    drawMeter(ctx, { peak: { in: [1, 0], out: [0.5, 0] }, rms: { in: [0.5, 0], out: [0.3, 0] } });
-    expect(coloured(rects)[0].fill).toBe('#c00');
+    drawMeter(ctx, { peak: { in: [0.1], out: [0.95] }, rms: { in: [0.1], out: [0.9] } });
+    const input = coloured(rects).filter(r => r.fill === '#22c55e');
+    expect(input).toHaveLength(2); // the quiet input bar is all green; the loud output bar's lower part too
+    const out = coloured(rects).filter(r => r.x === peaks(rects)[1].x);
+    expect(out.map(r => r.fill)).toEqual(['#22c55e', '#eab308', '#f97316']);
+    const barH = HEIGHT - 12 - 2; // the bars' full height: the display less the labels and the top margin
+    const top = peaks(rects)[1].y;
+    // green from the baseline up to -6 dB, yellow to -3 dB, orange from there to the level
+    expect(out[0].h).toBeCloseTo(barH * 54 / 60, 5);
+    expect(out[1].h).toBeCloseTo(barH * 3 / 60, 5);
+    expect(out[1].y + out[1].h).toBeCloseTo(out[0].y, 5);
+    expect(out[2].y + out[2].h).toBeCloseTo(out[1].y, 5);
+    expect(out[2].y).toBeGreaterThanOrEqual(top - 1e-9);
+  });
+
+  it('draws only the part above -3 dB red on a clipping channel, the rest still green and yellow', () => {
+    const { ctx, rects } = recordingCtx();
+    drawMeter(ctx, { peak: { in: [1, 0], out: [0.5, 0] }, rms: { in: [0.95, 0], out: [0.3, 0] } });
+    const bar = coloured(rects).filter(r => r.x === peaks(rects)[0].x);
+    expect(bar.map(r => r.fill)).toEqual(['#22c55e', '#eab308', '#ef4444']);
+    expect(coloured(rects).some(r => r.fill === '#c00')).toBe(false);
+    // the other bars are not red
+    expect(coloured(rects).filter(r => r.fill === '#ef4444')).toHaveLength(1);
   });
 });
 

@@ -132,6 +132,13 @@ export const loadComparePatch = (seoName, request = apiRequest) => {
     });
 };
 
+// The parameters of the patch by seoName (its knobs and buttons), without its web build: the second patch shows its
+// controls before the sound is on. Resolves to an array; rejects with an Error whose message can be shown.
+export const loadCompareParameters = (seoName, request = apiRequest) => request('/patch/?seoName=' + encodeURIComponent(seoName))
+  .then(res => res.ok ? readJson(res) : Promise.reject(new Error('The patch could not be loaded (HTTP ' + res.status + ').')),
+    () => Promise.reject(new Error('The patch could not be loaded: no connection.')))
+  .then(json => (json && json.result && Array.isArray(json.result.parameters) ? json.result.parameters : []));
+
 // The patches that can be picked, from the patch list: by name (case-insensitive, anywhere in it), never the patch
 // being played, at most `limit`.
 export const matchPatches = (list, text, exceptSeoName, limit = 8) => {

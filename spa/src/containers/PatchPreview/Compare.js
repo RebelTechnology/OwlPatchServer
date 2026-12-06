@@ -5,32 +5,45 @@ import apiRequest from 'utils/apiRequest';
 import customHistory from '../../customHistory';
 import {
   initialCompare, pickCompare, waitCompare, pauseCompare, compareLoaded, compareFailed, selectSide, toggleSide,
-  connectCompare, loadComparePatch, matchPatches
+  connectCompare, loadComparePatch, loadCompareParameters, matchPatches
 } from 'lib/compare';
 
 const noop = () => {};
 
 // The knobs and buttons of the second patch of an A/B compare, drawn by the same component as the first patch's,
 // `Parameters` (PatchParameters). They reach only the second patch: not the first one, and not a connected
-// device.
+// device. They show whether the sound is on or off: with `instance` null (the sound is off, the patch is not running),
+// a change is kept, and goes to the patch when it runs.
 export const SideParameters = ({ instance, parameters, Parameters }) => {
   const [values, setValues] = useState(() => {
     const v = {};
     (parameters || []).forEach(p => {
-      if (p && p.type === 'float') v[p.id] = Math.round(100 * (instance.getParameter(p.id) || 0));
+      if (p && p.type === 'float') v[p.id] = Math.round(100 * (instance ? instance.getParameter(p.id) || 0 : 0.5));
     });
     return v;
   });
+  // what the user set: kept across the patch stopping and starting, and sent when it starts
+  const set = useRef({});
+  useEffect(() => {
+    if (!instance) return;
+    (parameters || []).forEach(p => {
+      if (p && set.current[p.id] !== undefined) instance.update(p.id, set.current[p.id]);
+    });
+  }, [instance, parameters]);
   return (
     <Parameters
       parameters={parameters || []}
       values={values}
-      patchIsActive
+      patchIsActive={!!instance}
       deviceIsConnected={false}
       ignoreDevice
       stopAudio={noop}
       onValueChange={(id, percent) => setValues(v => (v[id] === percent ? v : { ...v, [id]: percent }))}
-      onSend={(p, value) => instance.update(p.id, p.type === 'float' ? value / 100 : (value ? 1 : 0))} />
+      onSend={(p, value) => {
+        const v = p.type === 'float' ? value / 100 : (value ? 1 : 0);
+        set.current[p.id] = v;
+        if (instance) instance.update(p.id, v);
+      }} />
   );
 };
 
@@ -181,6 +194,20 @@ const Compare = ({
     return () => { live = false; };
   }, [list, listError, request]);
 
+  // The second patch's controls, known as soon as it is chosen: from its details while it does not run.
+  const otherSeoName = cmp.other ? cmp.other.seoName : null;
+  const [details, setDetails] = useState(null);
+  useEffect(() => {
+    if (!otherSeoName) return undefined;
+    let live = true;
+    loadCompareParameters(otherSeoName, request)
+      .then(parameters => { if (live) setDetails({ seoName: otherSeoName, parameters }); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [otherSeoName, request]);
+  const otherParameters = cmp.other && cmp.other.parameters
+    ? cmp.other.parameters : (details && details.seoName === otherSeoName ? details.parameters : null);
+
   // A second patch chosen with the sound off (or by a shared link) starts once the sound is on.
   useEffect(() => {
     if (soundOn && instance && cmp.status === 'waiting') start(cmp.other, cmp.side);
@@ -257,7 +284,9 @@ const Compare = ({
           )}
           { status === 'loading' && <p className="compare-message compare-loading" role="status">Loading {nameB} ...</p> }
           { cmp.message && <p className="compare-message error compare-error" role="alert">{cmp.message} The first patch is still playing.</p> }
-          { active && bRef.current && <SideParameters key={cmp.other.seoName} instance={bRef.current} parameters={cmp.other.parameters} Parameters={Parameters} /> }
+          { hasOther && otherParameters && (
+            <SideParameters key={cmp.other.seoName} instance={active ? bRef.current : null} parameters={otherParameters} Parameters={Parameters} />
+          )}
         </div>
       </div>
     </div>
