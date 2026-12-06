@@ -39,7 +39,7 @@ const PlayButtons = ({
         CONNECT
       </button>
     ))}
-    { !soundOnly && children }
+    { children }
   </div>
 );
 
