@@ -23,13 +23,13 @@ const RelatedPatches = ({ patchId, load = fetchRelated }) => {
     return null;
   }
   return (
-    <div id="related-patches" className="related-patches" style={{ color: '#fff', textAlign: 'left', margin: '10px' }}>
+    <div id="related-patches" className="related-patches" style={{ textAlign: 'left', margin: '10px' }}>
       <h3 style={{ fontSize: '16px' }}>More like this</h3>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap' }}>
         {items.map(item => (
           <li key={item._id} className="related-patch" data-seo-name={item.seoName}
-              style={{ width: '200px', margin: '0 10px 10px 0', padding: '8px', background: 'rgba(255,255,255,0.08)' }}>
-            <Link to={'/patch/' + item.seoName} className="related-patch-link">{item.name}</Link>
+              style={{ width: '200px', margin: '0 10px 10px 0', padding: '8px', color: '#fff', background: '#231f20' }}>
+            <Link to={'/patch/' + item.seoName} className="related-patch-link" style={{ color: '#fff', fontWeight: 700 }}>{item.name}</Link>
             {item.author && item.author.name && <div className="related-patch-author" style={{ fontSize: '12px' }}>{item.author.name}</div>}
             {item.sharedTags && item.sharedTags.length > 0 &&
               <div className="related-patch-tags" style={{ fontSize: '12px', opacity: 0.8 }}>{item.sharedTags.join(', ')}</div>}
