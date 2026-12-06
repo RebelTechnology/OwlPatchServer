@@ -230,3 +230,5 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - **Keyboard: Sine and Saw ignored the pitch bend wheel.** In Sine and Saw modes the wheel moved but the tone did not change. The tone now bends by up to two semitones, springs back with the wheel, and a bend already applied carries to notes played afterwards (`keyTone.spec.js`, `MidiKeyboard.spec.js`).
 
 - **Keyboard: held keys stayed drawn on the old key after an octave shift.** Keys held by shift-click, shift plus a computer key or the sustain pedal kept their colour on the key they were pressed on. A shift now moves each held note an octave (released and played again at the new pitch, in MIDI, Sine and Saw modes) and draws it on the key that now carries it (`MidiKeyboard.spec.js`).
+
+- **Play tab: meter and audio input of different heights.** When the meter row wrapped (a narrow screen) the audio input was shorter than the meter beside it. It now has the height of the meter in every mode and at every width (`test/smoke-play-layout.sh`). The Play tab also gets a RACK button between RECORD and SHARE that does what Add to rack does on the About tab (`RackButton.spec.js`).

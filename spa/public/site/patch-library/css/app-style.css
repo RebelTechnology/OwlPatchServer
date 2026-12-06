@@ -404,6 +404,8 @@ span.parameter-label {
     flex-direction: column;
     justify-content: space-between;
     width: 190px;
+    /* As tall as the meter's side column (the minus and three icons), so the two match when the row wraps too */
+    min-height: 124px;
     padding: 8px 10px;
     border-radius: 4px;
     background: #231f20;
