@@ -26,7 +26,7 @@ const fs = require('fs');
 const path = require('path');
 
 const MAX = 60;
-const RESERVED_WP_USERS = [ 4242, 4243, 4244 ];
+const RESERVED_WP_USERS = [ 4242, 4243, 4244, 4245 ];
 
 const readDump = file => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)
   .map(line => ({ line, doc: JSON.parse(line) }));
