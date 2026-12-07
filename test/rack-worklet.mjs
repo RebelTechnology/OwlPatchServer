@@ -54,7 +54,7 @@ expect(button.buttons.length === 1 && button.buttons[0].id === 'BUTTON_A' && but
 expect(button.outputs.length === 1 && button.outputs[0].id === 'PUSHBUTTON' && button.outputs[0].button === 1,
   `Button's outputs: ${JSON.stringify(button.outputs)}`);
 expect(gain.firmware.Modular.note === MODULAR_NOTE, 'the Modular note is not in the spec');
-expect(defaultDeviceOf(gain) === 'Witch' && defaultDeviceOf(button) === 'Witch', `default devices ${defaultDeviceOf(gain)}, ${defaultDeviceOf(button)}`);
+expect(defaultDeviceOf(gain) === 'Modular' && defaultDeviceOf(button) === 'Modular', `default devices ${defaultDeviceOf(gain)}, ${defaultDeviceOf(button)}`);
 
 // the catalogue over the fixture files, as served (GET /patch/?seoName=, GET /builds/<id>?format=js&download=0)
 const manifest = JSON.parse(fs.readFileSync(path.join(FIX, 'manifest.json'), 'utf8'));

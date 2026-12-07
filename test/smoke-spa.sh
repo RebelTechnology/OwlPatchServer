@@ -461,13 +461,21 @@ check_errors
 step="rack (synthetic)"
 visit "rack" "$SYNBASE"
 wait_for "!!window.owlRack && owlRack.slots().map(s => s.kind).join() === 'player,speaker'" "the rack (player, speaker)"
+# the instructions start collapsed and open on request
+expect_no_text '#rack-page' "Several OWL devices in a row"
+ab click '.rack-intro-toggle' >/dev/null 2>&1 || fail "no Show instructions button"
+wait_for "!document.querySelector('#rack-intro').hidden" "the instructions open"
 expect_text '#rack-page' "Search the library"
+ab click '.rack-intro-toggle' >/dev/null 2>&1
+wait_for "document.querySelector('#rack-intro').hidden" "the instructions collapsed again"
 ab fill '.rack-search input' 'Synthetic Rack' >/dev/null 2>&1 || fail "no search box"
 wait_for "document.querySelectorAll('ul.rack-results li').length === 2" "the two Synthetic Rack patches in the search"
 # Both Adds are pressed in one go: once the rack has a device the search box is hidden.
 ab eval "['Synthetic_Rack_Gain', 'Synthetic_Rack_Button'].forEach(n => document.querySelector('ul.rack-results li[data-seo-name=' + n + '] button').click())" >/dev/null 2>&1 || fail "no Add for the Synthetic Rack patches"
 wait_for "owlRack.slots().filter(s => s.patch).length === 2" "both Synthetic Rack patches in the rack"
 wait_for "!document.querySelector('.rack-search')" "the search box hidden once the rack has devices"
+wait_for "[...document.querySelectorAll('.rack-patch h2 a')].map(a => a.getAttribute('href')).join() === '/patch/Synthetic_Rack_Gain,/patch/Synthetic_Rack_Button'" "a section with a link to its patch page for each patch"
+wait_for "owlRack.slots().filter(s => s.device).every(s => s.device === 'Modular')" "both patches on an OWL Modular"
 wait_for "owlRack.slots().map(s => s.patch || s.kind).join() === 'player,Synthetic_Rack_Gain,Synthetic_Rack_Button,speaker'" "the row player, Gain, Button, speaker"
 ab eval "$(cat "$ROOT/test/preview/audio-hook.js")" >/dev/null 2>&1 || fail "could not put in the audio hook"
 ab click '.rack-host [data-part="play"]' >/dev/null 2>&1 || fail "no Play"
