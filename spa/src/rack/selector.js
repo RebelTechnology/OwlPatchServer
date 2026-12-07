@@ -49,7 +49,7 @@ export function createSelector(options = {}) {
   let items = [], value = options.value === undefined || options.value === null ? "" : String(options.value);
   let fixed = options.text === undefined ? null : options.text;
   let opened = false;
-  const buttons = () => menu.querySelectorAll("button.selector-option");
+  const buttons = () => Array.from(menu.querySelectorAll("button.selector-option"));
   const current = () => items.find((i) => i.value === value) || (items.length ? items[0] : null);
 
   function paint() {

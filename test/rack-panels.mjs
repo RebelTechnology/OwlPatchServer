@@ -303,6 +303,71 @@ await check('a device\'s title opens a menu of the devices, and choosing one mak
   await rack.destroy();
 });
 
+// ---------------------------------------------------------------- the pickers
+
+await check('the patch, source, velocity and pattern pickers are selectors: the title opens a menu, mouse and keyboard choose', async () => {
+  const { host, rack } = await make(link('v=2&rack=Genius&keys=0:100&seq=arp:120:16:1'));
+  assert.equal(host.querySelectorAll('select').length, 0, 'no native select in the rack');
+  const key = (el, k) => el.dispatchEvent(Object.assign(new Event('keydown', { bubbles: true, cancelable: true }), { key: k }));
+  for (const [kind, act] of [['device', 'patch'], ['player', 'source'], ['keyboard', 'velocity'], ['sequencer', 'pattern']]) {
+    const root = host.querySelector(`.rack-col[data-kind="${kind}"] .head-row-2 .selector[data-act="${act}"]`);
+    assert.ok(root, `${act}: a selector in the header's second row`);
+    const sel = root.selector, title = sel.button, menu = sel.menu;
+    assert.ok(menu.hidden && title.getAttribute('aria-expanded') === 'false', `${act}: closed`);
+    assert.ok(title.getAttribute('aria-label'), `${act}: a name`);
+    // the mouse: the title opens it on the current choice, a second press closes it
+    title.click();
+    assert.ok(!menu.hidden && sel.isOpen && title.getAttribute('aria-expanded') === 'true', `${act}: the title opens it`);
+    const opts = menu.querySelectorAll('button.selector-option');
+    assert.equal(opts.length, sel.items.length, `${act}: a button for each choice`);
+    assert.equal(opts.filter((o) => o.getAttribute('aria-selected') === 'true').length, 1, `${act}: one is the current`);
+    // (assert.ok on identity: assert.equal would print the elements, and the stub's tree is too big to print)
+    const i = opts.findIndex((o) => o.dataset.value === sel.value);
+    const at = () => opts.indexOf(document.activeElement);
+    assert.ok(i >= 0 && at() === i, `${act}: focus on the current choice (${at()}, not ${i})`);
+    // the keyboard: arrows move, Escape closes and returns to the title
+    const last = opts.length - 1;
+    key(menu, 'End'); assert.ok(at() === last, `${act}: End`);
+    key(menu, 'Home'); assert.ok(at() === 0, `${act}: Home`);
+    key(menu, 'ArrowUp'); assert.ok(at() === 0, `${act}: ArrowUp stops at the first`);
+    key(menu, 'ArrowDown'); assert.ok(at() === Math.min(1, last), `${act}: ArrowDown`);
+    key(menu, 'End'); key(menu, 'ArrowDown'); assert.ok(at() === last, `${act}: ArrowDown stops at the last`);
+    key(menu, 'Escape');
+    assert.ok(menu.hidden && document.activeElement === title, `${act}: Escape closes it, focus on the title`);
+    assert.ok(sel.value === opts[i].dataset.value, `${act}: Escape chooses nothing`);
+    key(title, 'ArrowDown');
+    assert.ok(!menu.hidden, `${act}: ArrowDown on the title opens it`);
+    // a choice (a click: what Enter or a touch on the focused button does) closes it and shows it on the title
+    const other = opts.find((o) => o.dataset.value !== sel.value && !o.disabled);
+    if (act === 'patch') {
+      // no catalogue here: No patch is the only choice; choosing it again changes nothing
+      assert.ok(opts.length === 1 && opts[0].textContent === 'No patch', `${act}: No patch only`);
+      opts[0].click();
+    } else {
+      assert.ok(other, `${act}: another choice`);
+      other.click();
+      assert.ok(sel.value === other.dataset.value && title.textContent.startsWith(other.textContent), `${act}: the title shows the choice`);
+    }
+    assert.ok(menu.hidden && document.activeElement === title, `${act}: a choice closes it, focus on the title`);
+  }
+  // the choices took effect
+  assert.equal(slotOf(rack, 'keyboard').velocity !== 100, true, 'the velocity changed');
+  assert.notEqual(slotOf(rack, 'sequencer').loop, 'arp', 'the pattern changed');
+  assert.notEqual(slotOf(rack, 'player').source, 'bass', 'the source changed');
+  // opening one closes the device menu, and the device menu closes it
+  const k = host.querySelector('.rack-col[data-kind="keyboard"] .selector').selector;
+  k.button.click();
+  assert.ok(k.isOpen, 'open again');
+  // a press outside closes it (the stub's events do not bubble: the document's own)
+  document.dispatchEvent(new Event('pointerdown'));
+  assert.ok(!k.isOpen, 'a press outside closes it');
+  k.button.click();
+  host.querySelector('.rack-col[data-kind="device"] button[data-act="name"]').click();
+  assert.ok(k.menu.hidden, 'the device title closes an open picker');
+  await rack.destroy();
+  assert.equal(host.querySelectorAll('.selector').length, 0, 'nothing left after destroy');
+});
+
 // ---------------------------------------------------------------- the LFO
 
 await check('the LFO\'s header has no waveform display; its panel has an out for each shape and the tap button first of the top row', async () => {
@@ -445,6 +510,6 @@ await check('dragging the LFO\'s fader sets its speed, and its meters still show
 });
 
 if (failures) { console.log(`rack-panels: ${failures} of ${checks} checks failed`); process.exit(1); }
-console.log(`rack-panels: ok (${checks} checks: three header rows of one height in every device and module, the device menu on the title, the LFO's outs and tap button, the Player, Speaker and LFO faders over their meters)`);
+console.log(`rack-panels: ok (${checks} checks: three header rows of one height in every device and module, the device menu on the title, the header pickers' selector (mouse and keyboard), the LFO's outs and tap button, the Player, Speaker and LFO faders over their meters)`);
 // the rack's audio timers keep node alive
 process.exit(0);

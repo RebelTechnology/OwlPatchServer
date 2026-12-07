@@ -423,10 +423,97 @@ span.parameter-label {
     color: inherit;
     cursor: pointer;
 }
-.mini-player-select {
+/* The selector (rack/selector.js): a title that shows the choice and a menu of the choices under it */
+.selector-host {
+    display: block;
+}
+.selector {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+}
+.selector-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     width: 100%;
-    margin: 2px 0;
+    margin: 0;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.selector-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.selector-caret {
+    flex: 0 0 auto;
+    font-size: 10px;
+    opacity: .7;
+}
+.selector-menu {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    z-index: 30;
+    box-sizing: border-box;
+    min-width: 100%;
+    width: max-content;
+    max-width: 90vw;
+    max-height: 60vh;
+    overflow-y: auto;
+    margin-top: 2px;
+    padding: 6px;
+    border-radius: 4px;
+    background: #231f20;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .45);
+}
+.selector-menu[hidden] {
+    display: none;
+}
+.selector-menu .selector-option {
+    display: block;
+    width: 100%;
+    margin: 0 0 3px 0;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    color: #fff;
     font-size: 14px;
+    line-height: normal;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.selector-menu .selector-option:hover,
+.selector-menu .selector-option:focus {
+    background: #3a3335;
+    outline: 0;
+}
+.selector-menu .selector-option:focus-visible {
+    outline: 2px solid #e19758;
+}
+.selector-menu .selector-option.current {
+    color: #ed7800;
+    font-weight: 700;
+}
+.selector-menu .selector-option:disabled {
+    opacity: .4;
+    cursor: default;
+}
+.selector-menu .selector-group {
+    padding: 4px 4px 2px;
+    color: #e19758;
+    font-size: 11px;
+    text-transform: uppercase;
+}
+.mini-player .selector {
+    display: block;
 }
 .mini-player-track {
     min-height: 1.4em;
@@ -461,20 +548,28 @@ span.parameter-label {
     padding-top: 15px;
     border-top: 1px solid #ddd;
 }
-.my-devices .my-devices-title, .target-device label {
+.my-devices .my-devices-title, .target-device label, .target-device .target-device-label {
     margin: 0 15px 8px 0;
     text-transform: uppercase;
     color: #e19758;
     font-size: 15px;
     line-height: 1.3em;
 }
-.target-device label {
+.target-device label, .target-device .target-device-label {
     display: inline-block;
 }
-.target-device select {
-    display: inline-block;
-    width: auto;
+.target-device .selector {
     min-width: 200px;
+    vertical-align: middle;
+}
+.target-device .selector-title {
+    padding: 6px 12px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    color: #231f20;
+    font-size: 15px;
+    line-height: normal;
 }
 .my-devices ul {
     list-style: none;
