@@ -5,7 +5,7 @@
 // the library's own web build. list() is empty: the page's search adds patches. As built: D204; the
 // parameters' starting values are the build's.
 // a relative import (not the 'rack' alias), so that node runs this module as it is (test/rack-worklet.mjs)
-import { defaultDevice } from '../../rack/rack-mapping.js';
+import { defaultDevice, offersOn } from '../../rack/rack-mapping.js';
 
 // the rack's device menu, in order (the component's DEVICE_ORDER); the generic device (owl-gen-patches D209, G6c)
 // last, laid out from its patch; the default device skips the Modular and the generic device
@@ -77,12 +77,12 @@ export function specOf(patch) {
   };
 }
 
-/** A patch's default device (rack-library.md section 8): the first device on which every input has a control,
- * never the Modular, and never the generic device (the user picks it from the
- * device menu), so it is left out of the order tried: with it, rack-mapping's defaultDevice would choose it for a patch no
- * panel fits. */
+/** A patch's default device (rack-library.md section 8): the OWL Modular, which every patch but a screen patch plays on.
+ * A screen patch draws on the OLED, which the Modular lacks: it goes to the first OLED device on which every input has
+ * a control (rack-mapping's defaultDevice). The generic device is never chosen (the user picks it from the device
+ * menu). */
 export function defaultDeviceOf(spec) {
-  // the panels are tried in this order, as the patch page always has: the Witch first
+  if (offersOn(spec, 'Modular')) return 'Modular';
   return defaultDevice(spec, ['Witch', 'Lich', 'Genius', 'Magus']);
 }
 

@@ -3,7 +3,7 @@
 // (Playwright's Chrome for Testing or any Chrome: CHROME=<path>) opens <site>/rack on a local stack
 // (test/rack-browser.sh brings up the preview stack: the real compiler's builds of its six patches), and
 //   - the page shows the rack (its bar, Play, the row of the player and the speaker) and the library's patches;
-//   - the search finds MaxiSine and CppTest; Add puts each on its default device (D195, the Witch), the second
+//   - the search finds MaxiSine and CppTest; Add puts each on its default device (the OWL Modular), the second
 //     after the first in the row (player -> MaxiSine -> CppTest -> speaker, patched by the rack);
 //   - the rack kept within the SPA: a knob set, the nav bar's Latest and Device (no page load), and
 //     Rack again finds the same state, row and cables, its link back in the address;
@@ -31,7 +31,7 @@
 //     its cables kept; its patch menu's Search the library... and a result's Load on the Lich load MaxiSine on it
 //     (sounding); its knob A set, CppTest from its patch menu keeps A; the link opens the same row in a fresh page;
 //   - Add to rack: MaxiSine's patch page (its About tab) and its Add to rack opens /rack: the kept rack (the
-//     Lich:CppTest above) with MaxiSine added after it on its default device, the Witch; then CppTest's, appended after
+//     Lich:CppTest above) with MaxiSine added after it on its default device, the Modular; then CppTest's, appended after
 //     MaxiSine; the link has all three;
 //   - a removed Player: CppTest on the new rack, Play, the Player removed while it plays: the speaker goes
 //     silent; and with the Player removed before the audio starts, then Play: silent;
@@ -266,7 +266,13 @@ try {
   const a = await addPatch(page, 'maxisine', 'MaxiSine');
   const b = await addPatch(page, 'cpptest', 'CppTest');
   const row = await page.eval('JSON.stringify(owlRack.slots().map((s) => s.patch ? s.device + ":" + s.patch : s.kind))');
-  if (row !== JSON.stringify(['player', 'Witch:MaxiSine', 'Witch:CppTest', 'speaker'])) throw new Error(`the row is ${row}`);
+  if (row !== JSON.stringify(['player', 'Modular:MaxiSine', 'Modular:CppTest', 'speaker'])) throw new Error(`the row is ${row}`);
+  // the instructions are short and shown; below the rack each patch has its section and a link to its page
+  const intro = await page.eval('document.querySelector("#rack-intro").textContent');
+  if (!/Add patches from the library/.test(intro) || intro.length > 250) throw new Error(`the instructions: ${intro}`);
+  const secs = await page.eval('JSON.stringify([...document.querySelectorAll(".rack-patch")].map((e) => e.querySelector("h2 a").getAttribute("href")))');
+  if (secs !== JSON.stringify(['/patch/MaxiSine', '/patch/CppTest'])) throw new Error(`the sections below the rack link to ${secs}`);
+  await page.shot('rack-sections.png');
   const chain = await page.eval('JSON.stringify(owlRack.cables().map((c) => c.from.slot + "." + c.from.jack + ">" + c.to.slot + "." + c.to.jack))');
   ok(`search and Add: ${a}, ${b}; row ${row}; cables ${chain}`);
 
@@ -298,30 +304,33 @@ try {
   // again gives it to its first; CppTest focused again, as a click on its name does
   await page.eval(`owlRack.internal.api.setFocus(${cpp})`);
   const ncab0 = await page.eval('owlRack.cables().length');
+  await page.eval(`owlRack.setDevice(${cpp}, "Witch")`);
   await page.eval(`owlRack.setDevice(${cpp}, "Modular")`);
   const note = await page.eval('owlRack.part("deviceNote").textContent');
   if (!/Untested on the Modular/.test(note)) throw new Error(`the Modular's note: ${note}`);
   await page.eval(`owlRack.setDevice(${cpp}, "Lich")`);
   const row2 = await page.eval('JSON.stringify(owlRack.slots().map((s) => s.patch ? s.device + ":" + s.patch : s.kind))');
-  if (row2 !== JSON.stringify(['player', 'Witch:MaxiSine', 'Lich:CppTest', 'speaker'])) throw new Error(`after the device change: ${row2}`);
-  // a device change keeps the audio cables by channel: the Witch's stereo In and Out on
-  // channels 0 and 1 are the Modular's and the Lich's In L/R and Out L/R, so CppTest stays patched with no re-patching
+  if (row2 !== JSON.stringify(['player', 'Modular:MaxiSine', 'Lich:CppTest', 'speaker'])) throw new Error(`after the device change: ${row2}`);
+  // a device change keeps the audio cables by channel: the Modular's and the Lich's In L/R and Out L/R are
+  // channels 0 and 1, so CppTest stays patched with no re-patching
   const changeNote = await page.eval('owlRack.part("rackNote").textContent');
   if (!/is now the Lich/.test(changeNote) || /removed/.test(changeNote)) throw new Error(`the device change's notice: ${changeNote}`);
   const maxi = await page.eval('owlRack.slots().find((s) => s.patch === "MaxiSine").slot');
   const spk = await page.eval('owlRack.slots().find((s) => s.kind === "speaker").slot');
   const atCpp = await page.eval(`JSON.stringify(owlRack.cables().filter((c) => c.from.slot === ${cpp} || c.to.slot === ${cpp})
     .map((c) => [c.from, c.to].map((e) => e.slot + "." + e.jack + (e.ch === 0 || e.ch === 1 ? "/" + e.ch : "")).join(">")).sort())`);
-  const want = JSON.stringify([`${cpp}.outL>${spk}.inL`, `${cpp}.outR>${spk}.inR`, `${maxi}.out/0>${cpp}.inL`, `${maxi}.out/1>${cpp}.inR`].sort());
+  const want = JSON.stringify([`${cpp}.outL>${spk}.inL`, `${cpp}.outR>${spk}.inR`, `${maxi}.outL>${cpp}.inL`, `${maxi}.outR>${cpp}.inR`].sort());
   if (atCpp !== want) throw new Error(`CppTest's cables after the device change: ${atCpp}, not ${want}`);
   const ncab = await page.eval('owlRack.cables().length');
   if (ncab !== ncab0) throw new Error(`${ncab} cables after the device change, ${ncab0} before`);
   ok(`device per module: CppTest on the Modular (its note: untested), then the Lich; row ${row2}; its ${ncab} cables kept by channel (${changeNote})`);
-  // The Witch (94 mm) and the Lich (128.5 mm) side by side have their tops on one line
+  // The Witch (94 mm) and the Lich (128.5 mm) side by side have their tops on one line (MaxiSine on a Witch for it)
+  await page.eval(`owlRack.setDevice(${maxi}, "Witch")`);
   const tops = JSON.parse(await page.eval('JSON.stringify([...document.querySelectorAll(".rack-host svg.rack-panel")].map((e) => ({ y: +e.getAttribute("y"), h: +e.getAttribute("height") })))'));
   if (new Set(tops.map((t) => t.h)).size < 2) throw new Error(`the panels are all one height: ${JSON.stringify(tops)}`);
   if (tops.some((t) => Math.abs(t.y - tops[0].y) > 1e-6)) throw new Error(`the panels' tops are not aligned: ${JSON.stringify(tops)}`);
   ok(`panels of different heights (${[...new Set(tops.map((t) => t.h))].join(', ')} mm) aligned at the top (y ${tops[0].y})`);
+  await page.eval(`owlRack.setDevice(${maxi}, "Modular")`);
   await page.shot('rack-added.png');
 
   await page.click('.rack-host [data-part="play"]');
@@ -367,8 +376,8 @@ try {
   const autoCables = JSON.parse(await page.eval(`JSON.stringify(owlRack.cables().filter((c) => c.from.slot === ${kb}))`));
   if (autoCables.length !== 1 || autoCables[0].from.jack !== 'midi' || !/^usb/.test(autoCables[0].to.jack)) throw new Error(`the keyboard's Add cable: ${JSON.stringify(autoCables)}`);
   await page.eval(`owlRack.disconnect(${autoCables[0].uid})`);
-  await page.eval(`owlRack.connect({ slot: ${kb}, jack: "A" }, { slot: ${synth}, jack: "usbB" })`);
-  const midiCable = await page.eval(`owlRack.cables().some((c) => c.from.slot === ${kb} && c.from.jack === "A" && c.to.slot === ${synth} && c.to.jack === "usbB")`);
+  await page.eval(`owlRack.connect({ slot: ${kb}, jack: "midi" }, { slot: ${synth}, jack: "usbB" })`);
+  const midiCable = await page.eval(`owlRack.cables().some((c) => c.from.slot === ${kb} && c.from.jack === "midi" && c.to.slot === ${synth} && c.to.jack === "usbB")`);
   if (!midiCable) throw new Error(`no MIDI cable from the keyboard to SineSynth: ${await page.eval('JSON.stringify(owlRack.cables())')}`);
   const tss = await waitLoaded(page, synth, 'SineSynth to load');
   const quiet = await waitQuiet(page, 1e-3, 1000, (r) => `before a key: peak ${r.peak}, finite ${r.finite} (${r.ms} ms)`);
@@ -416,13 +425,13 @@ try {
   for (const s of [sq, kb, synth]) await page.eval(`owlRack.remove(${s})`);
   await page.eval(`owlRack.setDevice(${cpp}, "Generic")`);
   const row4 = await page.eval('JSON.stringify(owlRack.slots().map((s) => s.patch ? s.device + ":" + s.patch : s.kind))');
-  if (row4 !== JSON.stringify(['player', 'Witch:MaxiSine', 'Generic:CppTest', 'speaker'])) throw new Error(`the generic row: ${row4}`);
+  if (row4 !== JSON.stringify(['player', 'Modular:MaxiSine', 'Generic:CppTest', 'speaker'])) throw new Error(`the generic row: ${row4}`);
   const gp = JSON.parse(await page.eval(`(() => { const s = owlRack.internal.row.find((x) => x.slot === ${cpp});
     return JSON.stringify({ params: s.model.parameters.map((p) => p.id), knobs: [...s.svg.querySelectorAll("g.knob")].map((g) => ((g.querySelector("title") || {}).textContent || "").split(":")[0]),
       jacks: Object.keys(s.roles), cables: owlRack.cables().filter((c) => c.from.slot === ${cpp} || c.to.slot === ${cpp}).map((c) => c.from.jack + ">" + c.to.jack).sort() }); })()`));
   if (!gp.params.length || gp.knobs.length !== gp.params.length || !gp.params.every((id) => gp.knobs.includes(`Knob ${id}`) && gp.jacks.includes(`cv${id}i`)))
     throw new Error(`the generic CppTest's panel: ${JSON.stringify(gp)}`);
-  if (JSON.stringify(gp.cables) !== JSON.stringify(['out>inL', 'out>inR', 'outL>inL', 'outR>inR'])) throw new Error(`the generic CppTest's cables: ${gp.cables}`);
+  if (JSON.stringify(gp.cables) !== JSON.stringify(['outL>inL', 'outL>inL', 'outR>inR', 'outR>inR'])) throw new Error(`the generic CppTest's cables: ${gp.cables}`);
   const knobSel = `(() => { const s = owlRack.internal.row.find((x) => x.slot === ${cpp}); return [...s.svg.querySelectorAll("g.knob")].find((g) => /^Knob A:/.test((g.querySelector("title") || {}).textContent || "")); })()`;
   const keys = async (key, code, n) => {
     await page.eval(`${knobSel}.focus(), 0`);
@@ -506,7 +515,7 @@ try {
   const col = (what) => `owlRack.part("rack").querySelector('.rack-col[data-slot="${eg.slot}"] [data-act="${what}"]')`;
   const choose = (what, v) => page.eval(`(() => { const sel = ${col(what)}; sel.value = ${JSON.stringify(v)}; sel.dispatchEvent(new Event("change", { bubbles: true })); return sel.value; })()`);
   const ncab5 = await page.eval('owlRack.cables().length');
-  await choose('device', 'Lich');
+  await page.eval(`owlRack.setDevice(${eg.slot}, "Lich")`); // the device menu is a popup on the name button; the API is what it calls
   const devNote = await page.eval('owlRack.part("rackNote").textContent');
   const slotNow = () => page.eval(`JSON.stringify(owlRack.slots().filter((s) => s.kind === "device").map((s) => [s.slot, s.device, s.patch]))`);
   if ((await slotNow()) !== JSON.stringify([[eg.slot, 'Lich', null]]) || (await page.eval('owlRack.cables().length')) !== ncab5 || !/is now the Lich; kept 3 cables/.test(devNote)) {
@@ -551,7 +560,7 @@ try {
 
   // Add to rack on a patch page's About tab: the rack above kept in the tab (its Lich:CppTest); MaxiSine's
   // page opened (a page load), its Add to rack (a real click) opens /rack: the kept rack with MaxiSine added after its
-  // devices, on its default device (the Witch), as the search's Add puts it, and the page says so; then CppTest's, with
+  // devices, on its default device (the Modular), as the search's Add puts it, and the page says so; then CppTest's, with
   // the rack holding MaxiSine: appended after it; the link has all three
   const SLOTS = 'JSON.stringify(owlRack.slots().map((s) => s.device ? s.device + ":" + (s.patch || "") : s.kind))';
   const addSteps = [];
@@ -565,12 +574,12 @@ try {
     await page.waitFor('location.pathname === "/rack" && !!window.owlRack', `the rack after ${seo}'s Add to rack`);
     const note = await page.waitFor('(() => { const n = document.querySelector(".rack-add-note"); return n && /Added on the /.test(n.textContent) ? n.textContent : null; })()', `${seo} added from its page`);
     const row = await page.eval(SLOTS);
-    const want = JSON.stringify([...JSON.parse(rowNow).filter((k) => k !== 'speaker'), `Witch:${seo}`, 'speaker']);
+    const want = JSON.stringify([...JSON.parse(rowNow).filter((k) => k !== 'speaker'), `Modular:${seo}`, 'speaker']);
     if (row !== want) throw new Error(`${seo}'s Add to rack: the rack was ${rowNow}, is ${row}, not ${want}`);
     addSteps.push(`${seo}: ${rowNow} -> ${row} (${note})`);
     rowNow = row;
   }
-  const href7 = await waitLink(page, '/Lich:CppTest/.test(h) && /Witch:MaxiSine/.test(h) && /Witch:CppTest/.test(h)', (h) => `the link after Add to rack has not the three devices: ${h}`);
+  const href7 = await waitLink(page, '/Lich:CppTest/.test(h) && /Modular:MaxiSine/.test(h) && /Modular:CppTest/.test(h)', (h) => `the link after Add to rack has not the three devices: ${h}`);
   ok(`Add to rack from the patch pages' About tab: ${addSteps.join('; ')}; the link ${href7.replace(site, '')}`);
   await page.shot('rack-add-to-rack.png');
   // a removed Player is silent: a new rack (player, speaker) with CppTest (it only processes its input, so

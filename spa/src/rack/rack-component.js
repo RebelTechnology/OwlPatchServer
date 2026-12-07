@@ -3026,6 +3026,18 @@ Object.assign(self, {
     return rack.row.map((s) => (s.kind === "device" ? { slot: s.slot, kind: s.kind, device: s.device, patch: isEmpty(s) ? null : s.model.model, ref: s.spec.ref, route: s.route ?? null }
       : { slot: s.slot, kind: s.kind }));
   },
+  /** Every device's patch and what its parameters, buttons and outputs are assigned to on that device, left to right:
+   * [{slot, name, device, patch, title, ref, parameters: [{name, id, control}], buttons: [...], outputs: [...]}]; a
+   * device with no patch is left out. */
+  assignments() {
+    return rack.row.filter((s) => s.kind === "device" && !isEmpty(s)).map((s) => {
+      const m = s.model, map = m.devices[s.device], row = (x, ctl) => ({ name: x.name, id: idName(x.id), control: ctl });
+      return { slot: s.slot, name: slotName(s), device: s.device, patch: m.model, title: m.title || m.model, ref: s.spec.ref || null,
+        parameters: byId(m.parameters, (q) => q.id).map((p) => ({ name: p.name, id: paramName(p.id), control: map[p.name].text })),
+        buttons: byId(m.buttons || [], (x) => x.id).map((b) => row(b, b.devices[s.device])),
+        outputs: byId(m.outputs || [], (x) => x.id).map((o) => row(o, o.devices[s.device])) };
+    });
+  },
   setParam(slot, pid, v) {
     const s = live(slot, "device"), p = s.model.parameters.find((q) => q.pid === pid);
     if (!p) throw new Error(`no parameter ${pid} on ${theName(s)}`);

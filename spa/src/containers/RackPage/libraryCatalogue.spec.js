@@ -54,18 +54,22 @@ describe('specOf', () => {
 });
 
 describe('the default device', () => {
-  it('is the first device on which every input has a control, never the Modular', () => {
-    expect(defaultDeviceOf(specOf(patch([float(0, 'A'), float(4, 'E')])))).toBe('Witch');
-    expect(defaultDeviceOf(specOf(patch([])))).toBe('Witch');
-    // F has no knob on the Witch or the Lich; the Genius reaches every parameter by encoder
-    expect(defaultDeviceOf(specOf(patch([float(0, 'A'), float(5, 'F')])))).toBe('Genius');
+  it('is the Modular, whatever the inputs', () => {
+    expect(defaultDeviceOf(specOf(patch([float(0, 'A'), float(4, 'E')])))).toBe('Modular');
+    expect(defaultDeviceOf(specOf(patch([])))).toBe('Modular');
+    expect(defaultDeviceOf(specOf(patch([float(0, 'A'), float(5, 'F')])))).toBe('Modular');
+  });
+
+  it('is the first OLED device that fits a screen patch, which the Modular cannot play', () => {
+    const screen = { ...specOf(patch([float(0, 'A'), float(5, 'F')])), screen: true };
+    expect(defaultDeviceOf(screen)).toBe('Genius');
   });
 
   it('offers the generic device last, and never chooses it', () => {
     expect(DEVICE_ORDER).toEqual(['Modular', 'Lich', 'Genius', 'Magus', 'Witch', 'Generic']);
     const forty = patch(Array.from({ length: 40 }, (_, i) => float(i, `P${i}`)));
     expect(specOf(forty).parameters.length).toBe(40);
-    expect(defaultDeviceOf(specOf(forty))).toBe('Genius');
+    expect(defaultDeviceOf(specOf(forty))).toBe('Modular');
     expect(defaultDeviceOf(specOf(patch([])))).not.toBe('Generic');
   });
 });
