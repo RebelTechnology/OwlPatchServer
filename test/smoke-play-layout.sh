@@ -108,6 +108,29 @@ for width in 1280 390; do
       if (bad.length) { console.log("misaligned: " + JSON.stringify(bad)); process.exit(1); }
     ' "$b" || fail "the button row is not aligned"
   fi
+  # Switching to the About tab and back, any number of times, leaves the meter working
+  step="tabs $width"
+  tab() { ab eval "[...document.querySelectorAll('.patch-library > ul.tab-nav > li')].find(li => li.textContent.trim() === '$1').click()" >/dev/null 2>&1 || fail "could not click the $1 tab"; }
+  for _ in 1 2 3; do ab eval "document.querySelector('.mini-player-next').click()" >/dev/null 2>&1; done
+  wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-lead'" "the audio input on Synth Lead"
+  for round in 1 2 3 4; do
+    tab About
+    wait_for "!document.querySelector('.play-display canvas')" "the Play tab to close"
+    tab Play
+    wait_for "!!document.querySelector('.play-display canvas')" "the meter after returning to the Play tab"
+    # leaving the Play tab stops the sound; SOUND starts it again
+    wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" "SOUND after returning to the Play tab"
+    ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND after returning"
+    wait_for "Number(document.querySelector('.play-display canvas').dataset.draws) > 5" "the meter to draw after returning to the Play tab (round $round)"
+    # the audio input plays into the patch again, and the meter shows it
+    ab eval "window.__inputSeen = 0; window.__owlPatchAudio.onMeter(m => { window.__inputSeen = Math.max(window.__inputSeen, ...m.peak.in); }); 1" >/dev/null 2>&1
+    ab eval "document.querySelector('.mini-player-play').click()" >/dev/null 2>&1 || fail "could not press play on the audio input"
+    wait_for "window.__inputSeen > 0.001" "the meter to show the audio input after returning to the Play tab (round $round)"
+    ab eval "document.querySelector('.mini-player-stop').click()" >/dev/null 2>&1
+    echo "$step: round $round, draws $(ab eval "document.querySelector('.play-display canvas').dataset.draws" 2>&1)"
+  done
+  [ $width -eq 1280 ] && ab screenshot "$OUT/Play-after-tabs.png" >/dev/null 2>&1
+  step=""
   for mode in VU Scope Frequency; do
     step="$mode $width"
     case $mode in
