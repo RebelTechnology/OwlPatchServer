@@ -88,6 +88,18 @@ while [ ! -s "$OUT/spa.port" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); don
 BASE="http://127.0.0.1:$(cat "$OUT/spa.port")"
 echo "SPA on $BASE"
 
+ab set viewport 1280 900 >/dev/null 2>&1 || { echo "agent-browser did not start"; exit 1; }
+
+# --- no collections yet: the header has no Collections link -----------------------------------
+step="nav link hidden"
+visit "patches/latest"
+wait_for "!!document.querySelector('#secondary-nav-bar a[href=\"/patches/latest\"]')" "the header"
+sleep 1
+expect_js "String(!!document.querySelector('#secondary-nav-bar a[href=\"/collections\"]'))" false "the Collections link with no collections"
+expect_no_text '#secondary-nav-bar-content' "Collections"
+ab screenshot "$OUT/header-no-collections.png" >/dev/null 2>&1
+check_errors
+
 # Two collections, made through the (mock) API as an editor: one published, one draft.
 NARRATIVE="# Delay pedals
 
@@ -111,10 +123,8 @@ BASE="$BASE" NARRATIVE="$NARRATIVE" node -e '
   })();
 ' || { echo "could not seed the collections"; exit 1; }
 
-ab set viewport 1280 900 >/dev/null 2>&1 || { echo "agent-browser did not start"; exit 1; }
-
 # --- the public: list and collection -------------------------------------------------------
-step="nav link"
+step="nav link shown"
 visit "patches/latest"
 wait_for "!!document.querySelector('#secondary-nav-bar a[href=\"/collections\"]')" "the Collections link in the header"
 expect_text '#secondary-nav-bar-content' "Collections"
