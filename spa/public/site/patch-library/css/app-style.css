@@ -423,16 +423,17 @@ span.parameter-label {
     color: inherit;
     cursor: pointer;
 }
-/* The selector (rack/selector.js): a title that shows the choice and a menu of the choices under it */
-.selector-host {
+/* The selector (rack/selector.js) on the Play tab: a title that shows the choice and a menu of the choices under it
+   (the rack's headers style their own, as the device title's menu) */
+.mini-player .selector-host, .target-device .selector-host {
     display: block;
 }
-.selector {
+.mini-player .selector, .target-device .selector {
     position: relative;
     display: inline-block;
     max-width: 100%;
 }
-.selector-title {
+.mini-player .selector-title, .target-device .selector-title {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -442,19 +443,19 @@ span.parameter-label {
     cursor: pointer;
     touch-action: manipulation;
 }
-.selector-text {
+.mini-player .selector-text, .target-device .selector-text {
     flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.selector-caret {
+.mini-player .selector-caret, .target-device .selector-caret {
     flex: 0 0 auto;
     font-size: 10px;
     opacity: .7;
 }
-.selector-menu {
+.mini-player .selector-menu, .target-device .selector-menu {
     position: absolute;
     left: 0;
     top: 100%;
@@ -471,10 +472,10 @@ span.parameter-label {
     background: #231f20;
     box-shadow: 0 6px 20px rgba(0, 0, 0, .45);
 }
-.selector-menu[hidden] {
+.mini-player .selector-menu[hidden], .target-device .selector-menu[hidden] {
     display: none;
 }
-.selector-menu .selector-option {
+.mini-player .selector-menu .selector-option, .target-device .selector-menu .selector-option {
     display: block;
     width: 100%;
     margin: 0 0 3px 0;
@@ -490,30 +491,54 @@ span.parameter-label {
     cursor: pointer;
     touch-action: manipulation;
 }
-.selector-menu .selector-option:hover,
-.selector-menu .selector-option:focus {
+.mini-player .selector-menu .selector-option:hover, .target-device .selector-menu .selector-option:hover,
+.mini-player .selector-menu .selector-option:focus, .target-device .selector-menu .selector-option:focus {
     background: #3a3335;
     outline: 0;
 }
-.selector-menu .selector-option:focus-visible {
+.mini-player .selector-menu .selector-option:focus-visible, .target-device .selector-menu .selector-option:focus-visible {
     outline: 2px solid #e19758;
 }
-.selector-menu .selector-option.current {
+.mini-player .selector-menu .selector-option.current, .target-device .selector-menu .selector-option.current {
     color: #ed7800;
     font-weight: 700;
 }
-.selector-menu .selector-option:disabled {
+.mini-player .selector-menu .selector-option:disabled, .target-device .selector-menu .selector-option:disabled {
     opacity: .4;
     cursor: default;
 }
-.selector-menu .selector-group {
+.mini-player .selector-menu .selector-group, .target-device .selector-menu .selector-group {
     padding: 4px 4px 2px;
     color: #e19758;
     font-size: 11px;
     text-transform: uppercase;
 }
+.mini-player .selector-menu.selector-up, .target-device .selector-menu.selector-up {
+    top: auto;
+    bottom: 100%;
+    margin: 0 0 2px 0;
+}
 .mini-player .selector {
     display: block;
+}
+/* the mini player's title: its small upper-case label, not one of the Play tab's buttons */
+.patch-preview-buttons .mini-player .selector-title {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    line-height: normal;
+    color: inherit;
+}
+.patch-preview-buttons .mini-player .selector-menu .selector-option {
+    width: 100%;
+    height: auto;
+    margin: 0 0 3px 0;
+    padding: 6px 10px;
+    border: 0;
+    line-height: normal;
 }
 .mini-player-track {
     min-height: 1.4em;

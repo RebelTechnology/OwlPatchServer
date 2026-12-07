@@ -847,7 +847,7 @@ function header(s) {
   top.appendChild(button("×", `Remove ${name}`, "remove", () => removeSlot(s)));
   if (s.kind === "device") top.appendChild(deviceMenu(s));
   if (s.kind === "device") {
-    const sel = createSelector({ act: "patch", label: `Patch on ${name}` });
+    const sel = createSelector({ titleClass: "head-pick", menuClass: "head-menu", act: "patch", label: `Patch on ${name}` });
     // the catalogue's list, keyed by ref, then the patches the rack has described that it does not list (a
     // library rack's patches added from its search, D214), so that a slot may take any patch of the row; the slot's
     // own is always among them
@@ -886,7 +886,7 @@ function header(s) {
     s.selectors.push(sel);
   } else if (s.kind === "player") {
     // the page's input loops (the patch page's source menu, on the player)
-    const sel = createSelector({ act: "source", label: `The source of ${theName(s)}` });
+    const sel = createSelector({ titleClass: "head-pick", menuClass: "head-menu", act: "source", label: `The source of ${theName(s)}` });
     sel.setItems([["bass", "Bass loop"], ["drums", "Drum loop"], ["ramp", "Phase ramp 0..1"], ["clock", "Clock 4 Hz on input 1"],
       ["sine", "Sine 220 Hz"], ["noise", "Noise"], ["mic", "Microphone"], ["file", "Audio file..."]].map(([value, label]) => ({ value, label })));
     sel.value = s.source;
@@ -895,7 +895,7 @@ function header(s) {
     s.selectors.push(sel);
   } else if (s.kind === "keyboard") {
     // the keyboard's velocity
-    const sel = createSelector({ act: "velocity", label: "The keyboard's velocity",
+    const sel = createSelector({ titleClass: "head-pick", menuClass: "head-menu", act: "velocity", label: "The keyboard's velocity",
       title: `the notes' velocity, ${KEY_VELOCITY.min} to ${KEY_VELOCITY.max} (the octave buttons under its keys, and the left and right arrows with its keys focused, shift the octave)` });
     s.velocitySel = sel;
     fillVelocity(s);
@@ -958,10 +958,10 @@ function toggleDeviceMenu(s) {
   if (first && first.focus) first.focus();
 }
 
-/** Close every device menu. */
-function closeDeviceMenus() {
+/** Close every device menu, and every picker's but with `devicesOnly`. */
+function closeDeviceMenus(devicesOnly = false) {
   for (const x of rack.row) {
-    for (const sel of x.selectors || []) sel.close();
+    if (!devicesOnly) for (const sel of x.selectors || []) sel.close();
     if (x.menu) x.menu.hidden = true;
     if (x.nameBtn) x.nameBtn.setAttribute("aria-expanded", "false");
   }
@@ -1237,7 +1237,7 @@ function sendSeq(s) { post({ type: "seq", slot: s.slot, bpm: s.bpm, length: s.le
 
 /** The sequencer's picker (its header's second row): its pattern (a new one replaces the steps), and a new random walk. */
 function seqPicker(s, pick) {
-  const sel = createSelector({ act: "pattern", label: "The sequencer's pattern", title: "a built-in pattern: choosing one replaces the steps" });
+  const sel = createSelector({ titleClass: "head-pick", menuClass: "head-menu", act: "pattern", label: "The sequencer's pattern", title: "a built-in pattern: choosing one replaces the steps" });
   sel.setItems(SEQ_LOOPS.map((k) => ({ value: k, label: SEQ_NAMES[k] })));
   sel.value = s.loop;
   sel.onChange = (v) => setLoop(s, v);
@@ -2906,7 +2906,11 @@ function setDevice(s, device) {
 $("play").onclick = () => (rack.playing ? stop() : start());
 $("addDevice").onclick = () => openAddMenu($("addMenu").hidden);
 // the Add menu closes on a press outside it
-listen(document, "pointerdown", (e) => { if (!(e.target.closest && e.target.closest(".head-menu, .head-name"))) closeDeviceMenus(); });
+// (a press in a picker leaves the pickers to their own: the selector closes itself on a press outside it)
+listen(document, "pointerdown", (e) => {
+  const at = (sel) => !!(e.target.closest && e.target.closest(sel));
+  if (at(".selector")) closeDeviceMenus(true); else if (!at(".head-menu, .head-name")) closeDeviceMenus();
+});
 listen(document, "pointerdown", (e) => { if (!$("addMenu").hidden && !(e.target.closest && e.target.closest(".add-box") && root.contains(e.target))) openAddMenu(false); });
 $("file").onchange = () => {
   const f = $("file").files[0];

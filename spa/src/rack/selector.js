@@ -94,6 +94,7 @@ export function createSelector(options = {}) {
     opened = true;
     menu.hidden = false;
     button.setAttribute("aria-expanded", "true");
+    place();
     // the doc's listeners only while it is open, so that a page that is torn down leaves none
     d.addEventListener("pointerdown", onDocPress, true);
     d.addEventListener("focusin", onDocFocus);
@@ -101,6 +102,26 @@ export function createSelector(options = {}) {
     const bs = buttons();
     const at = bs.find((b) => cur && b.dataset.value === cur.value && !b.disabled) || bs.find((b) => !b.disabled);
     if (at) { at.focus(); if (at.scrollIntoView) at.scrollIntoView({ block: "nearest" }); }
+  }
+
+  // under the title, or above it when the room under it (to the window's bottom or a clipping box's) is too little
+  // for the menu and there is more above
+  function place() {
+    menu.classList.remove("selector-up");
+    const view = d.defaultView;
+    if (!view || !view.getComputedStyle) return;
+    const t = button.getBoundingClientRect(), h = menu.getBoundingClientRect().height;
+    let top = 0, bottom = view.innerHeight || 0;
+    for (let e = el.parentElement; e; e = e.parentElement) {
+      const c = view.getComputedStyle(e);
+      if (/(hidden|auto|scroll|clip)/.test(c.overflowY || c.overflow || "")) {
+        const r = e.getBoundingClientRect();
+        top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom);
+      }
+    }
+    if (!bottom || !h) return;
+    const below = bottom - t.bottom, above = t.top - top;
+    if (h > below && above > below) menu.classList.add("selector-up");
   }
 
   function close(refocus = false) {
