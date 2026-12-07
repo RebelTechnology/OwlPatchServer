@@ -235,9 +235,9 @@ const waitLink = (page, test, fail) => page.waitFor(`(() => { const h = location
 const addPatch = async (page, term, seo) => {
   const hidden = await page.eval("!document.querySelector('.rack-search input')");
   if (hidden) {
-    const value = await page.eval(`(() => { const sel = owlRack.part("rack").querySelector('.rack-col [data-act="patch"]'); const o = sel && sel.options[sel.options.length - 1]; return o && o.textContent === 'Search the library…' ? o.value : null; })()`);
+    const value = await page.eval(`(() => { const sel = owlRack.part("rack").querySelector('.rack-col [data-act="patch"]'); const o = sel && sel.selector.items[sel.selector.items.length - 1]; return o && o.label === 'Search the library…' ? o.value : null; })()`);
     if (value === null) throw new Error('the search box is hidden and no device has a Search the library… entry');
-    await page.eval(`(() => { const sel = owlRack.part("rack").querySelector('.rack-col [data-act="patch"]'); sel.value = ${JSON.stringify(value)}; sel.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    await page.eval(`(() => { const sel = owlRack.part("rack").querySelector('.rack-col [data-act="patch"]'); sel.selector.choose(${JSON.stringify(value)}); })()`);
     await page.waitFor("!!document.querySelector('.rack-search input')", 'the search box shown by the patch menu');
   }
   await page.type('.rack-search input', term);
@@ -483,10 +483,10 @@ try {
   const empty = await page.waitFor('(() => { const s = owlRack.slots().find((x) => x.device === "Genius"); return s ? JSON.stringify(s) : null; })()', 'the empty Genius');
   const eg = JSON.parse(empty), addNote = await page.eval('owlRack.part("rackNote").textContent');
   if (eg.patch !== null || eg.ref !== null || /No patch to play/.test(addNote) || !/with no patch/.test(addNote)) throw new Error(`Add Genius with no patch: ${empty}, ${addNote}`);
-  const menuShows = await page.eval(`(() => { const s = owlRack.part("rack").querySelector('.rack-col[data-slot="${eg.slot}"] [data-act="patch"]'); return s ? s.value + "|" + s.options[0].textContent : null; })()`);
+  const menuShows = await page.eval(`(() => { const s = owlRack.part("rack").querySelector('.rack-col[data-slot="${eg.slot}"] [data-act="patch"]'); return s ? s.selector.value + "|" + s.selector.button.textContent.replace(/\u25be$/, "") : null; })()`);
   if (menuShows !== '|No patch') throw new Error(`the empty Genius's patch menu: ${menuShows}`);
   const pl = await page.eval('owlRack.slots().find((s) => s.kind === "player").slot');
-  await page.eval(`(() => { const sel = owlRack.part("rack").querySelector('.rack-col[data-slot="${pl}"] [data-act="source"]'); sel.value = "sine"; sel.onchange(); return 0; })()`);
+  await page.eval(`(() => { const sel = owlRack.part("rack").querySelector('.rack-col[data-slot="${pl}"] [data-act="source"]'); sel.selector.choose("sine"); return 0; })()`);
   await page.eval(`(owlRack.internal.api.setCables([{ from: { build: ${pl}, jack: "outL" }, to: { build: ${eg.slot}, jack: "inL" } }, { from: { build: ${pl}, jack: "outR" }, to: { build: ${eg.slot}, jack: "inR" } },
     { from: { build: ${eg.slot}, jack: "outL" }, to: { build: ${spk}, jack: "inL" } }, { from: { build: ${pl}, jack: "outR" }, to: { build: ${spk}, jack: "inR" } }]), 0)`);
   await waitLoaded(page, eg.slot, 'the empty Genius to load');
@@ -513,7 +513,7 @@ try {
   // its patch menu (which lists the patches the rack has described) sets CppTest, A's value kept; the link has
   // Lich:CppTest and opens the same row in a fresh page
   const col = (what) => `owlRack.part("rack").querySelector('.rack-col[data-slot="${eg.slot}"] [data-act="${what}"]')`;
-  const choose = (what, v) => page.eval(`(() => { const sel = ${col(what)}; sel.value = ${JSON.stringify(v)}; sel.dispatchEvent(new Event("change", { bubbles: true })); return sel.value; })()`);
+  const choose = (what, v) => page.eval(`(() => { const sel = ${col(what)}.selector; sel.choose(${JSON.stringify(v)}); return sel.value; })()`);
   const ncab5 = await page.eval('owlRack.cables().length');
   await page.eval(`owlRack.setDevice(${eg.slot}, "Lich")`); // the device menu is a popup on the name button; the API is what it calls
   const devNote = await page.eval('owlRack.part("rackNote").textContent');
@@ -521,7 +521,7 @@ try {
   if ((await slotNow()) !== JSON.stringify([[eg.slot, 'Lich', null]]) || (await page.eval('owlRack.cables().length')) !== ncab5 || !/is now the Lich; kept 3 cables/.test(devNote)) {
     throw new Error(`the device menu: ${await slotNow()}, ${await page.eval('owlRack.cables().length')} cables of ${ncab5} (${devNote})`);
   }
-  const pick = await page.eval(`(() => { const sel = ${col('patch')}, o = sel.options[sel.options.length - 1]; return o.textContent + "|" + o.value; })()`);
+  const pick = await page.eval(`(() => { const sel = ${col('patch')}.selector, o = sel.items[sel.items.length - 1]; return o.label + "|" + o.value; })()`);
   if (pick.split('|')[0] !== 'Search the library…') throw new Error(`the patch menu's last entry: ${pick}`);
   await choose('patch', pick.split('|')[1]);
   await page.waitFor(`!!document.querySelector('.rack-pick[data-pick-slot="${eg.slot}"]')`, 'the search to choose for the Lich');

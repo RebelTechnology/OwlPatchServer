@@ -106,7 +106,7 @@ await check('every header has three rows of one height: the title with the remov
       assert.equal(rows[2].querySelectorAll('.meter').length, 2, `${what}: the meter, two bars`);
       // the picker: a device's patch, the player's source, the keyboard's velocity, the sequencer's pattern; the others' row is empty
       const picker = { device: 'patch', player: 'source', keyboard: 'velocity', sequencer: 'pattern' }[rack.slots().find((s) => `${s.kind}` && h.parentNode && +h.parentNode.dataset.slot === s.slot).kind];
-      if (picker) assert.ok(rows[1].querySelector(`select[data-act="${picker}"]`), `${what}: the ${picker} picker in row 2`);
+      if (picker) assert.ok(rows[1].querySelector(`.selector[data-act="${picker}"]`), `${what}: the ${picker} picker in row 2`);
       else assert.equal(rows[1].children.length, 0, `${what}: no picker`);
       // nothing else: sliders, route switches, traces and CPU labels are on the panel or in the meter row
       assert.equal(h.querySelectorAll('input').length, 0, `${what}: no slider or switch in the header`);
@@ -114,7 +114,7 @@ await check('every header has three rows of one height: the title with the remov
       assert.doesNotMatch(h.textContent, /\bCPU\b|Faust|Gen\b/, `${what}: no CPU figure or route text`);
       assert.equal(h.parentNode.querySelectorAll('.head-panel').length, 0, `${what}: no strip under the header`);
       assert.equal(h.querySelectorAll('svg').length, 0, `${what}: no drawing in the header`);
-      assert.equal(h.querySelectorAll('select[data-act="device"], select[data-act="shape"]').length, 0, `${what}: no device or shape menu`);
+      assert.equal(h.querySelectorAll('select').length, 0, `${what}: no native select`);
     }
     for (const s of rack.slots()) kinds.add(s.kind);
     await rack.destroy();
@@ -138,16 +138,15 @@ await check('the keyboard\'s velocity is its header picker, and its octave butto
   const E = await start(rack);
   const kb = slotOf(rack, 'keyboard');
   const head = host.querySelector('.rack-col[data-kind="keyboard"] .rack-head');
-  const sel = head.querySelector('.head-row-2 select[data-act="velocity"]');
+  const sel = head.querySelector('.head-row-2 .selector[data-act="velocity"]').selector;
   assert.ok(sel, 'the velocity picker in the second header row');
   assert.equal(sel.value, '100', 'at the keyboard\'s velocity');
   assert.equal(host.querySelectorAll('.rack-col[data-kind="keyboard"] input[data-act="velocity"]').length, 0, 'no velocity slider');
   assert.equal(head.querySelectorAll('select[data-act="octave"]').length, 0, 'no octave picker in the header');
   const panel = host.querySelector('svg[data-module="keyboard"]');
   assert.equal(panel.querySelectorAll('g[data-act="octave-up"], g[data-act="octave-down"]').length, 2, 'the octave buttons on the panel');
-  assert.ok(sel.options.length >= 5 && sel.options.some((o) => o.value === '127') && sel.options.some((o) => o.value === '1'), 'soft to full');
-  sel.value = '64';
-  sel.onchange();
+  assert.ok(sel.items.length >= 5 && sel.items.some((o) => o.value === '127') && sel.items.some((o) => o.value === '1'), 'soft to full');
+  sel.choose('64');
   assert.equal(kb.velocity, 64, 'the keyboard has it');
   assert.equal(rack.state().keyboards[0].velocity, 64, 'it is in the state');
   rack.internal.api.key(kb.slot, 0, true);
@@ -156,7 +155,7 @@ await check('the keyboard\'s velocity is its header picker, and its octave butto
   rack.internal.api.key(kb.slot, 0, false);
   // a velocity the picker does not list (a link's) is offered too
   const w = await make(link('v=2&rack=Genius&keys=1:77'));
-  const sel2 = w.host.querySelector('.rack-col[data-kind="keyboard"] select[data-act="velocity"]');
+  const sel2 = w.host.querySelector('.rack-col[data-kind="keyboard"] .selector[data-act="velocity"]').selector;
   assert.equal(sel2.value, '77');
   await w.rack.destroy();
   await rack.destroy();
@@ -180,13 +179,13 @@ await check('the sequencer has 16 steps and no length control, a pattern picker 
   assert.equal(panel.querySelectorAll('rect.mod-step-bg').length, 16, '16 steps');
   assert.equal(col.querySelectorAll('[data-act="length"], select[data-act="loop"]').length, 0, 'no length control');
   assert.equal(col.querySelectorAll('.head-panel').length, 0, 'no strip');
-  const sel = col.querySelector('.head-row-2 select[data-act="pattern"]');
+  const sel = col.querySelector('.head-row-2 .selector[data-act="pattern"]').selector;
   assert.ok(sel, 'the pattern picker in the header');
-  assert.deepEqual(sel.options.map((o) => o.value), SEQ_LOOPS, 'every pattern');
-  assert.deepEqual(sel.options.map((o) => o.textContent), ['Arpeggio', 'Minor scale', 'Funk bass', 'Octave pulse', 'Acid line', 'Clave', 'Four on the floor', 'Random walk'], 'by name');
+  assert.deepEqual(sel.items.map((o) => o.value), SEQ_LOOPS, 'every pattern');
+  assert.deepEqual(sel.items.map((o) => o.label), ['Arpeggio', 'Minor scale', 'Funk bass', 'Octave pulse', 'Acid line', 'Clave', 'Four on the floor', 'Random walk'], 'by name');
   for (const loop of SEQ_LOOPS) {
-    sel.value = loop;
-    sel.onchange();
+    sel.choose(loop === sel.value ? SEQ_LOOPS.find((k) => k !== loop) : loop);
+    sel.choose(loop);
     assert.equal(q.loop, loop);
     assert.deepEqual(q.notes, seqLoop(loop, q.seed).notes, `${loop}: the notes`);
     assert.deepEqual([...E.slots.get(q.slot).pitch], q.notes, `${loop}: the worklet has them`);
