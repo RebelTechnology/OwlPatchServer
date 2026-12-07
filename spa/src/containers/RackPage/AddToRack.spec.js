@@ -73,11 +73,11 @@ describe('the Rack page with a queued patch', () => {
     const seen = [];
     const add = vi.spyOn(RackPage.prototype, 'addPatch').mockImplementation(function (p) {
       seen.push({ patch: p, lfos: this.rack.state().lfos.length });
-      return Promise.resolve({ text: 'Added on the Witch' });
+      return Promise.resolve({ text: 'Added on the Modular' });
     });
     const { container, unmount } = mountRack();
     await waitFor(() => expect(container.querySelector('.rack-add-note')).not.toBeNull());
-    await waitFor(() => expect(container.querySelector('.rack-add-note').textContent).toBe('Synthetic Rack Gain: Added on the Witch.'));
+    await waitFor(() => expect(container.querySelector('.rack-add-note').textContent).toBe('Synthetic Rack Gain: Added on the Modular.'));
     expect(add).toHaveBeenCalledTimes(1);
     expect(seen).toEqual([{ patch: { _id: 'b7', seoName: 'Synthetic_Rack_Gain', name: 'Synthetic Rack Gain' }, lfos: 1 }]);
     expect(takeRackAdd()).toBeNull();
@@ -110,8 +110,8 @@ describe('the Rack page with a queued patch', () => {
     window.owlRack.addDevice = device;
     answer();
     await waitFor(() => expect(device).toHaveBeenCalled());
-    expect(device.mock.calls[0][0]).toEqual({ device: 'Witch', patch: { library: 'b7', seoName: 'Synthetic_Rack_Gain' } });
-    await waitFor(() => expect(container.querySelector('.rack-add-note').textContent).toBe('Synthetic Rack Gain: Added on the Witch.'));
+    expect(device.mock.calls[0][0]).toEqual({ device: 'Modular', patch: { library: 'b7', seoName: 'Synthetic_Rack_Gain' } });
+    await waitFor(() => expect(container.querySelector('.rack-add-note').textContent).toBe('Synthetic Rack Gain: Added on the Modular.'));
     unmount();
     vi.unstubAllGlobals();
     window.history.replaceState(null, '', '/');
