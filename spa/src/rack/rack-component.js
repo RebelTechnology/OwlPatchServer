@@ -14,6 +14,7 @@ import { cpu, setBudget, refusal, showCpu } from "./rack-cpu.js";
 import { MAX_DEVICES, MAX_MODULES, validate, fileText, fromFile, FILE_MAX, LFO_HZ, PLAYER_DB, KEY_OCTAVE, KEY_VELOCITY,
   SEQ_STEPS, SEQ_NOTE, SEQ_BPM, SEQ_SEED, SEQ_LOOPS, seqLoop } from "./rack-state.js";
 import { formatValue } from "./hash.js";
+import { createSelector } from "./selector.js";
 import { meterColour, meterBands } from "./meter.js";
 import { withMappings, offersOn, OLED_DEVICES } from "./rack-mapping.js";
 
@@ -831,6 +832,7 @@ function header(s) {
   });
   const [top, pick, meter] = rows;
   top.classList.add("head-top");
+  s.selectors = [];
   const nb = button(name, s.kind === "device" ? `${name}: choose another device` : name, "name", () => { setFocus(s); if (s.kind === "device") toggleDeviceMenu(s); });
   nb.className = "head-name";
   if (s.kind === "device") { nb.setAttribute("aria-pressed", String(s.slot === rack.focus)); nb.setAttribute("aria-haspopup", "menu"); nb.setAttribute("aria-expanded", "false"); }
@@ -845,9 +847,7 @@ function header(s) {
   top.appendChild(button("×", `Remove ${name}`, "remove", () => removeSlot(s)));
   if (s.kind === "device") top.appendChild(deviceMenu(s));
   if (s.kind === "device") {
-    const sel = document.createElement("select");
-    sel.dataset.act = "patch";
-    sel.setAttribute("aria-label", `Patch on ${name}`);
+    const sel = createSelector({ titleClass: "head-pick", menuClass: "head-menu", act: "patch", label: `Patch on ${name}` });
     // the catalogue's list, keyed by ref, then the patches the rack has described that it does not list (a
     // library rack's patches added from its search, D214), so that a slot may take any patch of the row; the slot's
     // own is always among them
@@ -858,63 +858,50 @@ function header(s) {
     // a screen patch only on the Genius and the Magus, in its own group after the others, as on the patch page
     const screenOf = (e) => { const m = specOf(e.ref); return !!(m && m.screen); };
     const entries = listed.filter((e) => !screenOf(e) || offersOn(specOf(e.ref), s.device));
-    // an option's value: the patch's name when the names are unique (this page's models, as before), else its ref
+    // an item's value: the patch's name when the names are unique (this page's models, as before), else its ref
     const unique = new Set(entries.map((e) => e.name)).size === entries.length;
     const valueOf = (e) => (unique ? e.name : refKey(e.ref));
     // first, no patch: the device empty, its ins passed to its outs (value "": no patch's name or ref)
-    const none = new Option(NO_PATCH, "");
-    none.title = "no patch: the device passes its ins to its outs";
-    sel.add(none);
-    for (const e of entries) if (!screenOf(e)) sel.add(new Option(e.name, valueOf(e)));
-    const screens = entries.filter(screenOf);
-    if (screens.length) {
-      const g = document.createElement("optgroup");
-      g.label = `Screen patches (${OLED_DEVICES.join(", ")})`;
-      for (const e of screens) {
-        const o = new Option(e.name, valueOf(e));
-        o.title = `a C++ patch that draws its own OLED: on the ${OLED_DEVICES.join(" and the ")}`;
-        g.appendChild(o);
-      }
-      sel.appendChild(g);
+    const items = [{ value: "", label: NO_PATCH, title: "no patch: the device passes its ins to its outs" }];
+    for (const e of entries) if (!screenOf(e)) items.push({ value: valueOf(e), label: e.name });
+    for (const e of entries.filter(screenOf)) {
+      items.push({ value: valueOf(e), label: e.name, group: `Screen patches (${OLED_DEVICES.join(", ")})`,
+        title: `a C++ patch that draws its own OLED: on the ${OLED_DEVICES.join(" and the ")}` });
     }
     // last, the page's own way to choose one (options.pickPatch, D214: the library's search on its Rack page)
-    if (typeof options.pickPatch === "function") {
-      const o = new Option(options.pickPatchText || "Other patch…", PICK);
-      o.title = "choose another patch for this device";
-      sel.add(o);
-    }
+    if (typeof options.pickPatch === "function") items.push({ value: PICK, label: options.pickPatchText || "Other patch\u2026", title: "choose another patch for this device" });
+    sel.setItems(items);
     const mine = isEmpty(s) ? "" : valueOf(entries.find((e) => refKey(e.ref) === refKey(s.spec.ref)));
     sel.value = mine;
-    sel.onchange = () => {
-      if (sel.value === PICK) { sel.value = mine; options.pickPatch({ slot: s.slot, name: slotName(s), device: s.device }); return; }
-      if (sel.value === "") { sel.value = mine; if (!isEmpty(s)) setPatch(s, null); return; }
-      const e = entries.find((x) => valueOf(x) === sel.value);
+    sel.onChange = (value) => {
+      sel.value = mine;
+      if (value === PICK) { options.pickPatch({ slot: s.slot, name: slotName(s), device: s.device }); return; }
+      if (value === "") { if (!isEmpty(s)) setPatch(s, null); return; }
+      const e = entries.find((x) => valueOf(x) === value);
       if (!e) return;
       // a spec not described yet: the menu shows the old one until it is (and the load is refused or done)
-      sel.value = mine;
       setPatch(s, e.ref).catch((err) => status(`could not load ${e.name}: ${err.message || err}`, true));
     };
-    pick.appendChild(sel);
+    pick.appendChild(sel.el);
+    s.selectors.push(sel);
   } else if (s.kind === "player") {
     // the page's input loops (the patch page's source menu, on the player)
-    const sel = document.createElement("select");
-    sel.dataset.act = "source";
-    sel.setAttribute("aria-label", `The source of ${theName(s)}`);
-    for (const [v, t] of [["bass", "Bass loop"], ["drums", "Drum loop"], ["ramp", "Phase ramp 0..1"], ["clock", "Clock 4 Hz on input 1"],
-      ["sine", "Sine 220 Hz"], ["noise", "Noise"], ["mic", "Microphone"], ["file", "Audio file..."]]) sel.add(new Option(t, v));
+    const sel = createSelector({ titleClass: "head-pick", menuClass: "head-menu", act: "source", label: `The source of ${theName(s)}` });
+    sel.setItems([["bass", "Bass loop"], ["drums", "Drum loop"], ["ramp", "Phase ramp 0..1"], ["clock", "Clock 4 Hz on input 1"],
+      ["sine", "Sine 220 Hz"], ["noise", "Noise"], ["mic", "Microphone"], ["file", "Audio file..."]].map(([value, label]) => ({ value, label })));
     sel.value = s.source;
-    sel.onchange = () => setSource(s, sel.value);
-    pick.appendChild(sel);
+    sel.onChange = (v) => setSource(s, v);
+    pick.appendChild(sel.el);
+    s.selectors.push(sel);
   } else if (s.kind === "keyboard") {
     // the keyboard's velocity
-    const sel = document.createElement("select");
-    sel.dataset.act = "velocity";
-    sel.setAttribute("aria-label", "The keyboard's velocity");
-    sel.title = `the notes' velocity, ${KEY_VELOCITY.min} to ${KEY_VELOCITY.max} (the octave buttons under its keys, and the left and right arrows with its keys focused, shift the octave)`;
+    const sel = createSelector({ titleClass: "head-pick", menuClass: "head-menu", act: "velocity", label: "The keyboard's velocity",
+      title: `the notes' velocity, ${KEY_VELOCITY.min} to ${KEY_VELOCITY.max} (the octave buttons under its keys, and the left and right arrows with its keys focused, shift the octave)` });
     s.velocitySel = sel;
     fillVelocity(s);
-    sel.onchange = () => { s.velocity = +sel.value; changed(false); };
-    pick.appendChild(sel);
+    sel.onChange = (v) => { s.velocity = +v; changed(false); };
+    pick.appendChild(sel.el);
+    s.selectors.push(sel);
   } else if (s.kind === "sequencer") {
     seqPicker(s, pick);
   }
@@ -933,9 +920,8 @@ function header(s) {
 function fillVelocity(s) {
   const sel = s.velocitySel;
   if (!sel) return;
-  sel.textContent = "";
   const steps = [...new Set([...KEY_VELOCITIES, s.velocity])].sort((a, b) => a - b);
-  for (const v of steps) sel.add(new Option(`Velocity ${v}`, String(v)));
+  sel.setItems(steps.map((v) => ({ value: String(v), label: `Velocity ${v}` })));
   sel.value = String(s.velocity);
 }
 
@@ -972,9 +958,10 @@ function toggleDeviceMenu(s) {
   if (first && first.focus) first.focus();
 }
 
-/** Close every device menu. */
-function closeDeviceMenus() {
+/** Close every device menu, and every picker's but with `devicesOnly`. */
+function closeDeviceMenus(devicesOnly = false) {
   for (const x of rack.row) {
+    if (!devicesOnly) for (const sel of x.selectors || []) sel.close();
     if (x.menu) x.menu.hidden = true;
     if (x.nameBtn) x.nameBtn.setAttribute("aria-expanded", "false");
   }
@@ -1250,14 +1237,12 @@ function sendSeq(s) { post({ type: "seq", slot: s.slot, bpm: s.bpm, length: s.le
 
 /** The sequencer's picker (its header's second row): its pattern (a new one replaces the steps), and a new random walk. */
 function seqPicker(s, pick) {
-  const sel = document.createElement("select");
-  sel.dataset.act = "pattern";
-  sel.setAttribute("aria-label", "The sequencer's pattern");
-  sel.title = "a built-in pattern: choosing one replaces the steps";
-  for (const k of SEQ_LOOPS) sel.add(new Option(SEQ_NAMES[k], k));
+  const sel = createSelector({ titleClass: "head-pick", menuClass: "head-menu", act: "pattern", label: "The sequencer's pattern", title: "a built-in pattern: choosing one replaces the steps" });
+  sel.setItems(SEQ_LOOPS.map((k) => ({ value: k, label: SEQ_NAMES[k] })));
   sel.value = s.loop;
-  sel.onchange = () => setLoop(s, sel.value);
-  pick.appendChild(sel);
+  sel.onChange = (v) => setLoop(s, v);
+  pick.appendChild(sel.el);
+  s.selectors.push(sel);
   s.loopSel = sel;
   const re = button("↻", "A new random walk", "reseed", () => setLoop(s, "walk", 1 + Math.floor(Math.random() * SEQ_SEED.max)));
   re.title = "a new random walk (a new seed; the link and the file keep it)";
@@ -2921,7 +2906,11 @@ function setDevice(s, device) {
 $("play").onclick = () => (rack.playing ? stop() : start());
 $("addDevice").onclick = () => openAddMenu($("addMenu").hidden);
 // the Add menu closes on a press outside it
-listen(document, "pointerdown", (e) => { if (!(e.target.closest && e.target.closest(".head-menu, .head-name"))) closeDeviceMenus(); });
+// (a press in a picker leaves the pickers to their own: the selector closes itself on a press outside it)
+listen(document, "pointerdown", (e) => {
+  const at = (sel) => !!(e.target.closest && e.target.closest(sel));
+  if (at(".selector")) closeDeviceMenus(true); else if (!at(".head-menu, .head-name")) closeDeviceMenus();
+});
 listen(document, "pointerdown", (e) => { if (!$("addMenu").hidden && !(e.target.closest && e.target.closest(".add-box") && root.contains(e.target))) openAddMenu(false); });
 $("file").onchange = () => {
   const f = $("file").files[0];
@@ -2953,6 +2942,7 @@ async function destroy() {
   if (cab.scroll) cancelAnimationFrame(cab.scroll);
   for (const [t, type, fn, opts] of globals) t.removeEventListener(type, fn, opts);
   globals.length = 0;
+  closeDeviceMenus();
   if (rack.fileEl) { rack.fileEl.pause(); rack.fileEl.removeAttribute("src"); }
   if (rack.fileUrl) URL.revokeObjectURL(rack.fileUrl);
   if (rack.mic && rack.mic.mediaStream) for (const t of rack.mic.mediaStream.getTracks()) t.stop();

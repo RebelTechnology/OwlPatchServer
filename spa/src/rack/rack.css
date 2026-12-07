@@ -27,9 +27,8 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .rack-col.focused .rack-head { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .head-row { box-sizing: border-box; display: flex; align-items: center; gap: 3px; min-width: 0; }
 .head-row-1 { position: relative; }
-.head-row-2, .head-row-3 { overflow: hidden; }
+.head-row-3 { overflow: hidden; }
 .head-row-3 { gap: 6px; }
-.head-row select { min-width: 0; }
 /* the title's menu of devices, under the title row */
 .head-menu { position: absolute; left: 0; top: 100%; z-index: 30; min-width: 100%; box-sizing: border-box; display: flex; flex-direction: column;
   gap: 3px; margin-top: 2px; padding: 6px; background: var(--panel, #161a20); border: 1px solid var(--line); border-radius: 6px;
@@ -37,8 +36,17 @@ button.rack-play { min-width: 76px; cursor: pointer; }
 .head-menu[hidden] { display: none; }
 .head-menu button { text-align: left; }
 .head-menu button.current { font-weight: 700; }
-.rack-head button, .rack-head select { font-size: 12px; padding: 2px 5px; cursor: pointer; max-width: 100%; }
-.rack-head select { flex: 1 1 auto; min-width: 0; }
+.rack-head button { font-size: 12px; padding: 2px 5px; cursor: pointer; max-width: 100%; }
+/* the pickers (selector.js): the title shows the choice, as the device title does, and opens its menu */
+.rack-head .selector { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
+.rack-head .selector-title { flex: 1 1 auto; min-width: 3em; display: flex; align-items: center; gap: 4px; font-weight: 650; text-align: left; touch-action: manipulation; }
+.rack-head .selector-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rack-head .selector-caret { flex: 0 0 auto; opacity: .6; font-size: 10px; }
+.rack-head .selector .head-menu.selector-up { top: auto; bottom: 100%; margin: 0 0 2px; }
+.rack-head .selector .head-menu { width: max-content; max-width: 90vw; max-height: 60vh; overflow-y: auto; }
+.head-menu .selector-option { text-align: left; white-space: nowrap; touch-action: manipulation; }
+.head-menu .selector-option.current { font-weight: 700; }
+.head-menu .selector-group { color: var(--muted); font-size: 11px; padding: 4px 2px 0; }
 .rack-head .head-name { font-weight: 650; flex: 1 1 auto; text-align: left; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; min-width: 3em; }
 .rack-col.focused .head-name { color: var(--accent); }

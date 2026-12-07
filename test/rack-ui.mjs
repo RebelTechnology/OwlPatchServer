@@ -139,7 +139,7 @@ await check('the devices in order, the Modular the default', async () => {
   assert.deepEqual(PAGE_ORDER, want);
   const { host, rack } = await make();
   const dev = await rack.addDevice({ device: 'Witch', patch: { model: patch.model } });
-  const menu = host.querySelector('.head-menu');
+  const menu = host.querySelector('.head-row-1 .head-menu');
   assert.deepEqual(menu.querySelectorAll('button').map((x) => x.dataset.act.replace(/^device-/, '')), want, "a device's menu");
   assert.deepEqual(host.querySelector('[data-part="addMenu"]').querySelectorAll('button').map((b) => b.dataset.act).filter((a) => /^add-/.test(a || '')).slice(0, 6),
     want.map((d) => `add-${d}`), 'the Add menu');

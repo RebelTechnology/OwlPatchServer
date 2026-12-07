@@ -89,6 +89,10 @@ select, .rack-host input[type=number], .rack-host input[type=text] { background:
 .rack-head button.head-name, .rack-head button.head-name:hover { background: transparent; border: none; color: var(--text);
   font: 700 13px 'Ubuntu', sans-serif; text-transform: none; padding: 0 2px; }
 .rack-head button.head-name:hover, .rack-col.focused .rack-head button.head-name { color: var(--accent); }
+/* the pickers (a patch, a source, a velocity, a pattern): titles like the name, their menus like the device menu */
+.rack-head button.head-pick, .rack-head button.head-pick:hover { background: transparent; border: none; color: var(--text);
+  font: 400 12px 'Ubuntu', sans-serif; text-transform: none; padding: 0 2px; }
+.rack-head button.head-pick:hover, .rack-head button.head-pick[aria-expanded="true"] { color: var(--accent); }
 .meter, .head-meter .meter { background: var(--line); }
 
 /* the cables and the focused device: white boxes (.white-box2), headed as the library's labels (h2, .parameter-label) */
