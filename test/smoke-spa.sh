@@ -461,13 +461,9 @@ check_errors
 step="rack (synthetic)"
 visit "rack" "$SYNBASE"
 wait_for "!!window.owlRack && owlRack.slots().map(s => s.kind).join() === 'player,speaker'" "the rack (player, speaker)"
-# the instructions start collapsed and open on request
+# the instructions are short and shown
+expect_text '#rack-page' "Add patches from the library"
 expect_no_text '#rack-page' "Several OWL devices in a row"
-ab click '.rack-intro-toggle' >/dev/null 2>&1 || fail "no Show instructions button"
-wait_for "!document.querySelector('#rack-intro').hidden" "the instructions open"
-expect_text '#rack-page' "Search the library"
-ab click '.rack-intro-toggle' >/dev/null 2>&1
-wait_for "document.querySelector('#rack-intro').hidden" "the instructions collapsed again"
 ab fill '.rack-search input' 'Synthetic Rack' >/dev/null 2>&1 || fail "no search box"
 wait_for "document.querySelectorAll('ul.rack-results li').length === 2" "the two Synthetic Rack patches in the search"
 # Both Adds are pressed in one go: once the rack has a device the search box is hidden.

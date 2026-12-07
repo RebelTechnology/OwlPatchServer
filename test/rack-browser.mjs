@@ -267,11 +267,9 @@ try {
   const b = await addPatch(page, 'cpptest', 'CppTest');
   const row = await page.eval('JSON.stringify(owlRack.slots().map((s) => s.patch ? s.device + ":" + s.patch : s.kind))');
   if (row !== JSON.stringify(['player', 'Modular:MaxiSine', 'Modular:CppTest', 'speaker'])) throw new Error(`the row is ${row}`);
-  // the instructions are collapsed until asked for; below the rack each patch has its section and a link to its page
-  if (!(await page.eval('document.querySelector("#rack-intro").hidden'))) throw new Error('the instructions are open on load');
-  await page.click('.rack-intro-toggle');
-  if (await page.eval('document.querySelector("#rack-intro").hidden')) throw new Error('the instructions did not open');
-  await page.click('.rack-intro-toggle');
+  // the instructions are short and shown; below the rack each patch has its section and a link to its page
+  const intro = await page.eval('document.querySelector("#rack-intro").textContent');
+  if (!/Add patches from the library/.test(intro) || intro.length > 250) throw new Error(`the instructions: ${intro}`);
   const secs = await page.eval('JSON.stringify([...document.querySelectorAll(".rack-patch")].map((e) => e.querySelector("h2 a").getAttribute("href")))');
   if (secs !== JSON.stringify(['/patch/MaxiSine', '/patch/CppTest'])) throw new Error(`the sections below the rack link to ${secs}`);
   await page.shot('rack-sections.png');

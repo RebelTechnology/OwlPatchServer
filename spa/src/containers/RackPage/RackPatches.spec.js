@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The Rack page with real devices (the rack component with a stub audio context, the library's details and builds a
 // stubbed fetch from the synthetic fixtures): a patch added with the search's Add or queued by the RACK button or Add to
-// rack lands on an OWL Modular; the instructions are collapsed on load and open on request; below the rack every
+// rack lands on an OWL Modular; the instructions are short; below the rack every
 // patch has its own section, with its parameter assignments on its device and a link to its patch page.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,18 +64,13 @@ const add = async (container, seoName) => {
 };
 
 describe('the Rack page instructions', () => {
-  it('are collapsed on load and open on request', async () => {
+  it('are short, and shown on load', async () => {
     const { container, unmount } = await mountRack();
-    const intro = container.querySelector('#rack-intro'), toggle = container.querySelector('.rack-intro-toggle');
-    expect(intro.hidden).toBe(true);
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.textContent).toBe('Show instructions');
-    fireEvent.click(toggle);
+    const intro = container.querySelector('#rack-intro');
     expect(intro.hidden).toBe(false);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(intro.textContent).toMatch(/Several OWL devices in a row/);
-    fireEvent.click(toggle);
-    expect(intro.hidden).toBe(true);
+    expect(container.querySelector('.rack-intro-toggle')).toBeNull();
+    expect(intro.textContent).toMatch(/Add patches from the library/);
+    expect(intro.textContent.length).toBeLessThan(250);
     unmount();
   });
 });

@@ -31,9 +31,6 @@
 /* the title tile (the library's DevicePageTile, as the device page's Device Status) */
 .rack-title-tile h2 { margin: 0 0 6px; font-size: 12px; }
 .rack-intro { max-width: 900px; margin: 0 auto; }
-.rack-intro[hidden] { display: none; }
-.rack-intro-toggle { display: block; margin: 0 auto 6px; }
-.rack-intro-toggle[aria-expanded="true"] { margin-bottom: 10px; }
 
 /* the search: the library's search box (SearchInput.module.css) and its counter (#patch-counter) */
 .rack-search { margin: 20px 0 0; text-align: center; }

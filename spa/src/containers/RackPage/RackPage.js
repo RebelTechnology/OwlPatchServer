@@ -67,7 +67,7 @@ export class RackPage extends Component {
     super(props);
     // target: the slot whose patch the search chooses ({slot, name}, from its patch menu's Search the library...,
     // owl-gen-patches D214), else null
-    this.state = { term: '', added: {}, note: '', addNote: '', failed: null, target: null, hasDevices: false, introOpen: false, sections: [] };
+    this.state = { term: '', added: {}, note: '', addNote: '', failed: null, target: null, hasDevices: false, sections: [] };
     this.link = { timer: 0, last: 0, text: null };
     this.hashChanged = this.hashChanged.bind(this);
   }
@@ -237,7 +237,7 @@ export class RackPage extends Component {
 
   render() {
     const { patches, currentUser } = this.props;
-    const { term, added, note, addNote, failed, target, hasDevices, introOpen, sections } = this.state;
+    const { term, added, note, addNote, failed, target, hasDevices, sections } = this.state;
     const showSearch = !hasDevices || !!target;
     const all = (patches && patches.items) || [];
     const found = searchPatches(all, term, currentUser);
@@ -249,18 +249,9 @@ export class RackPage extends Component {
             {/* the library's tile, as the device page's Device Status */}
             <div className="rack-title-tile">
               <DevicePageTile title="Rack">
-                <button type="button" className="rack-intro-toggle" aria-expanded={introOpen} aria-controls="rack-intro"
-                  onClick={() => this.setState((st) => ({ introOpen: !st.introOpen }))}>
-                  {introOpen ? 'Hide instructions' : 'Show instructions'}
-                </button>
-                <p className="rack-intro" id="rack-intro" hidden={!introOpen}>
-                  Several OWL devices in a row, each playing a patch from the library in the browser, patched together
-                  with cables (audio, CV and gates). Search the library, add patches (each on an OWL Modular; change it
-                  in the module&apos;s device menu), press <b>Play</b> and turn their knobs.
-                  To change a module&apos;s patch, choose <b>Search the library…</b> in its patch menu, then <b>Load</b> a
-                  result on it: its cables and the knobs the new patch shares stay.{' '}
-                  <b>+ Add device</b> adds a device with no patch, passing its inputs to its outputs, until you choose
-                  one in its patch menu. The address keeps the rack, so it can be linked.
+                <p className="rack-intro" id="rack-intro">
+                  Add patches from the library, each on an OWL Modular, press <b>Play</b> and turn the knobs. Patch the
+                  modules together with cables. The address keeps the rack, so it can be linked.
                 </p>
               </DevicePageTile>
             </div>
