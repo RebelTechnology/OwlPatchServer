@@ -280,7 +280,7 @@ await check('the sequencer\'s patterns are 16 steps of musical notes, each diffe
 await check('a device\'s title opens a menu of the devices, and choosing one makes the slot that device', async () => {
   const { host, rack } = await make(link('v=2&rack=Genius'));
   const col = () => host.querySelector('.rack-col[data-kind="device"]');
-  const menu = () => col().querySelector('.head-menu');
+  const menu = () => col().querySelector('.head-row-1 .head-menu');
   assert.ok(menu().hidden, 'the menu is closed');
   assert.equal(col().querySelectorAll('select[data-act="device"]').length, 0, 'no device select');
   col().querySelector('button[data-act="name"]').onclick();
@@ -299,7 +299,7 @@ await check('a device\'s title opens a menu of the devices, and choosing one mak
   assert.ok(menu().hidden, 'the title closes it');
   // a module's title opens nothing
   const player = host.querySelector('.rack-col[data-kind="player"]');
-  assert.equal(player.querySelectorAll('.head-menu').length, 0, 'the player has no menu');
+  assert.equal(player.querySelectorAll('.head-row-1 .head-menu').length, 0, 'the player has no device menu');
   await rack.destroy();
 });
 
