@@ -54,7 +54,9 @@ echo "SPA on $BASE"
 
 MEASURE="(() => {
   const h = s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().height * 10) / 10 : null; };
-  return JSON.stringify({ player: h('.audio-input-selector .mini-player'), display: h('.play-meter-row .play-display') });
+  const r = s => { const e = document.querySelector(s); return e ? getComputedStyle(e).borderTopLeftRadius : null; };
+  return JSON.stringify({ player: h('.audio-input-selector .mini-player'), display: h('.play-meter-row .play-display'),
+    panel: h('.play-meter-row .play-display canvas'), playerRadius: r('.audio-input-selector .mini-player'), panelRadius: r('.play-meter-row .play-display canvas') });
 })()"
 
 measure() { ab eval "$MEASURE" 2>&1 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let v=JSON.parse(s.trim());if(typeof v==="string")v=JSON.parse(v);console.log(JSON.stringify(v))})'; }
@@ -82,6 +84,8 @@ for width in 1280 390; do
     const m = JSON.parse(process.argv[1]);
     if (!m.player || !m.display) { console.log("missing player or display"); process.exit(1); }
     if (Math.abs(m.player - m.display) > 1) { console.log("player " + m.player + " px, display " + m.display + " px"); process.exit(1); }
+    if (m.panel === null || Math.abs(m.player - m.panel) > 1) { console.log("player " + m.player + " px, meter panel " + m.panel + " px"); process.exit(1); }
+    if (m.playerRadius === "0px" || m.panelRadius !== m.playerRadius) { console.log("corner radius: player " + m.playerRadius + ", meter panel " + m.panelRadius); process.exit(1); }
   ' "$m" || fail "on load the meter and the audio input differ in height"
   vis=$(ab eval "JSON.stringify([...document.querySelectorAll('.play-display canvas, .play-display-side button')].map(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }))" 2>&1)
   case "$vis" in *false*|"") fail "the meter or an icon is not visible on load: $vis";; esac
@@ -132,6 +136,8 @@ for width in 1280 390; do
       const m = JSON.parse(process.argv[1]);
       if (!m.player || !m.display) { console.log("missing player or display"); process.exit(1); }
       if (Math.abs(m.player - m.display) > 1) { console.log("player " + m.player + " px, display " + m.display + " px"); process.exit(1); }
+    if (m.panel === null || Math.abs(m.player - m.panel) > 1) { console.log("player " + m.player + " px, meter panel " + m.panel + " px"); process.exit(1); }
+    if (m.playerRadius === "0px" || m.panelRadius !== m.playerRadius) { console.log("corner radius: player " + m.playerRadius + ", meter panel " + m.panelRadius); process.exit(1); }
     ' "$m" || fail "the meter and the audio input differ in height"
   done
 done

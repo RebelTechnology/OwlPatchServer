@@ -20,7 +20,8 @@ import { modeIconStyle, SIDE_COLUMN_STYLE } from 'components/MinusButton/sideIco
 // data-signal, for the browser checks.
 
 export const WIDTH = 300;
-export const HEIGHT = 100;
+// As tall as the audio input widget beside the meter (the mini player's height in app-style.css)
+export const HEIGHT = 124;
 const ORANGE = '#ed7800';
 const LIGHT = '#e19758';
 const GREY = '#676565';
@@ -258,7 +259,7 @@ export const Display = ({ id, title, instance, subscribe, draw, onNext, onSelect
         height={HEIGHT}
         aria-label={title}
         onClick={onNext}
-        style={{display: 'block', cursor: 'pointer', maxWidth: '100%', minWidth: 0, height: 'auto', flex: '0 1 auto'}} /> }
+        style={{display: 'block', cursor: 'pointer', maxWidth: '100%', minWidth: 0, height: HEIGHT, flex: '0 1 auto', borderRadius: 4}} /> }
       <div className="play-display-side" role="group" aria-label="Display" style={{...SIDE_COLUMN_STYLE, gap: 4}}>
         <MinusButton
           className="play-display-minimise"
