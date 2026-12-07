@@ -127,6 +127,11 @@ wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-
 ab press ArrowDown >/dev/null 2>&1
 ab press Escape >/dev/null 2>&1
 wait_for "document.querySelector('.mini-player-menu').hidden && document.querySelector('.mini-player-track').dataset.value === 'synth-bass'" "Escape to close the menu"
+# a second click on the title closes the menu
+ab click '.mini-player-title' >/dev/null 2>&1
+wait_for "!document.querySelector('.mini-player-menu').hidden" "the audio input menu to open again"
+ab click '.mini-player-title' >/dev/null 2>&1
+wait_for "document.querySelector('.mini-player-menu').hidden" "a second click on the title to close the menu"
 check_errors
 
 [ $status -eq 0 ] && echo "play-params smoke ok"
