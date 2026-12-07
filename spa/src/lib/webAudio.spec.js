@@ -63,7 +63,7 @@ const fakeAudio = () => {
     createGain() { const g = { ...connect(), gain: { value: 1 } }; gains.push(g); return g; }
     createChannelSplitter() { return connect(); }
     createMediaStreamSource() { return connect(); }
-    createMediaElementSource() { return connect(); }
+    createMediaElementSource(el) { this.sources = (this.sources || []).concat([el]); return connect(); }
   }
   return { AudioContext, AudioWorkletNode, nodes, gains };
 };
@@ -107,6 +107,17 @@ describe('webAudio (AudioWorklet)', () => {
     const out = node.render();
     expect(out[0].some(v => Math.abs(v) > 0.01)).toBe(true);
     expect(instance.getNumInputs()).toBe(2);
+  });
+
+  it('takes a file input from the audio element the page has now, not the one it had before', async () => {
+    const { instance } = await start();
+    const first = {};
+    const second = {};
+    instance.useFileInput(first);
+    instance.useFileInput(first);
+    expect(owl.audioContext.sources).toEqual([first]);
+    instance.useFileInput(second);
+    expect(owl.audioContext.sources).toEqual([first, second]);
   });
 
   it('fails ready without a patch source', async () => {

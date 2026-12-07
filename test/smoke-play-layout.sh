@@ -54,7 +54,9 @@ echo "SPA on $BASE"
 
 MEASURE="(() => {
   const h = s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().height * 10) / 10 : null; };
-  return JSON.stringify({ player: h('.audio-input-selector .mini-player'), display: h('.play-meter-row .play-display') });
+  const r = s => { const e = document.querySelector(s); return e ? getComputedStyle(e).borderTopLeftRadius : null; };
+  return JSON.stringify({ player: h('.audio-input-selector .mini-player'), display: h('.play-meter-row .play-display'),
+    panel: h('.play-meter-row .play-display canvas'), playerRadius: r('.audio-input-selector .mini-player'), panelRadius: r('.play-meter-row .play-display canvas') });
 })()"
 
 measure() { ab eval "$MEASURE" 2>&1 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let v=JSON.parse(s.trim());if(typeof v==="string")v=JSON.parse(v);console.log(JSON.stringify(v))})'; }
@@ -82,6 +84,8 @@ for width in 1280 390; do
     const m = JSON.parse(process.argv[1]);
     if (!m.player || !m.display) { console.log("missing player or display"); process.exit(1); }
     if (Math.abs(m.player - m.display) > 1) { console.log("player " + m.player + " px, display " + m.display + " px"); process.exit(1); }
+    if (m.panel === null || Math.abs(m.player - m.panel) > 1) { console.log("player " + m.player + " px, meter panel " + m.panel + " px"); process.exit(1); }
+    if (m.playerRadius === "0px" || m.panelRadius !== m.playerRadius) { console.log("corner radius: player " + m.playerRadius + ", meter panel " + m.panelRadius); process.exit(1); }
   ' "$m" || fail "on load the meter and the audio input differ in height"
   vis=$(ab eval "JSON.stringify([...document.querySelectorAll('.play-display canvas, .play-display-side button')].map(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }))" 2>&1)
   case "$vis" in *false*|"") fail "the meter or an icon is not visible on load: $vis";; esac
@@ -104,6 +108,29 @@ for width in 1280 390; do
       if (bad.length) { console.log("misaligned: " + JSON.stringify(bad)); process.exit(1); }
     ' "$b" || fail "the button row is not aligned"
   fi
+  # Switching to the About tab and back, any number of times, leaves the meter working
+  step="tabs $width"
+  tab() { ab eval "[...document.querySelectorAll('.patch-library > ul.tab-nav > li')].find(li => li.textContent.trim() === '$1').click()" >/dev/null 2>&1 || fail "could not click the $1 tab"; }
+  for _ in 1 2 3; do ab eval "document.querySelector('.mini-player-next').click()" >/dev/null 2>&1; done
+  wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-lead'" "the audio input on Synth Lead"
+  for round in 1 2 3 4; do
+    tab About
+    wait_for "!document.querySelector('.play-display canvas')" "the Play tab to close"
+    tab Play
+    wait_for "!!document.querySelector('.play-display canvas')" "the meter after returning to the Play tab"
+    # leaving the Play tab stops the sound; SOUND starts it again
+    wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" "SOUND after returning to the Play tab"
+    ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND after returning"
+    wait_for "Number(document.querySelector('.play-display canvas').dataset.draws) > 5" "the meter to draw after returning to the Play tab (round $round)"
+    # the audio input plays into the patch again, and the meter shows it
+    ab eval "window.__inputSeen = 0; window.__owlPatchAudio.onMeter(m => { window.__inputSeen = Math.max(window.__inputSeen, ...m.peak.in); }); 1" >/dev/null 2>&1
+    ab eval "document.querySelector('.mini-player-play').click()" >/dev/null 2>&1 || fail "could not press play on the audio input"
+    wait_for "window.__inputSeen > 0.001" "the meter to show the audio input after returning to the Play tab (round $round)"
+    ab eval "document.querySelector('.mini-player-stop').click()" >/dev/null 2>&1
+    echo "$step: round $round, draws $(ab eval "document.querySelector('.play-display canvas').dataset.draws" 2>&1)"
+  done
+  [ $width -eq 1280 ] && ab screenshot "$OUT/Play-after-tabs.png" >/dev/null 2>&1
+  step=""
   for mode in VU Scope Frequency; do
     step="$mode $width"
     case $mode in
@@ -132,6 +159,8 @@ for width in 1280 390; do
       const m = JSON.parse(process.argv[1]);
       if (!m.player || !m.display) { console.log("missing player or display"); process.exit(1); }
       if (Math.abs(m.player - m.display) > 1) { console.log("player " + m.player + " px, display " + m.display + " px"); process.exit(1); }
+    if (m.panel === null || Math.abs(m.player - m.panel) > 1) { console.log("player " + m.player + " px, meter panel " + m.panel + " px"); process.exit(1); }
+    if (m.playerRadius === "0px" || m.panelRadius !== m.playerRadius) { console.log("corner radius: player " + m.playerRadius + ", meter panel " + m.panelRadius); process.exit(1); }
     ' "$m" || fail "the meter and the audio input differ in height"
   done
 done

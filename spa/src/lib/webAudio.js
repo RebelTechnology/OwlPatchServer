@@ -195,7 +195,12 @@ owl.initPatchAudio = function (options) {
     };
 
     that.useFileInput = function (audioNode) {
-        that.model.fileNode = that.model.fileNode || ctx.createMediaElementSource(audioNode);
+        // A media element can be the source of one node only, and the Play tab's audio element is a new one each time the
+        // tab is shown: a source made for an earlier element is silent for the page's current one.
+        if(!that.model.fileNode || that.model.fileElement !== audioNode){
+            that.model.fileNode = ctx.createMediaElementSource(audioNode);
+            that.model.fileElement = audioNode;
+        }
         that.connectInput(that.model.fileNode);
     };
 
