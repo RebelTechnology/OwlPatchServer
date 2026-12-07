@@ -250,12 +250,13 @@ wait_for "!document.querySelector('.my-device:nth-child(1) .my-device-connect').
 wait_for "!document.querySelector('.connect-device') && document.querySelector('.toggle-midi') && document.querySelector('.toggle-midi').textContent.trim() === 'MIDI'" "CONNECT to turn into MIDI"
 [ "$(ab eval "document.querySelector('.toggle-midi').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "MIDI is on before it is pressed"
 ab click '.my-device:nth-child(1) .my-device-connect' >/dev/null 2>&1 || fail "no Connect button on OWL-MIDI-1"
-wait_for "document.querySelectorAll('.target-device option').length === 2" "the target device picker with two devices"
+wait_for "document.querySelectorAll('.target-device .selector-option').length === 2 && !document.querySelector('.target-device select')" "the target device picker with two devices"
 wait_for "[...document.querySelectorAll('.my-device-connect')].every(b => b.textContent === 'Connected')" "both devices to show Connected"
-wait_for "document.getElementById('target-device-select').selectedOptions[0].textContent === 'OWL-MIDI-1'" "the new device to be the target"
+wait_for "document.getElementById('target-device-select').textContent.startsWith('OWL-MIDI-1')" "the new device to be the target"
 ab screenshot "$OUT/play-multi-devices.png" >/dev/null 2>&1
 # The stats poll goes to the target only: choose OWL-MIDI-2 and only its port counts up.
-ab select '#target-device-select' p2 >/dev/null 2>&1 || fail "could not choose a target device"
+ab click '#target-device-select' >/dev/null 2>&1 || fail "no target device picker"
+ab click '.target-device .selector-option[data-value="p2"]' >/dev/null 2>&1 || fail "could not choose a target device"
 ab eval "window.__midi.mark = { o1: window.__midi.sent.o1, o2: window.__midi.sent.o2 }; 1" >/dev/null 2>&1
 wait_for "window.__midi.sent.o2 > window.__midi.mark.o2" "the stats requests to reach the target, OWL-MIDI-2"
 [ "$(ab eval "String(window.__midi.sent.o1 === window.__midi.mark.o1)" 2>&1)" = '"true"' ] || fail "the stats requests also went to the device that is not the target"

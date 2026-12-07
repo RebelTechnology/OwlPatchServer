@@ -110,12 +110,23 @@ logs=$(ab console 2>&1)
 printf '%s' "$logs" | grep -q 'sending data to patch' || fail "the page never logged a value sent to the patch"
 printf '%s' "$logs" | grep 'sending data to patch' | grep -Eq 'value: (NaN|undefined)' && fail "a NaN or undefined value was sent to the patch"
 
-step="audio input drop-down"
+step="audio input selector"
+[ "$(ab eval "document.querySelectorAll('.play-meter-row select, .mini-player select, .target-device select').length" 2>&1)" = 0 ] || fail "a native select on the Play tab"
 ab click '.mini-player-title' >/dev/null 2>&1 || fail "no mini player title"
-wait_for "document.querySelectorAll('.mini-player-select option').length >= 3" "the audio input drop-down to open"
+wait_for "!document.querySelector('.mini-player-menu').hidden && document.querySelectorAll('.mini-player-menu .selector-option').length >= 3" "the audio input menu to open"
 ab screenshot "$OUT/play-input-dropdown.png" >/dev/null 2>&1
-ab select '.mini-player-select' 'Synth Lead' >/dev/null 2>&1 || fail "could not choose Synth Lead"
-wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-lead'" "Synth Lead to be chosen"
+ab click '.mini-player-menu .selector-option[data-value="synth-lead"]' >/dev/null 2>&1 || fail "could not choose Synth Lead"
+wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-lead' && document.querySelector('.mini-player-menu').hidden" "Synth Lead to be chosen"
+# the keyboard: ArrowDown on the title opens the menu on the current choice, ArrowDown and Enter choose the next, Escape closes
+ab focus '.mini-player-title' >/dev/null 2>&1 || fail "could not focus the mini player title"
+ab press ArrowDown >/dev/null 2>&1
+wait_for "document.activeElement && document.activeElement.dataset.value === 'synth-lead'" "the menu to open on Synth Lead"
+ab press ArrowDown >/dev/null 2>&1
+ab press Enter >/dev/null 2>&1
+wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-bass' && document.activeElement === document.querySelector('.mini-player-title')" "Synth Bass chosen with the keyboard"
+ab press ArrowDown >/dev/null 2>&1
+ab press Escape >/dev/null 2>&1
+wait_for "document.querySelector('.mini-player-menu').hidden && document.querySelector('.mini-player-track').dataset.value === 'synth-bass'" "Escape to close the menu"
 check_errors
 
 [ $status -eq 0 ] && echo "play-params smoke ok"
