@@ -345,7 +345,11 @@ const main = async () => {
         const c = old.classify(u);
         return c.kind === 'upload' && old.uploadFile(doc, c, src.root);
       });
-    }).sort((a, b) => (rank[a.compilationType] ?? 9) - (rank[b.compilationType] ?? 9) || old.mongoCompare(a.name, b.name));
+    });
+    // A patch the live site built compiles; one without a build may be a source that never compiled there (a user's
+    // upload that fails), so those come last.
+    const built = doc => (old.builds(doc, src.root).sysex ? 0 : 1);
+    candidates.sort((a, b) => built(a) - built(b) || (rank[a.compilationType] ?? 9) - (rank[b.compilationType] ?? 9) || old.mongoCompare(a.name, b.name));
     // One of each compilation type first, then the rest in order.
     const sample = [];
     const types = new Set();

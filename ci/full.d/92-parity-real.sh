@@ -1,6 +1,7 @@
 #!/bin/sh
-# parity on real data: a live-data subset ($OPL_ROOT/opl-migration, the whole patches
-# collection and WordPress users, a sample of the uploads and builds) staged into build/live-data by
+# parity on real data: the live data ($OPL_ROOT/opl-migration/full when the full dump is there: the whole patches
+# collection, WordPress users, every upload and build; else the subset in $OPL_ROOT/opl-migration: the whole
+# patches collection and WordPress users, a sample of the uploads and builds) staged into build/live-data by
 # test/stage-live-subset.sh, then the same run as ci/full.d/91-parity.sh: a fresh stack, a dry run that writes
 # nothing, --apply, a second --apply that changes nothing, and migrate/parity.js in its light --sample mode, a
 # data-sanity pass, not a per-patch sweep: the counts of patches, authors, tags and stars against the dump's, then
@@ -10,13 +11,16 @@
 #
 # The exhaustive every-patch check stays in 91-parity.sh on the synthetic fixtures, whose exact counts are not
 # asserted here (the counts here are derived from the dump).
-# Skips (exit 0, with a message) when the subset is not on this host. Removes build/live-data when done, also on
+# Skips (exit 0, with a message) when no live data is on this host. Removes build/live-data when done, also on
 # failure. Slow (stack, 7020 patches, compiles): full gate only.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 subset=${LIVE_SUBSET:-${OPL_ROOT:+$OPL_ROOT/opl-migration}}
+if [ -z "${LIVE_SUBSET:-}" ] && [ -n "$subset" ] && [ -f "$subset/full/mongo/dump.json" ]; then
+  subset=$subset/full
+fi
 if [ -z "$subset" ] || [ ! -d "$subset" ]; then
-  echo "92-parity-real: SKIP: no live-data subset at '${subset:-\$OPL_ROOT/opl-migration}' ; nothing to check on this host"
+  echo "92-parity-real: SKIP: no live data at '${subset:-\$OPL_ROOT/opl-migration}' ; nothing to check on this host"
   exit 0
 fi
 dest=build/live-data
@@ -44,9 +48,8 @@ if [ -n "$unexpected" ]; then
 fi
 echo "ok: the offline dry run read $patches patches"
 
-# PARITY_COMPILE [1]: of the subset's patches, only two have all their sources uploaded and present: Flanjoe
-# (563b9311d4854e900c1d4306, Pd) and wtable (56455f41d4854e900c1d4307, unpublished), whose wavetable.pd is an
-# HTML page saved from GitHub, not a Pd file, so it cannot compile here any more than on the live site (it has
-# no build there). Parity picks them by name, so 1 recompiles Flanjoe.
+# PARITY_COMPILE [1]: parity.js recompiles the patches whose sources are all uploads present in the data, one of each
+# compilation type first (C++ before the rest). In the subset only Flanjoe qualifies (wtable's wavetable.pd is an
+# HTML page saved from GitHub, not a Pd file, so it cannot compile here any more than on the live site).
 MIGRATE_SOURCE=$dest PARITY_COMPILE=${PARITY_COMPILE:-1} PARITY_SAMPLE=${PARITY_SAMPLE:-20} ci/full.d/91-parity.sh || exit 1
 echo "92-parity-real: ok"
