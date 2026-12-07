@@ -1,6 +1,7 @@
 import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
+import { Link } from 'react-router-dom';
 import { fetchPatches } from 'actions';
 import { API_END_POINT } from 'constants';
 import { createRack, parseRack, formatRack, DEVICES, PALETTE } from 'rack';
@@ -66,7 +67,7 @@ export class RackPage extends Component {
     super(props);
     // target: the slot whose patch the search chooses ({slot, name}, from its patch menu's Search the library...,
     // owl-gen-patches D214), else null
-    this.state = { term: '', added: {}, note: '', addNote: '', failed: null, target: null, hasDevices: false };
+    this.state = { term: '', added: {}, note: '', addNote: '', failed: null, target: null, hasDevices: false, introOpen: false, sections: [] };
     this.link = { timer: 0, last: 0, text: null };
     this.hashChanged = this.hashChanged.bind(this);
   }
@@ -113,11 +114,16 @@ export class RackPage extends Component {
     });
   }
 
-  /** Whether the rack has devices: the library's search is shown only while it has none, or to choose a patch. */
+  /** Whether the rack has devices: the library's search is shown only while it has none, or to choose a patch.
+   * Also what each patch's section below the rack shows. */
   syncDevices() {
     if (!this.rack) return;
     const hasDevices = this.rack.slots().some((s) => s.kind === 'device');
     if (hasDevices !== this.state.hasDevices) this.setState({ hasDevices });
+    // every patch's assignments below the rack; kept as they are while only values change
+    const sections = this.rack.assignments();
+    const key = JSON.stringify(sections);
+    if (key !== this.sectionsKey) { this.sectionsKey = key; this.setState({ sections }); }
   }
 
   componentDidUpdate(prevProps, prevState) {
@@ -231,7 +237,7 @@ export class RackPage extends Component {
 
   render() {
     const { patches, currentUser } = this.props;
-    const { term, added, note, addNote, failed, target, hasDevices } = this.state;
+    const { term, added, note, addNote, failed, target, hasDevices, introOpen, sections } = this.state;
     const showSearch = !hasDevices || !!target;
     const all = (patches && patches.items) || [];
     const found = searchPatches(all, term, currentUser);
@@ -243,10 +249,14 @@ export class RackPage extends Component {
             {/* the library's tile, as the device page's Device Status */}
             <div className="rack-title-tile">
               <DevicePageTile title="Rack">
-                <p className="rack-intro">
+                <button type="button" className="rack-intro-toggle" aria-expanded={introOpen} aria-controls="rack-intro"
+                  onClick={() => this.setState((st) => ({ introOpen: !st.introOpen }))}>
+                  {introOpen ? 'Hide instructions' : 'Show instructions'}
+                </button>
+                <p className="rack-intro" id="rack-intro" hidden={!introOpen}>
                   Several OWL devices in a row, each playing a patch from the library in the browser, patched together
-                  with cables (audio, CV and gates). Search the library, add patches (each on the first device whose
-                  controls fit it; change it in the module&apos;s device menu), press <b>Play</b> and turn their knobs.
+                  with cables (audio, CV and gates). Search the library, add patches (each on an OWL Modular; change it
+                  in the module&apos;s device menu), press <b>Play</b> and turn their knobs.
                   To change a module&apos;s patch, choose <b>Search the library…</b> in its patch menu, then <b>Load</b> a
                   result on it: its cables and the knobs the new patch shares stay.{' '}
                   <b>+ Add device</b> adds a device with no patch, passing its inputs to its outputs, until you choose
@@ -293,6 +303,27 @@ export class RackPage extends Component {
             {addNote ? <p className="note rack-add-note">{addNote}</p> : null}
             {failed ? <p className="note warn">{failed}</p> : null}
             <div className="rack-host" ref={(el) => { this.host = el; }} />
+            {sections.map((sec) => (
+              <section key={sec.slot} className="rack-patch" data-slot={sec.slot} aria-label={`${sec.name}: ${sec.title}`}>
+                <h2>
+                  {sec.ref && sec.ref.seoName
+                    ? <Link to={`/patch/${encodeURIComponent(sec.ref.seoName)}`}>{sec.title}</Link>
+                    : sec.title}
+                  <span className="note"> on the {sec.name}</span>
+                </h2>
+                {[['Parameter', 'Control on this device', sec.parameters], ['Button input', 'Control on this device', sec.buttons],
+                  ['Output', 'Jack on this device', sec.outputs]].filter(([, , rows]) => rows.length).map(([what, where, rows]) => (
+                  <table key={what} className="mapping rack-assignments">
+                    <thead><tr><th>{what}</th><th>OwlProgram id</th><th>{where}</th></tr></thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.id} className={/^none/.test(r.control) ? 'none' : undefined}><td>{r.name}</td><td>{r.id}</td><td>{r.control}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ))}
+              </section>
+            ))}
           </div>
         </div>
       </div>

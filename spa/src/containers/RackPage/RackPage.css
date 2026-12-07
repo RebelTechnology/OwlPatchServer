@@ -31,6 +31,9 @@
 /* the title tile (the library's DevicePageTile, as the device page's Device Status) */
 .rack-title-tile h2 { margin: 0 0 6px; font-size: 12px; }
 .rack-intro { max-width: 900px; margin: 0 auto; }
+.rack-intro[hidden] { display: none; }
+.rack-intro-toggle { display: block; margin: 0 auto 6px; }
+.rack-intro-toggle[aria-expanded="true"] { margin-bottom: 10px; }
 
 /* the search: the library's search box (SearchInput.module.css) and its counter (#patch-counter) */
 .rack-search { margin: 20px 0 0; text-align: center; }
@@ -122,3 +125,9 @@ ul.legend li b { color: var(--accent); }
   table.mapping:not(.cables) th:nth-child(2) { width: 6.5em; }
   table.mapping:not(.cables) th:nth-child(4) { width: 6.5em; }
 }
+
+/* the patches below the rack: one section each, with its parameter assignments on its device */
+.rack-patch { margin-top: 18px; max-width: 900px; }
+.rack-patch h2 { margin: 0 0 6px; font-size: 18px; }
+.rack-patch h2 a { color: var(--accent); }
+.rack-patch table { margin-bottom: 10px; }
