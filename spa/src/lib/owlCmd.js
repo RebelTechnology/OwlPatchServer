@@ -399,14 +399,14 @@ function selectPorts({inputs, outputs}) {
 	let input, output;
 
 	for (const i of inputs) {
-		if (i.name.match('^OWL-')) {
+		if (i.name.match('^OWL')) {
 			input = midiClient.selectInput(i.id);
 			break;
 		}
 	}
 
 	for (const o of outputs) {
-		if (o.name.match('^OWL-')) {
+		if (o.name.match('^OWL')) {
 			output = midiClient.selectOutput(o.id);
 			break;
 		}
