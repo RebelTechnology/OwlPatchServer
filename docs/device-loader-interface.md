@@ -38,7 +38,7 @@ The device answers with the same framing, `F0 7D <20 | channel> <command> <paylo
 | `02` | parameter name | device to host | logged only |
 | `03` | configuration | both | no |
 | `04` | resource name | both: request is a CC, reply is the list | yes |
-| `10` | firmware upload | host to device (device to host when sending a resource) | yes |
+| `10` | firmware upload | host to device (device to host when sending a resource) | host to device only |
 | `11` | store | host to device | yes |
 | `12` | run | host to device | yes |
 | `13` | flash (bootloader image) | host to device | no |
@@ -62,7 +62,8 @@ Any other command makes the device record the error "Invalid SysEx Message" (`Mi
 
 **7-bit data.** Binary data is sent as groups of up to 7 bytes. Each group is a header byte followed by the
 low 7 bits of each of its bytes; bit `k` of the header is the top bit of byte `k` of the group. A full group
-is 8 bytes. A last group of `n` bytes (1 to 6) is `n + 1` bytes. The decoded length of `e` encoded bytes is
+is 8 bytes. A last group of `n` bytes (1 to 6) is `n + 1` bytes. A group with no bytes has no header: data
+whose size is a multiple of 7 ends with its last full group, and no data is no bytes. The decoded length of `e` encoded bytes is
 `e - ceil(e / 8)`. Device: `sysex.c:6-39`, `FirmwareLoader.hpp:139`; host: `encodeSysexData`
 (`owlCmd.js:88-112`).
 
@@ -128,6 +129,10 @@ writes the patch to flash under the name in the patch header, replacing what is 
 Slots 1 to 40 are patch slots (`PatchRegistry.cpp:26`). The device does not refuse slot 0, which is not a patch slot; the data is then
 not listed as a patch.
 
+The app stores patches in slots 1 to 39 only (`MIN_PATCH_SLOT` and `MAX_PATCH_SLOT` in `openWareMidi.js`), because
+the device cannot erase or send a patch in slot 40 (see Erasing). It rejects any other value, including a
+fraction, `NaN` and a value that is not a number, before it sends anything.
+
 **Run (`12`).** `F0 7D 52 12 F7`. The device runs the uploaded patch from memory without storing it. It
 applies the same checks as store for slot 0 and answers "No program to run" without a completed upload
 (`MidiHandler.cpp:290-303`).
@@ -136,7 +141,8 @@ applies the same checks as store for slot 0 and answers "No program to run" with
 and a name of 1 to 15 bytes before the `00` ("Invalid SAVE name"), and data of at most 1 MiB ("Resource too
 big"). It writes the data to flash as a resource of that name, replacing a resource of the same name
 (`MidiHandler.cpp:370-379`, `FirmwareLoader.hpp:160-179`, `ResourceHeader.h:13-16`, `Storage.cpp:417-434`).
-At most 12 resources are listed (`MAX_NUMBER_OF_RESOURCES`, `device.h:134`, `PatchRegistry.cpp:29`).
+The app checks the name before it uploads: 1 to 15 characters, each an ASCII character from `01` to `7F`
+(`resourceNameError`); for any other name it sends nothing and tells the user. At most 12 resources are listed (`MAX_NUMBER_OF_RESOURCES`, `device.h:134`, `PatchRegistry.cpp:29`).
 
 The device does not acknowledge any of these. It writes to flash in a background task, and a failed check is
 only recorded as an error (see Errors).
