@@ -47,10 +47,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -eu
 # The pinned pdlang commit: a pdlang-loop commit that scripts/pdlang-wasm.patch applies to. That
-# patch is pdlang's research/wasm-compiler/pdlang-wasm.patch, refreshed for fc569d17 (the copy in pdlang stopped
-# applying at 2b583a05) and carried here until the pdlang repo has a patch that applies. Move the pin to a newer
+# patch is pdlang's research/wasm-compiler/pdlang-wasm.patch, refreshed for 2cf05033 (the copy in pdlang does
+# not apply there) and carried here until the pdlang repo has a patch that applies. Move the pin to a newer
 # commit only after `git apply --check scripts/pdlang-wasm.patch` passes there (or refresh the patch).
-PINNED_COMMIT=fc569d1727be1e826b43b7952ec6db9f4f791771
+PINNED_COMMIT=2cf05033e6e25fc4104bf783384d702a857482aa
 here=$(cd "$(dirname "$0")/.." && pwd -P)
 say() { echo "build-pdlang-wasm: $*"; }
 die() { echo "build-pdlang-wasm: $*" >&2; exit "${2:-2}"; }
