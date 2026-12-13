@@ -1742,6 +1742,13 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     margin-left: 10px;
     color: #b00020;
 }
+#profile-form .row button + button {
+    margin-left: 10px;
+}
+#profile-view .row {
+    margin-left: 0;
+    padding-left: 0;
+}
 #profile-view p {
     margin: 0 0 6px 0;
     white-space: pre-wrap;
