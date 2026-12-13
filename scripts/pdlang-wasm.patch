@@ -1,14 +1,14 @@
 This is research/wasm-compiler/pdlang-wasm.patch of the pdlang repo, refreshed for the pdlang-loop commit
-fc569d1727be1e826b43b7952ec6db9f4f791771. The pdlang copy no longer applies there: 2b583a05 (the --help
-groups) changed the context of its crates/pdlang-driver/src/lib.rs hunk. The changes are the same as in that copy;
-only the hunk context differs (git apply --3way at that commit, then git diff).
+2cf05033e6e25fc4104bf783384d702a857482aa. The pdlang copy no longer applies there: the comment above the inkwell
+dependency in Cargo.toml and the context of its crates/pdlang-driver/src/lib.rs hunk have changed. The changes are
+the same as in that copy; only the hunk context differs.
 It is carried here until the pdlang repo has a patch that applies. scripts/build-pdlang-wasm.sh uses it by
 default (PDLANG_WASM_PATCH). pdlang should replace its own copy with this file's diff (the text from the
 first "diff --git" line on); once it has, delete this file and the PDLANG_WASM_PATCH default.
 Check: git apply --check scripts/pdlang-wasm.patch in a pdlang checkout of that commit.
 
 diff --git a/Cargo.toml b/Cargo.toml
-index f2b00f31..8e1ff593 100644
+index 91cea59..5c8cfb5 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -36,7 +36,8 @@ pdlang-driver = { path = "crates/pdlang-driver" }
@@ -20,9 +20,9 @@ index f2b00f31..8e1ff593 100644
 +inkwell = { version = "=0.11.0", features = ["llvm23-1", "no-libffi-linking"] }
  
  [lints.rust]
- # M8 O13 (cycle 176): a `pub` item must be reachable from outside the crate, so the
+ # O13: a `pub` item must be reachable from outside the crate, so the
 diff --git a/crates/pdlang-codegen/src/lib.rs b/crates/pdlang-codegen/src/lib.rs
-index bc9c5358..f5574d60 100644
+index ab30b1e..0a5cc8f 100644
 --- a/crates/pdlang-codegen/src/lib.rs
 +++ b/crates/pdlang-codegen/src/lib.rs
 @@ -27,6 +27,10 @@ pub use lower::{
@@ -37,7 +37,7 @@ index bc9c5358..f5574d60 100644
  }
  
 diff --git a/crates/pdlang-driver/src/lib.rs b/crates/pdlang-driver/src/lib.rs
-index 34517eb0..33b885e6 100644
+index 138e0aa..a6c87cc 100644
 --- a/crates/pdlang-driver/src/lib.rs
 +++ b/crates/pdlang-driver/src/lib.rs
 @@ -68,6 +68,13 @@ pub fn main_entry() -> ExitCode {
@@ -55,7 +55,7 @@ index 34517eb0..33b885e6 100644
  /// `render-emit-*` command; the public `--help` is `driver::opts::HELP`, `--help-all` `driver::opts::HELP_ALL`).
  fn usage() -> String {
 diff --git a/src/main.rs b/src/main.rs
-index 8581fd9b..c9749d75 100644
+index 8581fd9..c9749d7 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -9,3 +9,20 @@

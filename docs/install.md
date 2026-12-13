@@ -330,8 +330,8 @@ Copy the contents of the output directory into `DATA_DIR/pdlang/` (the `web` con
   commit), and the build tree (`PDLANG_WASM_WORK`, default under `$TMPDIR`) keeps LLVM, so a later commit takes a few
   minutes. A cached commit only compresses and installs. `--cached-only` never builds (exit 77 when not cached).
 - The build applies `scripts/pdlang-wasm.patch` (`PDLANG_WASM_PATCH` names another) to the pdlang source: pdlang's own
-  `research/wasm-compiler/pdlang-wasm.patch`, refreshed for the pin `fc569d17`. pdlang's copy stopped applying
-  at `2b583a05` (the driver's command thread in `crates/pdlang-driver/src/lib.rs`; same changes, other context), so the
+  `research/wasm-compiler/pdlang-wasm.patch`, refreshed for the pin `2cf05033`. pdlang's copy does not apply
+  there (the `inkwell` comment in `Cargo.toml` and the driver's context in `crates/pdlang-driver/src/lib.rs` changed; same changes, other context), so the
   refreshed copy lives in this repo until pdlang takes it over. To move
   the pin, check `git apply --check scripts/pdlang-wasm.patch` in a checkout of the new commit first (refresh with
   `git apply --3way`, then `git diff HEAD`, if it fails). Once pdlang carries a patch that applies, delete the file.
