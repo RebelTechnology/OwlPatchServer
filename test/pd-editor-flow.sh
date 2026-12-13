@@ -23,7 +23,8 @@
 #                compiler file is not installed on this server, sends nothing to /api/compile/ (signed out) and
 #                the button comes back; with a stub artefact (version.json and a few bytes, never the real 26 MB wasm)
 #                Run starts the in-browser compiler, which cannot load the stub: a clear message, no page error
-#   My Patches   only Create patch starts a patch there (no separate Pd entry)
+#   My Patches   only Create patch starts a patch there (no separate Pd entry); the profile box is text until
+#                Edit opens the form (blurb and website only)
 #   not mine     a seed patch of another user (Pd Seed HeavyTest) opens read-only while signed in
 #   signed out   after logout the route is read-only again and shows the edit
 # Fails on any agent-browser page/console error and on missing expected content. Wiring as test/smoke-flow.sh
@@ -338,10 +339,18 @@ check_errors "$NOART"
 
 # (The Source tab steps of OwlPatchServer's flow are not part of this check: this SPA's patch page differs.)
 
-step="My Patches offers only Create patch for starting a patch"
+step="My Patches: only Create patch starts a patch, the profile is view-only until Edit"
 visit "patches/my-patches"
 wait_for "document.querySelectorAll('a[href=\"/create-patch\"]').length === 1" "the Create patch tile"
 expect_eval "document.querySelectorAll('button.new-pd-patch-tile').length" "0" "a New Pd patch entry is shown"
+wait_for "document.querySelector('#profile-view') !== null" "the profile box"
+expect_eval "document.querySelectorAll('#profile-form, #profile-view input, #profile-view textarea').length" "0" "the profile box is editable on load"
+ab screenshot "$OUT/my-patches-profile-view.png" >/dev/null 2>&1
+ab click '#profile-edit' >/dev/null 2>&1 || fail "could not press Edit"
+wait_for "document.querySelector('#profile-form') !== null" "the profile form"
+expect_eval "[...document.querySelectorAll('#profile-form input:not([type=file]), #profile-form textarea')].map(e => e.name).join('|')" \
+  "blurb|website" "the profile fields (no SoundCloud, Bandcamp, GitHub or community)"
+ab screenshot "$OUT/my-patches-profile-edit.png" >/dev/null 2>&1
 check_errors
 
 step="signed in, another user's patch: read-only"
