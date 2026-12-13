@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import DeviceValue from '../../OwlControl/DeviceValue';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import CSSModules from 'react-css-modules';
@@ -64,7 +65,7 @@ class ResourceList extends Component {
                   return (
                     <tr key={i}>
                       <td>{resource.name}</td>
-                      <td><code>{resource.size}</code></td>
+                      <td><DeviceValue>{resource.size}</DeviceValue></td>
                       <td><button onClick={() => this.handleDeleteClick(resource.slot)}>Delete</button></td>
                     </tr>
                   );

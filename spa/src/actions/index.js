@@ -7,6 +7,7 @@ export { default as clientRemovePatchStar } from './clientRemovePatchStar';
 export { default as closeDialog } from './closeDialog';
 export { default as compilePatch } from './compilePatch';
 export { default as connectToOwl } from './connectToOwl';
+export { default as disconnectFromOwl } from './disconnectFromOwl';
 export { default as deletePatch } from './deletePatch';
 export { default as deleteDevicePresetFromSlot } from './deleteDevicePresetFromSlot';
 export { default as deleteDeviceResourceFromSlot } from './deleteDeviceResourceFromSlot';

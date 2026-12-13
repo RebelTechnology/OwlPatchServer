@@ -2,7 +2,8 @@ import * as owl from 'lib/owlCmd';
 
 import newDialog from './newDialog';
 
-// Connect a device by the name of its MIDI port; without a name, the first OWL-* port.
+// Connect a device by the name of its MIDI port. Without a name, the only OWL-* port that is not connected
+// yet; when there are several, the choice is put to the user (owlState.deviceChoice) and made with a name.
 const connectToOwl = (portName) => {
   return (dispatch) => {
     dispatch({
@@ -41,7 +42,15 @@ const connectToOwl = (portName) => {
       }));
     };
 
-    return owl.connect(typeof portName === 'string' ? portName : undefined).then(res, rej);
+    if (typeof portName === 'string') return owl.connect(portName).then(res, rej);
+
+    return owl.detectDevices().then(names => {
+      if (names.length > 1) {
+        dispatch({ type: 'REQUEST_DEVICE_CHOICE', names });
+        return undefined;
+      }
+      return owl.connect().then(res, rej);
+    }, rej);
   }
 }
 

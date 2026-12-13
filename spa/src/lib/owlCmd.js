@@ -474,6 +474,16 @@ function openConnection({ inputs, outputs }, portName) {
 	};
 };
 
+// Stop talking to a connected device (the target without an id). The page goes on with the next device, if any.
+export function disconnect(id = targetId) {
+	const connection = connections.get(id);
+	if (!connection) return false;
+	connection.input.onmidimessage = null;
+	connection.input.onstatechange = null;
+	removeConnection(id);
+	return true;
+};
+
 function updatePermission(name, status) {
 	log("update permission for:", name, "with", status);
 };
@@ -487,6 +497,14 @@ export function connect(portName) {
 			.then(r => resolve(r))
 			.catch(e => reject(e));
 	});
+};
+
+// The names of the OWL-* MIDI input ports that are not connected yet, in the order the browser lists them.
+export function detectDevices() {
+	return midiClient.init(event => messageHandler(event))
+		.then(({ inputs }) => inputs
+			.filter(p => /^OWL-/.test(p.name) && p.state !== 'disconnected' && !connections.has(p.id))
+			.map(p => p.name));
 };
 
 function sendProgramData(data) {

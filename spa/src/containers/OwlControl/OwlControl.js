@@ -5,8 +5,12 @@ import { connect } from 'react-redux';
 import * as owl from 'lib/owlCmd';
 
 import { connectToOwl, loadAndRunPatchOnDevice, storePatchInDeviceSlot, setDevicePlatform } from 'actions';
+// Not from 'actions': the Play tab's tests replace that module and do not need this.
+import disconnectFromOwl from 'actions/disconnectFromOwl';
 import { devicePlatform } from 'lib/devicePlatform';
 import PlatformQuestion from './PlatformQuestion';
+import DeviceChoice from './DeviceChoice';
+import DeviceValue from './DeviceValue';
 
 import { askSlotsStore } from 'utils';
 
@@ -70,7 +74,7 @@ class OwlControl extends Component {
   }
 
   render(){
-    const { owlState, storeButton, loadButton, connectButton, style } = this.props;
+    const { owlState, storeButton, loadButton, connectButton, disconnectButton, style } = this.props;
 
     const {
       firmWareVersion,
@@ -124,13 +128,19 @@ class OwlControl extends Component {
           </button>
         )}
 
-        <div className="owl-device-stats">
-          { loadedPatchName && (<p><span>Loaded Patch:</span> <code>{loadedPatchName}</code></p>) }
-          { firmWareVersion && (<p><span>Firmware:</span> <code>{firmWareVersion}</code></p>) }
-          { status && status.map((t,i) => { return (<p key={i}><span>{t[0]}:</span> <code>{t[1]}</code></p>) }) }
-          { programMessage && (<p><span>{programMessage[0]}:</span> <code>{programMessage[1]}</code></p>) }
-          { programError && (<p><span>Error:</span> <code>{programError}</code></p>) }
-          { uuid && (<p><span>Device UUID:</span> <code>{uuid}</code></p>) }
+        { disconnectButton && isConnected && (
+          <button className="disconnect-device" onClick={() => this.props.disconnectFromOwl()}>Disconnect</button>
+        )}
+
+        <DeviceChoice />
+
+        <div className={'owl-device-stats ' + styles['device-stats']}>
+          { loadedPatchName && (<p><span className={styles['device-label']}>Loaded Patch:</span><DeviceValue>{loadedPatchName}</DeviceValue></p>) }
+          { firmWareVersion && (<p><span className={styles['device-label']}>Firmware:</span><DeviceValue>{firmWareVersion}</DeviceValue></p>) }
+          { status && status.map((t,i) => { return (<p key={i}><span className={styles['device-label']}>{t[0]}:</span><DeviceValue>{t[1]}</DeviceValue></p>) }) }
+          { programMessage && (<p><span className={styles['device-label']}>{programMessage[0]}:</span><DeviceValue>{programMessage[1]}</DeviceValue></p>) }
+          { programError && (<p><span className={styles['device-label']}>Error:</span><DeviceValue>{programError}</DeviceValue></p>) }
+          { uuid && (<p><span className={styles['device-label']}>Device UUID:</span><DeviceValue>{uuid}</DeviceValue></p>) }
         </div>
       </div>
     );
@@ -153,6 +163,7 @@ OwlControl.defaultProps = {
 
 OwlControl.propTypes = {
   connectButton: PropTypes.bool,
+  disconnectButton: PropTypes.bool,
   patch: PropTypes.object,
   storeButton: PropTypes.bool,
   loadButton: PropTypes.bool,
@@ -165,4 +176,4 @@ const mapStateToProps = ({ owlState }) => {
   }
 }
 
-export default connect(mapStateToProps, { connectToOwl, loadAndRunPatchOnDevice, storePatchInDeviceSlot, setDevicePlatform })(OwlControl);
+export default connect(mapStateToProps, { connectToOwl, disconnectFromOwl, loadAndRunPatchOnDevice, storePatchInDeviceSlot, setDevicePlatform })(OwlControl);
