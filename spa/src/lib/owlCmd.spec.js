@@ -146,3 +146,25 @@ describe('a device that goes away', () => {
     expect(actions.owlDispatchConnectionLost).toHaveBeenCalledWith('i2', 'i1');
   });
 });
+
+describe('detecting and disconnecting devices', () => {
+  it('lists the OWL ports that are not connected yet', async () => {
+    expect(await owl.detectDevices()).toEqual(['OWL-MIDI-1', 'OWL-MIDI-2']);
+    await owl.connect('OWL-MIDI-1');
+    expect(await owl.detectDevices()).toEqual(['OWL-MIDI-2']);
+  });
+
+  it('disconnects the target, stops listening to it and hands over to the other device', async () => {
+    await owl.connect('OWL-MIDI-1');
+    await owl.connect('OWL-MIDI-2');
+    expect(owl.disconnect()).toBe(true);
+    expect(inputs[2].onmidimessage).toBeNull();
+    expect(owl.getConnectionIds()).toEqual(['i1']);
+    expect(owl.getTargetId()).toBe('i1');
+    expect(actions.owlDispatchConnectionLost).toHaveBeenCalledWith('i2', 'i1');
+    expect(owl.disconnect()).toBe(true);
+    expect(owl.getConnectionIds()).toEqual([]);
+    expect(owl.getTargetId()).toBeNull();
+    expect(owl.disconnect()).toBe(false);
+  });
+});

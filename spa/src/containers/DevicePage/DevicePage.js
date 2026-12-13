@@ -99,7 +99,7 @@ class DevicePage extends Component {
           <div id="one-third" className="patch-library">
             <DevicePageTile title="Device Status">
               <div>
-                <OwlControl />
+                <OwlControl disconnectButton />
                 <MidiPortSelector />
               </div>
             </DevicePageTile>

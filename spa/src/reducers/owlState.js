@@ -29,6 +29,8 @@ const initialState = {
   connectedMidiInputPort: null,
   connectedMidiOutputPort: null,
   isRequesting: false,
+  // The names of the detected devices while the user is asked which to connect to; otherwise null.
+  deviceChoice: null,
   patchIsLoading: false,
   patchLoaded: false,
   patchIsStoring: false,
@@ -109,8 +111,13 @@ const owlState = (state = initialState, action) => {
     case 'REQUEST_CONNECT_TO_OWL':
       return {
         ...state,
-        isRequesting: true
+        isRequesting: true,
+        deviceChoice: null
       }
+    case 'REQUEST_DEVICE_CHOICE':
+      return { ...state, isRequesting: false, deviceChoice: action.names };
+    case 'CANCEL_DEVICE_CHOICE':
+      return { ...state, deviceChoice: null };
     case 'RECEIVE_CONNECTION_FROM_OWL': {
       if (!action.isConnected || action.connectionId === undefined) {
         // A failed attempt leaves the devices that are connected as they were.

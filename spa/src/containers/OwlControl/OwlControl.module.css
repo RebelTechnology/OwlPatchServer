@@ -1,4 +1,24 @@
-code {
-  all: unset;
-  font-family: Consolas, "Liberation Mono", Courier, monospace;
+.device-value {
+  font-family: inherit;
+  font-weight: bold;
+  color: inherit;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.5;
+}
+
+.device-stats {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.device-stats > p {
+  margin: 0;
+  padding-bottom: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.device-stats .device-label {
+  margin-right: 0.4em;
 }
