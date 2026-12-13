@@ -247,3 +247,5 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - **RACK and Add to rack placed a patch on a Witch.** The default device skipped the Modular and took the first panel that mapped every parameter. A patch now goes on an OWL Modular (a screen patch, which needs the OLED, on the first OLED device that fits) (`libraryCatalogue.spec.js`, `RackPatches.spec.js`).
 
 - **The Rack page described only the focused patch.** Below the rack, each patch now has its own section with its parameter, button and output assignments on its device and a link to its patch page; the instructions are much shorter (`RackPatches.spec.js`, `test/rack-browser.mjs`).
+
+- **Device page: device information in Courier on a white box, long values overlapping their labels.** The firmware, storage, error, device UUID, loaded patch, status and size values used the global `code` styling. They now use the page font and wrap inside their box (`OwlControl.device.spec.js`, `test/smoke-device-page.sh`).
