@@ -7,6 +7,13 @@ export const MIDI_SYSEX_OWL_DEVICE          = 0x20;
 export const MIN_PATCH_SLOT = 1;
 export const MAX_PATCH_SLOT = 39;
 
+// The largest patch any supported device takes: MAX_SYSEX_PROGRAM_SIZE is 144 KiB by default and 512 KiB on
+// Genius and Magus3. A device may take less; it then records "Patch too big" (docs/device-loader-interface.md).
+export const MAX_PATCH_SIZE = 512 * 1024;
+// A resource is at most 1 MiB, and the device lists at most 12.
+export const MAX_RESOURCE_SIZE = 1024 * 1024;
+export const MAX_RESOURCES = 12;
+
 export function isPatchSlot(slot) {
 	return Number.isInteger(slot) && slot >= MIN_PATCH_SLOT && slot <= MAX_PATCH_SLOT;
 };

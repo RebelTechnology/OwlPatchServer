@@ -18,7 +18,9 @@ vi.mock('constants', () => ({ API_END_POINT: '/api' }));
 
 import * as actions from 'actions';
 import * as owl from '../src/lib/owlCmd';
-import { MIN_PATCH_SLOT, MAX_PATCH_SLOT, OpenWareMidiSysexCommand } from '../src/lib/openWareMidi';
+import {
+  MIN_PATCH_SLOT, MAX_PATCH_SLOT, MAX_PATCH_SIZE, MAX_RESOURCE_SIZE, MAX_RESOURCES, OpenWareMidiSysexCommand
+} from '../src/lib/openWareMidi';
 import {
   SimulatedDevice, crc32, decodeInt, encodeInt, decode7bit, makePatch, MAX_MESSAGE_SIZE
 } from './simulatedDevice';
@@ -361,5 +363,58 @@ describe('patch slots', () => {
     await expect(owl.storePatchInDeviceSlot('p1', slot)).rejects.toThrow(/whole number from 1 to 39/);
     expect(output.send).not.toHaveBeenCalled();
     expect(XMLHttpRequest.urls).toEqual([]);
+  });
+});
+
+describe('limits', () => {
+  const first = size => [0xF0, 0x7D, 0x52, UPLOAD, ...encodeInt(0), ...encodeInt(size), 0xF7];
+  const fakeBuild = body => vi.stubGlobal('XMLHttpRequest', class {
+    open() {}
+    send() { this.status = 200; this.response = Uint8Array.from(body).buffer; this.onload({}); }
+  });
+
+  it('has the limits of the device', () => {
+    expect([MAX_PATCH_SIZE, MAX_RESOURCE_SIZE, MAX_RESOURCES]).toEqual([512 * 1024, 1024 * 1024, 12]);
+  });
+
+  it('refuses a resource over 1 MiB, names the limit and sends nothing', async () => {
+    await connectDevice();
+    await expect(owl.storeResourceOnDevice(resourceFile('big.bin', new Array(MAX_RESOURCE_SIZE + 1).fill(1))))
+      .rejects.toThrow(/1048577 bytes.*1024 KiB/);
+    expect(output.send).not.toHaveBeenCalled();
+  });
+
+  it('refuses a patch over the largest size a device accepts, for store and for run, and sends nothing', async () => {
+    await connectDevice();
+    fakeBuild(first(MAX_PATCH_SIZE + 1));
+    await expect(owl.storePatchInDeviceSlot('p1', 5)).rejects.toThrow(/524289 bytes.*512 KiB/);
+    await expect(owl.loadAndRunPatchOnDevice('p1')).rejects.toThrow(/512 KiB/);
+    expect(output.send).not.toHaveBeenCalled();
+  });
+
+  it('leaves a patch the device may refuse to the device', async () => {
+    await connectDevice();
+    const patch = makePatch('Tone', 200 * 1024);
+    fakeXhr(patch);
+    await owl.storePatchInDeviceSlot('p1', 5);
+    owl.pollStatus();
+    expect(actions.owlDispatchProgramError).toHaveBeenCalledWith('Error 0x0001 Patch too big', 'i1');
+  });
+
+  it('refuses a new resource when the device lists 12, and takes one that replaces a listed name', () => {
+    const resources = Array.from({ length: 12 }, (_, i) => ({ name: `r${i}`, slot: 40 + i }));
+    expect(owl.resourceCountError(resources, 'new')).toMatch(/12 resources/);
+    expect(owl.resourceCountError(resources, 'r3')).toBeNull();
+    expect(owl.resourceCountError(resources.slice(1), 'new')).toBeNull();
+  });
+
+  it('shows a dialog and sends nothing from the action when 12 resources are listed', async () => {
+    await connectDevice();
+    const { default: storeResourceOnDevice } = await import('../src/actions/storeResourceOnDevice');
+    const resources = Array.from({ length: 12 }, (_, i) => ({ name: `r${i}`, slot: 40 + i }));
+    const dispatch = vi.fn(a => a);
+    await storeResourceOnDevice(resourceFile('new.wav', pattern(10)))(dispatch, () => ({ owlState: { resources } }));
+    expect(output.send).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledTimes(1);
   });
 });

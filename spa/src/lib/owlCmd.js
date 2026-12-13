@@ -24,10 +24,15 @@ const {
 	OpenWareMidiControl,
 	MIN_PATCH_SLOT,
 	MAX_PATCH_SLOT,
+	MAX_PATCH_SIZE,
+	MAX_RESOURCE_SIZE,
+	MAX_RESOURCES,
 	isPatchSlot
 } = openWareMidi;
 
 const MAX_RESOURCE_NAME_LENGTH = 15;
+
+const formatSize = bytes => bytes % 1024 === 0 ? `${bytes / 1024} KiB` : `${bytes} bytes`;
 
 let DEBUG = true;
 
@@ -641,6 +646,22 @@ function sendProgramRun() {
 	midi(msg, "sysex RUN command");
 };
 
+// The size of the patch is in the first message of its upload: F0 7D 52 10, the package index, the size.
+function announcedSize(data) {
+	const first = chunkData(data)[0];
+	return first && first.length >= 15 ? decodeInt(first.slice(9, 14)) : 0;
+};
+
+// A message for the user when the patch is larger than any supported device takes, else null.
+export function patchSizeError(data) {
+	const size = announcedSize(data);
+
+	if (size > MAX_PATCH_SIZE)
+		return `The patch is ${size} bytes. The largest patch an OWL takes is ${formatSize(MAX_PATCH_SIZE)}.`;
+
+	return null;
+};
+
 function sendProgramFromUrl(url) {
 	return new Promise((resolve, reject) => {
 		console.log("sending patch from url "+url);
@@ -656,6 +677,11 @@ function sendProgramFromUrl(url) {
 			const arrayBuffer = r.response; // Note: not r.responseText
 			if (arrayBuffer) {
 				const data = new Uint8Array(arrayBuffer);
+				const sizeError = patchSizeError(data);
+				if (sizeError) {
+					reject(new Error(sizeError));
+					return;
+				}
 				resolve(sendProgramData(data));
 			}
 		};
@@ -689,12 +715,33 @@ export function resourceNameError(name) {
 	return null;
 };
 
+// A message for the user when a resource of this size is more than the device takes, else null.
+export function resourceSizeError(size) {
+	if (size > MAX_RESOURCE_SIZE)
+		return `The resource is ${size} bytes. The largest resource an OWL takes is ${formatSize(MAX_RESOURCE_SIZE)}.`;
+
+	return null;
+};
+
+// A message for the user when the device lists as many resources as it holds and `name` would be a new one
+// (a resource of the same name is replaced), else null. `resources` are the device's listed resources.
+export function resourceCountError(resources, name) {
+	if (resources.length >= MAX_RESOURCES && !resources.some(r => r.name === name))
+		return `The device already holds ${MAX_RESOURCES} resources, the most it lists. Delete one before adding another.`;
+
+	return null;
+};
+
 export function storeResourceOnDevice(file) {
 	const nameError = resourceNameError(file.name);
 	if (nameError) return Promise.reject(new Error(nameError));
 
 	return file.arrayBuffer()
-		.then(x => new Promise(resolve => sendDataChunks(0, packageSysexData(new Uint8Array(x)), resolve)))
+		.then(x => {
+			const sizeError = resourceSizeError(x.byteLength);
+			if (sizeError) throw new Error(sizeError);
+			return new Promise(resolve => sendDataChunks(0, packageSysexData(new Uint8Array(x)), resolve));
+		})
 		.then(() => {
 			const msg = [
 				0xF0,

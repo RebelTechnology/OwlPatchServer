@@ -144,6 +144,21 @@ big"). It writes the data to flash as a resource of that name, replacing a resou
 The app checks the name before it uploads: 1 to 15 characters, each an ASCII character from `01` to `7F`
 (`resourceNameError`); for any other name it sends nothing and tells the user. At most 12 resources are listed (`MAX_NUMBER_OF_RESOURCES`, `device.h:134`, `PatchRegistry.cpp:29`).
 
+## Limits the app checks
+
+The app refuses these before it sends anything, with a message that names the limit. The constants are in
+`openWareMidi.js`.
+
+| Constant | Value | Device |
+|---|---|---|
+| `MAX_PATCH_SIZE` | 512 KiB | the largest `MAX_SYSEX_PROGRAM_SIZE` of any device (144 KiB by default, 512 KiB on Genius and Magus3; `device.h:112-114`) |
+| `MAX_RESOURCE_SIZE` | 1 MiB | `FirmwareLoader.hpp:169-179` |
+| `MAX_RESOURCES` | 12 | `MAX_NUMBER_OF_RESOURCES`, `device.h:134` |
+
+A patch is checked against the size announced in the first upload message of its build. A device with a smaller
+patch limit, or a smaller load buffer, refuses the upload itself and the app shows its error (see Errors). The
+device page offers no new resource while 12 are listed; a resource of a name that is listed is not a new one.
+
 The device does not acknowledge any of these. It writes to flash in a background task, and a failed check is
 only recorded as an error (see Errors).
 
