@@ -370,8 +370,9 @@ function requestStatus(timeoutMs = STATUS_WAIT_MS) {
 			return;
 		}
 
-		let retry, limit;
+		let retry, limit, settled = false;
 		const settle = result => {
+			settled = true;
 			window.clearTimeout(retry);
 			window.clearTimeout(limit);
 			statusWaiters.get(id).delete(settle);
@@ -379,6 +380,7 @@ function requestStatus(timeoutMs = STATUS_WAIT_MS) {
 		};
 		const ask = () => {
 			requestFrom(connection.output, OpenWareMidiSysexCommand.SYSEX_PROGRAM_STATS);
+			if (settled) return;
 			retry = window.setTimeout(ask, STATUS_RETRY_MS);
 		};
 
