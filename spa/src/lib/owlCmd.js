@@ -21,8 +21,13 @@ const {
 	MIDI_SYSEX_MANUFACTURER,
 	MIDI_SYSEX_OMNI_DEVICE,
 	OpenWareMidiSysexCommand,
-	OpenWareMidiControl
+	OpenWareMidiControl,
+	MIN_PATCH_SLOT,
+	MAX_PATCH_SLOT,
+	isPatchSlot
 } = openWareMidi;
+
+const MAX_RESOURCE_NAME_LENGTH = 15;
 
 let DEBUG = true;
 
@@ -85,27 +90,22 @@ function encodeInt(x) {
 	];
 };
 
+// Groups of up to 7 bytes, each after a header byte that holds their top bits. A group with no bytes has no header.
 function encodeSysexData(data) {
 	log("encoding", data.length, "bytes");
 
 	const sysex = [];
-	let cnt = 0;
-	let cnt7 = 0;
-	let pos = 0;
-	sysex[0] = 0;
 
-	for (cnt = 0; cnt < data.length; cnt++) {
-		const c = data[cnt] & 0x7F;
-		const msb = data[cnt] >> 7;
+	for (let start = 0; start < data.length; start += 7) {
+		const count = Math.min(7, data.length - start);
+		let header = 0;
 
-		sysex[pos] |= msb << cnt7;
-		sysex[pos + 1 + cnt7] = c;
-
-		if (cnt7++ == 6) {
-			pos += 8;
-			sysex[pos] = 0;
-			cnt7 = 0;
+		sysex.push(0);
+		for (let k = 0; k < count; k++) {
+			header |= (data[start + k] >> 7) << k;
+			sysex.push(data[start + k] & 0x7F);
 		}
+		sysex[sysex.length - count - 1] = header;
 	}
 
 	return sysex;
@@ -221,16 +221,6 @@ export function systemCalls(data, connectionId) {
 
 		owlDispatchFirmWareVersion(msg, connectionId);
 		log('FIRMWARE VERSION:', msg);
-
-		break;
-	}
-
-	case OpenWareMidiSysexCommand.SYSEX_FIRMWARE_UPLOAD: {
-		const index = decodeInt(data.slice(4, 5));
-		log("Resource sequence:", index);
-
-		if (index === 0)
-			log("Resource size:", decodeInt(data.slice(9, 5)));
 
 		break;
 	}
@@ -514,11 +504,15 @@ function sendProgramData(data) {
 	});
 };
 
+function slotError() {
+	return new Error(`The slot must be a whole number from ${MIN_PATCH_SLOT} to ${MAX_PATCH_SLOT}.`);
+};
+
 function storeProgramInDeviceSlot(slot) {
 	return new Promise((resolve, reject) => {
 
-		if (typeof slot !== 'number' || slot < 0 || slot > 40) {
-			reject(new Error('slot is not a number from 0 to 40'));
+		if (!isPatchSlot(slot)) {
+			reject(slotError());
 			return;
 		}
 
@@ -680,26 +674,45 @@ export function loadPatchOnDevice(patchId, platform) {
 	return sendProgramFromUrl(url);
 };
 
-export function storeResourceOnDevice(file) {
-	return file.arrayBuffer()
-		.then(x => sendDataChunks(0, packageSysexData((new Uint8Array(x))), _ => {
-			const n = file.name;
+// The device keeps 1 to 15 bytes of name, and SysEx data bytes are below 0x80 (0x00 ends the name).
+// Returns a message for the user, or null when the name can be used.
+export function resourceNameError(name) {
+	if (typeof name !== 'string' || name.length === 0)
+		return 'The resource has no name.';
 
+	if (name.length > MAX_RESOURCE_NAME_LENGTH)
+		return `The name '${name}' is ${name.length} characters long. The device takes at most ${MAX_RESOURCE_NAME_LENGTH}.`;
+
+	if (!/^[\x01-\x7F]+$/.test(name))
+		return `The name '${name}' has characters that the device cannot store. Use plain ASCII characters only.`;
+
+	return null;
+};
+
+export function storeResourceOnDevice(file) {
+	const nameError = resourceNameError(file.name);
+	if (nameError) return Promise.reject(new Error(nameError));
+
+	return file.arrayBuffer()
+		.then(x => new Promise(resolve => sendDataChunks(0, packageSysexData(new Uint8Array(x)), resolve)))
+		.then(() => {
 			const msg = [
 				0xF0,
 				MIDI_SYSEX_MANUFACTURER,
 				MIDI_SYSEX_OMNI_DEVICE,
 				OpenWareMidiSysexCommand.SYSEX_FIRMWARE_SAVE,
-				...n.split('').map(t => t.charCodeAt(0)),
+				...file.name.split('').map(t => t.charCodeAt(0)),
 				0x00,
 				0xF7
 			];
 
 			midi(msg, ["sysex SAVE command", msg]);
-		}));
+		});
 };
 
 export function storePatchInDeviceSlot(patchId, slot, platform) {
+	if (!isPatchSlot(slot)) return Promise.reject(slotError());
+
 	return loadPatchOnDevice(patchId, platform).then(function() {
 		return storeProgramInDeviceSlot(slot);
 	});

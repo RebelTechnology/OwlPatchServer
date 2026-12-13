@@ -32,7 +32,7 @@ const storeResourceOnDevice = (file) => {
             tabs: [{
               header: 'Error',
               isError: true,
-              contents: 'Failed to load resource to OWL'
+              contents: 'Failed to load resource to OWL' + (err && err.message ? ': ' + err.message : '')
             }]
           }));
         }

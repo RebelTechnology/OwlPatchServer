@@ -16,6 +16,9 @@ vi.mock('../src/lib/openWareMidi', () => ({
   MIDI_SYSEX_OMNI_DEVICE: 0,
   OpenWareMidiSysexCommand: {},
   OpenWareMidiControl: {},
+  MIN_PATCH_SLOT: 1,
+  MAX_PATCH_SLOT: 39,
+  isPatchSlot: () => true,
 }));
 vi.mock('actions', () => ({}));
 vi.mock('constants', () => ({ API_END_POINT: '' }));
