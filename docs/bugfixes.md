@@ -249,3 +249,13 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - **The Rack page described only the focused patch.** Below the rack, each patch now has its own section with its parameter, button and output assignments on its device and a link to its patch page; the instructions are much shorter (`RackPatches.spec.js`, `test/rack-browser.mjs`).
 
 - **Device page: device information in Courier on a white box, long values overlapping their labels.** The firmware, storage, error, device UUID, loaded patch, status and size values used the global `code` styling. They now use the page font and wrap inside their box (`OwlControl.device.spec.js`, `test/smoke-device-page.sh`).
+
+- **Resource upload failed for sizes that are a multiple of 210 bytes.** The 7-bit encoder wrote a header byte for the next group after every full group of 7 bytes, so data whose size is a multiple of 7 ended with an empty header byte. At a multiple of 210 bytes that byte was alone in a message with no data, the device took it for the checksum package and recorded "Missing checksum", and the resource was not saved while the app reported success. No header byte is written for an empty group (`test/loader.test.js`: sizes 0, 1, 6, 7, 8, 209, 210, 211, 419, 420, 421, 630 and 2100 bytes through a simulated device).
+
+- **Resource upload was reported as done before it was sent.** The upload promise resolved when the first message was queued, and the save command went out afterwards, so a failure in it could not be shown. The promise now resolves after the save command (`test/loader.test.js`).
+
+- **Resource names the device cannot store were uploaded.** A name of more than 15 characters, an empty name, or one with a character above 0x7F (or a 0x00) was sent as the name, the device dropped the resource or received an invalid byte, and the app reported success. The name is checked first; if it does not fit, nothing is sent and the dialog says why (`test/loader.test.js`).
+
+- **Patches could be stored in slot 0 and slot 40, and in fractional or NaN slots.** Slot 40 can be stored but not erased (the device erases the first resource instead), and slot 0 is not a patch slot. The app stores patches in slots 1 to 39 only, one constant for the prompt, the check and the next free slot, and rejects other values, including `NaN`, before it uploads (`test/loader.test.js`).
+
+- **Broken parsing of the device's firmware upload messages.** The log of a firmware upload message from the device read its index and size from the wrong bytes (a one byte slice and an empty slice). The app never asks the device for resources, so the case is removed.

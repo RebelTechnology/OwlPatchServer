@@ -2,6 +2,15 @@ export const MIDI_SYSEX_MANUFACTURER        = 0x7d;     /* Educational or develo
 export const MIDI_SYSEX_OMNI_DEVICE         = 0x52;     /* OWL Open Ware Laboratory */
 export const MIDI_SYSEX_OWL_DEVICE          = 0x20;
 
+// Slots the app stores patches in. The device has patch slots 1 to 40, but it erases and sends slot 40 as the
+// first resource, so the app stops at 39.
+export const MIN_PATCH_SLOT = 1;
+export const MAX_PATCH_SLOT = 39;
+
+export function isPatchSlot(slot) {
+	return Number.isInteger(slot) && slot >= MIN_PATCH_SLOT && slot <= MAX_PATCH_SLOT;
+};
+
 export const SYSEX_CONFIGURATION_AUDIO_RATE           = "FS"
 export const SYSEX_CONFIGURATION_AUDIO_BITDEPTH       = "BD"
 export const SYSEX_CONFIGURATION_AUDIO_DATAFORMAT     = "DF"
