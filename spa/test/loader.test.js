@@ -182,7 +182,7 @@ describe('resource loader', () => {
     const bytes = pattern(1000);
     await owl.storeResourceOnDevice(resourceFile('kick.wav', bytes));
 
-    const messages = sentMessages();
+    const messages = sentMessages().filter(m => m[0] === 0xF0);
     const expected = uploadMessages(bytes);
     expect(messages.slice(0, -1)).toEqual(expected);
     expect(messages[messages.length - 1])
@@ -221,12 +221,10 @@ describe('resource loader', () => {
     expect(device.resources.has('a.wav')).toBe(true);
   });
 
-  it('shows an error recorded by the device in the next stats poll', async () => {
+  it('fails with the message of the device when it refuses the resource', async () => {
     await connectDevice({ capacity: 100 });
-    await owl.storeResourceOnDevice(resourceFile('big.bin', pattern(101)));
+    await expect(owl.storeResourceOnDevice(resourceFile('big.bin', pattern(101)))).rejects.toThrow('Error 0x0001 SysEx too big');
     expect(device.resources.size).toBe(0);
-    owl.pollStatus();
-    expect(actions.owlDispatchProgramError).toHaveBeenCalledWith('Error 0x0001 SysEx too big', 'i1');
     expect(actions.owlDispatchPatchStatus).not.toHaveBeenCalled();
   });
 
@@ -332,13 +330,18 @@ describe('firmware loader', () => {
     expect(sysex(STORE)).toEqual([]);
   });
 
-  it('shows what the device recorded when it refuses the patch', async () => {
+  it('fails with what the device recorded when it refuses the patch', async () => {
     await connectDevice();
     fakeXhr(new Uint8Array(100).fill(1));
-    await owl.storePatchInDeviceSlot('p1', 5);
+    await expect(owl.storePatchInDeviceSlot('p1', 5)).rejects.toThrow('Error 0x0001 Invalid patch magic');
     expect(device.patches.size).toBe(0);
-    owl.pollStatus();
     expect(actions.owlDispatchProgramError).toHaveBeenCalledWith('Error 0x0001 Invalid patch magic', 'i1');
+  });
+
+  it('fails a run the device has no program for', async () => {
+    await connectDevice();
+    fakeXhr(new Uint8Array(100).fill(1));
+    await expect(owl.loadAndRunPatchOnDevice('p1')).rejects.toThrow('Error 0x0001 No program to run');
   });
 });
 
@@ -397,9 +400,7 @@ describe('limits', () => {
     await connectDevice();
     const patch = makePatch('Tone', 200 * 1024);
     fakeXhr(patch);
-    await owl.storePatchInDeviceSlot('p1', 5);
-    owl.pollStatus();
-    expect(actions.owlDispatchProgramError).toHaveBeenCalledWith('Error 0x0001 Patch too big', 'i1');
+    await expect(owl.storePatchInDeviceSlot('p1', 5)).rejects.toThrow('Error 0x0001 Patch too big');
   });
 
   it('refuses a new resource when the device lists 12, and takes one that replaces a listed name', () => {
@@ -473,5 +474,82 @@ describe('a device on another MIDI channel', () => {
     await vi.advanceTimersByTimeAsync(10000);
     expect(controlChanges()).toEqual([]);
     expect(actions.owlDispatchNoReply).not.toHaveBeenCalled();
+  });
+});
+
+const DEVICE_ERRORS = [
+  'Invalid SysEx package', 'SysEx too big', 'SysEx package out of sequence', 'SysEx package too big',
+  'Invalid SysEx size', 'Missing checksum', 'Invalid SysEx checksum', 'Invalid STORE command', 'Invalid STORE slot',
+  'Patch too small', 'Invalid patch magic', 'Patch too big', 'Invalid SAVE command', 'Invalid SAVE name',
+  'Resource too big', 'No program to run', 'Invalid FLASH ERASE command', 'SysEx buffer overflow'
+];
+
+describe('what the device answers after a transfer', () => {
+  const operations = [
+    ['store', () => { fakeXhr(makePatch()); return owl.storePatchInDeviceSlot('p1', 5); }],
+    ['run', () => { fakeXhr(makePatch()); return owl.loadAndRunPatchOnDevice('p1'); }],
+    ['save', () => owl.storeResourceOnDevice(resourceFile('a.wav', pattern(30)))]
+  ];
+
+  describe.each(operations)('%s', (_, operate) => {
+    it.each(DEVICE_ERRORS)('fails with the device message "%s"', async message => {
+      await connectDevice({ failWith: message });
+      await expect(operate()).rejects.toThrow(`Error 0x0001 ${message}`);
+    });
+
+    it('completes on a normal stats reply', async () => {
+      await connectDevice();
+      await expect(operate()).resolves.toBeUndefined();
+      expect(device.errors).toEqual([]);
+    });
+
+    it('asks for the program stats after the last message and the command, not before', async () => {
+      await connectDevice();
+      await operate();
+      const sent = output.send.mock.calls.map(c => Array.from(c[0]));
+      const last = sent.map(m => m[0] === 0xF0 ? m[3] : m[2]);
+      const command = last.findIndex(c => c === STORE || c === SAVE || c === RUN);
+      expect(last.slice(command + 1)).toContain(0x24);
+      expect(last.slice(0, command)).not.toContain(0x24);
+    });
+  });
+
+  describe('a device that answers late', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('keeps asking until the device is finished, and completes then', async () => {
+      await connectDevice({ busyMs: 3000 });
+      let done = false;
+      const result = owl.storeResourceOnDevice(resourceFile('a.wav', pattern(30))).then(() => { done = true; });
+      await vi.advanceTimersByTimeAsync(2900);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(700);
+      await result;
+      expect(done).toBe(true);
+      expect(device.resources.has('a.wav')).toBe(true);
+    });
+
+    it('fails with the device message when the error comes late', async () => {
+      await connectDevice({ busyMs: 3000, failWith: 'Resource too big' });
+      const result = expect(owl.storeResourceOnDevice(resourceFile('a.wav', pattern(30)))).rejects.toThrow('Error 0x0001 Resource too big');
+      await vi.advanceTimersByTimeAsync(4000);
+      await result;
+    });
+
+    it('stops waiting after the time limit and says the transfer is not confirmed', async () => {
+      await connectDevice({ busyMs: 60000 });
+      const result = expect(owl.storeResourceOnDevice(resourceFile('a.wav', pattern(30)))).rejects.toThrow(/did not confirm within 5 seconds/);
+      await vi.advanceTimersByTimeAsync(6000);
+      await result;
+    });
+
+    it('fails when the device is disconnected while it waits', async () => {
+      await connectDevice({ busyMs: 60000 });
+      const result = expect(owl.storeResourceOnDevice(resourceFile('a.wav', pattern(30)))).rejects.toThrow(/disconnected/);
+      await vi.advanceTimersByTimeAsync(1000);
+      owl.disconnect();
+      await result;
+    });
   });
 });

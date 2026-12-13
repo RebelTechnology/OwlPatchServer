@@ -218,6 +218,7 @@ export function systemCalls(data, connectionId) {
 
 		log('PATCH STATUS:', msg);
 		owlDispatchPatchStatus(msg, connectionId);
+		settleStatusWaiters(connectionId, { status: msg });
 
 		break;
 	}
@@ -245,6 +246,7 @@ export function systemCalls(data, connectionId) {
 
 		owlDispatchProgramError(msg, connectionId)
 		log('PROGRAM ERROR:', msg);
+		settleStatusWaiters(connectionId, { error: msg });
 
 		break;
 	}
@@ -339,6 +341,70 @@ function messageHandler(event, connectionId) {
 	default:
 		break;
 	}
+};
+
+// The device does not acknowledge an upload, a store, a save or a run. What it records goes into its program
+// stats: a normal reply when it has no error, else an error message (SysEx 0x30). A caller that has sent
+// such a command asks for the stats until they come, for at most STATUS_WAIT_MS. A device that is busy writing
+// flash may not answer a request, so the request is repeated every STATUS_RETRY_MS.
+const STATUS_WAIT_MS = 5000;
+const STATUS_RETRY_MS = 500;
+
+const statusWaiters = new Map();
+
+function settleStatusWaiters(connectionId, result) {
+	const id = connectionId !== undefined ? connectionId : targetId;
+	const waiters = statusWaiters.get(id);
+	if (waiters) Array.from(waiters).forEach(settle => settle(result));
+};
+
+// Resolves with { status } for a normal reply, { error } for an error reply, { timeout: true } when none came in
+// time and { lost: true } when the device went away.
+function requestStatus(timeoutMs = STATUS_WAIT_MS) {
+	const id = targetId;
+	const connection = connections.get(id);
+
+	return new Promise(resolve => {
+		if (!connection) {
+			resolve({ lost: true });
+			return;
+		}
+
+		let retry, limit;
+		const settle = result => {
+			window.clearTimeout(retry);
+			window.clearTimeout(limit);
+			statusWaiters.get(id).delete(settle);
+			resolve(result);
+		};
+		const ask = () => {
+			requestFrom(connection.output, OpenWareMidiSysexCommand.SYSEX_PROGRAM_STATS);
+			retry = window.setTimeout(ask, STATUS_RETRY_MS);
+		};
+
+		if (!statusWaiters.has(id)) statusWaiters.set(id, new Set());
+		statusWaiters.get(id).add(settle);
+		limit = window.setTimeout(() => settle({ timeout: true }), timeoutMs);
+		ask();
+	});
+};
+
+// After the last message of a transfer and its store, save or run command: resolves when the device answers
+// with normal stats, and rejects with the device's own message when it answers with an error. The device writes
+// flash in the background, so this confirms that it took the data and the command, not that the flash write ended.
+function confirmTransfer() {
+	return requestStatus().then(result => {
+		if (result.error) throw new Error(result.error);
+		if (result.lost) throw new Error('The device was disconnected before it confirmed.');
+		if (result.timeout)
+			throw new Error(`The device did not confirm within ${STATUS_WAIT_MS / 1000} seconds. Check the device; the transfer may not have completed.`);
+	});
+};
+
+// Resolves when the device answers a stats request (normally or with an error), or after timeoutMs; for what the
+// device does in the background, such as erasing. Resolves with the outcome of requestStatus.
+export function waitForDevice(timeoutMs = 10000) {
+	return requestStatus(timeoutMs);
 };
 
 function sendRequest(type) {
@@ -473,6 +539,7 @@ function removeConnection(id) {
 	const lost = connections.get(id);
 	if (!connections.delete(id)) return;
 	window.clearTimeout(lost.searchTimer);
+	settleStatusWaiters(id, { lost: true });
 	if (targetId === id) {
 		const next = connections.values().next().value;
 		if (next) setTargetConnection(next);
@@ -577,7 +644,7 @@ function storeProgramInDeviceSlot(slot) {
 
 		midiClient.log(msg);
 		midi(msg, "sysex STORE command")
-		resolve();
+		resolve(confirmTransfer());
 	});
 };
 
@@ -798,6 +865,7 @@ export function storeResourceOnDevice(file) {
 			];
 
 			midi(msg, ["sysex SAVE command", msg]);
+			return confirmTransfer();
 		});
 };
 
@@ -812,6 +880,7 @@ export function storePatchInDeviceSlot(patchId, slot, platform) {
 export function loadAndRunPatchOnDevice(patchId, platform) {
 	return loadPatchOnDevice(patchId, platform).then(function() {
 		sendProgramRun();
+		return confirmTransfer();
 	});
 };
 

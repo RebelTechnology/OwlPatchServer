@@ -54,7 +54,14 @@ export class SimulatedDevice {
   // reply(message): called with each message the device sends back to the host.
   // channel: the MIDI input channel (0 to 15) the device listens on for control and program changes; omni when
   // null, as a new device is.
-  constructor({ capacity = MAX_RESOURCE_SIZE, reply = () => {}, channel = null } = {}) {
+  //
+  // busyMs: after a store, save, run or erase the device does not answer requests for this long, as a device
+  // that writes flash in the background. failWith: a message the device records when it is asked to store,
+  // save or run, instead of doing it, for the messages the host cannot cause.
+  constructor({ capacity = MAX_RESOURCE_SIZE, reply = () => {}, channel = null, busyMs = 0, failWith = null } = {}) {
+    this.busyMs = busyMs;
+    this.failWith = failWith;
+    this.busy = false;
     this.capacity = capacity;
     this.reply = reply;
     this.channel = channel;
@@ -102,11 +109,26 @@ export class SimulatedDevice {
     const payload = data.slice(3);
     switch (data[2]) {
       case CMD.UPLOAD: this.upload(payload); break;
-      case CMD.STORE: this.store(payload); break;
-      case CMD.SAVE: this.save(payload); break;
-      case CMD.RUN: this.run(); break;
-      case CMD.ERASE: this.erase(payload); break;
+      case CMD.STORE: this.command(() => this.store(payload)); break;
+      case CMD.SAVE: this.command(() => this.save(payload)); break;
+      case CMD.RUN: this.command(() => this.run()); break;
+      case CMD.ERASE: this.command(() => this.erase(payload)); break;
       default: this.setError('Invalid SysEx Message');
+    }
+  }
+
+  // A command that acts on an upload or on flash: it is refused with failWith when that is set, and the device
+  // is busy for busyMs afterwards.
+  command(act) {
+    if (this.failWith) {
+      this.setError(this.failWith);
+      this.clear();
+    } else {
+      act();
+    }
+    if (this.busyMs > 0) {
+      this.busy = true;
+      setTimeout(() => { this.busy = false; }, this.busyMs);
     }
   }
 
@@ -115,6 +137,7 @@ export class SimulatedDevice {
   receiveControlChange(bytes) {
     if (bytes[0] >> 4 !== 0xB || bytes[1] !== 67) return;
     if (this.channel !== null && (bytes[0] & 0x0F) !== this.channel) return;
+    if (this.busy) return;
     this.controlChanges.push(bytes[2]);
     const text = s => Array.from(s, ch => ch.charCodeAt(0));
     switch (bytes[2]) {

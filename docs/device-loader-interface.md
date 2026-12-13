@@ -226,8 +226,15 @@ every two seconds while it is not uploading.
 When a check fails the device records an error status and message. The first error stays until it is
 cleared, which a new upload does (`errorhandlers.c:32-35`, `FirmwareLoader.hpp:117-119`). A program stats request (`24`) is
 answered with `30 Error 0x<code> <message>` while an error is recorded
-(`MidiController.cpp:310-332`). The error is not sent unprompted, so the host sees an error from an upload,
-store or save only on its next stats request.
+(`MidiController.cpp:310-332`). The error is not sent unprompted: the host sees an error from an upload,
+store, save or run only when it asks for the stats.
+
+After the last message of an upload and its store, save or run command, the app asks for the program stats, and asks
+again every 500 ms until the device answers or 5 seconds have passed. A normal stats reply completes the action. An
+`30` reply fails it, and the dialog shows the device's text ("Error 0x0001 Invalid patch magic"). Without any reply in
+5 seconds the action fails with a message that the transfer is not confirmed, and so does a device that is
+disconnected meanwhile. "Completed" therefore means that the device took the data and the command and recorded no
+error. The device writes flash in a background task, so a failure in that task is not seen.
 
 Messages the loader records (`FirmwareLoader.hpp`, `MidiHandler.cpp`): "Invalid SysEx package", "SysEx too
 big", "SysEx package out of sequence", "SysEx package too big", "Invalid SysEx size", "Missing checksum",
