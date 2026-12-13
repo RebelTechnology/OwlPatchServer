@@ -17,10 +17,6 @@ const mapMeToCurrentUser = (me) => {
     isEditor: !!me.isEditor,
     blurb: me.blurb || '',
     website: me.website || '',
-    soundcloud: me.soundcloud || '',
-    bandcamp: me.bandcamp || '',
-    github: me.github || '',
-    community: me.community || '',
     avatarUrl: me.avatarUrl || null
   };
 };

@@ -4,26 +4,22 @@ import { saveProfile, uploadAvatar, removeAvatar } from '../../actions/saveProfi
 
 export const BLURB_MAX_LENGTH = 500;
 export const WEBSITE_MAX_LENGTH = 255;
-export const SOCIAL_MAX_LENGTH = 255;
-export const COMMUNITY_MAX_LENGTH = 40;
 
-// "About you" on My Patches: optional blurb, website, SoundCloud, Bandcamp and GitHub links and avatar, shown with your patches as your author profile.
-// All text is rendered as text; the API keeps and checks the values.
+// "Your profile" on My Patches: optional blurb, website and avatar, shown with your patches as your author profile.
+// It loads as read-only text; Edit opens the form, Save or Cancel closes it. All text is rendered as text; the API keeps and checks the values.
 export class ProfileForm extends Component {
   constructor(props){
     super(props);
-    const { currentUser } = props;
-    this.state = {
-      blurb: currentUser.blurb || '',
-      website: currentUser.website || '',
-      soundcloud: currentUser.soundcloud || '',
-      bandcamp: currentUser.bandcamp || '',
-      github: currentUser.github || '',
-      community: currentUser.community || '',
-      busy: false,
-      message: null,
-      error: null
-    };
+    this.state = { editing: false, blurb: '', website: '', busy: false, message: null, error: null };
+  }
+
+  onEdit = () => {
+    const { currentUser } = this.props;
+    this.setState({ editing: true, blurb: currentUser.blurb || '', website: currentUser.website || '', message: null, error: null });
+  }
+
+  onCancel = () => {
+    this.setState({ editing: false, message: null, error: null });
   }
 
   finish(result, message){
@@ -35,10 +31,14 @@ export class ProfileForm extends Component {
     const { currentUser, saveProfile } = this.props;
     this.setState({ busy: true, message: null, error: null });
     return Promise.resolve(saveProfile(currentUser.ID, {
-      blurb: this.state.blurb, website: this.state.website,
-      soundcloud: this.state.soundcloud, bandcamp: this.state.bandcamp, github: this.state.github, community: this.state.community
+      blurb: this.state.blurb, website: this.state.website
     }))
-      .then(result => this.finish(result, 'Profile saved.'));
+      .then(result => {
+        this.finish(result, 'Profile saved.');
+        if(result.ok){
+          this.setState({ editing: false });
+        }
+      });
   }
 
   onAvatarChange = event => {
@@ -61,16 +61,45 @@ export class ProfileForm extends Component {
       .then(result => this.finish(result, 'Avatar removed.'));
   }
 
+  renderAvatar(){
+    const { currentUser } = this.props;
+    return currentUser.avatarUrl
+      ? <img className="profile-avatar" src={currentUser.avatarUrl} alt="Your avatar" width="96" height="96" />
+      : <div className="profile-avatar profile-avatar-empty">No avatar</div>;
+  }
+
+  renderView(){
+    const { currentUser } = this.props;
+    const { busy, message } = this.state;
+    return (
+      <div id="profile-view">
+        <h3>Your profile</h3>
+        <div className="profile-form-avatar">
+          { this.renderAvatar() }
+          <div>
+            <p id="profile-view-blurb">{ currentUser.blurb || <span className="profile-hint">No text about you yet.</span> }</p>
+            <p id="profile-view-website">{ currentUser.website || <span className="profile-hint">No website.</span> }</p>
+          </div>
+        </div>
+        <div className="row">
+          <button type="button" id="profile-edit" onClick={this.onEdit} disabled={busy}>Edit</button>
+          { message && <span className="profile-message" role="status">{message}</span> }
+        </div>
+      </div>
+    );
+  }
+
   render(){
     const { currentUser } = this.props;
-    const { blurb, website, soundcloud, bandcamp, github, community, busy, message, error } = this.state;
+    const { editing, blurb, website, busy, message, error } = this.state;
+    if(!editing){
+      return this.renderView();
+    }
     return (
       <form id="profile-form" onSubmit={this.onSubmit}>
         <h3>Your profile</h3>
         <div className="profile-form-avatar">
-          { currentUser.avatarUrl
-            ? <img className="profile-avatar" src={currentUser.avatarUrl} alt="Your avatar" width="96" height="96" />
-            : <div className="profile-avatar profile-avatar-empty">No avatar</div> }
+          { this.renderAvatar() }
           <div>
             <label className="btn" htmlFor="profile-avatar-input">Choose avatar</label>
             <input id="profile-avatar-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp"
@@ -93,32 +122,8 @@ export class ProfileForm extends Component {
             onChange={e => this.setState({ website: e.target.value })} />
         </div>
         <div className="row">
-          <label htmlFor="profile-soundcloud">SoundCloud</label>
-          <input id="profile-soundcloud" name="soundcloud" type="url" maxLength={SOCIAL_MAX_LENGTH} value={soundcloud}
-            placeholder="https://soundcloud.com/your-name (optional)"
-            onChange={e => this.setState({ soundcloud: e.target.value })} />
-        </div>
-        <div className="row">
-          <label htmlFor="profile-bandcamp">Bandcamp</label>
-          <input id="profile-bandcamp" name="bandcamp" type="url" maxLength={SOCIAL_MAX_LENGTH} value={bandcamp}
-            placeholder="https://your-name.bandcamp.com (optional)"
-            onChange={e => this.setState({ bandcamp: e.target.value })} />
-        </div>
-        <div className="row">
-          <label htmlFor="profile-github">GitHub</label>
-          <input id="profile-github" name="github" type="url" maxLength={SOCIAL_MAX_LENGTH} value={github}
-            placeholder="https://github.com/your-name (optional)"
-            onChange={e => this.setState({ github: e.target.value })} />
-        </div>
-        <div className="row">
-          <label htmlFor="profile-community">Community username</label>
-          <input id="profile-community" name="community" type="text" maxLength={COMMUNITY_MAX_LENGTH} value={community}
-            placeholder="Your name on community.rebeltech.org (optional)"
-            autoCapitalize="off" autoCorrect="off" spellCheck="false"
-            onChange={e => this.setState({ community: e.target.value })} />
-        </div>
-        <div className="row">
           <button type="submit" id="profile-save" disabled={busy}>Save profile</button>
+          <button type="button" id="profile-cancel" onClick={this.onCancel} disabled={busy}>Cancel</button>
           { message && <span className="profile-message" role="status">{message}</span> }
           { error && <span className="profile-error" role="alert">{error}</span> }
         </div>

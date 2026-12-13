@@ -1677,6 +1677,7 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
 }
 
 /* My Patches: the author profile form */
+#profile-view,
 #profile-form {
     clear: both;
     max-width: 640px;
@@ -1685,9 +1686,10 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     border: 1px solid #d0d0d0;
     border-radius: 5px;
 }
-#profile-form h3 {
+#profile-form h3, #profile-view h3 {
     margin: 0 0 10px 0;
 }
+#profile-view .row,
 #profile-form .row {
     margin: 10px 0;
 }
@@ -1706,11 +1708,13 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
 #profile-form input[type=file] {
     display: none;
 }
+#profile-view .profile-form-avatar,
 #profile-form .profile-form-avatar {
     display: flex;
     align-items: center;
     gap: 15px;
 }
+#profile-view .profile-avatar,
 #profile-form .profile-avatar {
     width: 96px;
     height: 96px;
@@ -1723,11 +1727,13 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
     font-size: 12px;
     color: #666;
 }
+#profile-view .profile-hint,
 #profile-form .profile-hint {
     font-size: 12px;
     color: #666;
     margin: 4px 0 0 0;
 }
+#profile-view .profile-message,
 #profile-form .profile-message {
     margin-left: 10px;
     color: #2a7a2a;
@@ -1735,6 +1741,11 @@ input[type=submit]:disabled:hover, input[type=reset]:disabled:hover, input[type=
 #profile-form .profile-error {
     margin-left: 10px;
     color: #b00020;
+}
+#profile-view p {
+    margin: 0 0 6px 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 /* The author page: /patches/authors/<name> */

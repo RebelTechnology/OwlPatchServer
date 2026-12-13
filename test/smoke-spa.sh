@@ -150,20 +150,13 @@ expect_text '#author-name' "$AUTHOR"
 expect_no_text '#author-page' "To get in touch"
 [ -n "$PRIVATE_NAME" ] && expect_no_text '#author-page' "$PRIVATE_NAME"
 check_errors
-# The SoundCloud and Bandcamp links of an author's profile: on the synthetic author that has
-# them, with rel noopener noreferrer; absent on the one that has none (name only).
-step="author links"
+# The fixture's first synthetic author still carries SoundCloud and Bandcamp values (as an author stored
+# before those fields were taken off the profile): the author page shows none of them, nor GitHub or community.
+step="author page without social links"
 visit "patches/authors/$(enc 'Synthetic Author One')" "$SYNBASE"
-wait_for "!!document.querySelector('#author-soundcloud a')" "the SoundCloud link"
-wait_for "!!document.querySelector('#author-bandcamp a')" "the Bandcamp link"
-ab eval "document.querySelector('#author-soundcloud a').href + ' ' + document.querySelector('#author-bandcamp a').href + ' ' + document.querySelector('#author-soundcloud a').rel + ' ' + document.querySelector('#author-bandcamp a').rel" 2>&1 \
-  | grep -qF 'https://soundcloud.com/synthetic-author-one https://synthetic-author-one.bandcamp.com/ noopener noreferrer noopener noreferrer' \
-  || fail "the author links or their rel are wrong"
-ab screenshot "$OUT/author-links.png" >/dev/null 2>&1
-check_errors
-visit "patches/authors/$(enc 'Synthetic Author Two')" "$SYNBASE"
 wait_for "!!document.querySelector('#author-name')" "the author page"
-ab eval "String(!!document.querySelector('#author-soundcloud, #author-bandcamp'))" 2>&1 | grep -qF false || fail "links shown for an author that has none"
+ab eval "String(!!document.querySelector('#author-soundcloud, #author-bandcamp, #author-github, #author-community, #author-contact, #author-profile a[href*=soundcloud], #author-profile a[href*=bandcamp]'))" 2>&1 | grep -qF false || fail "social links shown on the author page"
+ab screenshot "$OUT/author-page.png" >/dev/null 2>&1
 check_errors
 
 list_check "patches/tags/$(enc "$TAG")" "$TAG_COUNT" "$TAG_AUTHORS"
