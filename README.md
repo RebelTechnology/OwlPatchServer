@@ -18,6 +18,7 @@ www.rebeltech.org, with no WordPress or PHP.
 - [docs/install.md](docs/install.md): run it locally and in production.
 - [docs/contributing.md](docs/contributing.md): how to work on it, the gate, conventions.
 - [docs/api.md](docs/api.md): the HTTP API.
+- [docs/device-loader-interface.md](docs/device-loader-interface.md): how the app loads patches and resources onto an OWL device.
 - [AGENTS.md](AGENTS.md): guidance for AI coding agents.
 
 ## License
