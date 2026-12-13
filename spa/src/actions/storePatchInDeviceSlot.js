@@ -22,6 +22,7 @@ const storePatchInDeviceSlot = (patch, slot) => {
         type: 'STORE_PATCH_ON_DEVICE_SUCCESS'
       });
 
+      owl.requestDevicePresets();
       owl.pollStatus();
 
     }).catch(err => {

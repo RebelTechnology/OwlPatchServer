@@ -8,8 +8,8 @@ export default function deleteDeviceResourceFromSlot(slot) {
 
     owl.deleteDeviceResourceFromSlot(slot);
 
-    window.setTimeout(() => {
-      owl.requestDeviceResources();
-    }, 1000);
+    owl.waitForDevice().then(result => {
+      if (!result.lost) owl.requestDeviceResources();
+    });
   }
 }

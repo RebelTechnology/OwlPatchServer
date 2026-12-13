@@ -14,7 +14,8 @@ import {
 	owlDispatchFirmWareVersion,
 	owlDispatchProgramMessage,
 	owlDispatchProgramError,
-	owlDispatchConnectionLost
+	owlDispatchConnectionLost,
+	owlDispatchNoReply
 } from 'actions';
 
 const {
@@ -24,10 +25,15 @@ const {
 	OpenWareMidiControl,
 	MIN_PATCH_SLOT,
 	MAX_PATCH_SLOT,
+	MAX_PATCH_SIZE,
+	MAX_RESOURCE_SIZE,
+	MAX_RESOURCES,
 	isPatchSlot
 } = openWareMidi;
 
 const MAX_RESOURCE_NAME_LENGTH = 15;
+
+const formatSize = bytes => bytes % 1024 === 0 ? `${bytes / 1024} KiB` : `${bytes} bytes`;
 
 let DEBUG = true;
 
@@ -212,6 +218,7 @@ export function systemCalls(data, connectionId) {
 
 		log('PATCH STATUS:', msg);
 		owlDispatchPatchStatus(msg, connectionId);
+		settleStatusWaiters(connectionId, { status: msg });
 
 		break;
 	}
@@ -239,6 +246,7 @@ export function systemCalls(data, connectionId) {
 
 		owlDispatchProgramError(msg, connectionId)
 		log('PROGRAM ERROR:', msg);
+		settleStatusWaiters(connectionId, { error: msg });
 
 		break;
 	}
@@ -268,6 +276,18 @@ export function systemCalls(data, connectionId) {
 	}
 };
 
+// The device acts on control, program and note messages only on its input channel (omni by default), so they are
+// sent on the channel found for the device the port belongs to. SysEx does not depend on the channel.
+function channelOf(output) {
+	for (const connection of connections.values())
+		if (connection.output === output) return connection.channel;
+	return 0;
+};
+
+function onChannel(data, output) {
+	return data[0] < 0xF0 ? [(data[0] & 0xF0) | channelOf(output), ...Array.prototype.slice.call(data, 1)] : data;
+};
+
 function midi(data, msg) {
 	const output = midiClient.output;
 
@@ -279,11 +299,13 @@ function midi(data, msg) {
 	if (!(output instanceof MIDIOutput))
 		throw new Error(`owlCmd.run: expected output to be a MIDIOutput. It is '${typeof output}'`);
 
-	output.send(data, 0);
+	output.send(onChannel(data, output), 0);
 };
 
 function messageHandler(event, connectionId) {
 	const data = event.data;
+	const connection = connections.get(connectionId);
+	if (connection) connection.replied = true;
 
 	switch (data[0] & 0xF0) {
 	case 0x80:
@@ -321,8 +343,74 @@ function messageHandler(event, connectionId) {
 	}
 };
 
+// The device does not acknowledge an upload, a store, a save or a run. What it records goes into its program
+// stats: a normal reply when it has no error, else an error message (SysEx 0x30). A caller that has sent
+// such a command asks for the stats until they come, for at most STATUS_WAIT_MS. A device that is busy writing
+// flash may not answer a request, so the request is repeated every STATUS_RETRY_MS.
+const STATUS_WAIT_MS = 5000;
+const STATUS_RETRY_MS = 500;
+
+const statusWaiters = new Map();
+
+function settleStatusWaiters(connectionId, result) {
+	const id = connectionId !== undefined ? connectionId : targetId;
+	const waiters = statusWaiters.get(id);
+	if (waiters) Array.from(waiters).forEach(settle => settle(result));
+};
+
+// Resolves with { status } for a normal reply, { error } for an error reply, { timeout: true } when none came in
+// time and { lost: true } when the device went away.
+function requestStatus(timeoutMs = STATUS_WAIT_MS) {
+	const id = targetId;
+	const connection = connections.get(id);
+
+	return new Promise(resolve => {
+		if (!connection) {
+			resolve({ lost: true });
+			return;
+		}
+
+		let retry, limit, settled = false;
+		const settle = result => {
+			settled = true;
+			window.clearTimeout(retry);
+			window.clearTimeout(limit);
+			statusWaiters.get(id).delete(settle);
+			resolve(result);
+		};
+		const ask = () => {
+			requestFrom(connection.output, OpenWareMidiSysexCommand.SYSEX_PROGRAM_STATS);
+			if (settled) return;
+			retry = window.setTimeout(ask, STATUS_RETRY_MS);
+		};
+
+		if (!statusWaiters.has(id)) statusWaiters.set(id, new Set());
+		statusWaiters.get(id).add(settle);
+		limit = window.setTimeout(() => settle({ timeout: true }), timeoutMs);
+		ask();
+	});
+};
+
+// After the last message of a transfer and its store, save or run command: resolves when the device answers
+// with normal stats, and rejects with the device's own message when it answers with an error. The device writes
+// flash in the background, so this confirms that it took the data and the command, not that the flash write ended.
+function confirmTransfer() {
+	return requestStatus().then(result => {
+		if (result.error) throw new Error(result.error);
+		if (result.lost) throw new Error('The device was disconnected before it confirmed.');
+		if (result.timeout)
+			throw new Error(`The device did not confirm within ${STATUS_WAIT_MS / 1000} seconds. Check the device; the transfer may not have completed.`);
+	});
+};
+
+// Resolves when the device answers a stats request (normally or with an error), or after timeoutMs; for what the
+// device does in the background, such as erasing. Resolves with the outcome of requestStatus.
+export function waitForDevice(timeoutMs = 10000) {
+	return requestStatus(timeoutMs);
+};
+
 function sendRequest(type) {
-	midiClient.output.send([0xB0, OpenWareMidiControl.REQUEST_SETTINGS, type]);
+	requestFrom(midiClient.output, type);
 };
 
 function sendStatusRequest() {
@@ -407,7 +495,33 @@ function findPort(ports, name, connected) {
 };
 
 function requestFrom(output, type) {
-	output.send([0xB0, OpenWareMidiControl.REQUEST_SETTINGS, type]);
+	output.send(onChannel([0xB0, OpenWareMidiControl.REQUEST_SETTINGS, type], output));
+};
+
+// A device set to one MIDI channel ignores the requests the app sends on channel 1, and the request that would
+// tell the app its channel is a control change as well. When nothing has answered after CHANNEL_WAIT_MS, ask
+// for the firmware version on each of the other channels in turn until one answers. A device that answers on none
+// is reported to the page.
+const CHANNEL_WAIT_MS = 1500;
+const CHANNEL_STEP_MS = 300;
+
+function searchChannel(connection, channel) {
+	if (!connections.has(connection.id)) return;
+
+	if (connection.replied) {
+		if (channel > 1) requestFrom(connection.output, OpenWareMidiSysexCommand.SYSEX_DEVICE_ID);
+		return;
+	}
+
+	if (channel > 15) {
+		connection.channel = 0;
+		owlDispatchNoReply(connection.id);
+		return;
+	}
+
+	connection.channel = channel;
+	requestFrom(connection.output, OpenWareMidiSysexCommand.SYSEX_FIRMWARE_VERSION);
+	connection.searchTimer = window.setTimeout(() => searchChannel(connection, channel + 1), CHANNEL_STEP_MS);
 };
 
 function setTargetConnection(connection) {
@@ -424,7 +538,10 @@ export function setTarget(id) {
 };
 
 function removeConnection(id) {
+	const lost = connections.get(id);
 	if (!connections.delete(id)) return;
+	window.clearTimeout(lost.searchTimer);
+	settleStatusWaiters(id, { lost: true });
 	if (targetId === id) {
 		const next = connections.values().next().value;
 		if (next) setTargetConnection(next);
@@ -442,7 +559,7 @@ function openConnection({ inputs, outputs }, portName) {
 	const output = findPort(outputs, input.name);
 	if (!output) throw new Error('Failed to connect to MIDI output');
 
-	const connection = { id: input.id, name: input.name, input, output };
+	const connection = { id: input.id, name: input.name, input, output, channel: 0, replied: false };
 	connections.set(connection.id, connection);
 	midiClient.listen(input, event => messageHandler(event, connection.id));
 	input.onstatechange = event => {
@@ -452,6 +569,7 @@ function openConnection({ inputs, outputs }, portName) {
 
 	requestFrom(output, OpenWareMidiSysexCommand.SYSEX_FIRMWARE_VERSION);
 	requestFrom(output, OpenWareMidiSysexCommand.SYSEX_DEVICE_ID);
+	connection.searchTimer = window.setTimeout(() => searchChannel(connection, 1), CHANNEL_WAIT_MS);
 
 	return {
 		connectionId: connection.id,
@@ -528,7 +646,7 @@ function storeProgramInDeviceSlot(slot) {
 
 		midiClient.log(msg);
 		midi(msg, "sysex STORE command")
-		resolve();
+		resolve(confirmTransfer());
 	});
 };
 
@@ -641,6 +759,22 @@ function sendProgramRun() {
 	midi(msg, "sysex RUN command");
 };
 
+// The size of the patch is in the first message of its upload: F0 7D 52 10, the package index, the size.
+function announcedSize(data) {
+	const first = chunkData(data)[0];
+	return first && first.length >= 15 ? decodeInt(first.slice(9, 14)) : 0;
+};
+
+// A message for the user when the patch is larger than any supported device takes, else null.
+export function patchSizeError(data) {
+	const size = announcedSize(data);
+
+	if (size > MAX_PATCH_SIZE)
+		return `The patch is ${size} bytes. The largest patch an OWL takes is ${formatSize(MAX_PATCH_SIZE)}.`;
+
+	return null;
+};
+
 function sendProgramFromUrl(url) {
 	return new Promise((resolve, reject) => {
 		console.log("sending patch from url "+url);
@@ -656,6 +790,11 @@ function sendProgramFromUrl(url) {
 			const arrayBuffer = r.response; // Note: not r.responseText
 			if (arrayBuffer) {
 				const data = new Uint8Array(arrayBuffer);
+				const sizeError = patchSizeError(data);
+				if (sizeError) {
+					reject(new Error(sizeError));
+					return;
+				}
 				resolve(sendProgramData(data));
 			}
 		};
@@ -689,12 +828,33 @@ export function resourceNameError(name) {
 	return null;
 };
 
+// A message for the user when a resource of this size is more than the device takes, else null.
+export function resourceSizeError(size) {
+	if (size > MAX_RESOURCE_SIZE)
+		return `The resource is ${size} bytes. The largest resource an OWL takes is ${formatSize(MAX_RESOURCE_SIZE)}.`;
+
+	return null;
+};
+
+// A message for the user when the device lists as many resources as it holds and `name` would be a new one
+// (a resource of the same name is replaced), else null. `resources` are the device's listed resources.
+export function resourceCountError(resources, name) {
+	if (resources.length >= MAX_RESOURCES && !resources.some(r => r.name === name))
+		return `The device already holds ${MAX_RESOURCES} resources, the most it lists. Delete one before adding another.`;
+
+	return null;
+};
+
 export function storeResourceOnDevice(file) {
 	const nameError = resourceNameError(file.name);
 	if (nameError) return Promise.reject(new Error(nameError));
 
 	return file.arrayBuffer()
-		.then(x => new Promise(resolve => sendDataChunks(0, packageSysexData(new Uint8Array(x)), resolve)))
+		.then(x => {
+			const sizeError = resourceSizeError(x.byteLength);
+			if (sizeError) throw new Error(sizeError);
+			return new Promise(resolve => sendDataChunks(0, packageSysexData(new Uint8Array(x)), resolve));
+		})
 		.then(() => {
 			const msg = [
 				0xF0,
@@ -707,6 +867,7 @@ export function storeResourceOnDevice(file) {
 			];
 
 			midi(msg, ["sysex SAVE command", msg]);
+			return confirmTransfer();
 		});
 };
 
@@ -721,6 +882,7 @@ export function storePatchInDeviceSlot(patchId, slot, platform) {
 export function loadAndRunPatchOnDevice(patchId, platform) {
 	return loadPatchOnDevice(patchId, platform).then(function() {
 		sendProgramRun();
+		return confirmTransfer();
 	});
 };
 

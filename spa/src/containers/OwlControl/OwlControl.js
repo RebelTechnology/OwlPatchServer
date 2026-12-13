@@ -81,6 +81,7 @@ class OwlControl extends Component {
       status,
       programMessage,
       programError,
+      noReply,
       isConnecting,
       isConnected,
       patchIsLoading,
@@ -140,6 +141,7 @@ class OwlControl extends Component {
           { status && status.map((t,i) => { return (<p key={i}><span className={styles['device-label']}>{t[0]}:</span><DeviceValue>{t[1]}</DeviceValue></p>) }) }
           { programMessage && (<p><span className={styles['device-label']}>{programMessage[0]}:</span><DeviceValue>{programMessage[1]}</DeviceValue></p>) }
           { programError && (<p><span className={styles['device-label']}>Error:</span><DeviceValue>{programError}</DeviceValue></p>) }
+          { noReply && (<p className="owl-no-reply"><span className={styles['device-label']}>No reply:</span><DeviceValue>The device does not answer on any MIDI channel. Check that no other program is using its MIDI port, then disconnect and connect again.</DeviceValue></p>) }
           { uuid && (<p><span className={styles['device-label']}>Device UUID:</span><DeviceValue>{uuid}</DeviceValue></p>) }
         </div>
       </div>

@@ -144,6 +144,21 @@ big"). It writes the data to flash as a resource of that name, replacing a resou
 The app checks the name before it uploads: 1 to 15 characters, each an ASCII character from `01` to `7F`
 (`resourceNameError`); for any other name it sends nothing and tells the user. At most 12 resources are listed (`MAX_NUMBER_OF_RESOURCES`, `device.h:134`, `PatchRegistry.cpp:29`).
 
+## Limits the app checks
+
+The app refuses these before it sends anything, with a message that names the limit. The constants are in
+`openWareMidi.js`.
+
+| Constant | Value | Device |
+|---|---|---|
+| `MAX_PATCH_SIZE` | 512 KiB | the largest `MAX_SYSEX_PROGRAM_SIZE` of any device (144 KiB by default, 512 KiB on Genius and Magus3; `device.h:112-114`) |
+| `MAX_RESOURCE_SIZE` | 1 MiB | `FirmwareLoader.hpp:169-179` |
+| `MAX_RESOURCES` | 12 | `MAX_NUMBER_OF_RESOURCES`, `device.h:134` |
+
+A patch is checked against the size announced in the first upload message of its build. A device with a smaller
+patch limit, or a smaller load buffer, refuses the upload itself and the app shows its error (see Errors). The
+device page offers no new resource while 12 are listed; a resource of a name that is listed is not a new one.
+
 The device does not acknowledge any of these. It writes to flash in a background task, and a failed check is
 only recorded as an error (see Errors).
 
@@ -164,8 +179,14 @@ ports disappear and come back.
 
 ## Requests and replies
 
-A request is a control change `B0 43 <value>` (controller 67, `REQUEST_SETTINGS`) on MIDI channel 1. The
-device acts on it only when its input channel is omni or channel 1 (`MidiHandler.cpp:55-57`, `:114-151`).
+A request is a control change `B0 43 <value>` (controller 67, `REQUEST_SETTINGS`). The device acts on a control
+change, a program change or a note only when its input channel is omni (the default) or the message's channel
+(`MidiHandler.cpp:44-57`, `:114-151`); SysEx commands do not depend on the channel (`:381-386`). The app does not
+know the channel: the request that would return the device's configuration is a control change too. It sends on
+channel 1. When the device has answered nothing 1.5 seconds after connecting, the app asks for the firmware
+version on channels 2 to 16, 300 ms apart, and uses the channel whose request is answered for every control
+change, program change and note it sends from then on, and asks for the device id again. A device that answers on
+none of them is reported on the device page ("No reply"), and the app goes on with channel 1.
 The value selects the reply:
 
 | Value | Request | Reply |
@@ -205,8 +226,15 @@ every two seconds while it is not uploading.
 When a check fails the device records an error status and message. The first error stays until it is
 cleared, which a new upload does (`errorhandlers.c:32-35`, `FirmwareLoader.hpp:117-119`). A program stats request (`24`) is
 answered with `30 Error 0x<code> <message>` while an error is recorded
-(`MidiController.cpp:310-332`). The error is not sent unprompted, so the host sees an error from an upload,
-store or save only on its next stats request.
+(`MidiController.cpp:310-332`). The error is not sent unprompted: the host sees an error from an upload,
+store, save or run only when it asks for the stats.
+
+After the last message of an upload and its store, save or run command, the app asks for the program stats, and asks
+again every 500 ms until the device answers or 5 seconds have passed. A normal stats reply completes the action. An
+`30` reply fails it, and the dialog shows the device's text ("Error 0x0001 Invalid patch magic"). Without any reply in
+5 seconds the action fails with a message that the transfer is not confirmed, and so does a device that is
+disconnected meanwhile. "Completed" therefore means that the device took the data and the command and recorded no
+error. The device writes flash in a background task, so a failure in that task is not seen.
 
 Messages the loader records (`FirmwareLoader.hpp`, `MidiHandler.cpp`): "Invalid SysEx package", "SysEx too
 big", "SysEx package out of sequence", "SysEx package too big", "Invalid SysEx size", "Missing checksum",
@@ -232,6 +260,13 @@ Resource:
 1. Upload as above.
 2. Save: `17` with the file name.
 3. Request resource names (`04`).
+
+When the device page lists patches or resources, the app does not wait a fixed time. After a successful store or
+save it requests the list as soon as the program stats have confirmed the transfer. After an erase, a delete of one
+slot or a reset it requests the list once the device answers a program stats request again (asked every 500 ms,
+for at most 10 seconds, after which it asks anyway), because the device erases in a background task and rebuilds
+its registry at the end (`ProgramManager.cpp:449-521`); a list requested earlier can be stale or incomplete. A
+device that disconnects meanwhile is not asked.
 
 Uploading takes the device out of its normal operation: it stops the running patch (`FirmwareLoader.hpp:81-107`;
 only the Xibeca keeps it running for a small upload), and a store or erase stops it while flash is written.

@@ -8,9 +8,9 @@ const deleteDevicePresetFromSlot = slot => {
 
     owl.deleteDevicePresetFromSlot(slot);
 
-    window.setTimeout(() => {
-      owl.requestDevicePresets();
-    }, 1000);
+    owl.waitForDevice().then(result => {
+      if (!result.lost) owl.requestDevicePresets();
+    });
   }
 }
 

@@ -31,6 +31,7 @@ export { default as loadAndRunPatchOnDevice } from './loadAndRunPatchOnDevice';
 export { default as newDialog } from './newDialog';
 export { default as owlDispatchConnectionLost } from './owlDispatchConnectionLost';
 export { default as owlDispatchFirmWareVersion } from './owlDispatchFirmWareVersion';
+export { default as owlDispatchNoReply } from './owlDispatchNoReply';
 export { default as owlDispatchPatchStatus } from './owlDispatchPatchStatus';
 export { default as owlDispatchProgramMessage } from './owlDispatchProgramMessage';
 export { default as owlDispatchProgramError } from './owlDispatchProgramError';

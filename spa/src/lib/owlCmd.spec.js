@@ -10,7 +10,8 @@ vi.mock('actions', () => ({
   owlDispatchFirmWareVersion: vi.fn(),
   owlDispatchProgramMessage: vi.fn(),
   owlDispatchProgramError: vi.fn(),
-  owlDispatchConnectionLost: vi.fn()
+  owlDispatchConnectionLost: vi.fn(),
+  owlDispatchNoReply: vi.fn()
 }));
 
 import * as actions from 'actions';
@@ -83,6 +84,11 @@ describe('connecting devices by port name', () => {
 });
 
 describe('commands go to the target device', () => {
+  const statsReply = [0xF0, 0x7D, 0x20, OpenWareMidiSysexCommand.SYSEX_PROGRAM_STATS, 0x4D, 0xF7];
+  // The devices confirm every transfer at once.
+  beforeEach(() => outputs.forEach((o, i) => o.send.mockImplementation(data => {
+    if (data[0] === 0xB0 && data[2] === 0x24 && inputs[i].onmidimessage) inputs[i].onmidimessage({ data: statsReply });
+  })));
   const fakeXhr = () => {
     vi.stubGlobal('XMLHttpRequest', class {
       open() {}

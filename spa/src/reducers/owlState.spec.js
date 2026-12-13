@@ -114,3 +114,15 @@ describe('owlState usage', () => {
     expect(s.usage).toBe(null);
   });
 });
+
+describe('owlState no reply', () => {
+  it('marks a device that answers on no MIDI channel, until it answers', () => {
+    let s = connected(connected(start(), 'a', 'OWL-MIDI-1'), 'b', 'OWL-MIDI-2');
+    s = owlState(s, { type: 'OWL_NO_REPLY', connectionId: 'a' });
+    expect(s.noReply).toBe(false); // the target is b
+    s = owlState(s, { type: 'SELECT_TARGET_DEVICE', targetId: 'a' });
+    expect(s.noReply).toBe(true);
+    s = owlState(s, { type: 'OWL_FIRMWARE_VERSION_RECEIVED', connectionId: 'a', firmWare: 'v1' });
+    expect(s.noReply).toBe(false);
+  });
+});
