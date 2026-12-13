@@ -261,5 +261,12 @@ Resource:
 2. Save: `17` with the file name.
 3. Request resource names (`04`).
 
+When the device page lists patches or resources, the app does not wait a fixed time. After a successful store or
+save it requests the list as soon as the program stats have confirmed the transfer. After an erase, a delete of one
+slot or a reset it requests the list once the device answers a program stats request again (asked every 500 ms,
+for at most 10 seconds, after which it asks anyway), because the device erases in a background task and rebuilds
+its registry at the end (`ProgramManager.cpp:449-521`); a list requested earlier can be stale or incomplete. A
+device that disconnects meanwhile is not asked.
+
 Uploading takes the device out of its normal operation: it stops the running patch (`FirmwareLoader.hpp:81-107`;
 only the Xibeca keeps it running for a small upload), and a store or erase stops it while flash is written.

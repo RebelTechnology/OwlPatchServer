@@ -28,6 +28,9 @@ const storeResourceOnDevice = (file) => {
             type: 'COMPLETE_LOAD_RESOURCE_ON_TO_OWL',
             resourceLoaded: true
           });
+
+          dispatch({ type: 'CLEAR_RESOURCE_LIST' });
+          owl.requestDeviceResources();
         },
         err => {
           dispatch({

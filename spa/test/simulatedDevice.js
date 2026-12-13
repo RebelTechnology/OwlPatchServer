@@ -10,7 +10,7 @@ export const MAX_RESOURCE_SIZE = 1024 * 1024;
 export const MAX_PROGRAM_SIZE = 144 * 1024;
 
 const CMD = {
-  PRESET_NAME: 0x01, RESOURCE_NAME: 0x04, FIRMWARE_VERSION: 0x20, UPLOAD: 0x10, STORE: 0x11, RUN: 0x12, ERASE: 0x14, SAVE: 0x17,
+  PRESET_NAME: 0x01, RESOURCE_NAME: 0x04, FIRMWARE_VERSION: 0x20, UPLOAD: 0x10, STORE: 0x11, RUN: 0x12, ERASE: 0x14, RESET: 0x7D, SAVE: 0x17,
   PROGRAM_STATS: 0x24, PROGRAM_ERROR: 0x30
 };
 
@@ -62,6 +62,7 @@ export class SimulatedDevice {
     this.busyMs = busyMs;
     this.failWith = failWith;
     this.busy = false;
+    this.pending = [];
     this.capacity = capacity;
     this.reply = reply;
     this.channel = channel;
@@ -113,6 +114,7 @@ export class SimulatedDevice {
       case CMD.SAVE: this.command(() => this.save(payload)); break;
       case CMD.RUN: this.command(() => this.run()); break;
       case CMD.ERASE: this.command(() => this.erase(payload)); break;
+      case CMD.RESET: this.command(() => {}); break;
       default: this.setError('Invalid SysEx Message');
     }
   }
@@ -120,16 +122,28 @@ export class SimulatedDevice {
   // A command that acts on an upload or on flash: it is refused with failWith when that is set, and the device
   // is busy for busyMs afterwards.
   command(act) {
+    if (this.busyMs > 0) {
+      this.busy = true;
+      this.pending = this.pending || [];
+      setTimeout(() => {
+        this.busy = false;
+        const changes = this.pending;
+        this.pending = [];
+        changes.forEach(change => change());
+      }, this.busyMs);
+    }
     if (this.failWith) {
       this.setError(this.failWith);
       this.clear();
     } else {
       act();
     }
-    if (this.busyMs > 0) {
-      this.busy = true;
-      setTimeout(() => { this.busy = false; }, this.busyMs);
-    }
+  }
+
+  // A change to what the device lists: applied when it has finished writing flash.
+  commit(change) {
+    if (this.busy) this.pending.push(change);
+    else change();
   }
 
   // A control change that requests settings (controller 67). The device ignores it on another channel than its
@@ -137,7 +151,8 @@ export class SimulatedDevice {
   receiveControlChange(bytes) {
     if (bytes[0] >> 4 !== 0xB || bytes[1] !== 67) return;
     if (this.channel !== null && (bytes[0] & 0x0F) !== this.channel) return;
-    if (this.busy) return;
+    // while it writes flash the device answers lists from what it has so far, and no stats
+    if (this.busy && bytes[2] === CMD.PROGRAM_STATS) return;
     this.controlChanges.push(bytes[2]);
     const text = s => Array.from(s, ch => ch.charCodeAt(0));
     switch (bytes[2]) {
@@ -211,7 +226,10 @@ export class SimulatedDevice {
       else if (this.data.length < PROGRAM_HEADER_SIZE) this.setError('Patch too small');
       else if (PATCH_MAGIC.some((b, i) => this.data[i] !== b)) this.setError('Invalid patch magic');
       else if (this.data.length > MAX_PROGRAM_SIZE) this.setError('Patch too big');
-      else this.patches.set(slot, { name, data: this.data.slice() });
+      else {
+        const data = this.data.slice();
+        this.commit(() => this.patches.set(slot, { name, data }));
+      }
     } else {
       this.setError('Invalid STORE command');
     }
@@ -224,7 +242,10 @@ export class SimulatedDevice {
       const name = String.fromCharCode(...(end < 0 ? payload : payload.slice(0, end)).slice(0, 16));
       const len = Math.min(end < 0 ? payload.length : end, 16);
       if (len > 0 && len < 16) {
-        if (this.data.length <= MAX_RESOURCE_SIZE) this.resources.set(name, this.data.slice());
+        if (this.data.length <= MAX_RESOURCE_SIZE) {
+          const data = this.data.slice();
+          this.commit(() => this.resources.set(name, data));
+        }
         else this.setError('Resource too big');
       } else {
         this.setError('Invalid SAVE name');
@@ -244,9 +265,19 @@ export class SimulatedDevice {
   }
 
   erase(payload) {
-    if (payload.length === 5) this.erased.push(decodeInt(payload));
-    else if (payload.length === 0) this.erased.push('all');
-    else this.setError('Invalid FLASH ERASE command');
+    if (payload.length === 5) {
+      const slot = decodeInt(payload);
+      this.erased.push(slot);
+      this.commit(() => {
+        if (slot < MAX_NUMBER_OF_PATCHES) this.patches.delete(slot);
+        else this.resources.delete([...this.resources.keys()][slot - MAX_NUMBER_OF_PATCHES]);
+      });
+    } else if (payload.length === 0) {
+      this.erased.push('all');
+      this.commit(() => { this.patches.clear(); this.resources.clear(); });
+    } else {
+      this.setError('Invalid FLASH ERASE command');
+    }
   }
 }
 
