@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The one check for a GitHub link, shared by the author profile (`user.github`) and the patch (`patch.githubUrl`):
+ * The check for a patch's GitHub link (`patch.githubUrl`):
  * an `https://` URL on github.com or www.github.com (a repository, a page, a file or an issue), nothing else.
  */
 

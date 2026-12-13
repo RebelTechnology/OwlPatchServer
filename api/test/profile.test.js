@@ -68,105 +68,26 @@ describe('PUT /users/:id/profile', () => {
     expect((await putProfile(7, { website: 'HTTPS://Example.com/a?b=c#d' }, alice)).status).toBe(200);
   });
 
-  it('stores the SoundCloud and Bandcamp links, returns them, and clears them when empty', async () => {
-    const links = { soundcloud: 'https://soundcloud.com/alice', bandcamp: 'https://alice.bandcamp.com/album/x' };
-    const { status, body } = await putProfile(7, links, alice);
-    expect(status).toBe(200);
-    expect(body.result).toEqual({ wpUserId: 7, name: 'Alice', ...links });
-    expect((await api.request('GET', '/users/7')).body.result).toMatchObject(links);
-    expect((await api.request('GET', '/me', { cookie: alice })).body).toMatchObject(links);
-    expect((await putProfile(7, { blurb: 'x' }, alice)).body.result).toMatchObject(links); // untouched
-    const cleared = await putProfile(7, { soundcloud: '  ', bandcamp: null }, alice);
-    expect(cleared.body.result).toEqual({ wpUserId: 7, name: 'Alice', blurb: 'x' });
-  });
-
-  it('accepts SoundCloud links only on soundcloud.com over https', async () => {
-    for (const soundcloud of [ 'https://soundcloud.com/a', 'https://www.soundcloud.com/a/sets/b?x=1', 'https://SoundCloud.com/a' ]) {
-      expect((await putProfile(7, { soundcloud }, alice)).status, soundcloud).toBe(200);
-    }
-    for (const soundcloud of [ 'http://soundcloud.com/a', 'soundcloud.com/a', 'HTTPS://soundcloud.com/a', 'https://evilsoundcloud.com/a',
-      'https://soundcloud.com.evil.org/a', 'https://evil.org/soundcloud.com', 'https://m.soundcloud.com/a', 'https://bandcamp.com/a',
-      'https://soundcloud.com@evil.org/a', 'https://user:pw@soundcloud.com/a', 'https://evil.org\\@soundcloud.com/a',
-      'https://soundcloud.com:8443/a', 'https://soundcloud.com./a', 'javascript:alert(1)', 'https://soundcloud.com/"x', 'https://soundcloud.com/a b',
-      'https://soundcloud.com/' + 'a'.repeat(300), 5, {}, [] ]) {
-      const { status, body } = await putProfile(7, { soundcloud }, alice);
-      expect([ status, body.field ], String(soundcloud)).toEqual([ 400, 'soundcloud' ]);
+  it('no longer accepts the SoundCloud, Bandcamp, GitHub and community fields', async () => {
+    const links = { soundcloud: 'https://soundcloud.com/alice', bandcamp: 'https://alice.bandcamp.com/album/x',
+      github: 'https://github.com/alice', community: 'alice' };
+    const { status, body } = await putProfile(7, { blurb: 'Hi', ...links }, alice);
+    expect([ status, body.result ]).toEqual([ 200, { wpUserId: 7, name: 'Alice', blurb: 'Hi' } ]);
+    expect(api.users.docs.find(u => u.wpUserId === 7)).not.toHaveProperty('soundcloud');
+    for (const field of Object.keys(links)) {
+      const bad = await putProfile(7, { [field]: 5 }, alice); // not validated either: ignored
+      expect([ bad.status, bad.body.result ]).toEqual([ 200, { wpUserId: 7, name: 'Alice', blurb: 'Hi' } ]);
     }
   });
 
-  it('accepts Bandcamp links only on bandcamp.com or a subdomain over https', async () => {
-    for (const bandcamp of [ 'https://bandcamp.com/alice', 'https://alice.bandcamp.com', 'https://a-b.c.bandcamp.com/track/x' ]) {
-      expect((await putProfile(7, { bandcamp }, alice)).status, bandcamp).toBe(200);
-    }
-    for (const bandcamp of [ 'http://alice.bandcamp.com', 'https://evilbandcamp.com', 'https://alice.bandcamp.com.evil.org', 'https://bandcamp.com.evil.org',
-      'https://evil.org/bandcamp.com', 'https://.bandcamp.com', 'https://alice.bandcamp.com@evil.org', 'https://u@alice.bandcamp.com',
-      'https://soundcloud.com/a', 'ftp://alice.bandcamp.com', 'https://alice.bandcamp.com/' + 'a'.repeat(300), 7 ]) {
-      const { status, body } = await putProfile(7, { bandcamp }, alice);
-      expect([ status, body.field ], String(bandcamp)).toEqual([ 400, 'bandcamp' ]);
-    }
-  });
-
-  it('stores the GitHub link, returns it with the author and /me, and clears it when empty', async () => {
-    const github = 'https://github.com/alice/delays/issues/3';
-    const { status, body } = await putProfile(7, { github }, alice);
-    expect([ status, body.result ]).toEqual([ 200, { wpUserId: 7, name: 'Alice', github } ]);
-    expect((await api.request('GET', '/users/7')).body.result.github).toBe(github);
-    expect((await api.request('GET', '/me', { cookie: alice })).body.github).toBe(github);
-    expect((await putProfile(7, { github: ' ' }, alice)).body.result).toEqual({ wpUserId: 7, name: 'Alice' });
-  });
-
-  it('accepts a GitHub link only on github.com over https', async () => {
-    for (const github of [ 'https://github.com/a', 'https://www.github.com/a/b/blob/main/x.cpp', 'https://github.com/' ]) {
-      expect((await putProfile(7, { github }, alice)).status, github).toBe(200);
-    }
-    for (const github of [ 'http://github.com/a', 'github.com/a', 'HTTPS://github.com/a', 'https://evilgithub.com/a', 'https://github.com.evil.org/a',
-      'https://gist.github.com/a', 'https://evil.org/github.com', 'https://github.com@evil.org/a', 'https://u:pw@github.com/a',
-      'https://github.com:8443/a', 'javascript:alert(1)', 'https://github.com/"x', 'https://github.com/a b', 'https://github.com/' + 'a'.repeat(300), 5, {} ]) {
-      const { status, body } = await putProfile(7, { github }, alice);
-      expect([ status, body.field ], String(github)).toEqual([ 400, 'github' ]);
-    }
-  });
-
-  it('stores the community username as the name only, returns it, and clears it when empty', async () => {
-    const { status, body } = await putProfile(7, { community: ' alice_1.x-y ' }, alice);
-    expect([ status, body.result ]).toEqual([ 200, { wpUserId: 7, name: 'Alice', community: 'alice_1.x-y' } ]);
-    expect((await api.request('GET', '/users/7')).body.result.community).toBe('alice_1.x-y');
-    expect((await api.request('GET', '/me', { cookie: alice })).body.community).toBe('alice_1.x-y');
-    expect((await putProfile(7, { community: '' }, alice)).body.result).toEqual({ wpUserId: 7, name: 'Alice' });
-  });
-
-  it('accepts a community username of letters, digits, underscore, dot and hyphen up to 40 characters', async () => {
-    for (const community of [ 'a', 'Alice_1', 'a.b-c', 'x'.repeat(40) ]) {
-      expect((await putProfile(7, { community }, alice)).status, community).toBe(200);
-    }
-    for (const community of [ 'a b', 'a/b', 'https://community.rebeltech.org/u/a', '../x', 'a?b=1', 'a#b', 'a@b', '<b>', 'é', 'x'.repeat(41), 5, {}, [] ]) {
-      const { status, body } = await putProfile(7, { community }, alice);
-      expect([ status, body.field ], String(community)).toEqual([ 400, 'community' ]);
-    }
-  });
-
-  it('only the owner can write the community username', async () => {
-    const body = { community: 'alice' };
-    expect((await putProfile(7, body)).status).toBe(401);
-    expect((await putProfile(7, body, bob)).status).toBe(401);
-    expect((await putProfile(7, body, admin)).status).toBe(401);
+  it('keeps stored values of the removed fields, and neither shows nor clears them', async () => {
+    const stored = { soundcloud: 'https://soundcloud.com/alice', bandcamp: 'https://alice.bandcamp.com', github: 'https://github.com/alice', community: 'alice' };
+    Object.assign(api.users.docs.find(u => u.wpUserId === 7), stored);
     expect((await api.request('GET', '/users/7')).body.result).toEqual({ wpUserId: 7, name: 'Alice' });
-  });
-
-  it('only the owner can write the GitHub link', async () => {
-    const body = { github: 'https://github.com/alice' };
-    expect((await putProfile(7, body)).status).toBe(401);
-    expect((await putProfile(7, body, bob)).status).toBe(401);
-    expect((await putProfile(7, body, admin)).status).toBe(401);
-    expect((await api.request('GET', '/users/7')).body.result).toEqual({ wpUserId: 7, name: 'Alice' });
-  });
-
-  it('only the owner can write the links: 401 anonymous, 401 for another user and an administrator', async () => {
-    const body = { soundcloud: 'https://soundcloud.com/alice', bandcamp: 'https://alice.bandcamp.com' };
-    expect((await putProfile(7, body)).status).toBe(401);
-    expect((await putProfile(7, body, bob)).status).toBe(401);
-    expect((await putProfile(7, body, admin)).status).toBe(401);
-    expect((await api.request('GET', '/users/7')).body.result).toEqual({ wpUserId: 7, name: 'Alice' });
+    expect((await api.request('GET', '/me', { cookie: alice })).body).not.toHaveProperty('soundcloud');
+    expect((await api.request('GET', '/me', { cookie: alice })).body).not.toHaveProperty('community');
+    await putProfile(7, { blurb: 'x', soundcloud: '', github: null }, alice);
+    expect(api.users.docs.find(u => u.wpUserId === 7)).toMatchObject(stored);
   });
 
   it('keeps the blurb as text: nothing is interpreted', async () => {
