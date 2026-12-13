@@ -12,7 +12,8 @@ vi.mock('actions', () => ({
   owlDispatchFirmWareVersion: vi.fn(),
   owlDispatchProgramMessage: vi.fn(),
   owlDispatchProgramError: vi.fn(),
-  owlDispatchConnectionLost: vi.fn()
+  owlDispatchConnectionLost: vi.fn(),
+  owlDispatchNoReply: vi.fn()
 }));
 vi.mock('constants', () => ({ API_END_POINT: '/api' }));
 
@@ -416,5 +417,61 @@ describe('limits', () => {
     await storeResourceOnDevice(resourceFile('new.wav', pattern(10)))(dispatch, () => ({ owlState: { resources } }));
     expect(output.send).not.toHaveBeenCalled();
     expect(dispatch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a device on another MIDI channel', () => {
+  const CHANNEL_5 = 4;
+  const controlChanges = () => sentMessages().filter(m => m[0] >> 4 === 0xB);
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('is found by asking on each channel, and answers the requests that follow', async () => {
+    await connectDevice({ channel: CHANNEL_5 });
+    expect(actions.owlDispatchFirmWareVersion).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1500 + 300 * 5);
+    expect(actions.owlDispatchFirmWareVersion).toHaveBeenCalledWith('Genius v22.6.0', 'i1');
+    expect(actions.owlDispatchNoReply).not.toHaveBeenCalled();
+    expect(controlChanges().map(m => m[0] & 0x0F)).toEqual([1, 2, 3, 4, 4]);
+
+    output.send.mockClear();
+    owl.requestDevicePresets();
+    owl.setParameter({ id: 8, value: 3 });
+    owl.setDeviceActivePresetSlot(7);
+    owl.sendNoteOn(60, 100);
+    expect(sentMessages()).toContainEqual([0xB4, 67, 1]);
+    expect(sentMessages()).toContainEqual([0xC4, 7]);
+    expect(sentMessages()).toContainEqual([0x94, 60, 100]);
+    expect(sentMessages().filter(m => m[0] >> 4 === 0xB && (m[0] & 0x0F) !== 4)).toEqual([]);
+    expect(device.controlChanges).toContain(1);
+  });
+
+  it('stays on channel 1 for an omni device, which answers at once', async () => {
+    await connectDevice();
+    owl.requestDevicePresets();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(controlChanges().every(m => (m[0] & 0x0F) === 0)).toBe(true);
+    expect(actions.owlDispatchNoReply).not.toHaveBeenCalled();
+  });
+
+  it('reports a device that answers on no channel, and goes back to channel 1', async () => {
+    await connectDevice({ channel: 99 });
+    await vi.advanceTimersByTimeAsync(1500 + 300 * 16);
+    expect(actions.owlDispatchNoReply).toHaveBeenCalledTimes(1);
+    expect(actions.owlDispatchNoReply).toHaveBeenCalledWith('i1');
+    expect(controlChanges().map(m => m[0] & 0x0F)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    output.send.mockClear();
+    owl.sendControlChange(7, 9);
+    expect(sentMessages()).toEqual([[0xB0, 7, 9]]);
+  });
+
+  it('stops searching when the device is disconnected', async () => {
+    await connectDevice({ channel: CHANNEL_5 });
+    owl.disconnect();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(controlChanges()).toEqual([]);
+    expect(actions.owlDispatchNoReply).not.toHaveBeenCalled();
   });
 });

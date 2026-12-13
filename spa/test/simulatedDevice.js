@@ -10,7 +10,7 @@ export const MAX_RESOURCE_SIZE = 1024 * 1024;
 export const MAX_PROGRAM_SIZE = 144 * 1024;
 
 const CMD = {
-  UPLOAD: 0x10, STORE: 0x11, RUN: 0x12, ERASE: 0x14, SAVE: 0x17,
+  PRESET_NAME: 0x01, RESOURCE_NAME: 0x04, FIRMWARE_VERSION: 0x20, UPLOAD: 0x10, STORE: 0x11, RUN: 0x12, ERASE: 0x14, SAVE: 0x17,
   PROGRAM_STATS: 0x24, PROGRAM_ERROR: 0x30
 };
 
@@ -52,15 +52,19 @@ export function encodeInt(x) {
 
 export class SimulatedDevice {
   // reply(message): called with each message the device sends back to the host.
-  constructor({ capacity = MAX_RESOURCE_SIZE, reply = () => {} } = {}) {
+  // channel: the MIDI input channel (0 to 15) the device listens on for control and program changes; omni when
+  // null, as a new device is.
+  constructor({ capacity = MAX_RESOURCE_SIZE, reply = () => {}, channel = null } = {}) {
     this.capacity = capacity;
     this.reply = reply;
+    this.channel = channel;
     this.errors = [];
     this.patches = new Map();
     this.resources = new Map();
     this.erased = [];
     this.running = null;
     this.received = [];
+    this.controlChanges = [];
     this.clear();
     this.packageIndex = 0;
     this.error = null;
@@ -106,15 +110,36 @@ export class SimulatedDevice {
     }
   }
 
-  // A control change that requests settings; 24 asks for the program stats, which carry a recorded error.
+  // A control change that requests settings (controller 67). The device ignores it on another channel than its
+  // own. 24 asks for the program stats, which carry a recorded error; 20 for the firmware version.
   receiveControlChange(bytes) {
-    if (bytes[0] === 0xB0 && bytes[2] === CMD.PROGRAM_STATS) {
-      const text = s => Array.from(s, ch => ch.charCodeAt(0));
-      if (this.error)
-        this.reply([0xF0, 0x7D, 0x20, CMD.PROGRAM_ERROR, ...text('Error 0x0001 ' + this.error), 0xF7]);
-      else
-        this.reply([0xF0, 0x7D, 0x20, CMD.PROGRAM_STATS, ...text('Memory: 1234'), 0xF7]);
+    if (bytes[0] >> 4 !== 0xB || bytes[1] !== 67) return;
+    if (this.channel !== null && (bytes[0] & 0x0F) !== this.channel) return;
+    this.controlChanges.push(bytes[2]);
+    const text = s => Array.from(s, ch => ch.charCodeAt(0));
+    switch (bytes[2]) {
+      case CMD.PROGRAM_STATS:
+        if (this.error)
+          this.reply([0xF0, 0x7D, 0x20, CMD.PROGRAM_ERROR, ...text('Error 0x0001 ' + this.error), 0xF7]);
+        else
+          this.reply([0xF0, 0x7D, 0x20, CMD.PROGRAM_STATS, ...text('Memory: 1234'), 0xF7]);
+        break;
+      case CMD.FIRMWARE_VERSION:
+        this.reply([0xF0, 0x7D, 0x20, CMD.FIRMWARE_VERSION, ...text('Genius v22.6.0'), 0xF7]);
+        break;
+      case CMD.PRESET_NAME:
+        this.patches.forEach((p, slot) => this.reply(this.listing(CMD.PRESET_NAME, slot, p.name, p.data)));
+        break;
+      case CMD.RESOURCE_NAME:
+        [...this.resources].forEach(([name, data], i) => this.reply(this.listing(CMD.RESOURCE_NAME, 40 + i, name, data)));
+        break;
     }
+  }
+
+  // A name list reply: slot, name, 0, size, checksum.
+  listing(command, slot, name, data) {
+    return [0xF0, 0x7D, 0x20, command, slot, ...Array.from(name, ch => ch.charCodeAt(0)), 0,
+      ...encodeInt(data.length), ...encodeInt(crc32(data)), 0xF7];
   }
 
   upload(payload) {

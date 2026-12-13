@@ -10,7 +10,8 @@ vi.mock('actions', () => ({
   owlDispatchFirmWareVersion: vi.fn(),
   owlDispatchProgramMessage: vi.fn(),
   owlDispatchProgramError: vi.fn(),
-  owlDispatchConnectionLost: vi.fn()
+  owlDispatchConnectionLost: vi.fn(),
+  owlDispatchNoReply: vi.fn()
 }));
 
 import * as actions from 'actions';

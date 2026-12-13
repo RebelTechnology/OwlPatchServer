@@ -179,8 +179,14 @@ ports disappear and come back.
 
 ## Requests and replies
 
-A request is a control change `B0 43 <value>` (controller 67, `REQUEST_SETTINGS`) on MIDI channel 1. The
-device acts on it only when its input channel is omni or channel 1 (`MidiHandler.cpp:55-57`, `:114-151`).
+A request is a control change `B0 43 <value>` (controller 67, `REQUEST_SETTINGS`). The device acts on a control
+change, a program change or a note only when its input channel is omni (the default) or the message's channel
+(`MidiHandler.cpp:44-57`, `:114-151`); SysEx commands do not depend on the channel (`:381-386`). The app does not
+know the channel: the request that would return the device's configuration is a control change too. It sends on
+channel 1. When the device has answered nothing 1.5 seconds after connecting, the app asks for the firmware
+version on channels 2 to 16, 300 ms apart, and uses the channel whose request is answered for every control
+change, program change and note it sends from then on, and asks for the device id again. A device that answers on
+none of them is reported on the device page ("No reply"), and the app goes on with channel 1.
 The value selects the reply:
 
 | Value | Request | Reply |

@@ -14,7 +14,8 @@ import {
 	owlDispatchFirmWareVersion,
 	owlDispatchProgramMessage,
 	owlDispatchProgramError,
-	owlDispatchConnectionLost
+	owlDispatchConnectionLost,
+	owlDispatchNoReply
 } from 'actions';
 
 const {
@@ -273,6 +274,18 @@ export function systemCalls(data, connectionId) {
 	}
 };
 
+// The device acts on control, program and note messages only on its input channel (omni by default), so they are
+// sent on the channel found for the device the port belongs to. SysEx does not depend on the channel.
+function channelOf(output) {
+	for (const connection of connections.values())
+		if (connection.output === output) return connection.channel;
+	return 0;
+};
+
+function onChannel(data, output) {
+	return data[0] < 0xF0 ? [(data[0] & 0xF0) | channelOf(output), ...Array.prototype.slice.call(data, 1)] : data;
+};
+
 function midi(data, msg) {
 	const output = midiClient.output;
 
@@ -284,11 +297,13 @@ function midi(data, msg) {
 	if (!(output instanceof MIDIOutput))
 		throw new Error(`owlCmd.run: expected output to be a MIDIOutput. It is '${typeof output}'`);
 
-	output.send(data, 0);
+	output.send(onChannel(data, output), 0);
 };
 
 function messageHandler(event, connectionId) {
 	const data = event.data;
+	const connection = connections.get(connectionId);
+	if (connection) connection.replied = true;
 
 	switch (data[0] & 0xF0) {
 	case 0x80:
@@ -327,7 +342,7 @@ function messageHandler(event, connectionId) {
 };
 
 function sendRequest(type) {
-	midiClient.output.send([0xB0, OpenWareMidiControl.REQUEST_SETTINGS, type]);
+	requestFrom(midiClient.output, type);
 };
 
 function sendStatusRequest() {
@@ -412,7 +427,33 @@ function findPort(ports, name, connected) {
 };
 
 function requestFrom(output, type) {
-	output.send([0xB0, OpenWareMidiControl.REQUEST_SETTINGS, type]);
+	output.send(onChannel([0xB0, OpenWareMidiControl.REQUEST_SETTINGS, type], output));
+};
+
+// A device set to one MIDI channel ignores the requests the app sends on channel 1, and the request that would
+// tell the app its channel is a control change as well. When nothing has answered after CHANNEL_WAIT_MS, ask
+// for the firmware version on each of the other channels in turn until one answers. A device that answers on none
+// is reported to the page.
+const CHANNEL_WAIT_MS = 1500;
+const CHANNEL_STEP_MS = 300;
+
+function searchChannel(connection, channel) {
+	if (!connections.has(connection.id)) return;
+
+	if (connection.replied) {
+		if (channel > 1) requestFrom(connection.output, OpenWareMidiSysexCommand.SYSEX_DEVICE_ID);
+		return;
+	}
+
+	if (channel > 15) {
+		connection.channel = 0;
+		owlDispatchNoReply(connection.id);
+		return;
+	}
+
+	connection.channel = channel;
+	requestFrom(connection.output, OpenWareMidiSysexCommand.SYSEX_FIRMWARE_VERSION);
+	connection.searchTimer = window.setTimeout(() => searchChannel(connection, channel + 1), CHANNEL_STEP_MS);
 };
 
 function setTargetConnection(connection) {
@@ -429,7 +470,9 @@ export function setTarget(id) {
 };
 
 function removeConnection(id) {
+	const lost = connections.get(id);
 	if (!connections.delete(id)) return;
+	window.clearTimeout(lost.searchTimer);
 	if (targetId === id) {
 		const next = connections.values().next().value;
 		if (next) setTargetConnection(next);
@@ -447,7 +490,7 @@ function openConnection({ inputs, outputs }, portName) {
 	const output = findPort(outputs, input.name);
 	if (!output) throw new Error('Failed to connect to MIDI output');
 
-	const connection = { id: input.id, name: input.name, input, output };
+	const connection = { id: input.id, name: input.name, input, output, channel: 0, replied: false };
 	connections.set(connection.id, connection);
 	midiClient.listen(input, event => messageHandler(event, connection.id));
 	input.onstatechange = event => {
@@ -457,6 +500,7 @@ function openConnection({ inputs, outputs }, portName) {
 
 	requestFrom(output, OpenWareMidiSysexCommand.SYSEX_FIRMWARE_VERSION);
 	requestFrom(output, OpenWareMidiSysexCommand.SYSEX_DEVICE_ID);
+	connection.searchTimer = window.setTimeout(() => searchChannel(connection, 1), CHANNEL_WAIT_MS);
 
 	return {
 		connectionId: connection.id,

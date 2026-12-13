@@ -12,6 +12,8 @@ const initialDevice = {
   param: null,
   programMessage: null,
   programError: null,
+  // True when the device answered none of the app's requests, on any MIDI channel.
+  noReply: false,
   presets: [],
   resources: [],
   uuid: null,
@@ -81,7 +83,9 @@ const deviceReducer = (device, action) => {
     case 'DEVICE_UUID_RECEIVED':
       return { uuid: action.uuid };
     case 'OWL_FIRMWARE_VERSION_RECEIVED':
-      return { firmWareVersion: action.firmWare }
+      return { firmWareVersion: action.firmWare, noReply: false }
+    case 'OWL_NO_REPLY':
+      return { noReply: true }
     case 'OWL_PATCH_STATUS_RECEIVED':
       return { status: action.status, usage: action.usage || null, nextAvailableSlot: nextAvailableSlot(device.presets) }
     case 'OWL_PROGRAM_MESSAGE_RECEIVED':

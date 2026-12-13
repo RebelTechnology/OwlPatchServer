@@ -18,6 +18,9 @@ vi.mock('../src/lib/openWareMidi', () => ({
   OpenWareMidiControl: {},
   MIN_PATCH_SLOT: 1,
   MAX_PATCH_SLOT: 39,
+  MAX_PATCH_SIZE: 512 * 1024,
+  MAX_RESOURCE_SIZE: 1024 * 1024,
+  MAX_RESOURCES: 12,
   isPatchSlot: () => true,
 }));
 vi.mock('actions', () => ({}));
