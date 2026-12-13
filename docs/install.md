@@ -14,6 +14,8 @@ and `test/` + `ci/` (checks).
   pinned, checksum-verified Compose v2 binary into `.tools/bin`.
 - A POSIX shell. All scripts are `sh`.
 
+For moving a running site to a newer checkout, see `docs/upgrade.md`.
+
 ## Local development stack
 
 Mongo plus the Node API on your machine, seeded with fixture patches. This is
