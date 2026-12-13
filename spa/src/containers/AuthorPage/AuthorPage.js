@@ -4,13 +4,6 @@ import { connect } from 'react-redux';
 import { fetchPatchesAuthorsTags } from 'actions';
 import PatchTile from '../PatchTile/PatchTile';
 import withRouter from '../../lib/withRouter';
-import { safeGithubUrl } from '../../lib/githubUrl';
-
-// The author's page on the community forum, built from the username (never from free text); null when it is not a valid name.
-export const communityUrl = username => (
-  typeof username === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(username)
-    ? `https://community.rebeltech.org/u/${encodeURIComponent(username)}/summary` : null
-);
 
 // The address to link for an author's website: the URL itself when it is http or https, else null.
 // (The API only stores such URLs; this keeps a javascript: or data: value from ever becoming a link.)
@@ -26,23 +19,7 @@ export const safeWebsiteUrl = value => {
   }
 };
 
-// The address to link for a SoundCloud or Bandcamp profile: the URL when it is https on the right host, else null.
-const hostLink = (value, hostOk) => {
-  if(typeof value !== 'string' || !value){
-    return null;
-  }
-  try {
-    const url = new URL(value);
-    return (url.protocol === 'https:' && !url.username && !url.password && hostOk(url.hostname)) ? url.href : null;
-  } catch(e) {
-    return null;
-  }
-};
-export const safeSoundcloudUrl = value => hostLink(value, host => host === 'soundcloud.com' || host === 'www.soundcloud.com');
-export const safeBandcampUrl = value => hostLink(value, host => host === 'bandcamp.com' || host.endsWith('.bandcamp.com'));
-
-// /patches/authors/<name>: the author's profile (blurb, avatar, website, SoundCloud, Bandcamp and GitHub links: all optional, shown as text)
-// and their published patches. The contact link to the community forum shows only when the profile has a community username.
+// /patches/authors/<name>: the author's profile (blurb, avatar and website: all optional, shown as text) and their published patches.
 export class AuthorPage extends Component {
   constructor(props){
     super(props);
@@ -67,10 +44,6 @@ export class AuthorPage extends Component {
     const profile = (authors || []).find(author => author.name === authorName) || {};
     const published = (patches || []).filter(patch => patch.published && patch.author && patch.author.name === authorName);
     const website = safeWebsiteUrl(profile.website);
-    const soundcloud = safeSoundcloudUrl(profile.soundcloud);
-    const bandcamp = safeBandcampUrl(profile.bandcamp);
-    const github = safeGithubUrl(profile.github);
-    const community = communityUrl(profile.community);
     const known = !!profile.name || published.length > 0;
 
     return (
@@ -84,26 +57,6 @@ export class AuthorPage extends Component {
               { website && (
                 <p id="author-website">
                   <a href={website} rel="noopener noreferrer" target="_blank">{website}</a>
-                </p>
-              )}
-              { soundcloud && (
-                <p id="author-soundcloud">
-                  <a href={soundcloud} rel="noopener noreferrer" target="_blank">SoundCloud: {soundcloud}</a>
-                </p>
-              )}
-              { bandcamp && (
-                <p id="author-bandcamp">
-                  <a href={bandcamp} rel="noopener noreferrer" target="_blank">Bandcamp: {bandcamp}</a>
-                </p>
-              )}
-              { github && (
-                <p id="author-github">
-                  <a href={github} rel="noopener noreferrer" target="_blank">GitHub: {github}</a>
-                </p>
-              )}
-              { community && (
-                <p id="author-contact">
-                  To get in touch, message <a id="author-community" href={community} rel="noopener noreferrer" target="_blank">{profile.community} on the OWL community forum</a>.
                 </p>
               )}
             </div>

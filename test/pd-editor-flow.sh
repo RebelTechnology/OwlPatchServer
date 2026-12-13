@@ -23,9 +23,8 @@
 #                compiler file is not installed on this server, sends nothing to /api/compile/ (signed out) and
 #                the button comes back; with a stub artefact (version.json and a few bytes, never the real 26 MB wasm)
 #                Run starts the in-browser compiler, which cannot load the stub: a clear message, no page error
-#   New Pd patch My Patches has a "New Pd patch" entry next to "Create patch"; its dialog refuses a blank
-#                name, creates an unpublished pdlang patch with main.pd (the empty canvas) and opens
-#                /patch/<seo>/editor; the same name again is a field error "Patch name already taken."
+#   My Patches   only Create patch starts a patch there (no separate Pd entry); the profile box is text until
+#                Edit opens the form (blurb and website only)
 #   not mine     a seed patch of another user (Pd Seed HeavyTest) opens read-only while signed in
 #   signed out   after logout the route is read-only again and shows the edit
 # Fails on any agent-browser page/console error and on missing expected content. Wiring as test/smoke-flow.sh
@@ -340,48 +339,19 @@ check_errors "$NOART"
 
 # (The Source tab steps of OwlPatchServer's flow are not part of this check: this SPA's patch page differs.)
 
-step="New Pd patch: create from My Patches and open the editor"
-NEWNAME="Flow New Pd Patch"
-NEWSEO="Flow_New_Pd_Patch"
+step="My Patches: only Create patch starts a patch, the profile is view-only until Edit"
 visit "patches/my-patches"
-wait_for "[...document.querySelectorAll('button.new-pd-patch-tile')].length === 1" "the New Pd patch entry"
-expect_eval "document.querySelectorAll('a[href=\"/create-patch\"]').length" "1" "the Create patch tile is gone"
-ab click 'button.new-pd-patch-tile' >/dev/null 2>&1 || fail "could not open the New Pd patch dialog"
-wait_for "document.querySelector('.new-pd-patch-dialog') !== null" "the New Pd patch dialog"
-ab screenshot "$OUT/new-pd-patch-dialog.png" >/dev/null 2>&1
-# a blank name is a field error and creates nothing
-ab click '.new-pd-patch-dialog button[type=submit]' >/dev/null 2>&1 || fail "could not press Create"
-wait_for "document.querySelector('.new-pd-patch-field-error') !== null" "the field error for a blank name"
-ab fill '#new-pd-patch-name' "$NEWNAME" >/dev/null 2>&1 || fail "could not type the patch name"
-ab click '.new-pd-patch-dialog button[type=submit]' >/dev/null 2>&1 || fail "could not press Create"
-ab wait --url "**/patch/$NEWSEO/editor" >/dev/null 2>&1 || fail "Create did not open /patch/$NEWSEO/editor"
-wait_for "document.querySelector('.pd-editor-page .pde-save') !== null" "the new patch's editor"
-expect_no_text '.pd-editor-toolbar' "Read only"
-expect_eval "document.querySelectorAll('$BOXES').length" "0" "the new patch's canvas is not empty"
-ab screenshot "$OUT/new-pd-patch-editor.png" >/dev/null 2>&1
-NEWINFO=$(curl -fsS -m 5 "$SITE/api/patch/?seoName=$NEWSEO" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s).result;console.log(r._id+" "+r.compilationType+" "+r.published)})') \
-  || fail "cannot read the new patch"
-printf '%s\n' "$NEWINFO" > "$OUT/new-pd-patch.txt"
-set -- $NEWINFO
-[ "$2" = pdlang ] || fail "the new patch is $2, expected pdlang"
-[ "$3" = false ] || fail "the new patch is published ($3)"
-curl -fsS -m 5 -o "$OUT/new-main.pd" "$SITE/api/patch/$1/files/main.pd" || fail "cannot read the new patch's main.pd"
-printf '#N canvas 0 50 450 300 12;\n' | cmp -s - "$OUT/new-main.pd" || fail "the new patch's main.pd is not the empty canvas"
+wait_for "document.querySelectorAll('a[href=\"/create-patch\"]').length === 1" "the Create patch tile"
+expect_eval "document.querySelectorAll('button.new-pd-patch-tile').length" "0" "a New Pd patch entry is shown"
+wait_for "document.querySelector('#profile-view') !== null" "the profile box"
+expect_eval "document.querySelectorAll('#profile-form, #profile-view input, #profile-view textarea').length" "0" "the profile box is editable on load"
+ab screenshot "$OUT/my-patches-profile-view.png" >/dev/null 2>&1
+ab click '#profile-edit' >/dev/null 2>&1 || fail "could not press Edit"
+wait_for "document.querySelector('#profile-form') !== null" "the profile form"
+expect_eval "[...document.querySelectorAll('#profile-form input:not([type=file]), #profile-form textarea')].map(e => e.name).join('|')" \
+  "blurb|website" "the profile fields (no SoundCloud, Bandcamp, GitHub or community)"
+ab screenshot "$OUT/my-patches-profile-edit.png" >/dev/null 2>&1
 check_errors
-
-step="New Pd patch: a taken name is a field error"
-visit "patches/my-patches"
-wait_for "document.querySelector('button.new-pd-patch-tile') !== null" "the New Pd patch entry"
-ab click 'button.new-pd-patch-tile' >/dev/null 2>&1 || fail "could not open the New Pd patch dialog"
-wait_for "document.querySelector('.new-pd-patch-dialog') !== null" "the New Pd patch dialog"
-ab fill '#new-pd-patch-name' "$NEWNAME" >/dev/null 2>&1 || fail "could not type the patch name"
-ab click '.new-pd-patch-dialog button[type=submit]' >/dev/null 2>&1 || fail "could not press Create"
-wait_for "document.querySelector('.new-pd-patch-field-error') !== null" "the taken-name field error"
-expect_text '.new-pd-patch-field-error' "Patch name already taken."
-expect_eval "location.pathname" "/patches/my-patches" "a taken name left My Patches"
-ab screenshot "$OUT/new-pd-patch-taken.png" >/dev/null 2>&1
-# the API's refusal is a console error of the failed request
-check_errors "Failed to load resource"
 
 step="signed in, another user's patch: read-only"
 visit "patch/$OTHER_SEO/editor"

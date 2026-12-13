@@ -4,9 +4,7 @@ import { render, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import { safeGithubUrl } from '../../lib/githubUrl';
-import { communityUrl } from './AuthorPage';
-import { AuthorPage, safeWebsiteUrl, safeSoundcloudUrl, safeBandcampUrl } from './AuthorPage';
+import { AuthorPage, safeWebsiteUrl } from './AuthorPage';
 import routes from '../../routes';
 
 vi.mock('../../index', () => ({ dispatch: () => {} }));
@@ -40,8 +38,7 @@ describe('AuthorPage', () => {
     expect(site.getAttribute('href')).toBe('https://example.com/a');
     expect(site.getAttribute('rel')).toBe('noopener noreferrer');
     expect(container.querySelector('.author-avatar').getAttribute('src')).toBe('/api/users/7/avatar?v=1');
-    expect(container.querySelector('#author-contact')).toBeNull();
-    expect(container.querySelectorAll('.patch-tile').length).toBe(1);
+        expect(container.querySelectorAll('.patch-tile').length).toBe(1);
     expect(container.querySelector('.patch-title').textContent).toBe('Delay');
   });
 
@@ -56,80 +53,16 @@ describe('AuthorPage', () => {
     expect(container.querySelector('#author-blurb')).toBeNull();
     expect(container.querySelector('#author-website')).toBeNull();
     expect(container.querySelector('.author-avatar')).toBeNull();
-    expect(container.querySelector('#author-contact')).toBeNull();
-    expect(container.querySelectorAll('.patch-tile').length).toBe(1);
+        expect(container.querySelectorAll('.patch-tile').length).toBe(1);
   });
 
-  it('shows the SoundCloud and Bandcamp links only when set', () => {
-    const both = setup('Alice', [ { name: 'Alice', soundcloud: 'https://soundcloud.com/alice', bandcamp: 'https://alice.bandcamp.com/' } ]);
-    const sc = both.container.querySelector('#author-soundcloud a');
-    const bc = both.container.querySelector('#author-bandcamp a');
-    expect(sc.getAttribute('href')).toBe('https://soundcloud.com/alice');
-    expect(bc.getAttribute('href')).toBe('https://alice.bandcamp.com/');
-    [ sc, bc ].forEach(a => {
-      expect(a.getAttribute('rel')).toBe('noopener noreferrer');
-      expect(a.getAttribute('target')).toBe('_blank');
-    });
-    cleanup();
-    const one = setup('Alice', [ { name: 'Alice', soundcloud: 'https://soundcloud.com/alice' } ]);
-    expect(one.container.querySelector('#author-soundcloud a')).not.toBeNull();
-    expect(one.container.querySelector('#author-bandcamp')).toBeNull();
-    cleanup();
-    const none = setup('Alice', [ { name: 'Alice' } ]);
-    expect(none.container.querySelector('#author-soundcloud')).toBeNull();
-    expect(none.container.querySelector('#author-bandcamp')).toBeNull();
-  });
-
-  it('never links a SoundCloud or Bandcamp value that is not https on the right host', () => {
-    const { container } = setup('Alice', [ { name: 'Alice', soundcloud: 'javascript:alert(1)', bandcamp: 'https://evil.org/x.bandcamp.com' } ]);
-    expect(container.querySelector('#author-soundcloud')).toBeNull();
-    expect(container.querySelector('#author-bandcamp')).toBeNull();
-    expect(container.querySelector('a[href^="javascript"]')).toBeNull();
-    for (const bad of [ 'http://soundcloud.com/a', 'https://evilsoundcloud.com/a', 'https://soundcloud.com.evil.org/', 'https://soundcloud.com@evil.org/', 'data:text/html,x', '', undefined, 5 ]) {
-      expect(safeSoundcloudUrl(bad), String(bad)).toBeNull();
-    }
-    for (const bad of [ 'http://a.bandcamp.com', 'https://evilbandcamp.com', 'https://a.bandcamp.com.evil.org', 'https://u:p@a.bandcamp.com', 'javascript:alert(1)', '', null ]) {
-      expect(safeBandcampUrl(bad), String(bad)).toBeNull();
-    }
-    expect(safeSoundcloudUrl('https://www.soundcloud.com/a')).toBe('https://www.soundcloud.com/a');
-    expect(safeBandcampUrl('https://bandcamp.com/a')).toBe('https://bandcamp.com/a');
-  });
-
-  it('shows the GitHub link only when set, and only for https on github.com', () => {
-    const set = setup('Alice', [ { name: 'Alice', github: 'https://github.com/alice' } ]);
-    const a = set.container.querySelector('#author-github a');
-    expect(a.getAttribute('href')).toBe('https://github.com/alice');
-    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(a.getAttribute('target')).toBe('_blank');
-    cleanup();
-    expect(setup('Alice', [ { name: 'Alice' } ]).container.querySelector('#author-github')).toBeNull();
-    cleanup();
-    expect(setup('Alice', [ { name: 'Alice', github: 'javascript:alert(1)' } ]).container.querySelector('#author-github')).toBeNull();
-    for (const bad of [ 'http://github.com/a', 'https://evilgithub.com/a', 'https://github.com.evil.org/', 'https://github.com@evil.org/', 'https://u:p@github.com/a', '', undefined, 5 ]) {
-      expect(safeGithubUrl(bad), String(bad)).toBeNull();
-    }
-    expect(safeGithubUrl('https://www.github.com/a/b/issues/1')).toBe('https://www.github.com/a/b/issues/1');
-  });
-
-  it('shows the community contact link only when the community username is known', () => {
-    const set = setup('Alice', [ { name: 'Alice', community: 'alice_1.x-y' } ]);
-    const a = set.container.querySelector('#author-community');
-    expect(a.getAttribute('href')).toBe('https://community.rebeltech.org/u/alice_1.x-y/summary');
-    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(a.getAttribute('target')).toBe('_blank');
-    expect(set.container.querySelector('#author-contact').textContent).toContain('To get in touch');
-    cleanup();
-    const plain = setup('Alice', [ { name: 'Alice' } ]);
-    expect(plain.container.querySelector('#author-community')).toBeNull();
-    expect(plain.container.querySelector('#author-contact')).toBeNull();
-    expect(plain.container.textContent).not.toContain('To get in touch');
-    cleanup();
-    const bad = setup('Alice', [ { name: 'Alice', community: '../evil?x=1' } ]);
-    expect(bad.container.querySelector('#author-community')).toBeNull();
-    expect(bad.container.querySelector('#author-contact')).toBeNull();
-    for (const name of [ '', 'a b', 'a/b', '../x', 'a@b', 'x'.repeat(41), undefined, 5 ]) {
-      expect(communityUrl(name), String(name)).toBeNull();
-    }
+  it('shows none of the SoundCloud, Bandcamp, GitHub and community fields, even when the author has them', () => {
+    const { container } = setup('Alice', [ { name: 'Alice', blurb: 'Hi', soundcloud: 'https://soundcloud.com/alice', bandcamp: 'https://alice.bandcamp.com/',
+      github: 'https://github.com/alice', community: 'alice_1' } ]);
+    expect(container.querySelector('#author-blurb').textContent).toBe('Hi');
+    expect(container.querySelector('#author-profile a')).toBeNull();
+    expect(container.querySelector('#author-soundcloud, #author-bandcamp, #author-github, #author-community, #author-contact')).toBeNull();
+    expect(container.textContent).not.toMatch(/SoundCloud|Bandcamp|GitHub|get in touch/i);
   });
 
   it('does not link a website that is not http(s)', () => {

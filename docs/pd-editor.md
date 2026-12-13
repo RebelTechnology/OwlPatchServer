@@ -20,8 +20,6 @@ patch with a `.pd` main file (`pdlang`, `pd`, `heavy`); any other patch redirect
 - Save sends the changed files with their ETags; an unedited file keeps its stored bytes.
 - Compile is offered for `pdlang` patches and goes through the API's compile proxy.
 - The patch page's Source tab shows the editor too.
-- "New Pd patch" in My Patches creates one unpublished `pdlang` patch with one file and opens it
-  (`spa/src/pdEditor/createNewPdPatch.js`).
 
 ## Run mode (sound in the page)
 
@@ -37,5 +35,5 @@ that the compiler is not installed.
 `test/seed/pd-seed.js` stores the eleven tracked `.pd` files as patches (one of type `pdlang`, one with abstractions,
 owned by a mock-OIDC user) and `test/seed/check-pd-seed.js` checks that each is served back byte for byte. `test/pd-editor-flow.sh`
 (`ci/full.d/82-pd-editor-flow.sh`) runs the editor in a browser against the local stack: open, edit, save, compile,
-the Source tab, the navigation guard, Run and New Pd patch. `test/smoke-spa.sh` covers the route and the Source tab
+the Source tab, the navigation guard and Run. `test/smoke-spa.sh` covers the route and the Source tab
 signed out. The `/pdlang/` locations are covered by `ci/quick.d/51-deploy-lint.sh` and `ci/full.d/76-pdlang-serving.sh`.

@@ -5,16 +5,12 @@ const fs = require('fs');
 const path = require('path');
 
 const config = require('./config');
-const { checkGithubUrl } = require('./github-url');
 
 /**
- * The optional author profile kept on a user: `blurb`, `website`, `soundcloud`, `bandcamp`, `github`, `community` and `avatar`.
+ * The optional author profile kept on a user: `blurb`, `website` and `avatar`.
  *
  *   user.blurb    string, plain text, at most BLURB_MAX_LENGTH characters (absent when empty)
  *   user.website  string, an http or https URL, at most WEBSITE_MAX_LENGTH characters (absent when empty)
- *   user.soundcloud, user.bandcamp  string, an https URL on soundcloud.com / on bandcamp.com or a subdomain, at most SOCIAL_MAX_LENGTH characters (absent when empty)
- *   user.github   string, an https URL on github.com, at most 255 characters (absent when empty)
- *   user.community  string, a community.rebeltech.org username: letters, digits, `_`, `.` and `-`, at most COMMUNITY_MAX_LENGTH (absent when empty)
  *   user.avatar   { name, type, version }: the file `<UPLOAD_PATH>/avatars/<name>`, its image type, a cache-busting id
  *
  * The avatar is an image of a type this module recognises by its first bytes (never by the name or the type the
@@ -24,8 +20,6 @@ const { checkGithubUrl } = require('./github-url');
 
 const BLURB_MAX_LENGTH = 500;
 const WEBSITE_MAX_LENGTH = 255;
-const SOCIAL_MAX_LENGTH = 255;
-const COMMUNITY_MAX_LENGTH = 40;
 const AVATAR_DIR = 'avatars';
 
 const IMAGE_TYPES = {
@@ -89,73 +83,6 @@ const cleanWebsite = value => {
   }
   if (url.username || url.password) {
     throw notValid('website', 'The website cannot contain a user name or password.');
-  }
-  return text;
-};
-
-/**
- * Makes the cleaner for a social link: an https URL, at most SOCIAL_MAX_LENGTH characters, no user name or password,
- * whose host `hostOk` accepts.
- */
-const socialCleaner = (field, label, hostOk) => value => {
-  if (value === null || value === undefined) {
-    return null;
-  }
-  const bad = `The ${label} link must be an https:// URL on ${label === 'SoundCloud' ? 'soundcloud.com' : 'bandcamp.com'}.`;
-  if (typeof value !== 'string') {
-    throw notValid(field, bad);
-  }
-  const text = value.trim();
-  if (!text) {
-    return null;
-  }
-  if (text.length > SOCIAL_MAX_LENGTH) {
-    throw notValid(field, `The ${label} link can be at most ${SOCIAL_MAX_LENGTH} characters.`);
-  }
-  if (!/^https:\/\/[^\s<>"'\\]+$/.test(text)) { // case-sensitive scheme
-    throw notValid(field, bad);
-  }
-  let url;
-  try {
-    url = new URL(text);
-  } catch (e) {
-    throw notValid(field, bad);
-  }
-  if (url.protocol !== 'https:' || url.username || url.password || url.port || !hostOk(url.hostname)) {
-    throw notValid(field, bad);
-  }
-  return text;
-};
-
-const cleanSoundcloud = socialCleaner('soundcloud', 'SoundCloud', host => host === 'soundcloud.com' || host === 'www.soundcloud.com');
-const cleanBandcamp = socialCleaner('bandcamp', 'Bandcamp', host => /^([a-z0-9-]+\.)*bandcamp\.com$/.test(host) && !host.startsWith('.'));
-
-const cleanGithub = value => {
-  try {
-    return checkGithubUrl(value);
-  } catch (e) {
-    throw notValid('github', e.message);
-  }
-};
-
-/** The community username: only the name is stored; the link to the community page is built from it. */
-const cleanCommunity = value => {
-  const bad = 'The community username can only have letters, digits, underscore, dot and hyphen.';
-  if (value === null || value === undefined) {
-    return null;
-  }
-  if (typeof value !== 'string') {
-    throw notValid('community', bad);
-  }
-  const text = value.trim();
-  if (!text) {
-    return null;
-  }
-  if (text.length > COMMUNITY_MAX_LENGTH) {
-    throw notValid('community', `The community username can be at most ${COMMUNITY_MAX_LENGTH} characters.`);
-  }
-  if (!/^[A-Za-z0-9_.-]+$/.test(text)) {
-    throw notValid('community', bad);
   }
   return text;
 };
@@ -238,18 +165,6 @@ const publicProfile = user => {
   if (user.website) {
     profile.website = user.website;
   }
-  if (user.soundcloud) {
-    profile.soundcloud = user.soundcloud;
-  }
-  if (user.bandcamp) {
-    profile.bandcamp = user.bandcamp;
-  }
-  if (user.github) {
-    profile.github = user.github;
-  }
-  if (user.community) {
-    profile.community = user.community;
-  }
   const url = avatarUrl(user);
   if (url) {
     profile.avatarUrl = url;
@@ -262,12 +177,6 @@ module.exports = {
   WEBSITE_MAX_LENGTH,
   cleanBlurb,
   cleanWebsite,
-  cleanSoundcloud,
-  cleanBandcamp,
-  cleanGithub,
-  cleanCommunity,
-  COMMUNITY_MAX_LENGTH,
-  SOCIAL_MAX_LENGTH,
   sniffImageType,
   avatarPath,
   storeAvatar,

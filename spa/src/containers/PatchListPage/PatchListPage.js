@@ -7,7 +7,6 @@ import { PatchTile , SubFilter, SearchInput, ProfileForm } from 'containers';
 import { PatchCounter, CreatePatchTile } from 'components';
 import { getFilteredSortedPatches } from './selectors';
 import withRouter from '../../lib/withRouter';
-import NewPdPatch from '../../pdEditor/NewPdPatch';
 
 class PatchListPage extends Component {
 
@@ -62,7 +61,6 @@ class PatchListPage extends Component {
             { topFilter === 'my-patches' && currentUser.loggedIn && <ProfileForm key={currentUser.ID} /> }
             <PatchCounter patches={filteredSortedPatches} myPatches={topFilter === 'my-patches'} />
             { topFilter === 'my-patches' && <CreatePatchTile /> }
-            { topFilter === 'my-patches' && <NewPdPatch /> }
             { patchesToBeRendered }
           </div>
         </div>
