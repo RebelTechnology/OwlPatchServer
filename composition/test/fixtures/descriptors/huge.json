@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "frame": {
+    "inputs": 2,
+    "outputs": 2,
+    "blockSize": 32,
+    "sampleRate": 48000,
+    "controls": [
+      {
+        "id": "A"
+      },
+      {
+        "id": "B"
+      }
+    ]
+  },
+  "chain": [
+    {
+      "id": "huge",
+      "language": "cpp",
+      "inputs": 2,
+      "outputs": 2,
+      "inPlace": true,
+      "parameters": []
+    }
+  ],
+  "assignments": []
+}
