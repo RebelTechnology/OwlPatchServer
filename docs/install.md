@@ -14,7 +14,8 @@ and `test/` + `ci/` (checks).
   pinned, checksum-verified Compose v2 binary into `.tools/bin`.
 - A POSIX shell. All scripts are `sh`.
 
-For moving a running site to a newer checkout, see `docs/upgrade.md`.
+For moving a running site to a newer checkout, see `docs/upgrade.md`; for shipping a release to the live host
+with `deploy/ship.sh` and `deploy/upgrade.sh`, see `docs/deploy.md`.
 
 ## Local development stack
 

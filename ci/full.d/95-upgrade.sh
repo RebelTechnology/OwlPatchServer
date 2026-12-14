@@ -21,7 +21,7 @@ for tool in docker node python3 curl git; do
   command -v "$tool" >/dev/null 2>&1 || { echo "95-upgrade: $tool not found" >&2; exit 1; }
 done
 
-OLD_COMMIT=${UPGRADE_FROM:-9e79f9f476279c5d5388098755d7870ef425f89b}
+OLD_COMMIT=${UPGRADE_FROM:-b7e65c04732516cd26a2c95bc55b3ebe1b9dd46a}  # what the live site runs
 name=$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-upg
 out=build/upgrade
 old=$root/$out/old-code
@@ -123,9 +123,11 @@ done
 echo "ok: both compilers answer"
 
 echo "== rollback to the old code"
+# --build: both compose files name the images <project>-web:latest and -api:latest; without it the old compose file
+# would start the new images again (docs/upgrade.md, "Rollback").
 compose_new down --remove-orphans --timeout 5 > /dev/null 2>&1 || fail "compose down failed"
 cp "$env_file.before-upgrade" "$env_file" || fail "no env file to go back to"
-compose_old up -d --wait --wait-timeout 900 > "$out/up-rollback.log" 2>&1 || { tail -n 30 "$out/up-rollback.log"; fail "the old stack did not come back"; }
+compose_old up -d --build --wait --wait-timeout 900 > "$out/up-rollback.log" 2>&1 || { tail -n 30 "$out/up-rollback.log"; fail "the old stack did not come back"; }
 i=0; until curl -fsS -m 5 -o /dev/null "$base/api/me"; do i=$((i + 1)); [ "$i" -ge 60 ] && fail "the rolled-back API did not answer"; sleep 1; done
 smoke "rolled back"
 

@@ -1,13 +1,19 @@
 # Upgrading a running site
 
 How to move a running production stack (`deploy/docker-compose.yml`, started with `deploy/up.sh`) from the code of
-19 November (commit `9e79f9f`, "Hide the Sign in with Google button until Google OIDC is configured") to the current
-`main`. The same steps work from any older checkout of this repository whose stack has the same services: what
-changed is listed first so that a later checkout can be judged against it.
+19 November (commit `b7e65c0`, "Merge cycle11-worker3-n59t5voi", which the live site runs) to the current `main`.
+The same steps work from any older checkout of this repository whose stack has the same services: what changed is
+listed first so that a later checkout can be judged against it.
 
 The upgrade is a rolling replacement of containers on the same data. It needs a few minutes of downtime (the API,
 web and compiler containers are recreated), no change to the data files and no change to the stored documents.
 `ci/full.d/95-upgrade.sh` runs exactly these steps on a copy of the live data, including the rollback.
+
+`b7e65c0` is ten commits before `9e79f9f`, the commit this document was first written against. Those ten change no
+deployment file (`deploy/`, `compiler/`, the package files): they send the OIDC client secret in the token request
+body (`client_secret_post`, c3db949, the fix found at the cutover, which the live tree may carry by hand), hide the
+Google button until Google OIDC is set up, and add `migrate/tag-by-type.js`, tests and docs. Everything below holds
+for both. For the scripted form of these steps, see `docs/deploy.md`.
 
 ## What changed since 19 November
 
@@ -29,7 +35,7 @@ collections. `isAdmin` comes from the sign-in claims; `isEditor` is set by hand,
 - A checkout of the new commit on the host, in the directory the stack was started from, with `deploy/.env` (or
   the file you pass to `--env-file`) of the running stack. Commands below assume that directory and
   `ENV=deploy/.env`. The old checkout stays available for the rollback: keep it as a second worktree, for example
-  `git worktree add ../site-old 9e79f9f` (or `git stash`/`git checkout` in place if you prefer).
+  `git worktree add ../site-old b7e65c0` (or `git stash`/`git checkout` in place if you prefer).
 - Docker with Compose v2 (`deploy/compose.sh` finds or downloads it), and network access to build the `api` and
   `web` images (npm).
 - Disk for the two new images and a backup of the database (a few MB).
@@ -156,11 +162,15 @@ the containers again. The database is not restored unless it was damaged.
 deploy/compose.sh --env-file deploy/.env -f deploy/docker-compose.yml down --remove-orphans
 cp deploy/.env.before-upgrade deploy/.env
 cd ../site-old                                   # the checkout of the old commit, with the old compose file
-deploy/compose.sh --env-file <the same env file> -f deploy/docker-compose.yml up -d --wait
+deploy/compose.sh --env-file <the same env file> -f deploy/docker-compose.yml up -d --build --wait
 ```
 
-`up` rebuilds the old `api` and `web` images from the old sources and starts the old compiler from
-`opl-compiler:0.1.0` (the old image is on the host: step 1 did not remove it). Verify as in step 7, except
+`--build` is needed: the old and the new compose files both name the images `<project>-web:latest` and
+`<project>-api:latest`, which hold the new code after step 6, and `up` without it would start them again under the
+old compose file. With it, `up` rebuilds the old `api` and `web` images from the old sources (network access for
+npm) and starts the old compiler from `opl-compiler:0.1.0` (the old image is on the host: step 1 did not remove it).
+`deploy/upgrade.sh` avoids the rebuild: it tags the running images `<project>-web:rollback` and `-api:rollback`
+before it builds, and `--rollback` puts them back (`docs/deploy.md`). Verify as in step 7, except
 `upgrade-check.js`, which belongs to the new checkout.
 
 What the old code does to data written by the new code: it never reads `builds`, `collections`, `counters`,
