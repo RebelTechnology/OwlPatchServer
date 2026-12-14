@@ -23,6 +23,11 @@ import { publishChecks, hasSysexBuild } from '../../lib/publishCheck';
 import { safeGithubUrl } from '../../lib/githubUrl';
 import { TILE_BACKGROUND, TILE_COLOUR, instructionsText } from '../../lib/tileColours';
 
+
+// The Fork button is hidden for now; the fork count, the "Forked from" link and POST /api/patch/:id/fork stay.
+// Set to true to show it again on the Code tab.
+const SHOW_FORK_BUTTON = false;
+
 class PatchDetailsPage extends Component {
 
   constructor(props){
@@ -468,7 +473,7 @@ class PatchDetailsPage extends Component {
               }
             </ul>
 
-            <PatchFork patch={patch} signedIn={!!currentUser.ID} showButton={showingCode} />
+            <PatchFork patch={patch} signedIn={!!currentUser.ID} showButton={SHOW_FORK_BUTTON && showingCode} />
 
             { safeGithubUrl(patch.githubUrl) && (
               <p id="patch-github" style={{ margin: '8px 10px', fontSize: '14px' }}>

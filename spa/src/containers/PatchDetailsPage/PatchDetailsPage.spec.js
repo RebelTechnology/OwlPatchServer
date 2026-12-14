@@ -148,7 +148,8 @@ describe('PatchDetailsPage Add to rack', () => {
 
 describe('PatchDetailsPage FORK button', () => {
   afterEach(cleanup);
-  it.each([['', 'false'], ['#Play', 'false'], ['#Compare', 'false'], ['#Code', 'true']])(
+  // Hidden on every tab (SHOW_FORK_BUTTON); it was shown on the Code tab.
+  it.each([['', 'false'], ['#Play', 'false'], ['#Compare', 'false'], ['#Code', 'false']])(
     'on %s the Fork button is shown: %s', (hash, shown) => {
       expect(setup('/patch/foo' + hash).container.querySelector('#fork').dataset.button).toBe(shown);
     });

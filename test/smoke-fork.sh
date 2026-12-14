@@ -1,7 +1,8 @@
 #!/bin/sh
 # Browser smoke of More like this and Fork on the patch page, against the fixture mock (test/spa-server.js):
-# the More like this row on a published patch, no Fork button when anonymous, the Fork button when signed in, and
-# forking: the copy opens as a private patch that links back to the original, and the original counts one fork.
+# the More like this row on a published patch, no Fork button (hidden for everyone, also when signed in, on every tab),
+# and a fork made through the API: the copy opens as a private patch that links back to the original, and the
+# original counts one fork.
 #
 #   test/smoke-fork.sh      (builds spa/dist if missing; screenshots in test/out/fork)
 #
@@ -103,17 +104,22 @@ expect_js "String(!!document.querySelector('#related-patches a[href=\"/patch/Pub
 ab screenshot "$OUT/anonymous.png" >/dev/null 2>&1
 check_errors
 
-# --- signed in: the Fork button, and a fork ----------------------------------------------------
+# --- signed in: still no Fork button; a fork made through the API ---------------------------
 step="signed in"
 ab eval "document.cookie = 'mock_user=1; path=/'" >/dev/null 2>&1
-visit "patch/Fork_Source"
-wait_for "!!document.querySelector('#fork-button')" "the Fork button"
+for tab in "" "#Code"; do
+  visit "patch/Fork_Source$tab"
+  wait_for "!!document.querySelector('#fork-count')" "the patch page$tab"
+  expect_js "String(!!document.querySelector('#fork-button'))" false "Fork button for a signed-in user$tab"
+done
 ab screenshot "$OUT/patch-page.png" >/dev/null 2>&1
 check_errors
 
 step="fork"
-ab click '#fork-button' >/dev/null 2>&1 || fail "could not click Fork"
-wait_for "location.pathname === '/patch/Fork_Source_fork_'" "the fork to open"
+ab eval "fetch('/api/patch/0123456789abcdef01234569/fork', { method: 'POST', credentials: 'same-origin' }).then(r => r.json()).then(j => { window.__forked = j.seoName; })" >/dev/null 2>&1 ||
+  fail "could not ask for a fork"
+wait_for "window.__forked === 'Fork_Source_fork_'" "the fork to be made"
+visit "patch/Fork_Source_fork_"
 wait_for "!!document.querySelector('#fork-of')" "the link back"
 expect_text '#fork-of' "Forked from Fork_Source by Other Author"
 expect_js "document.querySelector('#fork-of a').getAttribute('href')" "/patch/Fork_Source" "the link back"
