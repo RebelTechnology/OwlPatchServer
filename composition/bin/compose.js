@@ -9,6 +9,10 @@ const { generate, CompositionError } = require('../src/generate');
 const { readBox } = require('../src/boxes');
 const { build, TARGETS } = require('../src/build');
 const faust = require('../src/faust');
+const { mergeBoxErrors } = require('../src/diagnostics');
+
+// Written to the output directory when a build fails on errors in the boxes' sources: [{ box, errors }].
+const BOX_ERRORS_FILE = 'box-errors.json';
 
 const USAGE = `usage: compose.js generate|build <descriptor.json> --box <id>=<ClassName.hpp> ... --out <dir> [options]
 
@@ -131,6 +135,7 @@ function main(argv) {
   const targets = args.target || platforms.concat('web');
   if (platforms.length === 0) fail('build needs a toolchain image: --image OWL2=IMAGE and/or --image OWL3=IMAGE');
   let status = 0;
+  const failures = [];
   for (const target of targets) {
     if (!TARGETS[target]) fail(`unknown target ${target} (OWL2, OWL3 or web)`);
     const platform = target === 'web' ? platforms[0] : target;
@@ -144,9 +149,12 @@ function main(argv) {
       console.log(r.summary);
     } else {
       process.stderr.write(`${target}: ${r.error}\n`);
+      failures.push(r.boxErrors || []);
       status = 1;
     }
   }
+  const failed = mergeBoxErrors(failures);
+  if (failed.length) fs.writeFileSync(path.join(args.out, BOX_ERRORS_FILE), JSON.stringify(failed));
   return status;
 }
 

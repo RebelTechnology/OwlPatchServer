@@ -328,7 +328,9 @@ The full gate runs matrices A and C on OWL2 (`71`), B on OWL2 (`74`) and A and B
 `boxes` has an entry for each box id of the descriptor's chain (at most 32; ids are identifiers). `targets` are `sysex`
 (the platform's `.syx`) and `web` (`patch.js`, not minified), both by default. The answer is the shape of any compile; a
 descriptor or box the composition compiler refuses is `success: false` with its reasons in `stderr`, and so is a
-language that cannot be composed (the sources of Pd, Gen and SOUL boxes are accepted so that it can say why).
+language that cannot be composed (the sources of Pd, Gen and SOUL boxes are accepted so that it can say why). When the build fails on compiler errors
+in the sources of boxes, the answer also has `boxErrors: [ { box, errors: [ "<compiler error>" ] } ]`, the errors of each box
+without directories (the device and web builds merged).
 
 The image holds the composition compiler (`/srv/composition`, from `composition/`) and the OwlProgram build files the
 published toolchain image lacks (`/srv/overlay`, from `compiler/overlay/`; `compiler/update-overlay.sh` refreshes
