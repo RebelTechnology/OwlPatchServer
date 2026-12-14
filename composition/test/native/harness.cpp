@@ -1,7 +1,9 @@
 /*
  * Host-side run of a generated composition (no hardware): the real OwlProgram Patch, PatchProcessor and
  * CompositePatch with the generated Composition.hpp, built natively by test/native.test.js.
- * One of TEST_EQUAL, TEST_PROBE and TEST_TWIN selects the check; each prints PASSED or what failed.
+ * One of TEST_EQUAL, TEST_PROBE and TEST_TWIN selects the check, each printing PASSED or what failed; so do
+ * TEST_FAUST_MIXED, TEST_FAUST_PAIR and TEST_FAUST_TWIN, which are built from compositions with Faust boxes
+ * (test/faust-native.js).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -148,6 +150,55 @@ int main(){
   for(int ch=0; ch<CHANNELS; ++ch)
     for(int i=0; i<BLOCKSIZE; ++i)
       CHECK(fabsf(((float*)buffer->getSamples(ch))[i] - ((float*)expected->getSamples(ch))[i]) < 1e-5f);
+  delete host;
+#endif
+
+#if defined(TEST_FAUST_MIXED) || defined(TEST_FAUST_PAIR) || defined(TEST_FAUST_TWIN)
+  /* Faust boxes give what the same arithmetic gives: a gain is a multiplication, and the soft limiter
+     is tanh(x*(1+4*drive)). Hardware A drives the first gain, B the clip's drive, the limiter's drive or the
+     second gain. */
+  AudioBuffer* buffer = AudioBuffer::create(CHANNELS, BLOCKSIZE);
+  AudioBuffer* expected = AudioBuffer::create(CHANNELS, BLOCKSIZE);
+  Patch* host = new CompositionPatch();
+  CHECK(hardwareWrites == 0);
+#ifdef TEST_FAUST_MIXED
+  Patch* clip = new SoftClipFx(); // the C++ box on its own, reading the hardware
+#endif
+  float peak = 0, worst = 0;
+  for(int block=0; block<BLOCKS; ++block){
+    moveHardware(block);
+    globalProcessor.setParameterValues(hardware);
+    float a = hardware[PARAMETER_A]/4096.0f, b = hardware[PARAMETER_B]/4096.0f;
+    fillInput(buffer, block);
+    copyBuffer(expected, buffer);
+    host->processAudio(*buffer);
+#ifdef TEST_FAUST_MIXED
+    clip->processAudio(*expected);
+#endif
+    for(int ch=0; ch<CHANNELS; ++ch){
+      float* x = expected->getSamples(ch);
+      for(int i=0; i<BLOCKSIZE; ++i){
+#ifdef TEST_FAUST_MIXED
+        x[i] = x[i]*a;
+#endif
+#ifdef TEST_FAUST_PAIR
+        x[i] = tanhf(x[i]*a*(1.0f+4.0f*b));
+#endif
+#ifdef TEST_FAUST_TWIN
+        x[i] = x[i]*a*b;
+#endif
+      }
+    }
+    for(int ch=0; ch<CHANNELS; ++ch)
+      for(int i=0; i<BLOCKSIZE; ++i){
+        float y = ((float*)buffer->getSamples(ch))[i];
+        worst = fmaxf(worst, fabsf(y - ((float*)expected->getSamples(ch))[i]));
+        peak = fmaxf(peak, fabsf(y));
+      }
+  }
+  CHECK(worst < 1e-5f);
+  CHECK(peak > 0.02f); // not silence
+  printf("largest difference %g, peak %.3f\n", worst, peak);
   delete host;
 #endif
 

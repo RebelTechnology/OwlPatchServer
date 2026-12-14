@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "frame": { "inputs": 2, "outputs": 2, "blockSize": 32, "sampleRate": 48000,
+    "controls": [{ "id": "A", "name": "Gain" }, { "id": "B", "name": "Drive" }] },
+  "chain": [
+    { "id": "gain", "language": "faust", "inputs": 2, "outputs": 2, "inPlace": true,
+      "parameters": [{ "name": "gain", "min": 0, "max": 1, "default": 0.5, "unit": "" }] },
+    { "id": "level", "language": "faust", "inputs": 2, "outputs": 2, "inPlace": true,
+      "parameters": [{ "name": "drive", "min": 0, "max": 1, "default": 0.5, "unit": "" }] }
+  ],
+  "assignments": [
+    { "control": "A", "targets": [{ "box": "gain", "parameter": "gain", "scale": 1, "offset": 0 }] },
+    { "control": "B", "targets": [{ "box": "level", "parameter": "drive", "scale": 1, "offset": 0 }] }
+  ]
+}
