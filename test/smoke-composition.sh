@@ -1,6 +1,7 @@
 #!/bin/sh
 # Browser smoke of the composition editor against the fixture mock: add fx from the library, see a chain whose
-# channels do not meet refused, reorder, assign hardware controls (on the graph and in the form) with a scale and
+# channels do not meet refused, reorder, patch hardware controls to parameters by cables between jacks (dragged,
+# changed and removed; the frame fits narrow and wide windows and follows a resize) and in the form, with a scale and
 # offset, save, and reopen: the saved descriptor is read back from the API and checked with the descriptor
 # validator, and the reopened page shows the same chain and assignments.
 #
@@ -79,6 +80,45 @@ echo "SPA on $BASE"
 
 ab set viewport 1280 1000 >/dev/null 2>&1 || { echo "agent-browser did not start"; exit 1; }
 
+# center <selector>: "x y", the middle of the element on the page (for the mouse)
+center() {
+  value "(() => { const r = document.querySelector('$1').getBoundingClientRect(); return Math.round(r.left + r.width / 2) + ' ' + Math.round(r.top + r.height / 2); })()"
+}
+
+# scroll_graph: the graph at the top of the window, so that its jacks are where the mouse can reach them
+scroll_graph() {
+  ab eval "document.querySelector('#composition-graph').scrollIntoView({ block: 'start' })" >/dev/null 2>&1
+}
+
+# drag_off <from selector>: drags a cable's end from a jack to a place on the graph that is no jack
+drag_off() {
+  scroll_graph
+  drag_xy "$(center "$1")" "$(value "(() => { const r = document.querySelector('#composition-graph').getBoundingClientRect(); return Math.round(r.left + r.width / 2) + ' ' + Math.round(r.top + 100); })()")"
+}
+
+# drag_to <from selector> <to selector>: drags a cable by the mouse from one jack to another
+drag_to() {
+  scroll_graph
+  set -- "$(center "$1")" "$(center "$2")"
+  drag_xy "$1" "$2"
+}
+
+# drag_xy "x y" "x y": the mouse down at the first point, over the way, up at the second
+drag_xy() {
+  ab mouse move $1 >/dev/null 2>&1
+  ab mouse down >/dev/null 2>&1
+  ab mouse move $2 >/dev/null 2>&1
+  ab mouse move $2 >/dev/null 2>&1
+  ab mouse up >/dev/null 2>&1
+}
+
+# fits <what>: no horizontal overflow of the page, and the frame is as wide as the graph's box
+fits() {
+  is "document.documentElement.scrollWidth <= window.innerWidth" "$1: the page scrolls sideways"
+  is "(() => { const g = document.querySelector('#composition-graph').getBoundingClientRect(), f = document.querySelector('.composition-frame').getBoundingClientRect(), b = document.querySelector('.composition-graph-box'); return g.right <= window.innerWidth && f.right <= g.right && f.left >= g.left && b.scrollWidth <= b.clientWidth && Math.abs(g.width - document.querySelector('.composition-fit').clientWidth) < 1; })()" "$1: the frame does not fit the window"
+  is "document.querySelectorAll('.composition-cable').length === 3 && document.querySelectorAll('.composition-box').length === 2" "$1: the graph lost its cables or boxes"
+}
+
 # add_fx <search term> <seoName>: searches the library and adds the patch to the chain
 add_fx() {
   ab fill '#composition-search' "$1" >/dev/null 2>&1 || fail "no search box"
@@ -138,7 +178,8 @@ ab click '.composition-control[data-control="A"]' >/dev/null 2>&1 || fail "no co
 ab click '.composition-param[data-box="Synthetic_Gain"][data-param="Gain"]' >/dev/null 2>&1 || fail "no Gain port"
 ab click '.composition-param[data-box="Synthetic_Rack_Gain"][data-param="Gain"]' >/dev/null 2>&1 || fail "no Rack Gain port"
 wait_for "document.querySelectorAll('.composition-assignment[data-control=\"A\"] .composition-target').length === 2" "control A to drive two parameters"
-is "document.querySelectorAll('.composition-param.driven').length === 2 && document.querySelectorAll('.composition-control-line[data-control=\"A\"]').length === 2" "the graph does not show control A on two parameters"
+is "document.querySelectorAll('.composition-param.driven').length === 2 && document.querySelectorAll('.composition-cable[data-control=\"A\"]').length === 2" "the graph does not show control A on two parameters"
+is "document.querySelectorAll('.composition-cable[data-control=\"A\"] .cable-wire').length === 2 && document.querySelectorAll('.composition-cable .plug-ring').length === 4" "the cables are not drawn as the rack's wires with plugs"
 ab click '.composition-control[data-control="B"]' >/dev/null 2>&1 || fail "no control B"
 ab click '.composition-param[data-box="Synthetic_Gain"][data-param="Gain"]' >/dev/null 2>&1
 wait_for "!!document.querySelector('#composition-error')" "the message that a parameter has one control"
@@ -161,6 +202,64 @@ wait_for "document.querySelectorAll('.composition-target').length === 3" "contro
 ab fill 'input[aria-label="Scale A Synthetic_Rack_Gain Gain"]' '2' >/dev/null 2>&1 || fail "no Scale field"
 ab fill 'input[aria-label="Offset A Synthetic_Rack_Gain Gain"]' '-0.5' >/dev/null 2>&1 || fail "no Offset field"
 is "document.querySelector('input[aria-label=\"Scale B Synthetic_Gain Tone\"]').value === '0.5'" "the scale was not kept"
+check_errors
+
+# --- cables ----------------------------------------------------------------------------------
+JACK_A='.composition-control-jack[data-control="A"] .jack'
+JACK_C='.composition-control-jack[data-control="C"] .jack'
+RACK_GAIN='.composition-param[data-box="Synthetic_Rack_Gain"][data-param="Gain"] .jack'
+CABLE_STATE="[...document.querySelectorAll('.composition-cable')].map(c => c.dataset.control + ':' + c.dataset.box + ':' + c.dataset.param).sort().join()"
+
+step="change a cable's control by dragging its end to another control's jack"
+drag_to "$RACK_GAIN" "$JACK_C"
+wait_for "document.querySelectorAll('.composition-assignment[data-control=\"C\"] .composition-target').length === 1" "the cable to move to control C"
+is "$CABLE_STATE === 'A:Synthetic_Gain:Gain,B:Synthetic_Gain:Tone,C:Synthetic_Rack_Gain:Gain'" "the cable did not move to control C"
+is "document.querySelector('input[aria-label=\"Scale C Synthetic_Rack_Gain Gain\"]').value === '2' && document.querySelector('input[aria-label=\"Offset C Synthetic_Rack_Gain Gain\"]').value === '-0.5'" "the moved cable lost its scale and offset"
+drag_to "$RACK_GAIN" "$JACK_A"
+wait_for "document.querySelectorAll('.composition-assignment[data-control=\"A\"] .composition-target').length === 2" "the cable to move back to control A"
+is "$CABLE_STATE === 'A:Synthetic_Gain:Gain,A:Synthetic_Rack_Gain:Gain,B:Synthetic_Gain:Tone'" "the cable did not move back to control A"
+is "!document.querySelector('.composition-assignment[data-control=\"C\"]')" "control C still has an assignment"
+
+step="remove a cable by dropping its end on nothing"
+drag_off "$RACK_GAIN"
+wait_for "document.querySelectorAll('.composition-target').length === 2" "the cable to be removed"
+is "$CABLE_STATE === 'A:Synthetic_Gain:Gain,B:Synthetic_Gain:Tone' && !document.querySelector('.composition-param.driven[data-box=\"Synthetic_Rack_Gain\"]')" "the cable was not removed"
+
+step="patch a cable from a parameter's jack to a control's"
+drag_to "$RACK_GAIN" "$JACK_A"
+wait_for "document.querySelectorAll('.composition-target').length === 3" "the cable to be patched"
+is "$CABLE_STATE === 'A:Synthetic_Gain:Gain,A:Synthetic_Rack_Gain:Gain,B:Synthetic_Gain:Tone'" "the cable was not patched to control A"
+ab fill 'input[aria-label="Scale A Synthetic_Rack_Gain Gain"]' '2' >/dev/null 2>&1 || fail "no Scale field"
+ab fill 'input[aria-label="Offset A Synthetic_Rack_Gain Gain"]' '-0.5' >/dev/null 2>&1 || fail "no Offset field"
+
+step="patch a cable from a control's jack to a parameter's"
+drag_to "$RACK_GAIN" "$JACK_C"
+wait_for "document.querySelectorAll('.composition-assignment[data-control=\"C\"] .composition-target').length === 1" "the cable to move to control C"
+drag_off "$RACK_GAIN"
+wait_for "document.querySelectorAll('.composition-target').length === 2" "the cable to be removed"
+drag_to "$JACK_A" "$RACK_GAIN"
+wait_for "document.querySelectorAll('.composition-assignment[data-control=\"A\"] .composition-target').length === 2" "the cable from control A to be patched"
+is "$CABLE_STATE === 'A:Synthetic_Gain:Gain,A:Synthetic_Rack_Gain:Gain,B:Synthetic_Gain:Tone'" "the cable from control A was not patched"
+ab fill 'input[aria-label="Scale A Synthetic_Rack_Gain Gain"]' '2' >/dev/null 2>&1 || fail "no Scale field"
+ab fill 'input[aria-label="Offset A Synthetic_Rack_Gain Gain"]' '-0.5' >/dev/null 2>&1 || fail "no Offset field"
+check_errors
+
+step="the frame fits the window"
+ab set viewport 360 800 >/dev/null 2>&1
+wait_for "document.querySelector('.composition-fit').clientWidth < 360" "the narrow window"
+fits "narrow"
+ab screenshot "$OUT/composition-narrow.png" >/dev/null 2>&1
+ab set viewport 1900 1000 >/dev/null 2>&1
+wait_for "document.querySelector('.composition-fit').clientWidth > 1000" "the wide window"
+fits "wide"
+is "document.querySelector('.composition-frame').getBoundingClientRect().width > 1000" "the frame does not widen with the window"
+ab screenshot "$OUT/composition-wide.png" >/dev/null 2>&1
+ab set viewport 900 1000 >/dev/null 2>&1
+wait_for "document.querySelector('.composition-fit').clientWidth > 500 && document.querySelector('.composition-fit').clientWidth < 900" "the resized window"
+fits "resized"
+is "Math.abs(document.querySelector('.composition-frame').getBoundingClientRect().width - document.querySelector('.composition-fit').clientWidth) < 40" "the frame did not follow the resize"
+ab set viewport 1280 1000 >/dev/null 2>&1
+wait_for "document.querySelector('.composition-fit').clientWidth > 800" "the window back to its size"
 ab screenshot "$OUT/composition-chain.png" >/dev/null 2>&1
 check_errors
 
