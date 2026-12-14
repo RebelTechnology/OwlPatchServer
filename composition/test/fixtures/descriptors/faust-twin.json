@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "frame": { "inputs": 2, "outputs": 2, "blockSize": 32, "sampleRate": 48000,
+    "controls": [{ "id": "A", "name": "Gain" }, { "id": "B", "name": "Second gain" }] },
+  "chain": [
+    { "id": "first", "language": "faust", "inputs": 2, "outputs": 2, "inPlace": true,
+      "parameters": [{ "name": "gain", "min": 0, "max": 1, "default": 0.5, "unit": "" }] },
+    { "id": "second", "language": "faust", "inputs": 2, "outputs": 2, "inPlace": true,
+      "parameters": [{ "name": "gain", "min": 0, "max": 1, "default": 0.5, "unit": "" }] }
+  ],
+  "assignments": [
+    { "control": "A", "targets": [{ "box": "first", "parameter": "gain", "scale": 1, "offset": 0 }] },
+    { "control": "B", "targets": [{ "box": "second", "parameter": "gain", "scale": 1, "offset": 0 }] }
+  ]
+}

@@ -8,6 +8,7 @@ const path = require('path');
 const { generate, CompositionError } = require('../src/generate');
 const { readBox } = require('../src/boxes');
 const { build, TARGETS } = require('../src/build');
+const faust = require('../src/faust');
 
 const USAGE = `usage: compose.js generate|build <descriptor.json> --box <id>=<ClassName.hpp> ... --out <dir> [options]
 
@@ -15,12 +16,14 @@ const USAGE = `usage: compose.js generate|build <descriptor.json> --box <id>=<Cl
   build      generate, then build for each target in a toolchain container (docker)
 
 options:
-  --box ID=FILE    the main file of box ID, named after its patch class; the other C++ files in its
-                   directory are the box's too. One --box for every box of the descriptor's chain.
+  --box ID=FILE    the main file of box ID: for a C++ box <ClassName>.hpp, named after its patch class, and the
+                   other C++ files in its directory; for a Faust box <Name>.dsp, and the .dsp and .lib files in
+                   its directory. One --box for every box of the descriptor's chain.
   --out DIR        where the sources, builds and logs go
   --name NAME      the patch's name (default: the descriptor's file name)
+  --image PLATFORM=IMAGE   the OwlProgram toolchain image that builds PLATFORM (OWL2 or OWL3); repeatable.
+                   Faust boxes are translated with the first image, so generate needs one for them.
   build only:
-  --image PLATFORM=IMAGE   the OwlProgram toolchain image that builds PLATFORM (OWL2 or OWL3); repeatable
   --target LIST    comma separated: OWL2, OWL3, web (default: every platform given an image, and web)
   --owlprogram DIR an OwlProgram checkout whose build files go over the image's /owl
   --timeout S      seconds a build may take (default 600)
@@ -60,6 +63,21 @@ function patchName(args, descriptorPath) {
   return name.replace(/[^A-Za-z0-9_.+-]/g, '_').slice(0, 23) || 'Composition';
 }
 
+// Faust boxes are translated to C++ by faust, which the toolchain image has. Boxes the descriptor does not
+// describe well enough to translate are left to generate(), which says what is wrong.
+function translateFaust(descriptor, boxes, args) {
+  const chain = descriptor && Array.isArray(descriptor.chain) ? descriptor.chain : [];
+  const todo = chain
+    .filter((b) => b && b.language === 'faust' && typeof b.id === 'string' && boxes[b.id] && /^[A-Za-z_][A-Za-z0-9_]*\.dsp$/.test(boxes[b.id].main))
+    .map((b) => ({ id: b.id, main: boxes[b.id].main, base: boxes[b.id].main.replace(/\.dsp$/, ''), files: boxes[b.id].files }));
+  if (todo.length === 0) return undefined;
+  const image = args.image.OWL2 || args.image.OWL3;
+  if (!image) fail('a Faust box is translated with faust in the toolchain image: give --image OWL2=IMAGE or --image OWL3=IMAGE');
+  const result = faust.translate({ boxes: todo, image, owlprogram: args.owlprogram });
+  if (result.errors.length) fail(`cannot build the Faust boxes:\n  ${result.errors.join('\n').replace(/\n/g, '\n  ')}`);
+  return result;
+}
+
 function main(argv) {
   const [command] = argv;
   const args = parseArgs(argv.slice(1));
@@ -82,9 +100,10 @@ function main(argv) {
       fail(e.message);
     }
   }
+  const translated = translateFaust(descriptor, boxes, args);
   let generated;
   try {
-    generated = generate({ descriptor, boxes });
+    generated = generate({ descriptor, boxes, translated });
   } catch (e) {
     if (!(e instanceof CompositionError)) throw e;
     fail(`cannot build ${descriptorPath}:\n  ${e.errors.join('\n  ')}`);

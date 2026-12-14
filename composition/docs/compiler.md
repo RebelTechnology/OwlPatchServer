@@ -1,7 +1,7 @@
 # Composition compiler
 
-The compiler builds one OWL patch from a [composition descriptor](descriptor.md) and the C++ sources of its
-boxes. It is a separate tool: its only inputs are the descriptor and the box sources, and it reads nothing from
+The compiler builds one OWL patch from a [composition descriptor](descriptor.md) and the sources of its
+boxes, written in C++ or Faust ([languages.md](languages.md) says which languages can be composed and why). It is a separate tool: its only inputs are the descriptor and the box sources, and it reads nothing from
 the library. It builds through OwlProgram's normal build, so the link, the targets and the web build are the
 same as for any patch.
 
@@ -18,7 +18,7 @@ PATCHCLASS=CompositionPatch PATCHIN=<inputs> PATCHOUT=<outputs> USE_PATCH_CONTRO
 
 ## Boxes
 
-A box is a C++ patch. `--box <id>=<main file>` names the main file of the box with that `id` in the
+A box is a C++ patch or a Faust dsp (see Faust boxes, below). `--box <id>=<main file>` names the main file of the box with that `id` in the
 descriptor's chain. The main file is named after the patch class it declares (`CompressorPatch.hpp` declares
 `class CompressorPatch`), and the other C++ files in its directory (`.h`, `.hh`, `.hpp`, `.c`, `.cc`, `.cpp`)
 are the box's own. Every box of the chain needs one `--box`.
@@ -34,6 +34,19 @@ registers under the same name (`registerParameter(PARAMETER_A, "threshold")`, or
 `getFloatParameter("threshold", ...)`). A box that does not register a parameter the descriptor lists stops
 the patch when it starts, with an error that names the box and the parameter. Parameters of a box that the
 descriptor does not list stay at their minimum.
+
+## Faust boxes
+
+`--box <id>=<Name>.dsp` names a Faust box (`"language": "faust"` in the descriptor); the `.dsp` and `.lib` files in
+its directory are its sources. The compiler translates each with `faust` in the toolchain container (the first
+`--image`, also needed by `generate`), as OwlProgram's `faust.mk` does, and gives the result names of its own:
+`<Name>FaustDsp` and `<Name>FaustPatch` in `<Name>FaustPatch.hpp`, so any number of Faust boxes can share the
+patch ([languages.md](languages.md) has the details). Two boxes of one `.dsp` file share the class. A box finds its
+parameters by widget label, and only widgets declared `hslider("gain[OWL:A]", ...)` are OWL parameters.
+
+The compiler refuses a Faust box whose channel counts differ from the descriptor's, a descriptor parameter that is
+no such widget, a `soundfile`, and more than one box using MIDI (`[midi:on]`) or V/Oct, which the Faust
+architecture keeps in single global objects.
 
 ## What the host does
 
@@ -80,7 +93,7 @@ A build whose image does not fit stops with `the patch does not fit: memory regi
 The compiler refuses, with an error for every cause it finds, and builds nothing:
 
 - a descriptor the validator refuses (its messages are shown);
-- a box whose `language` is not `cpp`;
+- a box whose `language` is not `cpp` or `faust`, with the reason for each (Heavy/Pd, Gen, SOUL and pdlang);
 - a box that is not safe in place (`inPlace` is not `true`);
 - sources that are missing, for a box that is not in the chain, with a file that is not a C++ source, with
   the same file name but different content in two boxes, or a main file that does not declare its class;
@@ -101,6 +114,11 @@ repository, or `OWLPROGRAM_DIR`):
   one class keep their own parameters;
 - `test/cli.test.js`, `test/build.test.js`: the command line, and the size and failure reports.
 
+`test/faust.test.js` covers the Faust boxes with a stand-in for faust's output (`test/faust-output.js`).
+
 `ci/full.d/78-composition-build.sh` builds compositions on the toolchain images for OWL2, OWL3 and the web,
 checks the `.syx` files, runs the web build, compares the web build of two chained fx with the web builds of
-each on its own, and checks that a patch too big for the platform is refused.
+each on its own, and checks that a patch too big for the platform is refused. It also builds a C++ box beside a Faust box, two different
+Faust boxes and two boxes of one Faust dsp for OWL2, OWL3 and the web, compares each chain's web build with the
+boxes on their own, runs the three on the host (`test/faust-native.js`, against the same arithmetic) and checks
+that a Pd box is refused with its reason.

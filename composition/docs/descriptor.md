@@ -59,7 +59,7 @@ letters, digits, `_` or `-`.
 | Field | Type | Notes |
 |---|---|---|
 | `id` | identifier | Unique in the chain. |
-| `language` | string | One of `cpp`, `faust`, `pd`, `gen`, `soul`. |
+| `language` | string | One of `cpp`, `faust`, `pd`, `pdlang`, `gen`, `soul`. The compiler builds `cpp` and `faust` boxes. |
 | `inputs` | integer, 1 or more | Audio input channels. |
 | `outputs` | integer, 1 or more | Audio output channels. |
 | `inPlace` | boolean | Whether the box can process its input buffer in place (its output may overwrite its input). |

@@ -143,4 +143,4 @@ function build({ generated, name, target, image, makePlatform, outDir, owlprogra
   }
 }
 
-module.exports = { build, parseSize, parseRegionLength, explainFailure, sizeReport, formatReport, OVERLAY, TARGETS };
+module.exports = { build, docker, parseSize, parseRegionLength, explainFailure, sizeReport, formatReport, OVERLAY, TARGETS };

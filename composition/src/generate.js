@@ -4,6 +4,7 @@
 // nothing else is read. The host is built with OwlProgram's normal build (build.js).
 
 const { validate } = require('./validate');
+const faust = require('./faust');
 
 const HOST_FILE = 'Composition.hpp';
 const HOST_CLASS = 'CompositionPatch';
@@ -11,6 +12,15 @@ const HOST_CLASS = 'CompositionPatch';
 const RESERVED_CLASSES = [HOST_CLASS, 'CompositePatch', 'CompositeControls', 'CompositeBinding'];
 const SOURCE_EXTENSIONS = ['h', 'hh', 'hpp', 'c', 'cc', 'cpp'];
 const MAIN_EXTENSIONS = ['h', 'hh', 'hpp'];
+const FAUST_EXTENSIONS = ['dsp', 'lib'];
+// The languages a box may be written in, and why each of the others cannot be (docs/languages.md).
+const SUPPORTED_LANGUAGES = ['cpp', 'faust'];
+const UNSUPPORTED_LANGUAGES = {
+  pd: 'the Heavy export has an OWL wrapper with fixed names (class HeavyPatch, the constants header HeavyOwlConstants.h whose HV_* macros are redefined for every patch), which cannot be given a second set',
+  pdlang: 'pdlang has no OWL build: the Pd editor compiles it to WebAssembly in the browser',
+  gen: 'the Gen export shares one library (genlib) and a wrapper with fixed names (class GenPatch, gen.h, GenParameterMap.h and a global namespace alias gen)',
+  soul: 'the SOUL export is reached through a header with a fixed name (soul.hpp) that defines SOULPATCH, included after #define double float and #undef of the math functions, with a wrapper of fixed names (class SoulPatch), which reach everything that follows them in the source',
+};
 // OWL parameter ids a hardware control of the descriptor may be: A to H, then AA to DH.
 const HARDWARE_PARAMETER = /^(?:[A-H]|[A-D][A-H])$/;
 // Boxes that draw on the screen are patch subclasses in OwlProgram's libraries, which are built without
@@ -51,11 +61,100 @@ function cString(s) {
   return out + '"';
 }
 
+// The sources of one C++ box: its own files, to be built as they are.
+function cppSource(box, where, src, errors) {
+  let ok = true;
+  for (const f of src.files) {
+    if (!isFileName(f.name) || !SOURCE_EXTENSIONS.includes(extension(f.name))) {
+      errors.push(`${where}: "${f.name}" is not a C++ source file name (letters, digits, _ . -; one of .${SOURCE_EXTENSIONS.join(' .')})`);
+      ok = false;
+    } else if (f.name === HOST_FILE) {
+      errors.push(`${where}: "${f.name}" is the name of the generated host file`);
+      ok = false;
+    }
+  }
+  const main = src.main;
+  if (!src.files.some((f) => f.name === main)) {
+    errors.push(`${where}: main file "${main}" is not among its sources`);
+    return null;
+  }
+  if (!MAIN_EXTENSIONS.includes(extension(main)) || !isClassName(baseName(main))) {
+    errors.push(`${where}: main file "${main}" must be <ClassName>.${MAIN_EXTENSIONS.join('|')}, named after the patch class it declares`);
+    return null;
+  }
+  const className = baseName(main);
+  if (RESERVED_CLASSES.includes(className)) {
+    errors.push(`${where}: patch class "${className}" is a name the composition uses; rename the class and its file`);
+    ok = false;
+  }
+  const mainText = stripComments(text(src.files.find((f) => f.name === main).content));
+  if (!new RegExp(`\\b(?:class|struct)\\s+${className}\\b\\s*(?:final\\s*)?[:{]`).test(mainText)) {
+    errors.push(`${where}: main file "${main}" does not declare class ${className}`);
+    ok = false;
+  }
+  for (const f of src.files) {
+    if (SCREEN_PATCH.test(stripComments(text(f.content)))) {
+      errors.push(`${where}: "${f.name}" uses a screen patch class, which a composition does not support`);
+      ok = false;
+    }
+  }
+  return ok ? { main, className, emit: src.files } : null;
+}
+
+// The sources of one Faust box: the translated header (faust.js) and what it needs, not the .dsp itself.
+function faustSource(box, where, src, translated, errors) {
+  const main = src.main;
+  for (const f of src.files) {
+    if (!isFileName(f.name) || !FAUST_EXTENSIONS.includes(extension(f.name))) {
+      errors.push(`${where}: "${f.name}" is not a Faust source file name (letters, digits, _ . -; one of .${FAUST_EXTENSIONS.join(' .')})`);
+      return null;
+    }
+  }
+  if (!src.files.some((f) => f.name === main)) {
+    errors.push(`${where}: main file "${main}" is not among its sources`);
+    return null;
+  }
+  if (extension(main) !== 'dsp' || !isClassName(baseName(main))) {
+    errors.push(`${where}: main file "${main}" must be <Name>.dsp, with a name that is a C identifier`);
+    return null;
+  }
+  const raw = translated.outputs && translated.outputs[box.id];
+  if (typeof raw !== 'string') {
+    errors.push(`${where}: no Faust translation of "${main}" was given (the compiler translates it with faust in the toolchain image)`);
+    return null;
+  }
+  const names = faust.names(baseName(main));
+  const adapted = faust.adapt(raw, baseName(main));
+  if (adapted.error) {
+    errors.push(`${where}: ${adapted.error}`);
+    return null;
+  }
+  const info = adapted.info;
+  if (info.inputs !== box.inputs || info.outputs !== box.outputs) {
+    errors.push(`${where}: "${main}" has ${info.inputs} input and ${info.outputs} output channels, the descriptor says ${box.inputs} and ${box.outputs}`);
+    return null;
+  }
+  if (info.soundfile) {
+    errors.push(`${where}: "${main}" uses a soundfile, which a composition does not support (the build does not define SOUNDFILE)`);
+    return null;
+  }
+  const missing = box.parameters.filter((p) => !info.parameters.has(p.name)).map((p) => p.name);
+  if (missing.length) {
+    errors.push(`${where}: parameter ${missing.map((n) => `"${n}"`).join(', ')} is not a widget of "${main}" with an OWL declaration; ` +
+      'a Faust box finds its parameters by widget label, and only widgets declared as hslider("label[OWL:A]", ...) are OWL parameters');
+    return null;
+  }
+  const emit = [{ name: names.file, content: Buffer.from(adapted.text) }].concat(translated.support || []);
+  return { main: names.file, className: names.patch, emit, info };
+}
+
 // The sources of the boxes, one flat directory like any patch's: a file two boxes share must be
 // identical. Returns the files and the main file and class of each box.
-function collectSources(chain, boxes, errors) {
+function collectSources(chain, boxes, translated, errors) {
   const files = new Map(); // name -> { content, box }
   const mains = new Map(); // box id -> { main, className }
+  const midiBoxes = [];
+  const voctBoxes = [];
   for (const id of Object.keys(boxes)) {
     if (!chain.some((b) => b && b.id === id)) errors.push(`sources given for "${id}", which is not a box of the chain`);
   }
@@ -67,43 +166,12 @@ function collectSources(chain, boxes, errors) {
       errors.push(`${where}: no sources given`);
       return;
     }
-    let ok = true;
-    for (const f of src.files) {
-      if (!isFileName(f.name) || !SOURCE_EXTENSIONS.includes(extension(f.name))) {
-        errors.push(`${where}: "${f.name}" is not a C++ source file name (letters, digits, _ . -; one of .${SOURCE_EXTENSIONS.join(' .')})`);
-        ok = false;
-      } else if (f.name === HOST_FILE) {
-        errors.push(`${where}: "${f.name}" is the name of the generated host file`);
-        ok = false;
-      }
-    }
-    const main = src.main;
-    if (!src.files.some((f) => f.name === main)) {
-      errors.push(`${where}: main file "${main}" is not among its sources`);
-      return;
-    }
-    if (!MAIN_EXTENSIONS.includes(extension(main)) || !isClassName(baseName(main))) {
-      errors.push(`${where}: main file "${main}" must be <ClassName>.${MAIN_EXTENSIONS.join('|')}, named after the patch class it declares`);
-      return;
-    }
-    const className = baseName(main);
-    if (RESERVED_CLASSES.includes(className)) {
-      errors.push(`${where}: patch class "${className}" is a name the composition uses; rename the class and its file`);
-      ok = false;
-    }
-    const mainText = stripComments(text(src.files.find((f) => f.name === main).content));
-    if (!new RegExp(`\\b(?:class|struct)\\s+${className}\\b\\s*(?:final\\s*)?[:{]`).test(mainText)) {
-      errors.push(`${where}: main file "${main}" does not declare class ${className}`);
-      ok = false;
-    }
-    for (const f of src.files) {
-      if (SCREEN_PATCH.test(stripComments(text(f.content)))) {
-        errors.push(`${where}: "${f.name}" uses a screen patch class, which a composition does not support`);
-        ok = false;
-      }
-    }
-    if (!ok) return;
-    for (const f of src.files) {
+    if (!SUPPORTED_LANGUAGES.includes(box.language)) return; // refused by checkBoxes
+    const found = box.language === 'faust' ? faustSource(box, where, src, translated, errors) : cppSource(box, where, src, errors);
+    if (!found) return;
+    if (found.info && found.info.midi) midiBoxes.push(box.id);
+    if (found.info && found.info.voct) voctBoxes.push(box.id);
+    for (const f of found.emit) {
       const prior = files.get(f.name);
       const content = Buffer.from(f.content);
       if (prior && !prior.content.equals(content)) {
@@ -112,8 +180,14 @@ function collectSources(chain, boxes, errors) {
         files.set(f.name, { content, box: box.id });
       }
     }
-    mains.set(box.id, { main, className });
+    mains.set(box.id, { main: found.main, className: found.className });
   });
+  // owl.cpp keeps the MIDI note allocator and the V/Oct converters in single global objects
+  for (const [what, ids] of [['MIDI ([midi:on])', midiBoxes], ['V/Oct (declare owl "[voct:...]")', voctBoxes]]) {
+    if (ids.length > 1) {
+      errors.push(`boxes ${ids.map((id) => `"${id}"`).join(' and ')} all use ${what}, which the Faust architecture keeps in one global object; at most one Faust box may`);
+    }
+  }
   return { files, mains };
 }
 
@@ -142,8 +216,10 @@ function parameterSources(descriptor, errors) {
 
 function checkBoxes(chain, errors) {
   chain.forEach((box, i) => {
-    if (box.language !== 'cpp') {
-      errors.push(`chain[${i}] (box "${box.id}"): language "${box.language}" is not supported, only "cpp" boxes can be composed`);
+    if (!SUPPORTED_LANGUAGES.includes(box.language)) {
+      const why = UNSUPPORTED_LANGUAGES[box.language];
+      errors.push(`chain[${i}] (box "${box.id}"): language "${box.language}" is not supported in a composition` +
+        `${why ? `: ${why}` : ''}. Boxes may be written in ${SUPPORTED_LANGUAGES.join(' or ')}`);
     }
     if (box.inPlace !== true) {
       errors.push(`chain[${i}] (box "${box.id}"): not safe in place; every box processes the one shared buffer, so inPlace must be true`);
@@ -188,15 +264,17 @@ function hostSource(chain, mains, sources, used) {
 
 // Generates the host and the flat source directory to build it from.
 //   descriptor: the parsed descriptor
-//   boxes: { <box id>: { main: 'ClassName.hpp', files: [{ name, content }] } }
+//   boxes: { <box id>: { main: 'ClassName.hpp', files: [{ name, content }] } }; a Faust box's main file is
+//     <Name>.dsp
+//   translated: for Faust boxes, what faust.translate() returned: { outputs: { <box id>: text }, support: [..] }
 // Returns { hostFile, hostClass, files: [{ name, content }], host }. Throws CompositionError with every
 // problem found when the descriptor or a box cannot be built.
-function generate({ descriptor, boxes }) {
+function generate({ descriptor, boxes, translated }) {
   const errors = validate(descriptor);
   if (errors.length) throw new CompositionError(errors.map((e) => `descriptor: ${e}`));
   const chain = descriptor.chain;
   checkBoxes(chain, errors);
-  const { files, mains } = collectSources(chain, boxes || {}, errors);
+  const { files, mains } = collectSources(chain, boxes || {}, translated || {}, errors);
   const { sources, used } = parameterSources(descriptor, errors);
   if (errors.length) throw new CompositionError(errors);
   const host = hostSource(chain, mains, sources, used);
@@ -212,4 +290,4 @@ function generate({ descriptor, boxes }) {
   };
 }
 
-module.exports = { generate, CompositionError, HOST_FILE, HOST_CLASS, cString, cFloat };
+module.exports = { generate, CompositionError, HOST_FILE, HOST_CLASS, SUPPORTED_LANGUAGES, UNSUPPORTED_LANGUAGES, cString, cFloat };

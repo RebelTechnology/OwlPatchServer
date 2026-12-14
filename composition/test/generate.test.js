@@ -73,10 +73,10 @@ test('box ids that are not C names, and names with odd characters, reach the cod
   assert.strictEqual(cFloat(0.375), '0.375f');
 });
 
-test('refuses a language other than cpp', () => {
+test('refuses a language no composition can contain', () => {
   const d = descriptor('clip-lowpass');
-  d.chain[1].language = 'faust';
-  refused({ descriptor: d, boxes: chain() }, /chain\[1\] \(box "lowpass"\): language "faust" is not supported, only "cpp"/);
+  d.chain[1].language = 'soul';
+  refused({ descriptor: d, boxes: chain() }, /chain\[1\] \(box "lowpass"\): language "soul" is not supported in a composition/);
 });
 
 test('refuses a box that is not safe in place', () => {
