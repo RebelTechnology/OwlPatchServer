@@ -11,6 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { boxErrors, formatBoxErrors } = require('./diagnostics');
 
 // What a composition needs from OwlProgram, relative to its root. Files that do not exist in the
 // checkout are skipped, so a newer OwlProgram with some of them gone still works.
@@ -120,7 +121,7 @@ function build({ generated, name, target, image, makePlatform, outDir, owlprogra
     fs.mkdirSync(dest, { recursive: true });
     const out = docker(['cp', `${container}:/job/.`, dest]);
     if (out.status !== 0) return { ok: false, error: `docker cp of the result failed: ${out.stderr.trim()}` };
-    return collect({ dest, target });
+    return collect({ dest, target, fileBoxes: generated.fileBoxes });
   } finally {
     docker(['rm', '-f', container]);
     fs.rmSync(job, { recursive: true, force: true });
@@ -138,15 +139,20 @@ function buildLocal({ generated, target, dest, env, local, timeoutS }) {
   });
   if (run.error) return { ok: false, error: `the build did not finish: ${run.error.message}` };
   if (run.status !== 0) return { ok: false, error: `the build script failed (${run.status}): ${(run.stderr || '').trim()}` };
-  return collect({ dest, target });
+  return collect({ dest, target, fileBoxes: generated.fileBoxes });
 }
 
-// What a finished build directory holds: its log, the file the target makes and, for an OWL platform, its size.
-function collect({ dest, target }) {
+// What a finished build directory holds (`fileBoxes`: which box each source file is from): its log, the file the target makes and, for an OWL platform, its size.
+function collect({ dest, target, fileBoxes }) {
   const read = (n) => (fs.existsSync(path.join(dest, n)) ? fs.readFileSync(path.join(dest, n), 'utf8') : '');
   const log = read('make.log');
   const result = { log, dir: dest, files: [] };
-  if (read('status').trim() !== '0') return Object.assign(result, { ok: false, error: explainFailure(log) });
+  if (read('status').trim() !== '0') {
+    // Errors in a box's own source are given by box, without the rest of the log; any other failure as it is.
+    const boxes = boxErrors(log, fileBoxes || {});
+    const error = boxes.length ? formatBoxErrors(boxes) : explainFailure(log);
+    return Object.assign(result, { ok: false, error, boxErrors: boxes });
+  }
   const file = target === 'web' ? 'build/web/patch.js' : 'build/patch.syx';
   if (!fs.existsSync(path.join(dest, file))) return Object.assign(result, { ok: false, error: `the build made no ${file}:\n${log}` });
   result.files = [file];

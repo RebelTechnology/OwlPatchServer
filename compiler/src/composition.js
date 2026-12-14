@@ -133,7 +133,14 @@ async function compileComposition(job, cfg, dirs, makeEnv) {
   result.stdout = r.stdout;
   result.stderr = r.stderr;
   if (r.timedOut) return failed('Compilation timed out after ' + cfg.timeoutS + ' s.', 'ERROR: Patch build timed out!\n');
-  if (r.code !== 0) return failed('Compilation failed.', 'ERROR: Patch build failed (compose exit code ' + r.code + ').\n');
+  if (r.code !== 0) {
+    // Errors in the boxes' own sources, by box (composition/bin/compose.js), when that is what failed.
+    try {
+      const boxErrors = JSON.parse(await fs.promises.readFile(path.join(dirs.root, 'out', 'box-errors.json'), 'utf8'));
+      if (Array.isArray(boxErrors) && boxErrors.length) result.boxErrors = boxErrors;
+    } catch (e) { /* none: the failure is not in a box's source */ }
+    return failed('Compilation failed.', 'ERROR: Patch build failed (compose exit code ' + r.code + ').\n');
+  }
   const files = { sysex: path.join('build', cfg.platform, 'build', 'patch.syx'), web: path.join('build', 'web', 'build', 'web', 'patch.js') };
   const missing = [];
   for (const t of job.targets) {

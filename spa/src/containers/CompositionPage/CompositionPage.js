@@ -178,7 +178,12 @@ const CompositionPage = () => {
                 <strong>{r.platform}: {r.success ? 'built' : 'failed'}.</strong>{' '}
                 {!r.success && <span className="composition-error">{r.message}</span>}
                 {r.errors && r.errors.length > 0 && (
-                  <ul className="composition-build-errors">{r.errors.map((e) => <li key={e.box} data-box={e.box}>{e.message}</li>)}</ul>
+                  <ul className="composition-build-errors">{r.errors.map((e) => (
+                    <li key={e.box} data-box={e.box}>
+                      {e.diagnostics && e.diagnostics.length ? e.message.split('\n')[0] : e.message}
+                      {e.diagnostics && e.diagnostics.length > 0 && <pre className="composition-build-log">{e.diagnostics.join('\n')}</pre>}
+                    </li>
+                  ))}</ul>
                 )}
                 {((!(r.errors && r.errors.length) && r.stderr) || (r.success && r.stdout)) && <pre className="composition-build-log">{(r.success ? r.stdout : r.stderr).trim()}</pre>}
               </div>

@@ -75,6 +75,18 @@ const gatherSources = async (composition, user, patches) => {
   return errors.length ? { errors } : { boxes };
 };
 
+/**
+ * The errors of the boxes whose source does not compile, as the compiler service reports them (`{ box, errors }`),
+ * each naming the box and its library patch and holding only that source's compiler messages.
+ */
+const compileErrorsOf = (boxErrors, composition) => (boxErrors || [])
+  .filter(entry => entry && composition.boxes[entry.box] && Array.isArray(entry.errors) && entry.errors.length)
+  .map(entry => {
+    const diagnostics = entry.errors.map(String);
+    const head = `Box "${entry.box}" (patch "${composition.boxes[entry.box].name}"): the source does not compile.`;
+    return { box: entry.box, patch: composition.boxes[entry.box].name, message: `${head}\n${diagnostics.join('\n')}`, diagnostics };
+  });
+
 const NAME_SUFFIX_LENGTH = 6;
 
 /** A name for the built patch: the composition's, with its id appended when another patch has the name. */
@@ -121,7 +133,7 @@ const patchFor = async (composition, user, patches) => {
  *
  * Resolves to the body `POST /compositions/:id/build` answers, as `PUT /builds/:id` does: `{ success, message,
  * stdout, stderr, status: 200 }`; a box whose source cannot be read, or a compile that fails, is `success: false`
- * (with `errors` naming the boxes in the first case); on success also `patchId` and `seoName` of the built patch.
+ * (with `errors` naming the boxes in the first case, and in the second when it is a box's source that does not compile); on success also `patchId` and `seoName` of the built patch.
  * Rejects with a public error when the compiler is busy (503) or unavailable (502, 504).
  *
  * @param {Object} composition - as stored
@@ -148,6 +160,10 @@ const buildComposition = async (composition, user, db, platform, { compositions 
     name: composition.name, descriptor: composition.descriptor, boxes: sources.boxes, targets, platform,
   }));
   if (!answer.success) {
+    const errors = compileErrorsOf(answer.boxErrors, composition);
+    if (errors.length) {
+      return result(false, '', errors.map(error => error.message).join('\n') + '\n', { errors });
+    }
     return result(false, answer.stdout, answer.stderr);
   }
 

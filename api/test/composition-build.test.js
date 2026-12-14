@@ -222,6 +222,46 @@ describe('POST /compositions/:id/build', () => {
     expect(stub.requests).toHaveLength(0);
   });
 
+  describe('a box whose source does not compile', () => {
+    const failing = () => ({
+      status: 200,
+      body: {
+        success: false, message: 'Compilation failed.', status: 200, outputs: {}, stdout: 'make: noise\n',
+        stderr: 'sysex: box "clip" does not compile:\nsrc/ClipPatch.hpp:3:5: error: x\nERROR: Patch build failed (compose exit code 1).\n',
+        boxErrors: [ { box: 'clip', errors: [ "ClipPatch.hpp:3:5: error: 'gain' was not declared in this scope\n    3 |   gain = 1;\n      |   ^~~~" ] } ],
+      },
+    });
+
+    it('names the fx and gives only its compiler errors, for the device and the web build', async () => {
+      stub.reply = failing;
+      const clip = await addPatch('Clip', { 'ClipPatch.hpp': 'class ClipPatch {};' });
+      const fine = await addPatch('Fine', { 'FinePatch.hpp': 'class FinePatch {};' });
+      const id = await save({ clip, fine });
+      for (const platform of [ 'OWL2', 'OWL3' ]) {
+        const { status, body } = await build(id, { body: { platform } });
+        expect(status).toBe(200);
+        expect(body).toMatchObject({ success: false, message: 'Compilation failed.', status: 200, stdout: '' });
+        const message = 'Box "clip" (patch "Patch clip"): the source does not compile.\n' +
+          "ClipPatch.hpp:3:5: error: 'gain' was not declared in this scope\n    3 |   gain = 1;\n      |   ^~~~";
+        expect(body.errors).toEqual([ {
+          box: 'clip', patch: 'Patch clip', message, diagnostics: [ message.split('\n').slice(1).join('\n') ],
+        } ]);
+        expect(body.stderr).toBe(`${message}\n`);
+        expect(JSON.stringify(body)).not.toMatch(/make:|\/job|Patch build failed/);
+      }
+      expect((await api.collection.find({ name: 'My chain' })).length).toBe(0);
+    });
+
+    it('shows the compiler\'s own message when the failure is in no box', async () => {
+      stub.reply = () => ({ status: 200, body: { success: false, message: 'Compilation failed.', stdout: '', stderr: 'sysex: the build failed:\nboom\n', boxErrors: [ { box: 'other', errors: [ 'x' ] } ] } });
+      const clip = await addPatch('Clip', { 'ClipPatch.hpp': 'class ClipPatch {};' });
+      const { body } = await build(await save({ clip }));
+      expect(body.success).toBe(false);
+      expect(body.errors).toBeUndefined();
+      expect(body.stderr).toBe('sysex: the build failed:\nboom\n');
+    });
+  });
+
   it('sends a Faust box with its .dsp as the main file', async () => {
     const gain = await addPatch('Gain', { 'Wrapper.hpp': '// wrapper', 'Gain.dsp': 'process = _;' }, { compilationType: 'faust' });
     const id = await save({ gain });

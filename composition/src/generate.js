@@ -267,7 +267,8 @@ function hostSource(chain, mains, sources, used) {
 //   boxes: { <box id>: { main: 'ClassName.hpp', files: [{ name, content }] } }; a Faust box's main file is
 //     <Name>.dsp
 //   translated: for Faust boxes, what faust.translate() returned: { outputs: { <box id>: text }, support: [..] }
-// Returns { hostFile, hostClass, files: [{ name, content }], host }. Throws CompositionError with every
+// Returns { hostFile, hostClass, files: [{ name, content }], fileBoxes, host }, `fileBoxes` being the id of the
+// box each of its files came from (the host file has none). Throws CompositionError with every
 // problem found when the descriptor or a box cannot be built.
 function generate({ descriptor, boxes, translated }) {
   const errors = validate(descriptor);
@@ -279,11 +280,14 @@ function generate({ descriptor, boxes, translated }) {
   if (errors.length) throw new CompositionError(errors);
   const host = hostSource(chain, mains, sources, used);
   const out = [...files].map(([name, f]) => ({ name, content: f.content }));
+  const fileBoxes = {};
+  for (const [name, f] of files) fileBoxes[name] = f.box;
   out.push({ name: HOST_FILE, content: Buffer.from(host) });
   return {
     hostFile: HOST_FILE,
     hostClass: HOST_CLASS,
     files: out,
+    fileBoxes,
     host,
     inputs: descriptor.frame.inputs,
     outputs: descriptor.frame.outputs,

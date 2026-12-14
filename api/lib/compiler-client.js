@@ -151,7 +151,7 @@ const send = (method, path, body, { url = config.compiler.url, timeoutMs = confi
  *
  * @param {Object} request - from toRequest
  * @param {Object} [options] - { url, timeoutMs }, for tests
- * @return {Promise<{success: boolean, message: string, stdout: string, stderr: string, outputs: Object}>}
+ * @return {Promise<{success: boolean, message: string, stdout: string, stderr: string, outputs: Object, boxErrors: Object[]}>}
  */
 const compile = async (request, options = {}) => {
   // The service of the request's platform (OWL2 when it names none).
@@ -166,6 +166,8 @@ const compile = async (request, options = {}) => {
       outputs: (body.success && body.outputs) || {},
       // The platform, pinned image and OwlProgram commit the service reports (null from an older service).
       compiler: body.compiler && typeof body.compiler === 'object' ? body.compiler : null,
+      // A composition that failed on errors in the sources of its boxes: [ { box, errors: [ string ] } ].
+      boxErrors: !body.success && Array.isArray(body.boxErrors) ? body.boxErrors : [],
     };
   }
   if (status === 503) {

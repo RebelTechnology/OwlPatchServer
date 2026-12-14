@@ -506,8 +506,14 @@ be made is `success: false`, not an HTTP error:
   `errors: [ { box, message } ]`, one for every such box, each message naming the box and its patch
   (`Box "bare" (patch "Bare"): No source code available for this patch.`), and `stderr` holds the same lines; the
   compiler is not called;
-- a language that cannot be composed, or any other failure of the compiler (a compile error, a patch that does not fit),
-  is the compiler's own message in `stderr`.
+- a box whose source does not compile (for the device build or the web build) gives
+  `errors: [ { box, patch, message, diagnostics } ]`, one for each such box: `patch` is the name of the library patch
+  the box was made from, `diagnostics` the compiler's own errors in that box's files (each a string: the error with the
+  source lines the compiler prints under it, file names without directories), and `message` is
+  `Box "<box>" (patch "<patch>"): the source does not compile.` followed by those errors. `stderr` holds the same text,
+  and `stdout` is empty: no job paths and none of the build's other output. An error found by both builds is listed once;
+- a language that cannot be composed, or any other failure of the compiler (an error that is in no box's source, a patch
+  that does not fit), is the compiler's own message in `stderr`.
 
 `503` (compiler busy, with `Retry-After`), `502` and `504` are as for `PUT /builds/:id`; nothing is stored then.
 

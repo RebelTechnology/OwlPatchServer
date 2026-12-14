@@ -32,6 +32,7 @@ test('generates the host and the boxes\' sources, one flat directory', () => {
   assert.match(g.host, /registerParameter\(PARAMETER_A, "Cutoff"\);/);
   assert.match(g.host, /registerParameter\(PARAMETER_B, "Drive"\);/);
   assert.deepStrictEqual([g.inputs, g.outputs], [2, 2]);
+  assert.deepStrictEqual(g.fileBoxes, { 'SoftClipFx.hpp': 'clip', 'SoftClipCurve.h': 'clip', 'OnePoleFx.hpp': 'lowpass' });
 });
 
 test('a control drives a parameter over its own range: normalised scale and offset', () => {
