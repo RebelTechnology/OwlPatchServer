@@ -488,9 +488,9 @@ export function getTargetId() {
 	return targetId;
 };
 
-// With a name, the port of that name; without, the first OWL-* port that is not connected yet (else the first).
+// With a name, the port of that name; without, the first OWL* port (OWL-*, OWL2-*, OWL3-*) that is not connected yet (else the first).
 function findPort(ports, name, connected) {
-	const wanted = p => (name ? p.name === name : /^OWL-/.test(p.name));
+	const wanted = p => (name ? p.name === name : /^OWL/.test(p.name));
 	return ports.find(p => wanted(p) && !(connected && connected.has(p.id))) || ports.find(wanted);
 };
 
@@ -596,7 +596,7 @@ function updatePermission(name, status) {
 	log("update permission for:", name, "with", status);
 };
 
-// Connect a device, by the name of its MIDI port (the first OWL-* port without one). The device
+// Connect a device, by the name of its MIDI port (the first OWL* port without one). The device
 // becomes the target; devices that are connected already stay connected.
 export function connect(portName) {
 	return new Promise((resolve, reject) => {
@@ -607,11 +607,11 @@ export function connect(portName) {
 	});
 };
 
-// The names of the OWL-* MIDI input ports that are not connected yet, in the order the browser lists them.
+// The names of the OWL* MIDI input ports (OWL-*, OWL2-*, OWL3-*) that are not connected yet, in the order the browser lists them.
 export function detectDevices() {
 	return midiClient.init(event => messageHandler(event))
 		.then(({ inputs }) => inputs
-			.filter(p => /^OWL-/.test(p.name) && p.state !== 'disconnected' && !connections.has(p.id))
+			.filter(p => /^OWL/.test(p.name) && p.state !== 'disconnected' && !connections.has(p.id))
 			.map(p => p.name));
 };
 
