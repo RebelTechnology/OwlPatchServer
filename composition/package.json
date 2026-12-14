@@ -2,11 +2,11 @@
   "name": "owl-composition",
   "version": "0.1.0",
   "private": true,
-  "description": "Descriptor format and validator for composing one OWL patch from a series chain of fx boxes",
+  "description": "Descriptor format, validator and compiler for composing one OWL patch from a series chain of fx boxes",
   "license": "GPL-3.0-or-later",
   "main": "src/validate.js",
   "scripts": {
-    "test": "node --test test/validate.test.js"
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": ">=20"

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "frame": { "inputs": 2, "outputs": 2, "blockSize": 32, "sampleRate": 48000, "controls": [{ "id": "A" }, { "id": "B" }] },
+  "chain": [
+    { "id": "clip", "language": "cpp", "inputs": 2, "outputs": 2, "inPlace": true,
+      "parameters": [{ "name": "drive", "min": 0, "max": 1, "default": 0.5, "unit": "" }] },
+    { "id": "probe", "language": "cpp", "inputs": 2, "outputs": 2, "inPlace": true, "parameters": [] },
+    { "id": "lowpass", "language": "cpp", "inputs": 2, "outputs": 2, "inPlace": true,
+      "parameters": [{ "name": "cutoff", "min": 0, "max": 1, "default": 1, "unit": "" }] }
+  ],
+  "assignments": [
+    { "control": "A", "targets": [{ "box": "lowpass", "parameter": "cutoff", "scale": 1, "offset": 0 }] },
+    { "control": "B", "targets": [{ "box": "clip", "parameter": "drive", "scale": 1, "offset": 0 }] }
+  ]
+}

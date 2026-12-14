@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "frame": { "inputs": 2, "outputs": 2, "blockSize": 32, "sampleRate": 48000, "controls": [{ "id": "A" }] },
+  "chain": [
+    { "id": "first", "language": "cpp", "inputs": 2, "outputs": 2, "inPlace": true,
+      "parameters": [{ "name": "drive", "min": 0, "max": 1, "default": 0.5, "unit": "" }] },
+    { "id": "second", "language": "cpp", "inputs": 2, "outputs": 2, "inPlace": true,
+      "parameters": [{ "name": "drive", "min": 0, "max": 4, "default": 1, "unit": "" }] }
+  ],
+  "assignments": [
+    { "control": "A", "targets": [
+      { "box": "first", "parameter": "drive", "scale": 1, "offset": 0 },
+      { "box": "second", "parameter": "drive", "scale": 2, "offset": 1 } ] }
+  ]
+}

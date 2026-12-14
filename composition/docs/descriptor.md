@@ -14,6 +14,8 @@ const { validate } = require('./src/validate');
 const errors = validate(JSON.parse(text)); // [] when valid, otherwise a list of messages
 ```
 
+The [composition compiler](compiler.md) builds a patch from a descriptor.
+
 Run the tests with `npm test` in `composition/`. Valid and invalid examples are in `test/examples/`.
 
 ## Structure
