@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validate } from './compositionDescriptor';
 import {
-  addFx, assign, boxFromPatch, controlOf, emptyDocument, fromSaved, moveFx, problems, removeFx, setTarget, toBody,
+  addFx, assign, boxFromPatch, controlOf, emptyDocument, fromSaved, moveFx, problems, reconnect, removeFx, setTarget, toBody,
   toDescriptor, unassign,
 } from './composition';
 
@@ -110,6 +110,35 @@ describe('assignments', () => {
     doc = unassign(unassign(doc, 'A', 'A', 'Gain'), 'A', 'A', 'Tone');
     expect(doc.assignments).toEqual([]);
     expect(toDescriptor(doc).assignments).toBeUndefined();
+  });
+});
+
+describe('reconnecting a cable', () => {
+  const base = () => assign(assign(chainOf(patch('A'), patch('B')), 'A', 'A', 'Gain'), 'A', 'A', 'Tone');
+
+  it('makes a new cable', () => {
+    expect(controlOf(reconnect(base(), 'C', 'B', 'Gain'), 'B', 'Gain')).toBe('C');
+  });
+
+  it('moves a cable to another parameter, which takes that parameter\'s range', () => {
+    const doc = reconnect(base(), 'A', 'B', 'Gain', { box: 'A', parameter: 'Gain' });
+    expect(controlOf(doc, 'A', 'Gain')).toBeNull();
+    expect(doc.assignments[0].targets.map((t) => `${t.box}.${t.parameter}`)).toEqual(['A.Tone', 'B.Gain']);
+  });
+
+  it('moves a cable to another control on the same parameter and keeps its scale and offset', () => {
+    const tuned = setTarget(base(), 'A', 'A', 'Gain', { scale: 0.5, offset: 0.25 });
+    const doc = reconnect(tuned, 'D', 'A', 'Gain', { box: 'A', parameter: 'Gain' });
+    expect(controlOf(doc, 'A', 'Gain')).toBe('D');
+    expect(doc.assignments.find((a) => a.control === 'D').targets).toEqual([{ box: 'A', parameter: 'Gain', scale: 0.5, offset: 0.25 }]);
+    expect(controlOf(doc, 'A', 'Tone')).toBe('A');
+  });
+
+  it('leaves the document alone on the same cable, and refuses a parameter another control drives', () => {
+    const doc = base();
+    expect(reconnect(doc, 'A', 'A', 'Gain', { box: 'A', parameter: 'Gain' })).toBe(doc);
+    const two = assign(doc, 'B', 'B', 'Gain');
+    expect(reconnect(two, 'A', 'B', 'Gain', { box: 'A', parameter: 'Gain' }).error).toMatch(/already driven by control B/);
   });
 });
 

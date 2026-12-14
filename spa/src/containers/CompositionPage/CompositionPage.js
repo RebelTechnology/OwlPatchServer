@@ -5,7 +5,7 @@ import apiRequest from '../../utils/apiRequest';
 import { fetchPatches } from '../../actions';
 import { searchPatches } from '../RackPage/searchPatches';
 import {
-  CONTROLS, addFx, assign, controlOf, emptyDocument, fromSaved, moveFx, problems, removeFx, setTarget, toBody, unassign,
+  CONTROLS, addFx, assign, controlOf, emptyDocument, fromSaved, moveFx, problems, reconnect, removeFx, setTarget, toBody, unassign,
 } from '../../lib/composition';
 import CompositionGraph from './CompositionGraph';
 import './CompositionPage.css';
@@ -101,6 +101,11 @@ const CompositionPage = () => {
     edit(driver === selected ? unassign(doc, selected, box, name) : assign(doc, selected, box, name));
   };
 
+  // a cable dropped on a parameter (`from`: where it was picked up), taken off one, or moved to another control
+  const onPatch = (control, box, name, from) => edit(reconnect(doc, control, box, name, from));
+  const onUnpatch = (control, box, name) => edit(unassign(doc, control, box, name));
+  const onRepatch = (control, box, name) => edit(reconnect(doc, control, box, name, { box, parameter: name }));
+
   const errors = problems(doc);
   // Saves the composition; resolves to its id, or null after showing why it could not be saved.
   const persist = () => {
@@ -154,7 +159,7 @@ const CompositionPage = () => {
         <h2>{id ? 'Edit composition' : 'New composition'}</h2>
         <p className="composition-intro">
           Chain library fx between the audio input and output, then assign the device's controls to their parameters.
-          Audio runs left to right, controls top to bottom.
+          Audio runs left to right; controls are patched to parameters with cables.
         </p>
         {status.loading && <p id="composition-loading">Loading…</p>}
         {status.error && <p id="composition-error" className="composition-error" role="alert">{status.error}</p>}
@@ -198,10 +203,13 @@ const CompositionPage = () => {
         )}
 
         <div className="composition-graph-box">
-          <CompositionGraph doc={doc} selected={selected} onControl={(c) => setSelected(selected === c ? null : c)} onParameter={onParameter} />
+          <CompositionGraph doc={doc} selected={selected} onControl={(c) => setSelected(selected === c ? null : c)} onParameter={onParameter}
+            onPatch={onPatch} onUnpatch={onUnpatch} onRepatch={onRepatch} />
         </div>
         <p className="note composition-hint">
-          {selected ? `Control ${selected} is chosen: click a parameter dot to assign it, or click it again to remove.` : 'Click a control above the chain, then the parameter dots to assign it.'}
+          {selected
+            ? `Control ${selected} is chosen: click a parameter jack to patch it, or click a patched one again to unpatch it.`
+            : 'Drag a cable from a control\'s jack to a parameter\'s jack to patch it; drag a cable end to another jack to move it, or off the jacks to remove it. Or click a control, then the parameter jacks.'}
         </p>
 
         <div className="composition-panels">

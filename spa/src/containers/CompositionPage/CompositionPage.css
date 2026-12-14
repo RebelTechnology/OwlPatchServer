@@ -4,8 +4,9 @@
 .composition-message { color: #2a7a2a; }
 .composition-problems { color: #b00020; margin: 12px 0; padding-left: 20px; }
 
-.composition-graph-box { overflow-x: auto; background: #fff; border: 1px dotted #b7b7b7; padding: 8px; }
-.composition-graph { display: block; font: 11px/1.2 inherit; }
+.composition-graph-box { overflow: hidden; background: #fff; border: 1px dotted #b7b7b7; padding: 8px; }
+.composition-fit { width: 100%; min-width: 0; }
+.composition-graph { user-select: none; display: block; width: 100%; height: auto; font: 11px/1.2 inherit; }
 .composition-graph text { fill: #231f20; font-size: 11px; pointer-events: none; }
 .composition-frame { fill: #fafafa; stroke: #676565; stroke-width: 1.5; }
 .composition-box rect { fill: #fff; stroke: #231f20; stroke-width: 1.5; }
@@ -19,11 +20,28 @@
 .composition-control.selected rect { fill: #ed7800; stroke: #231f20; }
 .composition-control.selected text { fill: #fff; }
 .composition-control text { font-weight: bold; }
-.composition-control-line { fill: none; stroke: #ed7800; stroke-width: 1.5; }
-.composition-param { cursor: pointer; }
-.composition-param circle { fill: #fff; stroke: #676565; stroke-width: 1.5; }
-.composition-param.driven circle { fill: #ed7800; stroke: #ed7800; }
-.composition-param:hover circle, .composition-param:focus circle { stroke: #231f20; }
+
+/* the cables and jacks are the Rack's (rack/style.css, rack.css), whose drawing is in millimetres, here at 2.2 px to the millimetre */
+.composition-graph .jack-nut { fill: #b9bec6; stroke: #50555c; stroke-width: .3; }
+.composition-graph .jack-hole { fill: #050505; }
+.composition-graph .jack.out .jack-nut { fill: #e2e5ea; stroke: #8a1222; }
+.composition-graph .cable-layer { pointer-events: none; }
+.composition-graph .cable { opacity: .85; }
+.composition-graph .cable.dragging { opacity: 1; }
+.composition-graph .cable-edge { fill: none; stroke: rgba(0,0,0,.6); stroke-width: 3.85; stroke-linecap: round; }
+.composition-graph .cable-wire { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.composition-graph .plug-edge { fill: rgba(0,0,0,.6); stroke: none; }
+.composition-graph .plug-edge.ring { fill: none; stroke: rgba(0,0,0,.6); stroke-width: 1.8; }
+.composition-graph .plug-ring { fill: none; stroke-width: 1.15; }
+.composition-graph .plug-dot { stroke: none; }
+.composition-jack { cursor: crosshair; touch-action: none; }
+.composition-control .composition-jack-hit { fill: transparent; stroke: none; pointer-events: all; }
+.composition-graph.patching { cursor: crosshair; }
+.composition-control.lit .jack-nut, .composition-param.lit .jack-nut { stroke: #ffd60a; stroke-width: .9; }
+.composition-param { cursor: crosshair; touch-action: none; outline: none; }
+.composition-param.driven .jack-nut { stroke: #ed7800; stroke-width: .6; }
+.composition-param:hover .jack-nut, .composition-param:focus-visible .jack-nut { stroke: #231f20; stroke-width: .9; }
+.composition-control:focus-visible rect { stroke: #231f20; }
 .composition-param text { fill: #676565; font-size: 10px; }
 .composition-empty { fill: #676565; }
 .composition-hint { margin: 6px 0 0; }

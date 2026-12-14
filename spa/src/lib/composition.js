@@ -130,6 +130,23 @@ export function unassign(doc, control, box, parameter) {
   return { ...doc, assignments };
 }
 
+/**
+ * A cable moved to `control` and the parameter (box, parameter). `from` is the parameter the cable was on ({ box,
+ * parameter }, null for a new cable). A cable moved to another control on the same parameter keeps its scale and
+ * offset; one moved to another parameter takes that parameter's range. { error } when another control drives it.
+ */
+export function reconnect(doc, control, box, parameter, from = null) {
+  if (!from) return assign(doc, control, box, parameter);
+  const same = from.box === box && from.parameter === parameter;
+  const old = controlOf(doc, from.box, from.parameter);
+  if (!old) return assign(doc, control, box, parameter);
+  if (same && old === control) return doc;
+  const kept = same ? doc.assignments.find((a) => a.control === old).targets.find((t) => t.box === box && t.parameter === parameter) : null;
+  const next = assign(unassign(doc, old, from.box, from.parameter), control, box, parameter);
+  if (next.error) return next;
+  return kept ? setTarget(next, control, box, parameter, { scale: kept.scale, offset: kept.offset }) : next;
+}
+
 /** The scale and/or offset of a control's target, as numbers. */
 export function setTarget(doc, control, box, parameter, change) {
   const assignments = doc.assignments.map((a) => (a.control !== control ? a : {
