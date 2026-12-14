@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "frame": {
+    "inputs": 2,
+    "outputs": 2,
+    "blockSize": 64,
+    "sampleRate": 48000,
+    "controls": [{ "id": "A" }]
+  },
+  "chain": [
+    {
+      "id": "mono-fx",
+      "language": "cpp",
+      "inputs": 1,
+      "outputs": 1,
+      "inPlace": true,
+      "parameters": [{ "name": "gain", "min": 0, "max": 2, "default": 3, "unit": "" }]
+    }
+  ],
+  "assignments": [
+    { "control": "Z", "targets": [{ "box": "mono-fx", "parameter": "level", "scale": 1, "offset": 0 }] }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "frame": {
+    "inputs": 1,
+    "outputs": 4,
+    "blockSize": 128,
+    "sampleRate": 96000,
+    "controls": []
+  },
+  "chain": [
+    {
+      "id": "split",
+      "language": "pd",
+      "inputs": 1,
+      "outputs": 2,
+      "inPlace": false,
+      "parameters": []
+    },
+    {
+      "id": "spread",
+      "language": "gen",
+      "inputs": 2,
+      "outputs": 4,
+      "inPlace": false,
+      "parameters": [{ "name": "width", "min": 0, "max": 1, "default": 0.5, "unit": "" }]
+    }
+  ]
+}
