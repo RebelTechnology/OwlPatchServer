@@ -6,7 +6,7 @@ const errorResponse = require('../lib/error-response');
 const composition = require('../lib/composition');
 const CompositionModel = require('../models/composition');
 const { requireUser } = require('../middleware/session');
-const { buildComposition } = require('../lib/composition-build');
+const { buildComposition, serialisedPerComposition } = require('../lib/composition-build');
 const { PLATFORMS, DEFAULT_PLATFORM } = require('../lib/patch-build');
 
 const OBJECT_ID = /^[0-9a-f]{24}$/;
@@ -91,8 +91,9 @@ router.post('/:id/build', (req, res) => Promise.resolve()
   .then(platform => {
     const user = res.locals.userInfo;
     const compositions = new CompositionModel(req.db);
-    return compositions.get(String(user.id), req.params.id)
-      .then(doc => buildComposition(found(doc), user, req.db, platform, { compositions }))
+    // The composition is read inside the lock, so a build that waited sees the patch the one before it stored.
+    return serialisedPerComposition(req.params.id, () => compositions.get(String(user.id), req.params.id)
+      .then(doc => buildComposition(found(doc), user, req.db, platform, { compositions })))
       .then(response => {
         process.stdout.write(`Compiling composition ${req.params.id} (${platform}): ${response.success ? 'success' : 'failure'}\n`);
         res.status(200).json(response);

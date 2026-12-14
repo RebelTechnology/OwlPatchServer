@@ -265,3 +265,8 @@ Every bug fix made while moving the patch library, with what was wrong and the c
 - **A patch or resource the device refused was reported as loaded, stored or saved.** The device does not acknowledge anything; it records an error and sends it only in answer to a program stats request. The app reported success as soon as the last message was sent, and the error then showed as an unrelated status line. After the last message and the store, save or run command, the app now requests the program stats, waits for the reply (5 seconds at most), and fails the action with the device's message when it is an error (`test/loader.test.js`: each message of the device's error list, for store, run and save, and a device that answers late).
 
 - **The device lists were stale after a store, an erase or a reset.** After a store or a save the app did not request the lists again, so the page and the next free slot showed the old state until a refresh. After an erase or reset it requested them after a fixed second, while the device was still erasing and rebuilding its registry, and could get an old or incomplete list. The app now requests them when the device has confirmed the transfer or answers a stats request again (`test/deviceLists.test.js`: a device that is busy for three seconds).
+
+- Two `POST /compositions/:id/build` requests for one composition at once each found the composition with no built
+  patch and each stored a new one, leaving an orphan patch and a `built` link to whichever finished last. Builds of
+  a composition now run one after another, the composition is read once the earlier build has finished, and the
+  later build updates the first one's patch. Fixed in "Serialise the builds of one composition".

@@ -160,6 +160,34 @@ describe('POST /compositions/:id/build', () => {
     expect((await api.collection.find({ name: 'My chain' })).length).toBe(1);
   });
 
+  it('makes one patch when the same composition is built twice at once', async () => {
+    const clip = await addPatch('Clip', { 'ClipPatch.hpp': 'class ClipPatch {};' });
+    const id = await save({ clip });
+    const other = await save({ clip }, { name: 'Other chain' });
+    stub.reply = ok;
+    const responses = await Promise.all([ build(id), build(id), build(id), build(other) ]);
+    responses.forEach(response => expect(response.status).toBe(200));
+    const [ a, b, c, o ] = responses.map(response => response.body);
+    expect([ a.success, b.success, c.success, o.success ]).toEqual([ true, true, true, true ]);
+    expect(b.patchId).toBe(a.patchId);
+    expect(c.patchId).toBe(a.patchId);
+    expect(o.patchId).not.toBe(a.patchId);
+    expect((await api.collection.find({ name: 'My chain' })).length).toBe(1);
+    const saved = (await api.request('GET', `/compositions/${id}`, { cookie: alice })).body.result;
+    expect(saved.built).toMatchObject({ patchId: a.patchId, seoName: a.seoName });
+  });
+
+  it('builds the next request after a build that failed', async () => {
+    const clip = await addPatch('Clip', { 'ClipPatch.hpp': 'class ClipPatch {};' });
+    const id = await save({ clip });
+    let calls = 0;
+    stub.reply = () => (++calls === 1 ? { status: 503, headers: { 'Retry-After': '1' }, body: { success: false, message: 'busy' } } : ok());
+    const [ first, second ] = await Promise.all([ build(id), build(id) ]);
+    expect(first.status).toBe(503);
+    expect(second.status).toBe(200);
+    expect(second.body.success).toBe(true);
+  });
+
   it('gives the built patch another name when the composition name is taken', async () => {
     const clip = await addPatch('Clip', { 'ClipPatch.hpp': 'class ClipPatch {};' });
     await addPatch('My chain', null);

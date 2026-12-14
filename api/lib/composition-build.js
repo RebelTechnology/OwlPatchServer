@@ -169,4 +169,24 @@ const buildComposition = async (composition, user, db, platform, { compositions 
   return result(true, answer.stdout, answer.stderr, { patchId: String(patch._id), seoName: patch.seoName });
 };
 
-module.exports = { buildComposition, parametersOf, controlId };
+const queues = new Map();
+
+/**
+ * Runs `task` once the builds of the same composition that were asked for before it have finished, whether they
+ * succeeded or not. Builds of one composition therefore never overlap: the first creates the patch and the later
+ * ones update it. Builds of different compositions run side by side.
+ */
+const serialisedPerComposition = (id, task) => {
+  const key = String(id);
+  const run = (queues.get(key) || Promise.resolve()).catch(() => {}).then(task);
+  const tail = run.catch(() => {});
+  queues.set(key, tail);
+  tail.then(() => {
+    if (queues.get(key) === tail) {
+      queues.delete(key);
+    }
+  });
+  return run;
+};
+
+module.exports = { buildComposition, serialisedPerComposition, parametersOf, controlId };
