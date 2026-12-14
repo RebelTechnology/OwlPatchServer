@@ -461,8 +461,8 @@ otherwise. Connect uses the first `OWL-*` port, as the Connect to Device button 
 A user's saved compositions: a series chain of library fx and the hardware controls that drive their parameters, as
 the composition editor writes it. For signed-in users only (anonymous `401 "Access denied."`), and a user only ever
 sees and changes their own: another user's composition is `404`, as a malformed id is. A `compositions` collection:
-`{ _id, userId, name, descriptor, boxes, createdAt, updatedAt }`. Writes need `X-Requested-With`. This is storage only:
-nothing here compiles a composition.
+`{ _id, userId, name, descriptor, boxes, built?, createdAt, updatedAt }`. Writes need `X-Requested-With`. Saving only stores;
+`POST /compositions/:id/build` compiles.
 
 - `GET /compositions`: `200 { success: true, result: [ { id, name, boxCount, createdAt, updatedAt } ] }`, most
   recently updated first.
@@ -472,7 +472,11 @@ nothing here compiles a composition.
 - `PUT /compositions/:id` `{ name, descriptor, boxes }`: replaces the three fields; `200 { success: true, result:
   composition }`, `404`.
 
-A composition is `{ id, name, descriptor, boxes, createdAt, updatedAt }`.
+- `POST /compositions/:id/build` `{ platform? }`: builds the saved composition (below). `platform` is `OWL2` (the default,
+  which also makes the web build) or `OWL3`.
+
+A composition is `{ id, name, descriptor, boxes, built, createdAt, updatedAt }`; `built` is `null` until it has been
+built, then `{ patchId, seoName, builtAt }` of the patch that holds the build.
 
 - `name`: 1 to 100 characters after trimming, no control characters. Not unique.
 - `descriptor`: the composition descriptor (`composition/docs/descriptor.md`), at most 32 boxes. It must pass the
@@ -485,6 +489,34 @@ A composition is `{ id, name, descriptor, boxes, createdAt, updatedAt }`.
 
 A body that fails is `400 { type: "not_valid", field: "name" | "descriptor" | "boxes", message }`; for `descriptor`
 the validator's messages are also in `errors` (an array of strings that start with the path of the field).
+
+#### Building a composition: `POST /compositions/:id/build`
+
+Owner only, with the same authentication as the rest of `/compositions` (anonymous `401`, another user's or a malformed
+id `404`, no `X-Requested-With` `403`, a `platform` other than `OWL2` or `OWL3` `400`). The API reads the sources of each
+box from the library patch named in `boxes` (the files of its `github` list, as `PUT /builds/:id` reads them; the main
+file is the class file of a C++ box, the `.dsp` of a Faust box), and sends the compiler service the descriptor and those
+sources only (`compilationType: "composition"`, compiler/README.md). The service runs the composition compiler
+(`composition/bin/compose.js`) and answers like any compile.
+
+The answer is the one of `PUT /builds/:id`, `200 { message, stdout, stderr, success, status: 200 }`. A build that cannot
+be made is `success: false`, not an HTTP error:
+
+- a box whose library patch has no source, is gone from the library, or is private to someone else gives
+  `errors: [ { box, message } ]`, one for every such box, each message naming the box and its patch
+  (`Box "bare" (patch "Bare"): No source code available for this patch.`), and `stderr` holds the same lines; the
+  compiler is not called;
+- a language that cannot be composed, or any other failure of the compiler (a compile error, a patch that does not fit),
+  is the compiler's own message in `stderr`.
+
+`503` (compiler busy, with `Retry-After`), `502` and `504` are as for `PUT /builds/:id`; nothing is stored then.
+
+A successful build adds `patchId` and `seoName` and is stored as a patch of the user's own, `published: false`, named like
+the composition (with the last six characters of the composition's id added when another patch has that name), with the
+frame's inputs and outputs, a parameter for each hardware control the descriptor assigns (named as the descriptor names
+it) and no source files. It is a patch like any other: `GET /patch/:id`, `GET /builds/:id?format=sysex|js` and the web
+preview and device loading in the SPA work on it. Building again replaces its builds in place; `built` on the composition
+names it. Only the platform asked for is built: `OWL2` makes the `.syx` and the web build, `OWL3` its `.syx`.
 
 ### Collections: `/collections`
 

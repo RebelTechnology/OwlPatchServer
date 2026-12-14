@@ -3,7 +3,9 @@
 # compile through the HTTP service in the compiler image, on the pinned OwlProgram toolchain:
 #   - compiler/test/fixtures/Gain (two files) must give success:true, a well-formed OWL sysex
 #     (syx.js) and a web build that runs and passes audio (webjs.js);
-#   - the same patch with a syntax error must give HTTP 200, success:false and the compiler's error.
+#   - the same patch with a syntax error must give HTTP 200, success:false and the compiler's error;
+#   - a composition (two C++ fx in series, composition/test/fixtures) must build to a well-formed .syx and a
+#     web build that runs, and one with a Pd box must give success:false with the reason.
 # The container has no network: the requests go through `docker exec` (post.js), so no port is
 # published at all. One container, named after $OPL_SESSION, removed on exit, also on failure.
 # Needs docker and node 20+. Run from anywhere.
@@ -15,7 +17,7 @@ command -v node >/dev/null 2>&1 || { echo "node not found"; exit 1; }
 out=build/compiler-check
 name="${OPL_SESSION:-local}-compiler"
 mkdir -p "$out" || exit 2
-rm -f "$out"/*.json "$out"/*.out "$out"/patch.*
+rm -f "$out"/*.json "$out"/*.out "$out"/patch.* "$out"/comp.syx "$out"/comp.js
 
 teardown() {
   docker rm -f "$name" >/dev/null 2>&1
@@ -50,6 +52,14 @@ const broken = Object.assign({}, base, { files: [
 fs.writeFileSync(process.argv[1] + "/ok.json", JSON.stringify(ok));
 fs.writeFileSync(process.argv[1] + "/broken.json", JSON.stringify(broken));
 ' "$out" || exit 1
+fx=composition/test/fixtures
+node compiler/test/composition-request.js $fx/descriptors/clip-lowpass.json "$out/comp.json" \
+  --box clip=$fx/boxes/SoftClipFx/SoftClipFx.hpp --box lowpass=$fx/boxes/OnePoleFx/OnePoleFx.hpp || exit 1
+node -e '
+const fs = require("fs");
+const r = JSON.parse(fs.readFileSync(process.argv[1] + "/comp.json", "utf8"));
+r.descriptor.chain[1].language = "pd";
+fs.writeFileSync(process.argv[1] + "/comp-pd.json", JSON.stringify(r));' "$out" || exit 1
 
 echo "== start $name"
 docker rm -f "$name" >/dev/null 2>&1
@@ -105,6 +115,34 @@ if (Object.keys(r.outputs).length) bad.push("outputs for a failed compile");
 if (bad.length) { console.error(bad.join("; ") + "\n" + r.stderr); process.exit(1); }
 console.log("success:false, " + r.stderr.split("\n").find(l => / error/.test(l)).trim());
 ' "$out/broken.out" || { echo "the syntax error was not reported as a failed compile"; exit 1; }
+
+echo "== compile a composition"
+compile comp
+node -e '
+const fs = require("fs");
+const [file, dir] = process.argv.slice(1);
+const lines = fs.readFileSync(file, "utf8").split("\n");
+if (lines[0] !== "HTTP 200") { console.error(lines.join("\n").slice(0, 2000)); process.exit(1); }
+const r = JSON.parse(lines.slice(1).join("\n"));
+if (r.success !== true) { console.error(r.message + "\n" + r.stdout + r.stderr); process.exit(1); }
+fs.writeFileSync(dir + "/comp.syx", Buffer.from(r.outputs.sysex.content, "base64"));
+fs.writeFileSync(dir + "/comp.js", Buffer.from(r.outputs.web.content, "base64"));
+console.log(r.message + " " + r.stdout.trim().split("\n").slice(-2).join("; "));
+' "$out/comp.out" "$out" || { echo "the composition did not build"; exit 1; }
+node compiler/test/syx.js "$out/comp.syx" 1024 || exit 1
+node compiler/test/webjs.js "$out/comp.js" Composition || exit 1
+
+echo "== compile a composition with a Pd box"
+compile comp-pd
+node -e '
+const fs = require("fs");
+const lines = fs.readFileSync(process.argv[1], "utf8").split("\n");
+const r = JSON.parse(lines.slice(1).join("\n"));
+if (lines[0] !== "HTTP 200" || r.success !== false || !/language "pd" is not supported in a composition/.test(r.stderr) || Object.keys(r.outputs).length) {
+  console.error(lines[0] + " " + (r.stderr || r.message)); process.exit(1);
+}
+console.log("success:false, " + r.stderr.split("\n").find(l => /not supported/.test(l)).trim());
+' "$out/comp-pd.out" || { echo "the Pd box was not refused with its reason"; exit 1; }
 
 echo "== job directories removed"
 # .cache/rosetta is Docker Desktop's x86 emulation on an arm64 Mac (HOME is /jobs), not a job.

@@ -26,6 +26,9 @@ function load(env) {
     image: env.OWLPROGRAM_IMAGE || '',
     commit: env.OWLPROGRAM_COMMIT || '',
     owlDir: env.OWL_DIR || '/owl',
+    // The composition compiler and the OwlProgram files it needs laid over a job's copy of owlDir (composition.js).
+    compositionDir: env.COMPOSITION_DIR || '/srv/composition',
+    overlayDir: env.COMPOSITION_OVERLAY_DIR || '/srv/overlay',
     jobsDir: env.COMPILER_JOBS_DIR || '/jobs',
     make: env.COMPILER_MAKE || 'make',
     hvcc: env.COMPILER_HVCC || 'hvcc', // the Heavy compiler, on the image's PATH (pipx, under /root/.local)

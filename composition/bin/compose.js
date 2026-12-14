@@ -27,6 +27,10 @@ options:
   --target LIST    comma separated: OWL2, OWL3, web (default: every platform given an image, and web)
   --owlprogram DIR an OwlProgram checkout whose build files go over the image's /owl
   --timeout S      seconds a build may take (default 600)
+  --local DIR      build with the toolchain this process runs in, an OwlProgram tree at DIR with the files a
+                   composition needs already in it (the compiler service's image), not in a container; needs no
+                   --image, builds OWL platform DIR was built for, named by --platform
+  --platform P     with --local: OWL2 or OWL3, the platform the libraries in DIR are built for (default OWL2)
 `;
 
 function fail(message) {
@@ -48,6 +52,8 @@ function parseArgs(argv) {
     else if (a === '--target') args.target = value().split(',');
     else if (a === '--owlprogram') args.owlprogram = value();
     else if (a === '--timeout') args.timeout = Number(value());
+    else if (a === '--local') args.local = value();
+    else if (a === '--platform') args.platform = value();
     else if (a === '--image') {
       const m = /^(OWL2|OWL3)=(.+)$/.exec(value());
       if (!m) fail('--image needs PLATFORM=IMAGE, with PLATFORM OWL2 or OWL3');
@@ -72,8 +78,8 @@ function translateFaust(descriptor, boxes, args) {
     .map((b) => ({ id: b.id, main: boxes[b.id].main, base: boxes[b.id].main.replace(/\.dsp$/, ''), files: boxes[b.id].files }));
   if (todo.length === 0) return undefined;
   const image = args.image.OWL2 || args.image.OWL3;
-  if (!image) fail('a Faust box is translated with faust in the toolchain image: give --image OWL2=IMAGE or --image OWL3=IMAGE');
-  const result = faust.translate({ boxes: todo, image, owlprogram: args.owlprogram });
+  if (!image && !args.local) fail('a Faust box is translated with faust in the toolchain image: give --image OWL2=IMAGE or --image OWL3=IMAGE');
+  const result = faust.translate({ boxes: todo, image, owlprogram: args.owlprogram, local: args.local ? { owlDir: args.local } : undefined });
   if (result.errors.length) fail(`cannot build the Faust boxes:\n  ${result.errors.join('\n').replace(/\n/g, '\n  ')}`);
   return result;
 }
@@ -116,6 +122,11 @@ function main(argv) {
   if (command === 'generate') return 0;
 
   const name = patchName(args, descriptorPath);
+  if (args.local) {
+    const platform = args.platform || 'OWL2';
+    if (!['OWL2', 'OWL3'].includes(platform)) fail('--platform is OWL2 or OWL3');
+    args.image = { [platform]: 'local' };
+  }
   const platforms = Object.keys(args.image);
   const targets = args.target || platforms.concat('web');
   if (platforms.length === 0) fail('build needs a toolchain image: --image OWL2=IMAGE and/or --image OWL3=IMAGE');
@@ -127,6 +138,7 @@ function main(argv) {
     const r = build({
       generated, name, target, image: args.image[platform], makePlatform: platform,
       outDir: path.join(args.out, 'build'), owlprogram: args.owlprogram, timeoutS: args.timeout,
+      local: args.local ? { owlDir: args.local } : undefined,
     });
     if (r.ok) {
       console.log(r.summary);

@@ -326,3 +326,94 @@ test('server: compiles, reports failures with 200, refuses a third concurrent co
   // Nothing was written outside the job directories.
   fs.readdirSync(jobsDir).forEach(d => assert.match(d, /^[0-9a-f]{24}$/));
 });
+
+// A composition: the request is checked here, the sources are laid out for composition/bin/compose.js, and the
+// answer has the shape of any other compile. compose.js is stood in for by a script that records its arguments.
+const compBody = extra => Object.assign({
+  name: 'My chain',
+  compilationType: 'composition',
+  descriptor: { version: 1 },
+  boxes: {
+    clip: { main: 'ClipPatch.hpp', files: [{ name: 'ClipPatch.hpp', content: b64('class ClipPatch {};') }, { name: 'Curve.h', content: b64('//') }] },
+    lowpass: { main: 'LowPatch.hpp', files: [{ name: 'LowPatch.hpp', content: b64('class LowPatch {};') }] },
+  },
+}, extra);
+
+test('request: a composition is a descriptor and the sources of each box', () => {
+  const job = parse(compBody(), cfg0);
+  assert.strictEqual(job.compilationType, 'composition');
+  assert.deepStrictEqual(job.targets, ['sysex', 'web']);
+  assert.deepStrictEqual(Object.keys(job.boxes), ['clip', 'lowpass']);
+  assert.strictEqual(job.boxes.clip.files[1].content.toString(), '//');
+  assert.deepStrictEqual(parse(compBody({ targets: ['sysex'] }), cfg0).targets, ['sysex']);
+  // The sources of a language that cannot be composed get through, to be refused with their reason.
+  assert.ok(parse(compBody({ boxes: { p: { main: 'p.pd', files: [{ name: 'p.pd', content: '' }] } } }), cfg0));
+});
+
+test('request: refuses a composition with unsafe or missing input', () => {
+  const bad = (extra, re) => assert.throws(() => parse(compBody(extra), cfg0), re);
+  bad({ descriptor: [] }, /descriptor must be an object/);
+  bad({ boxes: {} }, /1 to 32 entries/);
+  bad({ boxes: { '../x': { main: 'a.hpp', files: [{ name: 'a.hpp', content: '' }] } } }, /not a box id/);
+  bad({ boxes: { a: { main: 'a.hpp', files: [] } } }, /at least one file/);
+  bad({ boxes: { a: { main: 'b.hpp', files: [{ name: 'a.hpp', content: '' }] } } }, /main must name one of its files/);
+  bad({ boxes: { a: { main: 'a.hpp', files: [{ name: '../a.hpp', content: '' }] } } }, /not an allowed file name/);
+  bad({ boxes: { a: { main: 'a.exe', files: [{ name: 'a.exe', content: '' }] } } }, /extension "exe"/);
+  bad({ boxes: { a: { main: 'a.hpp', files: [{ name: 'a.hpp', content: '!' }] } } }, /base64/);
+  bad({ targets: ['heavy'] }, /targets must be/);
+  bad({ platform: 'OWL3' }, /builds for OWL2/);
+});
+
+test('server: a composition is built by compose.js with the descriptor and the box sources only', async t => {
+  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'opl-compiler-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const compositionDir = path.join(dir, 'composition');
+  fs.mkdirSync(path.join(compositionDir, 'bin'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'owl'));
+  fs.mkdirSync(path.join(dir, 'overlay'));
+  fs.writeFileSync(path.join(dir, 'owl', 'Makefile'), 'old');
+  fs.writeFileSync(path.join(dir, 'overlay', 'Makefile'), 'new');
+  fs.writeFileSync(path.join(compositionDir, 'bin', 'compose.js'), `
+const fs = require('fs');
+const a = process.argv.slice(2);
+const at = f => a[a.indexOf(f) + 1];
+const out = at('--out');
+if (JSON.parse(fs.readFileSync(a[1], 'utf8')).fail) { console.error('compose: cannot build:\\n  box "clip": nope'); process.exit(1); }
+const make = fs.readFileSync(at('--local') + '/Makefile', 'utf8');
+const boxes = a.filter((x, i) => a[i - 1] === '--box').map(x => x + ':' + fs.readdirSync(require('path').dirname(x.split('=')[1])).join('+'));
+fs.mkdirSync(out + '/build/OWL2/build', { recursive: true });
+fs.mkdirSync(out + '/build/web/build/web', { recursive: true });
+fs.writeFileSync(out + '/build/OWL2/build/patch.syx', 'syx ' + make);
+fs.writeFileSync(out + '/build/web/build/web/patch.js', 'js');
+console.log(JSON.stringify({ boxes, target: at('--target'), platform: at('--platform'), name: at('--name') }));
+`);
+  const jobsDir = path.join(dir, 'jobs');
+  fs.mkdirSync(jobsDir);
+  const cfg = Object.assign({}, cfg0, { jobsDir, owlDir: path.join(dir, 'owl'), overlayDir: path.join(dir, 'overlay'), compositionDir, timeoutS: 30 });
+  const server = createServer(cfg);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const port = server.address().port;
+
+  const ok = await post(port, compBody());
+  assert.strictEqual(ok.status, 200);
+  assert.strictEqual(ok.body.success, true, JSON.stringify(ok.body));
+  // The overlay is laid over a copy of the toolchain; the toolchain itself is untouched.
+  assert.strictEqual(Buffer.from(ok.body.outputs.sysex.content, 'base64').toString(), 'syx new');
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'owl', 'Makefile'), 'utf8'), 'old');
+  assert.strictEqual(ok.body.outputs.web.name, 'patch.js');
+  const said = JSON.parse(ok.body.stdout.trim().split('\n').pop());
+  assert.deepStrictEqual(said.boxes.map(b => b.split('=')[0]), ['clip', 'lowpass']);
+  assert.match(said.boxes[0], /^clip=.*\/clip\/ClipPatch.hpp:ClipPatch.hpp\+Curve.h$/);
+  assert.deepStrictEqual([said.target, said.platform, said.name], ['OWL2,web', 'OWL2', 'My_chain']);
+
+  const sysexOnly = await post(port, compBody({ targets: ['sysex'] }));
+  assert.deepStrictEqual(Object.keys(sysexOnly.body.outputs), ['sysex']);
+
+  const broken = await post(port, compBody({ descriptor: { fail: true } }));
+  assert.strictEqual(broken.status, 200);
+  assert.strictEqual(broken.body.success, false);
+  assert.match(broken.body.stderr, /box "clip": nope/);
+  assert.deepStrictEqual(broken.body.outputs, {});
+  assert.deepStrictEqual(fs.readdirSync(jobsDir), []); // every job directory is removed
+});

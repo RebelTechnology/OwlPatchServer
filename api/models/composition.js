@@ -8,6 +8,7 @@ const MAX_COMPOSITIONS_PER_USER = 100;
 /**
  * Saved compositions: { _id, userId, name, descriptor, boxes, createdAt, updatedAt }.
  *
+ * `built`, once the composition has been built: `{ patchId, seoName, builtAt }` of the patch that holds the build.
  * `userId` is the string form of the owner's `_id`. `descriptor` is the composition descriptor as validated by
  * lib/composition.js; `boxes` says which library patch each of its boxes is.
  */
@@ -50,6 +51,11 @@ class CompositionModel {
     const set = Object.assign({}, fields, { updatedAt: new Date() });
     await this._collection.update({ _id: existing._id }, { $set: set });
     return Object.assign({}, existing, set);
+  }
+
+  /** Records the library patch that holds the build of one of the user's compositions: `{ patchId, seoName }`. */
+  setBuilt(userId, _id, built) {
+    return this._collection.update({ _id, userId }, { $set: { built: Object.assign({ builtAt: new Date() }, built) } });
   }
 }
 

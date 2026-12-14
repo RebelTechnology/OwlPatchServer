@@ -6,6 +6,8 @@ const errorResponse = require('../lib/error-response');
 const composition = require('../lib/composition');
 const CompositionModel = require('../models/composition');
 const { requireUser } = require('../middleware/session');
+const { buildComposition } = require('../lib/composition-build');
+const { PLATFORMS, DEFAULT_PLATFORM } = require('../lib/patch-build');
 
 const OBJECT_ID = /^[0-9a-f]{24}$/;
 
@@ -14,6 +16,7 @@ const full = doc => ({
   name: doc.name,
   descriptor: doc.descriptor,
   boxes: doc.boxes,
+  built: doc.built || null,
   createdAt: doc.createdAt,
   updatedAt: doc.updatedAt,
 });
@@ -69,5 +72,37 @@ router.put('/:id', (req, res) => Promise.resolve()
   .then(fields => new CompositionModel(req.db).update(String(res.locals.userInfo.id), req.params.id, fields))
   .then(doc => res.status(200).json({ success: true, result: full(found(doc)) }))
   .catch(error => errorResponse(error, res)));
+
+/**
+ * POST /compositions/:id/build   { platform?: 'OWL2' | 'OWL3' }
+ *
+ * Builds the composition with the compiler service and stores the result as a patch of the user's own; see
+ * lib/composition-build.js. A failed build is 200 with `success: false`, as PUT /builds/:id answers it.
+ */
+router.post('/:id/build', (req, res) => Promise.resolve()
+  .then(() => {
+    checkId(req.params.id);
+    const platform = String((req.body && req.body.platform) || DEFAULT_PLATFORM).toUpperCase();
+    if (!PLATFORMS.includes(platform)) {
+      throw { public: true, status: 400, message: 'Invalid platform.' };
+    }
+    return platform;
+  })
+  .then(platform => {
+    const user = res.locals.userInfo;
+    const compositions = new CompositionModel(req.db);
+    return compositions.get(String(user.id), req.params.id)
+      .then(doc => buildComposition(found(doc), user, req.db, platform, { compositions }))
+      .then(response => {
+        process.stdout.write(`Compiling composition ${req.params.id} (${platform}): ${response.success ? 'success' : 'failure'}\n`);
+        res.status(200).json(response);
+      });
+  })
+  .catch(error => {
+    if (error && error.status === 503 && error.retryAfter) {
+      res.setHeader('Retry-After', String(error.retryAfter));
+    }
+    return errorResponse(error, res);
+  }));
 
 module.exports = router;

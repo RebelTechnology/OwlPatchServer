@@ -11,6 +11,7 @@ const { metadataH } = require('./metadata');
 const { types, targets } = require('./types');
 const { run } = require('./run');
 const { exportHeavy } = require('./heavy');
+const { compileComposition } = require('./composition');
 
 // The environment make sees: nothing from the request, nothing from the service's own environment
 // beyond what the toolchain needs.
@@ -38,6 +39,11 @@ async function compile(job, cfg) {
     await fs.promises.mkdir(path.join(dirs.build, 'Source'), { recursive: true, mode: 0o700 });
     await fs.promises.mkdir(dirs.src, { mode: 0o700 });
     await fs.promises.mkdir(dirs.tmp, { mode: 0o700 });
+    if (job.compilationType === 'composition') {
+      const answer = await compileComposition(job, cfg, Object.assign({ root }, dirs), makeEnv);
+      answer.durationMs = Date.now() - started;
+      return answer;
+    }
     const type = types[job.compilationType];
     for (const f of job.files) {
       // request.js only lets through plain file names; 'wx' refuses to follow or overwrite anything.

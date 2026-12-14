@@ -1,0 +1,246 @@
+BUILDROOT   ?= .
+BUILD       ?= $(BUILDROOT)/Build
+
+ifeq ($(CONFIG),Debug)
+CPPFLAGS    ?= -g -Wall -Wcpp -Wunused-function -DDEBUG -DUSE_FULL_ASSERT
+ASFLAGS      = -g
+endif
+
+ifeq ($(CONFIG),Release)
+CPPFLAGS    ?= -O3 -ffast-math -DNDEBUG
+endif
+
+# Code Paths
+SOURCE       = $(BUILDROOT)/Source
+LIBSOURCE    = $(BUILDROOT)/LibSource
+BUILDSOURCE  = $(BUILD)/Source
+TESTPATCHES  = $(BUILDROOT)/TestPatches
+CMSIS        = $(BUILDROOT)/Libraries/CMSIS
+DSPLIB       = $(BUILDROOT)/Libraries/CMSIS/DSP/Source
+
+# Tool path
+# TOOLROOT ?= Tools/gcc-arm-none-eabi-9-2020-q2-update/bin/
+
+# Tools
+CC=$(TOOLROOT)arm-none-eabi-gcc
+LD=$(TOOLROOT)arm-none-eabi-gcc
+AR=$(TOOLROOT)arm-none-eabi-gcc-ar
+AS=$(TOOLROOT)arm-none-eabi-as
+NM=$(TOOLROOT)arm-none-eabi-nm
+CXX=$(TOOLROOT)arm-none-eabi-g++
+GDB=$(TOOLROOT)arm-none-eabi-gdb
+SIZE=$(TOOLROOT)arm-none-eabi-size
+RANLIB=$(TOOLROOT)arm-none-eabi-ranlib
+OBJCOPY=$(TOOLROOT)arm-none-eabi-objcopy
+OBJDUMP=$(TOOLROOT)arm-none-eabi-objdump
+
+# Compilation Flags
+LDLIBS   = -lm
+LDFLAGS  = -Wl,--gc-sections
+LDFLAGS += -fpic
+LDFLAGS += -fpie
+LDFLAGS += -flto
+CXXFLAGS = -fno-rtti
+CXXFLAGS += -fno-exceptions
+ifdef HEAVY
+# Generated Heavy sources (mainline hvcc): force the scalar path. HvUtils.h only
+# forces HV_SIMD_NONE=1 if some HV_SIMD_* macro is already truthy; otherwise it
+# auto-detects from __ARM_NEON__/__SSE__ and leaves the scalar helpers out,
+# breaking the Cortex-M build (hv_shl_i/hv_rint_f undeclared). Define it =1.
+# NB: do NOT define __unix__ here — on ARM it skews HvUtils' host detection.
+CPPFLAGS    += -DHV_SIMD_NONE=1
+CPPFLAGS    += -DHV_BARE_METAL # no OS: skip HvUtils' platform detection warning
+endif
+ifdef FAUST
+ifneq (,$(findstring soundfile,$(FAUSTOPTS)))
+CPPFLAGS    += -DSOUNDFILE
+endif
+endif
+
+ifeq ($(PLATFORM),OWL0)
+## Flags for F1
+ARCH_FLAGS = -mcpu=cortex-m0 -mfloat-abi=soft -msoft-float
+DEF_FLAGS = -DSTM32F1XX -DARM_MATH_CM0 -D__FPU_PRESENT=0 -D__FPU_USED=0U
+LDSCRIPT    ?= $(BUILDROOT)/Source/owl0.ld
+else ifeq ($(PLATFORM),OWL1)
+## Flags for F40x
+ARCH_FLAGS = -mcpu=cortex-m4 -mfloat-abi=hard -mfpu=fpv4-sp-d16
+DEF_FLAGS = -DSTM32F4XX -DARM_MATH_CM4 -D__FPU_PRESENT=1 -D__FPU_USED=1U
+LDSCRIPT    ?= $(BUILDROOT)/Source/owl1.ld
+else ifeq ($(PLATFORM),OWL2)
+## Flags for F42x/F43x
+ARCH_FLAGS = -mcpu=cortex-m4 -mfloat-abi=hard -mfpu=fpv4-sp-d16
+DEF_FLAGS = -DSTM32F4XX -DARM_MATH_CM4 -D__FPU_PRESENT=1 -D__FPU_USED=1U
+LDSCRIPT    ?= $(BUILDROOT)/Source/owl2.ld
+else ifeq ($(PLATFORM),OWL3)
+## Flags for H7
+ARCH_FLAGS = -mcpu=cortex-m7 -mfloat-abi=hard -mfpu=fpv5-d16
+DEF_FLAGS = -DSTM32H7XX -DARM_MATH_CM7 -D__FPU_PRESENT=1 -D__FPU_USED=1U
+LDSCRIPT    ?= $(BUILDROOT)/Source/owl3.ld
+else
+$(error PLATFORM="$(PLATFORM)" not recognized. Known platforms: OWL0, OWL1, OWL2, OWL3. See README)
+endif
+
+ARCH_FLAGS += -fsingle-precision-constant -mthumb
+DEF_FLAGS +=  -DDSY_CORE_DSP -DDSY_CUSTOM_DSP -DARM_MATH_LOOPUNROLL
+DEF_FLAGS += "-DPATCHNAME=\"$(PATCHNAME)\""
+# DEF_FLAGS = -DSTM32F745xx -DARM_MATH_CM7 -D__FPU_PRESENT=1 -D__FPU_USED=1U
+INC_FLAGS = -I$(BUILDROOT)/Libraries -I$(PERIPH_FILE)/inc -I$(SOURCE)
+INC_FLAGS += -I$(CMSIS)/Include -I$(CMSIS)/Core/Include -I$(CMSIS)/DSP/Include -I$(CMSIS)/DSP/PrivateInclude
+CPPFLAGS += $(ARCH_FLAGS) $(INC_FLAGS) $(DEF_FLAGS)
+CPPFLAGS += -D__PROGRAM_START=1 # prevent compilation of __cmsis_start function
+CFLAGS   += -std=gnu11
+CXXFLAGS += -std=gnu++17
+LDFLAGS  += -T$(LDSCRIPT) $(ARCH_FLAGS)
+CPPFLAGS += -I$(PATCHSOURCE)
+CPPFLAGS += -I$(LIBSOURCE)
+CPPFLAGS += -I$(BUILDSOURCE)
+CPPFLAGS += -I$(TESTPATCHES)
+CPPFLAGS += -DARM_CORTEX
+CPPFLAGS += -DEXTERNAL_SRAM
+# GCC 13: -ffreestanding forces __STDC_HOSTED__=0, which makes libstdc++'s
+# bits/requires_hosted.h hard-error on <cmath>/<algorithm> (and pull the tr1
+# special-function templates referencing the absent std::__throw_domain_error).
+# Neither -D_GLIBCXX_HOSTED=1 nor -fhosted override it. Dropping -ffreestanding
+# is safe: -nostdlib -nostartfiles still produce the freestanding binary the
+# linker needs; -ffreestanding only set __STDC_HOSTED__ and main()
+# special-casing, neither of which this RAM-resident patch relies on.
+# No -fno-builtin: it stopped GCC expanding fminf / fmaxf / floorf / fabsf /
+# sqrtf and friends to single FPU instructions (vminnm, vrintm, vsqrt, ...),
+# leaving calls into newlib. No -mtune: -mcpu already tunes for each platform.
+CPPFLAGS += -nostdlib -nostartfiles
+CPPFLAGS += -fpic
+CPPFLAGS += -fpie
+CPPFLAGS += -fdata-sections
+CPPFLAGS += -ffunction-sections
+CPPFLAGS += -mno-unaligned-access
+CPPFLAGS += -fno-omit-frame-pointer
+CPPFLAGS += -flto
+# GCC 13: the tr1 special-function math templates reference
+# std::__throw_domain_error, absent under -fno-exceptions. Disable the C++
+# special math functions so <cmath> does not pull them in.
+CPPFLAGS += -D_GLIBCXX_USE_STD_SPEC_FUNCS=0
+# CPPFLAGS += -munaligned-access
+# CPPFLAGS += -mlong-calls
+# CPPFLAGS += -mpic-data-is-text-relative
+
+# source files
+PATCH_S_SRC    = $(SOURCE)/startup.s
+PATCH_C_SRC    = $(wildcard $(PATCHSOURCE)/*.c)
+PATCH_CPP_SRC += $(wildcard $(PATCHSOURCE)/*.cpp)
+PATCH_CPP_SRC += PatchProgram.cpp
+PATCH_C_SRC   += $(wildcard $(BUILDSOURCE)/*.c)
+PATCH_CPP_SRC += $(wildcard $(BUILDSOURCE)/*.cpp)
+ifdef USE_PATCH_CONTROLS
+# Patch, PatchProcessor and PatchParameter change with this flag, and the libraries are built without
+# it: the patch carries its own objects, which the linker takes before the libraries' (a patch with
+# boxes that have their own controls, see LibSource/PatchControls.h).
+CPPFLAGS    += -DUSE_PATCH_CONTROLS
+PATCH_CPP_SRC += $(SOURCE)/Patch.cpp $(SOURCE)/PatchProcessor.cpp $(LIBSOURCE)/PatchParameter.cpp
+endif
+ifdef MAXIMILIAN
+PATCH_CPP_SRC := $(filter-out $(PATCHSOURCE)/$(MAXIMILIAN).cpp, $(PATCH_CPP_SRC))
+endif
+PATCH_OBJS += $(addprefix $(BUILD)/, $(notdir $(PATCH_S_SRC:.s=.o)))
+PATCH_OBJS += $(addprefix $(BUILD)/, $(notdir $(PATCH_C_SRC:.c=.o)))
+PATCH_OBJS += $(addprefix $(BUILD)/, $(notdir $(PATCH_CPP_SRC:.cpp=.o)))
+
+# include common make files
+include $(BUILDROOT)/libs.mk
+include $(BUILDROOT)/sources.mk
+
+C_SRC   += $(SOURCE)/heap_5.c
+CPP_SRC += $(SOURCE)/Patch.cpp
+CPP_SRC += $(SOURCE)/PatchProcessor.cpp
+CPP_SRC += $(SOURCE)/main.cpp
+CPP_SRC += $(SOURCE)/operators.cpp
+CPP_SRC += $(SOURCE)/message.cpp
+CPP_SRC += $(SOURCE)/system_tables.cpp
+
+OBJS = $(addprefix $(BUILD)/,$(notdir $(C_SRC:.c=.o)))
+OBJS += $(addprefix $(BUILD)/,$(notdir $(CPP_SRC:.cpp=.o)))
+OBJS += $(addprefix $(BUILD)/,$(notdir $(S_SRC:.S=.o)))
+
+include $(BUILDROOT)/daisysp.mk
+DAISYSP_CPP_SRC = $(wildcard $(DAISYSP)/*/*.cpp)
+DAISYSP_OBJS = $(addprefix $(BUILD)/, $(notdir $(DAISYSP_CPP_SRC:.cpp=.o)))
+
+# Set up search path
+vpath %.S $(sort $(dir $(S_SRC)))
+vpath %.s $(sort $(dir $(S_SRC) $(PATCH_S_SRC)))
+vpath %.c $(sort $(dir $(C_SRC) $(PATCH_C_SRC)))
+vpath %.cpp $(sort $(dir $(CPP_SRC) $(PATCH_CPP_SRC) $(DAISYSP_CPP_SRC)))
+
+.PHONY: libs as map compile size
+
+$(BUILD)/ShortPatchProgram.o: $(SOURCE)/ShortPatchProgram.cpp $(DEPS)
+	$(CXX) -c $(CPPFLAGS) $(CXXFLAGS) -I$(BUILD) $(SOURCE)/ShortPatchProgram.cpp -o $@
+	$(CXX) -MM -MT"$@" $(CPPFLAGS) $(CXXFLAGS) -I$(BUILD) $(SOURCE)/ShortPatchProgram.cpp > $(@:.o=.d)
+
+$(BUILD)/PatchProgram.o: $(SOURCE)/PatchProgram.cpp $(DEPS)
+	$(CXX) -c $(CPPFLAGS) $(CXXFLAGS) -I$(BUILD) $(SOURCE)/PatchProgram.cpp -o $@
+	$(CXX) -MM -MT"$@" $(CPPFLAGS) $(CXXFLAGS) -I$(BUILD) $(SOURCE)/PatchProgram.cpp > $(@:.o=.d)
+
+Libraries/libowlprg.a: $(OBJS)
+	$(AR) rcs $@ $^
+
+Libraries/libdaisysp.a: $(DAISYSP_OBJS)
+	@$(AR) rcs $@ $^
+
+$(BUILD)/$(TARGET).elf: $(PATCH_OBJS) $(LDSCRIPT)
+	@$(LD) $(LDFLAGS) -o $@ $(PATCH_OBJS) $(LDLIBS) Libraries/libdaisysp.a Libraries/libowlprg.a
+
+libs: Libraries/libowlprg.a Libraries/libdaisysp.a
+
+as: $(BUILD)/$(TARGET).elf
+	@$(OBJDUMP) -S $< > $(BUILD)/$(TARGET).s
+
+map: $(PATCH_OBJS) $(LDSCRIPT)
+	@$(LD) $(LDFLAGS) -Wl,-Map=$(BUILD)/$(TARGET).map $(PATCH_OBJS) $(LDLIBS) Libraries/libdaisysp.a Libraries/libowlprg.a
+
+compile: $(BUILD)/$(TARGET).bin
+
+size:
+	$(NM) --print-size --size-sort $(BUILD)/$(TARGET).elf | tail -n 20
+	$(SIZE) $(BUILD)/$(TARGET).elf
+	ls -s $(BUILD)/$(TARGET).bin
+
+# compile and generate dependency info
+$(BUILD)/%.o: %.c
+	$(CC) -c $(CPPFLAGS) $(CFLAGS) $< -o $@
+	$(CC) -MM -MT"$@" $(CPPFLAGS) $(CFLAGS) $< > $(@:.o=.d)
+
+$(BUILD)/%.o: %.cpp
+	$(CXX) -c $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+	$(CXX) -MM -MT"$@" $(CPPFLAGS) $(CXXFLAGS) $< > $(@:.o=.d)
+
+$(BUILD)/%.o: %.cc
+	$(CXX) -c $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+	$(CXX) -MM -MT"$@" $(CPPFLAGS) $(CXXFLAGS) $< > $(@:.o=.d)
+
+$(BUILD)/%.o: %.s
+	$(CC) -c $(CPPFLAGS) $(CFLAGS) $< -o $@
+
+$(BUILD)/%.o: %.S
+	$(CC) -c $(CPPFLAGS) $(CFLAGS) $< -o $@
+
+$(BUILD)/%.s: %.c
+	$(CC) -S $(CPPFLAGS) $(CFLAGS) $< -o $@
+
+$(BUILD)/%.s: %.cpp
+	@$(CXX) -S $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+
+$(BUILD)/%.s: %.cc
+	@$(CXX) -S $(CPPFLAGS) $(CXXFLAGS) $< -o $@
+
+$(BUILD)/%.bin: $(BUILD)/%.elf
+	@$(OBJCOPY) -O binary $< $@
+
+$(BUILD)/%.s: $(BUILD)/%.elf
+	@$(OBJDUMP) -S $< > $@
+
+$(BUILD)/%.map: $(BUILD)/%.elf
+	@$(OBJDUMP) -S $< > $@
+
+# pull in dependencies
+-include $(OBJS:.o=.d) $(SOLO_OBJS:.o=.d) $(MULTI_OBJS:.o=.d)

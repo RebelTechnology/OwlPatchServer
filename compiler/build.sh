@@ -43,7 +43,7 @@ docker build -q --platform linux/amd64 \
   --label "org.rebeltech.owlprogram.image=$base" \
   --label "org.rebeltech.owlprogram.commit=$commit" \
   --label "org.rebeltech.owl.platform=$platform" \
-  -t "$image" "$here" >&2
+  -f "$here/Dockerfile" -t "$image" "$here/.." >&2
 new=$(docker image inspect --format '{{.Id}}' "$image")
 if [ -n "$old" ] && [ "$old" != "$new" ]; then
   docker rmi "$old" >/dev/null 2>&1 || true

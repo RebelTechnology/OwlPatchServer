@@ -16,6 +16,10 @@
 //   /api/compositions                    the user's saved compositions (docs/api.md) as an in-memory list, for the signed-in
 //                                        mock user: GET, POST, GET /<id> and PUT /<id>, with the body checked by the API's
 //                                        own api/lib/composition.js
+//                                        POST /<id>/build: a stand-in for the compile service (no compiler here). The
+//                                        library patch Synthetic_Rack_Button has no source, so a box made from it
+//                                        fails the build and is named; any other composition builds, and its "built
+//                                        patch" is the fixture Synthetic_Gain, which has a device and a web build
 //   /api/me with the cookie mock_user=editor   a signed-in editor (isEditor), who may use the collections routes below
 //   /api/collections*                    the collections API (docs/api.md) as an in-memory store, starting empty:
 //                                        GET for everybody (drafts only for the editor), POST/PUT/DELETE and
@@ -218,7 +222,23 @@ function handleCompositions(req, res, p, signedIn) {
   const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
   if (!signedIn) return json(401, { success: false, status: 401, message: 'Access denied.' });
   const id = (p.match(/^\/api\/compositions\/([^/]+)$/) || [])[1];
+  const buildId = (p.match(/^\/api\/compositions\/([^/]+)\/build$/) || [])[1];
   const present = c => Object.assign({}, c);
+  if (buildId) {
+    const found = compositions.find(c => c.id === buildId);
+    if (!found) return json(404, { success: false, status: 404, message: 'Composition not found.' });
+    if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
+    return req.on('data', () => {}).on('end', () => {
+      const errors = Object.keys(found.boxes).filter(box => found.boxes[box].seoName === 'Synthetic_Rack_Button').map(box => ({
+        box, message: `Box "${box}" (patch "${found.boxes[box].name}"): No source code available for this patch.`,
+      }));
+      if (errors.length) {
+        return json(200, { message: 'Compilation failed.', stdout: '', stderr: errors.map(e => e.message).join('\n') + '\n', success: false, status: 200, errors });
+      }
+      found.built = { patchId: '5a0000000000000000000001', seoName: 'Synthetic_Gain', builtAt: new Date().toISOString() };
+      return json(200, { message: 'Compilation succeeded.', stdout: 'OWL2: patch.syx 23255 bytes; RAM 20408 of 147456 bytes\nweb: patch.js 52375 bytes\n', stderr: '', success: true, status: 200, patchId: found.built.patchId, seoName: found.built.seoName });
+    });
+  }
   const read = cb => {
     let body = '';
     req.on('data', d => { body += d; });
