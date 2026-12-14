@@ -1,4 +1,5 @@
 # The compiler service: the pinned OwlProgram toolchain image plus a small HTTP service.
+# The build context is the repository root (compiler/Dockerfile.dockerignore keeps out all but what is copied).
 # Build with compiler/build.sh, which passes OWLPROGRAM_IMAGE from compiler/image.conf.
 # Never build OwlProgram's own Dockerfile here: it takes hours and tens of GB.
 # OWLPROGRAM_FROM is what to build on: the same as OWLPROGRAM_IMAGE, or for a local image pinned by id (which
@@ -23,7 +24,12 @@ RUN groupadd --gid 10001 owl \
  && chown owl:owl /jobs \
  && chown -R owl:owl /opt/emsdk/upstream/emscripten/cache
 
-COPY src/ /srv/compiler/src/
+COPY compiler/src/ /srv/compiler/src/
+# The composition compiler, and the OwlProgram files it needs that the toolchain image does not have yet
+# (compiler/update-overlay.sh); src/composition.js lays them over a copy of /owl for each composition.
+COPY composition/bin/ /srv/composition/bin/
+COPY composition/src/ /srv/composition/src/
+COPY compiler/overlay/ /srv/overlay/
 
 ENV OWL_PLATFORM=${OWL_PLATFORM} \
     OWLPROGRAM_IMAGE=${OWLPROGRAM_IMAGE} \

@@ -70,6 +70,27 @@ const toRequest = (patch, files, { compilationType, targets, main, platform } = 
 };
 
 /**
+ * The `POST /compile` body for a composition (compiler/src/composition.js): its descriptor and, for each box id, the
+ * box's sources, `{ main, files: [{ name, content: Buffer }] }`.
+ */
+const toCompositionRequest = ({ name, descriptor, boxes, targets, platform }) => {
+  const body = { name, compilationType: 'composition', descriptor, boxes: {} };
+  Object.keys(boxes).forEach(id => {
+    body.boxes[id] = {
+      main: boxes[id].main,
+      files: boxes[id].files.map(file => ({ name: file.name, content: Buffer.from(file.content).toString('base64') })),
+    };
+  });
+  if (targets !== undefined) {
+    body.targets = targets;
+  }
+  if (platform !== undefined) {
+    body.platform = platform;
+  }
+  return body;
+};
+
+/**
  * One HTTP request to the service. Resolves to { status, headers, body } with `body` parsed as JSON (or null);
  * rejects with a public 502 or 504 error.
  */
@@ -168,6 +189,7 @@ const health = async options => {
 
 module.exports = {
   toRequest,
+  toCompositionRequest,
   compile,
   health,
   BUSY_MESSAGE,

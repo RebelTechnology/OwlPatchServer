@@ -359,6 +359,9 @@ module.exports = {
   hasSysexBuild,
   compilerLabel,
   sysexFile,
+  storeOutputs,
+  failureLog,
+  SAFE_NAME,
   PLATFORMS,
   DEFAULT_PLATFORM,
 };

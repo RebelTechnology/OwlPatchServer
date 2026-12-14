@@ -43,6 +43,8 @@ const CompositionPage = () => {
   const [saved, setSaved] = useState([]);
   const [pick, setPick] = useState({ control: 'A', target: '' });
   const [busy, setBusy] = useState(false);
+  const [built, setBuilt] = useState(null);
+  const [build, setBuild] = useState({ running: false, results: [] });
   const justSaved = useRef(null);
   const loggedIn = !!currentUser.loggedIn;
 
@@ -69,6 +71,8 @@ const CompositionPage = () => {
       if (!live) return;
       if (body.success === false) { setStatus({ message: '', error: body.message || 'Could not load the composition.', loading: false }); return; }
       setDoc(fromSaved(body.result));
+      setBuilt(body.result.built || null);
+      setBuild({ running: false, results: [] });
       setSelected(null);
       setStatus({ message: '', error: '', loading: false });
     }).catch((e) => live && setStatus({ message: '', error: e.message, loading: false }));
@@ -98,19 +102,45 @@ const CompositionPage = () => {
   };
 
   const errors = problems(doc);
-  const save = () => {
+  // Saves the composition; resolves to its id, or null after showing why it could not be saved.
+  const persist = () => {
     const body = toBody(doc);
     setStatus({ message: '', error: '', loading: false });
-    apiRequest(id ? '/compositions/' + encodeURIComponent(id) : '/compositions', {
+    return apiRequest(id ? '/compositions/' + encodeURIComponent(id) : '/compositions', {
       method: id ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then(jsonOf).then((result) => {
-      if (result.success === false) { fail(result.message || 'Could not save.'); return; }
+      if (result.success === false) { fail(result.message || 'Could not save.'); return null; }
       setStatus({ message: 'Saved.', error: '', loading: false });
       loadList();
       if (!id) { justSaved.current = result.result.id; navigate('/compose/' + result.result.id, { replace: true }); }
-    }).catch((e) => fail(e.message));
+      return result.result.id;
+    }).catch((e) => { fail(e.message); return null; });
+  };
+  const save = () => { persist(); };
+
+  // Builds the saved composition for each OWL platform (the first also makes the web build that plays here).
+  const buildPlatform = (compositionId, platform) => apiRequest('/compositions/' + encodeURIComponent(compositionId) + '/build', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ platform }),
+  }).then(jsonOf).then((r) => ({ platform, ...r, success: r.success === true })).catch((e) => ({ platform, success: false, message: e.message }));
+  const buildComposition = () => {
+    setBuild({ running: true, results: [] });
+    persist().then((compositionId) => {
+      if (!compositionId) { setBuild({ running: false, results: [] }); return undefined; }
+      return buildPlatform(compositionId, 'OWL2')
+        .then((first) => {
+          setBuild({ running: true, results: [first] });
+          return first.success ? buildPlatform(compositionId, 'OWL3').then((second) => [first, second]) : [first];
+        })
+        .then((results) => {
+          const done = results.find((r) => r.success && r.seoName);
+          if (done) setBuilt({ patchId: done.patchId, seoName: done.seoName });
+          setBuild({ running: false, results });
+        });
+    });
   };
 
   const found = searchPatches(patches.items, term, currentUser).slice(0, MAX_RESULTS);
@@ -134,9 +164,33 @@ const CompositionPage = () => {
           <label>Name <input id="composition-name" type="text" maxLength={100} value={doc.name}
             onChange={(e) => edit({ ...doc, name: e.target.value })} /></label>
           <button type="button" id="composition-save" disabled={!loggedIn || errors.length > 0} onClick={save}>Save</button>
+          <button type="button" id="composition-build" disabled={!loggedIn || errors.length > 0 || !doc.chain.length || build.running}
+            onClick={buildComposition} title="Save, then build the composition as a patch">{build.running ? 'Building…' : 'Build'}</button>
           {id && <Link id="composition-new" to="/compose">New composition</Link>}
         </div>
         {!loggedIn && <p id="composition-signin" className="note">Sign in to save compositions. <Link to="/login">Sign in</Link></p>}
+
+        {(build.results.length > 0 || built) && (
+          <section className="composition-build" id="composition-build-result">
+            <h3>Build</h3>
+            {build.results.map((r) => (
+              <div key={r.platform} className={r.success ? 'composition-build-ok' : 'composition-build-failed'} data-platform={r.platform} data-success={String(r.success)}>
+                <strong>{r.platform}: {r.success ? 'built' : 'failed'}.</strong>{' '}
+                {!r.success && <span className="composition-error">{r.message}</span>}
+                {r.errors && r.errors.length > 0 && (
+                  <ul className="composition-build-errors">{r.errors.map((e) => <li key={e.box} data-box={e.box}>{e.message}</li>)}</ul>
+                )}
+                {((!(r.errors && r.errors.length) && r.stderr) || (r.success && r.stdout)) && <pre className="composition-build-log">{(r.success ? r.stdout : r.stderr).trim()}</pre>}
+              </div>
+            ))}
+            {built && (
+              <p id="composition-built">
+                The built patch is <Link to={'/patch/' + built.seoName} id="composition-built-link">{built.seoName}</Link>, private to you:
+                open it to play it here or load it on your device.
+              </p>
+            )}
+          </section>
+        )}
 
         <div className="composition-graph-box">
           <CompositionGraph doc={doc} selected={selected} onControl={(c) => setSelected(selected === c ? null : c)} onParameter={onParameter} />

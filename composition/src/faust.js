@@ -17,6 +17,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const { docker } = require('./build');
 
 const ARCH_FILES = ['owl.cpp', 'owl.lib', 'faustmath.h', 'owl.h', 'WaveReader.h'];
@@ -24,16 +25,18 @@ const ARCH_FILES = ['owl.cpp', 'owl.lib', 'faustmath.h', 'owl.h', 'WaveReader.h'
 const SUPPORT_FILES = ['faustmath.h'];
 
 const SCRIPT = `
-cd /job || exit 2
+JOB=\${JOB:-/job}
+OWL=\${OWL:-/owl}
+cd "$JOB" || exit 2
 for dir in */; do
   id=\${dir%/}
   { read -r main; read -r dspclass; } < "$id/.args"
-  faust -light -I "/job/$id" -i -inpl -mem -cn "$dspclass" -a /owl/FaustSource/owl.cpp -fm faustmath.h \\
-    "/job/$id/$main" /owl/FaustSource/owl.lib -o "/job/$id/out.hpp" > "/job/$id/faust.log" 2>&1
-  echo "$?" > "/job/$id/status"
+  faust -light -I "$JOB/$id" -i -inpl -mem -cn "$dspclass" -a "$OWL/FaustSource/owl.cpp" -fm faustmath.h \\
+    "$JOB/$id/$main" "$OWL/FaustSource/owl.lib" -o "$JOB/$id/out.hpp" > "$JOB/$id/faust.log" 2>&1
+  echo "$?" > "$JOB/$id/status"
 done
-cp /owl/FaustSource/faustmath.h /job/faustmath.h
-chown -R "$HOST_UID:$HOST_GID" /job
+cp "$OWL/FaustSource/faustmath.h" "$JOB/faustmath.h"
+chown -R "$HOST_UID:$HOST_GID" "$JOB"
 exit 0
 `;
 
@@ -98,7 +101,7 @@ function adapt(raw, base) {
 // Runs faust in a container of the toolchain image on each box: boxes is [{ id, base, main, files }], the
 // files being the box's .dsp and .lib files. Returns { outputs: { <id>: text }, errors: [..], support: [{ name,
 // content }] }. The container has no network and is removed afterwards.
-function translate({ boxes, image, owlprogram, timeoutS }) {
+function translate({ boxes, image, owlprogram, timeoutS, local }) {
   const job = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'composition-faust-'));
   const container = `composition-faust-${process.pid}-${Date.now().toString(36)}`;
   const result = { outputs: {}, errors: [], support: [] };
@@ -107,6 +110,16 @@ function translate({ boxes, image, owlprogram, timeoutS }) {
       fs.mkdirSync(path.join(job, b.id));
       for (const f of b.files) fs.writeFileSync(path.join(job, b.id, f.name), f.content);
       fs.writeFileSync(path.join(job, b.id, '.args'), `${b.main}\n${names(b.base).dsp}\n`);
+    }
+    if (local) {
+      const run = spawnSync('sh', ['-c', SCRIPT], {
+        encoding: 'utf8', timeout: (timeoutS || 300) * 1000, killSignal: 'SIGKILL',
+        env: Object.assign({}, local.env || process.env, { JOB: job, OWL: local.owlDir, HOST_UID: process.getuid(), HOST_GID: process.getgid() }),
+      });
+      if (run.error || run.status !== 0) {
+        return Object.assign(result, { errors: [`faust did not run: ${run.error ? run.error.message : (run.stderr || '').trim()}`] });
+      }
+      return collect(job);
     }
     const create = docker(['create', '--name', container, '--network', 'none', '--memory', '2g', '--pids-limit', '256',
       '-e', `HOST_UID=${process.getuid()}`, '-e', `HOST_GID=${process.getgid()}`, image, 'sh', '-c', SCRIPT]);
@@ -125,6 +138,13 @@ function translate({ boxes, image, owlprogram, timeoutS }) {
     fs.mkdirSync(out);
     const back = docker(['cp', `${container}:/job/.`, out]);
     if (back.status !== 0) return Object.assign(result, { errors: [`docker cp of the result failed: ${back.stderr.trim()}`] });
+    return collect(out);
+  } finally {
+    if (!local) docker(['rm', '-f', container]);
+    fs.rmSync(job, { recursive: true, force: true });
+  }
+
+  function collect(out) {
     const read = (...p) => (fs.existsSync(path.join(out, ...p)) ? fs.readFileSync(path.join(out, ...p), 'utf8') : '');
     for (const b of boxes) {
       if (read(b.id, 'status').trim() === '0' && read(b.id, 'out.hpp')) {
@@ -138,10 +158,7 @@ function translate({ boxes, image, owlprogram, timeoutS }) {
       if (fs.existsSync(path.join(out, name))) result.support.push({ name, content: fs.readFileSync(path.join(out, name)) });
     }
     return result;
-  } finally {
-    docker(['rm', '-f', container]);
-    fs.rmSync(job, { recursive: true, force: true });
   }
 }
 
-module.exports = { names, adapt, inspect, translate, SUPPORT_FILES };
+module.exports = { names, adapt, inspect, translate, SUPPORT_FILES, ARCH_FILES };

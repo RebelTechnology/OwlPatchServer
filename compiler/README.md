@@ -38,8 +38,8 @@ image OwlProgram's `docker-publish.yml` built from the `v24.2` release (`1329151
 
 | Platform | Image | Compiler image | Service (compose) |
 |---|---|---|---|
-| OWL2 | `owlprogram-local:v24.2-hvccfix-owl2` (`sha256:67fff0a3…27a3`) | `opl-compiler:0.2.0-owl2` | `compiler` |
-| OWL3 | `owlprogram-local:v24.2-hvccfix-owl3` (`sha256:6554ee92…7283`) | `opl-compiler:0.2.0-owl3` | `compiler-owl3` |
+| OWL2 | `owlprogram-local:v24.2-hvccfix-owl2` (`sha256:67fff0a3…27a3`) | `opl-compiler:0.3.0-owl2` | `compiler` |
+| OWL3 | `owlprogram-local:v24.2-hvccfix-owl3` (`sha256:6554ee92…7283`) | `opl-compiler:0.3.0-owl3` | `compiler-owl3` |
 
 The Dockerfile takes `OWL_PLATFORM`, `OWLPROGRAM_IMAGE` and `OWLPROGRAM_COMMIT` as build arguments
 and keeps them in the environment; the service passes `PLATFORM=<platform>` to make (OwlProgram's
@@ -82,7 +82,7 @@ Run it with no network, no capabilities and a tmpfs for the jobs, as `compile-ch
 
     docker run -d --init --name <name> --network none --cap-drop ALL --security-opt no-new-privileges \
       --memory 2g --pids-limit 512 --tmpfs /jobs:rw,uid=10001,gid=10001,mode=0700,size=512m \
-      opl-compiler:0.2.0-owl2
+      opl-compiler:0.3.0-owl2
 
 `--init` matters: a time-out kills make's process group, and the orphans of a killed make
 (`sleep`, a compiler) are re-parented to the container's first process, which for the service is
@@ -313,3 +313,25 @@ The full gate runs matrices A and C on OWL2 (`71`), B on OWL2 (`74`) and A and B
   upload picking the build for the connected device's platform. The API builds
   OWL3 when `PUT /builds/:id` asks for `platform: "OWL3"`.
 - A read-only root file system (needs emscripten's cache moved to a writable volume).
+
+## Compositions
+
+`compilationType: "composition"` builds one patch from a composition descriptor and the sources of its boxes
+(composition/docs/compiler.md), instead of a list of files:
+
+```json
+{ "name": "My chain", "compilationType": "composition", "descriptor": { "version": 1 },
+  "boxes": { "clip": { "main": "ClipPatch.hpp", "files": [{ "name": "ClipPatch.hpp", "content": "<base64>" }] } },
+  "targets": ["sysex", "web"], "platform": "OWL2" }
+```
+
+`boxes` has an entry for each box id of the descriptor's chain (at most 32; ids are identifiers). `targets` are `sysex`
+(the platform's `.syx`) and `web` (`patch.js`, not minified), both by default. The answer is the shape of any compile; a
+descriptor or box the composition compiler refuses is `success: false` with its reasons in `stderr`, and so is a
+language that cannot be composed (the sources of Pd, Gen and SOUL boxes are accepted so that it can say why).
+
+The image holds the composition compiler (`/srv/composition`, from `composition/`) and the OwlProgram build files the
+published toolchain image lacks (`/srv/overlay`, from `compiler/overlay/`; `compiler/update-overlay.sh` refreshes
+them from an OwlProgram checkout). Each composition builds in a private copy of `/owl` with the overlay laid over it
+(`composition/bin/compose.js --local`), so the toolchain the other compilation types build in is unchanged. The
+image's build context is the repository root (`compiler/Dockerfile.dockerignore` lists what is copied).

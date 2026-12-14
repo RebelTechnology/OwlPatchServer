@@ -111,7 +111,8 @@ services:
 
   compiler:
     build:
-      context: ../compiler
+      context: ..
+      dockerfile: compiler/Dockerfile
       args:
         OWLPROGRAM_IMAGE: ${OWLPROGRAM_IMAGE_OWL2:?set OWLPROGRAM_IMAGE_OWL2 (compiler/image.conf)}
         OWLPROGRAM_FROM: ${OWLPROGRAM_FROM_OWL2:?set OWLPROGRAM_FROM_OWL2 (deploy/make-env.sh)}
@@ -140,7 +141,8 @@ services:
 
   compiler-owl3:
     build:
-      context: ../compiler
+      context: ..
+      dockerfile: compiler/Dockerfile
       args:
         OWLPROGRAM_IMAGE: ${OWLPROGRAM_IMAGE_OWL3:?set OWLPROGRAM_IMAGE_OWL3 (compiler/image.conf)}
         OWLPROGRAM_FROM: ${OWLPROGRAM_FROM_OWL3:?set OWLPROGRAM_FROM_OWL3 (deploy/make-env.sh)}

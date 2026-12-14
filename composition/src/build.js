@@ -21,16 +21,20 @@ const OVERLAY = [
   'Source/Patch.cpp', 'Source/PatchProcessor.cpp', 'Source/PatchProcessor.h',
 ];
 
+// Runs in a container (JOB and OWL are /job and /owl there) or, when the compiler runs inside the toolchain
+// image, in a directory of its own (`local`).
 const SCRIPT = `
-cd /owl || exit 2
-mkdir -p /job/build/Source /job/build/web
-make -s PLATFORM="$MAKE_PLATFORM" BUILD=/job/build PATCHSOURCE=/job/src PATCHNAME="$PATCH_NAME" \\
+JOB=\${JOB:-/job}
+OWL=\${OWL:-/owl}
+cd "$OWL" || exit 2
+mkdir -p "$JOB/build/Source" "$JOB/build/web"
+make -s PLATFORM="$MAKE_PLATFORM" BUILD="$JOB/build" PATCHSOURCE="$JOB/src" PATCHNAME="$PATCH_NAME" \\
   PATCHIN="$PATCH_IN" PATCHOUT="$PATCH_OUT" PATCHFILE="$HOST_FILE" PATCHCLASS="$HOST_CLASS" \\
-  USE_PATCH_CONTROLS=1 CONFIG=Release $MAKE_TARGETS > /job/make.log 2>&1
-echo "$?" > /job/status
-if [ -f /job/build/patch.elf ]; then arm-none-eabi-size /job/build/patch.elf > /job/size.txt 2>&1; fi
-grep PATCHRAM "/owl/Source/$LD_SCRIPT" > /job/ld.txt 2>/dev/null
-chown -R "$HOST_UID:$HOST_GID" /job
+  USE_PATCH_CONTROLS=1 CONFIG=Release $MAKE_TARGETS > "$JOB/make.log" 2>&1
+echo "$?" > "$JOB/status"
+if [ -f "$JOB/build/patch.elf" ]; then arm-none-eabi-size "$JOB/build/patch.elf" > "$JOB/size.txt" 2>&1; fi
+grep PATCHRAM "$OWL/Source/$LD_SCRIPT" > "$JOB/ld.txt" 2>/dev/null
+chown -R "$HOST_UID:$HOST_GID" "$JOB"
 exit 0
 `;
 
@@ -83,21 +87,22 @@ function docker(args, opts) {
 //   target: 'OWL2', 'OWL3' or 'web'
 //   image: the toolchain image for the platform (for 'web', any), makePlatform: its OWL platform
 //   outDir: where the build's files and logs go; owlprogram: an OwlProgram checkout to overlay, or null
-function build({ generated, name, target, image, makePlatform, outDir, owlprogram, timeoutS }) {
+function build({ generated, name, target, image, makePlatform, outDir, owlprogram, timeoutS, local }) {
   if (!TARGETS[target]) throw new Error(`unknown target ${target} (OWL2, OWL3 or web)`);
   const dest = path.join(outDir, target);
   fs.rmSync(dest, { recursive: true, force: true });
+  const env = {
+    MAKE_PLATFORM: makePlatform, PATCH_NAME: name, PATCH_IN: generated.inputs, PATCH_OUT: generated.outputs,
+    HOST_FILE: generated.hostFile, HOST_CLASS: generated.hostClass, MAKE_TARGETS: TARGETS[target],
+    LD_SCRIPT: `${makePlatform.toLowerCase()}.ld`, HOST_UID: process.getuid(), HOST_GID: process.getgid(),
+  };
+  if (local) return buildLocal({ generated, target, dest, env, local, timeoutS });
   const job = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'composition-job-'));
   const container = `composition-${process.pid}-${target}-${Date.now().toString(36)}`;
   try {
     fs.mkdirSync(path.join(job, 'src'));
     fs.mkdirSync(path.join(job, 'build', 'Source'), { recursive: true });
     for (const f of generated.files) fs.writeFileSync(path.join(job, 'src', f.name), f.content);
-    const env = {
-      MAKE_PLATFORM: makePlatform, PATCH_NAME: name, PATCH_IN: generated.inputs, PATCH_OUT: generated.outputs,
-      HOST_FILE: generated.hostFile, HOST_CLASS: generated.hostClass, MAKE_TARGETS: TARGETS[target],
-      LD_SCRIPT: `${makePlatform.toLowerCase()}.ld`, HOST_UID: process.getuid(), HOST_GID: process.getgid(),
-    };
     const create = docker(['create', '--name', container, '--network', 'none', '--memory', '4g', '--pids-limit', '1024']
       .concat(...Object.entries(env).map(([k, v]) => ['-e', `${k}=${v}`]), [image, 'sh', '-c', SCRIPT]));
     if (create.status !== 0) return { ok: false, error: `docker create failed: ${create.stderr.trim()}` };
@@ -115,32 +120,50 @@ function build({ generated, name, target, image, makePlatform, outDir, owlprogra
     fs.mkdirSync(dest, { recursive: true });
     const out = docker(['cp', `${container}:/job/.`, dest]);
     if (out.status !== 0) return { ok: false, error: `docker cp of the result failed: ${out.stderr.trim()}` };
-
-    const read = (n) => (fs.existsSync(path.join(dest, n)) ? fs.readFileSync(path.join(dest, n), 'utf8') : '');
-    const log = read('make.log');
-    const result = { log, dir: dest, files: [] };
-    if (read('status').trim() !== '0') return Object.assign(result, { ok: false, error: explainFailure(log) });
-    const file = target === 'web' ? 'build/web/patch.js' : 'build/patch.syx';
-    if (!fs.existsSync(path.join(dest, file))) return Object.assign(result, { ok: false, error: `the build made no ${file}:\n${log}` });
-    result.files = [file];
-    result.bytes = fs.statSync(path.join(dest, file)).size;
-    if (target !== 'web') {
-      const size = parseSize(read('size.txt'));
-      if (!size) return Object.assign(result, { ok: false, error: 'no size report from the build' });
-      const r = sizeReport(size, parseRegionLength(read('ld.txt')));
-      result.size = r;
-      result.summary = formatReport(target, 'patch.syx', result.bytes, r);
-      if (!r.fits) {
-        return Object.assign(result, { ok: false, error: `the patch does not fit: it needs ${r.ram} bytes of RAM and ${target} has ${r.ramLimit}` });
-      }
-    } else {
-      result.summary = `web: patch.js ${result.bytes} bytes`;
-    }
-    return Object.assign(result, { ok: true });
+    return collect({ dest, target });
   } finally {
     docker(['rm', '-f', container]);
     fs.rmSync(job, { recursive: true, force: true });
   }
+}
+
+// The build, made by the toolchain this process runs in: `local` is { owlDir, env } (the OwlProgram tree, with
+// CompositePatch.h and the other files a composition needs already in it, and the environment make needs).
+function buildLocal({ generated, target, dest, env, local, timeoutS }) {
+  fs.mkdirSync(path.join(dest, 'src'), { recursive: true });
+  for (const f of generated.files) fs.writeFileSync(path.join(dest, 'src', f.name), f.content);
+  const run = spawnSync('sh', ['-c', SCRIPT], {
+    encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: (timeoutS || 600) * 1000, killSignal: 'SIGKILL',
+    env: Object.assign({}, local.env || process.env, env, { JOB: dest, OWL: local.owlDir }),
+  });
+  if (run.error) return { ok: false, error: `the build did not finish: ${run.error.message}` };
+  if (run.status !== 0) return { ok: false, error: `the build script failed (${run.status}): ${(run.stderr || '').trim()}` };
+  return collect({ dest, target });
+}
+
+// What a finished build directory holds: its log, the file the target makes and, for an OWL platform, its size.
+function collect({ dest, target }) {
+  const read = (n) => (fs.existsSync(path.join(dest, n)) ? fs.readFileSync(path.join(dest, n), 'utf8') : '');
+  const log = read('make.log');
+  const result = { log, dir: dest, files: [] };
+  if (read('status').trim() !== '0') return Object.assign(result, { ok: false, error: explainFailure(log) });
+  const file = target === 'web' ? 'build/web/patch.js' : 'build/patch.syx';
+  if (!fs.existsSync(path.join(dest, file))) return Object.assign(result, { ok: false, error: `the build made no ${file}:\n${log}` });
+  result.files = [file];
+  result.bytes = fs.statSync(path.join(dest, file)).size;
+  if (target !== 'web') {
+    const size = parseSize(read('size.txt'));
+    if (!size) return Object.assign(result, { ok: false, error: 'no size report from the build' });
+    const r = sizeReport(size, parseRegionLength(read('ld.txt')));
+    result.size = r;
+    result.summary = formatReport(target, 'patch.syx', result.bytes, r);
+    if (!r.fits) {
+      return Object.assign(result, { ok: false, error: `the patch does not fit: it needs ${r.ram} bytes of RAM and ${target} has ${r.ramLimit}` });
+    }
+  } else {
+    result.summary = `web: patch.js ${result.bytes} bytes`;
+  }
+  return Object.assign(result, { ok: true });
 }
 
 module.exports = { build, docker, parseSize, parseRegionLength, explainFailure, sizeReport, formatReport, OVERLAY, TARGETS };

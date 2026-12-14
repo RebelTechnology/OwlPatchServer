@@ -228,6 +228,43 @@ BASE="$BASE" ID="$ID" ROOT="$ROOT" node -e '
 ' || fail "the updated composition is not what was built"
 check_errors
 
+step="build"
+is "!document.querySelector('#composition-build').disabled" "Build is off for a saved chain"
+is "!document.querySelector('#composition-build-result')" "a build is shown before there is one"
+ab click '#composition-build' >/dev/null 2>&1 || fail "no Build button"
+wait_for "document.querySelectorAll('#composition-build-result [data-platform]').length === 2" "the OWL2 and OWL3 builds"
+is "[...document.querySelectorAll('#composition-build-result [data-platform]')].every(d => d.dataset.success === 'true')" "a build did not succeed"
+is "/patch\\.syx/.test(document.querySelector('#composition-build-result [data-platform=\"OWL2\"]').textContent)" "the build log is not shown"
+is "document.querySelector('#composition-built-link').getAttribute('href') === '/patch/Synthetic_Gain'" "the built patch is not linked"
+ab screenshot "$OUT/composition-built.png" >/dev/null 2>&1
+check_errors
+
+step="the built patch loads like any other"
+ab click '#composition-built-link' >/dev/null 2>&1 || fail "no link to the built patch"
+wait_for "/^\\/patch\\/Synthetic_Gain/.test(location.pathname) && /Synthetic Gain/.test(document.body.innerText)" "the built patch page"
+ab screenshot "$OUT/composition-built-patch.png" >/dev/null 2>&1
+check_errors
+
+step="reopen shows the build"
+visit "compose/$ID"
+wait_for "document.querySelectorAll('#composition-chain li').length === 1 && !document.querySelector('#composition-loading')" "the saved chain"
+is "!!document.querySelector('#composition-built-link')" "the earlier build is not shown on reopening"
+check_errors
+
+step="build a box with no source"
+visit "compose"
+wait_for "!!document.querySelector('#composition-graph') && !document.querySelector('#composition-signin')" "the editor"
+add_fx "Rack Button" "Synthetic_Rack_Button"
+wait_for "document.querySelectorAll('#composition-chain li').length === 1" "the fx in the chain"
+ab fill '#composition-name' 'No source' >/dev/null 2>&1 || fail "no name field"
+ab click '#composition-build' >/dev/null 2>&1 || fail "no Build button"
+wait_for "!!document.querySelector('#composition-build-result [data-platform=\"OWL2\"][data-success=\"false\"]')" "the failed build"
+is "document.querySelectorAll('#composition-build-result [data-platform]').length === 1" "OWL3 was built after OWL2 failed"
+is "document.querySelector('.composition-build-errors li').dataset.box === 'Synthetic_Rack_Button' && /No source code available/.test(document.querySelector('.composition-build-errors li').textContent)" "the error does not name the box and the missing source"
+is "!document.querySelector('#composition-built-link')" "a failed build has a built patch"
+ab screenshot "$OUT/composition-build-failed.png" >/dev/null 2>&1
+check_errors
+
 step="not found"
 visit "compose/ffffffffffffffffffffffff"
 wait_for "!!document.querySelector('#composition-error')" "the not found message"

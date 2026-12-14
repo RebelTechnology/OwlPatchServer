@@ -45,3 +45,6 @@
 .composition-saved { margin-top: 24px; }
 .composition-hit { fill: transparent; stroke: none !important; }
 .composition-box .composition-hit { fill: transparent; stroke: none; }
+
+.composition-build-failed .composition-error { margin: 0; }
+.composition-build-log { max-height: 16em; overflow: auto; background: #f4f4f4; padding: 0.5em; white-space: pre-wrap; }

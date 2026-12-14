@@ -66,7 +66,7 @@ Check that both ids named in `compiler/image.conf` exist:
 docker image inspect "$OWLPROGRAM_IMAGE_OWL2" "$OWLPROGRAM_IMAGE_OWL3" --format '{{.Id}}'
 ```
 
-The compilers' own images (`opl-compiler:0.2.0-owl2`, `-owl3`) are built from these by `compose up --build` (step 4);
+The compilers' own images (`opl-compiler:0.3.0-owl2`, `-owl3`) are built from these by `compose up --build` (step 4);
 they are local too. The old image `opl-compiler:0.1.0` stays on the host for the rollback.
 
 ### 2. Back up the database

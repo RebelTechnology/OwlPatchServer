@@ -4,6 +4,7 @@
 
 const names = require('./names');
 const { types, targets } = require('./types');
+const composition = require('./composition');
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -66,6 +67,7 @@ function files(list, type, cfg) {
 }
 
 // body: { name, compilationType, inputs, outputs, parameters, files: [{name, content}], main, targets }
+// A composition is a descriptor and the sources of its boxes (composition.js), not a list of files.
 function parse(body, cfg) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw bad('the body must be a JSON object');
   // A request may name the platform it is for; a service built for another one refuses it rather than
@@ -74,8 +76,9 @@ function parse(body, cfg) {
     throw bad('this compiler builds for ' + cfg.platform + ', not ' + JSON.stringify(body.platform));
   }
   const typeName = body.compilationType === undefined ? 'cpp' : body.compilationType;
+  if (typeName === 'composition') return composition.parse(body, cfg, RequestError);
   if (typeof typeName !== 'string' || !Object.prototype.hasOwnProperty.call(types, typeName)) {
-    throw bad('compilationType must be one of ' + Object.keys(types).join(', '));
+    throw bad('compilationType must be one of ' + Object.keys(types).concat('composition').join(', '));
   }
   const type = types[typeName];
   if (!type.implemented) throw new RequestError(501, 'compilationType "' + typeName + '" is not supported yet');
