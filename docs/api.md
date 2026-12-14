@@ -516,7 +516,8 @@ the composition (with the last six characters of the composition's id added when
 frame's inputs and outputs, a parameter for each hardware control the descriptor assigns (named as the descriptor names
 it) and no source files. It is a patch like any other: `GET /patch/:id`, `GET /builds/:id?format=sysex|js` and the web
 preview and device loading in the SPA work on it. Building again replaces its builds in place; `built` on the composition
-names it. Only the platform asked for is built: `OWL2` makes the `.syx` and the web build, `OWL3` its `.syx`.
+names it. Builds of one composition run one after another, so two requests made at once give the same `patchId` (the
+second waits for the first and updates its patch) and never two patches; a build that fails does not hold back the next. Only the platform asked for is built: `OWL2` makes the `.syx` and the web build, `OWL3` its `.syx`.
 
 ### Collections: `/collections`
 
