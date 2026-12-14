@@ -151,14 +151,15 @@ const send = (method, path, body, { url = config.compiler.url, timeoutMs = confi
  *
  * @param {Object} request - from toRequest
  * @param {Object} [options] - { url, timeoutMs }, for tests
- * @return {Promise<{success: boolean, message: string, stdout: string, stderr: string, outputs: Object, boxErrors: Object[]}>}
+ * @return {Promise<{success: boolean, message: string, stdout: string, stderr: string, outputs: Object, boxErrors: (Object[]|undefined)}>}
  */
 const compile = async (request, options = {}) => {
   // The service of the request's platform (OWL2 when it names none).
   const url = options.url || config.compiler.urls[request.platform || 'OWL2'] || config.compiler.url;
   const { status, headers, body } = await send('POST', '/compile', request, Object.assign({}, options, { url }));
   if (status === 200 && body && typeof body.success === 'boolean') {
-    return {
+    // `boxErrors` ([ { box, errors: [ string ] } ]) is added when a composition failed on errors in its boxes' sources.
+    const answer = {
       success: body.success,
       message: body.message || (body.success ? 'Compilation succeeded.' : 'Compilation failed.'),
       stdout: body.stdout || '',
@@ -166,9 +167,11 @@ const compile = async (request, options = {}) => {
       outputs: (body.success && body.outputs) || {},
       // The platform, pinned image and OwlProgram commit the service reports (null from an older service).
       compiler: body.compiler && typeof body.compiler === 'object' ? body.compiler : null,
-      // A composition that failed on errors in the sources of its boxes: [ { box, errors: [ string ] } ].
-      boxErrors: !body.success && Array.isArray(body.boxErrors) ? body.boxErrors : [],
     };
+    if (!body.success && Array.isArray(body.boxErrors) && body.boxErrors.length) {
+      answer.boxErrors = body.boxErrors;
+    }
+    return answer;
   }
   if (status === 503) {
     const retryAfter = headers['retry-after'];
