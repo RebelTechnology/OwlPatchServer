@@ -1,6 +1,6 @@
 'use strict';
 
-const LANGUAGES = ['cpp', 'faust', 'pd', 'gen', 'soul'];
+const LANGUAGES = ['cpp', 'faust', 'pd', 'pdlang', 'gen', 'soul'];
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
