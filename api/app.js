@@ -15,6 +15,7 @@ const DeviceModel = require('./models/device');
 const SessionStore = require('./models/session');
 const BuildModel = require('./models/build');
 const CollectionModel = require('./models/collection');
+const CompositionModel = require('./models/composition');
 const CounterModel = require('./models/counter');
 const RunModel = require('./models/run');
 const patchFiles = require('./lib/patch-files');
@@ -22,7 +23,7 @@ const monk = require('monk');
 const db = monk(config.mongo.connectionString);
 db.then(() => process.stdout.write('Connected correctly to MongoDB.\n'))
   .then(() => Promise.resolve()
-    .then(() => Promise.all([ UserModel.ensureIndexes(db), CollectionModel.ensureIndexes(db), SessionStore.ensureIndexes(db), BuildModel.ensureIndexes(db), DeviceModel.ensureIndexes(db), CounterModel.ensureIndexes(db), RunModel.ensureIndexes(db) ]))
+    .then(() => Promise.all([ UserModel.ensureIndexes(db), CollectionModel.ensureIndexes(db), CompositionModel.ensureIndexes(db), SessionStore.ensureIndexes(db), BuildModel.ensureIndexes(db), DeviceModel.ensureIndexes(db), CounterModel.ensureIndexes(db), RunModel.ensureIndexes(db) ]))
     .catch(err => process.stderr.write(`Could not create the indexes: ${err}\n`)))
   .catch(err => {
     process.stderr.write(err + '\n');
@@ -45,6 +46,7 @@ const compile = require('./routes/compile');
 const users = require('./routes/users');
 const devices = require('./routes/devices');
 const collections = require('./routes/collections');
+const compositions = require('./routes/compositions');
 const runs = require('./routes/runs');
 const stats = require('./routes/stats');
 
@@ -101,6 +103,7 @@ app.use('/builds', builds);
 app.use('/uploads', uploads);
 app.use('/users', users);
 app.use('/collections', collections);
+app.use('/compositions', compositions);
 app.use('/me/devices', devices);
 app.use('/runs', runs);
 app.use('/stats', stats);

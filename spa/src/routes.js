@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { Navigate } from 'react-router-dom';
-import { App, PatchListPage, AuthorPage, PatchDetailsPage, CreateAndEditPatchPage, PatchNotFoundPage, DevicePage, RackPage, LoginPage, CollectionsPage, CollectionPage, EditCollectionPage } from 'containers';
+import { App, PatchListPage, AuthorPage, PatchDetailsPage, CreateAndEditPatchPage, PatchNotFoundPage, DevicePage, RackPage, CompositionPage, LoginPage, CollectionsPage, CollectionPage, EditCollectionPage } from 'containers';
 
 // The editor and its host adapter are a separate chunk, loaded on the editor URL only.
 const PdEditorPage = lazy(() => import('./pdEditor/PdEditorPage'));
@@ -29,6 +29,7 @@ export default [
       { path: 'edit-patch/:patchSeoName?', element: <CreateAndEditPatchPage /> },
       { path: 'device', element: <DevicePage /> },
       { path: 'rack', element: <RackPage /> },
+      { path: 'compose/:id?', element: <CompositionPage /> },
       { path: 'collections', element: <CollectionsPage /> },
       { path: 'collections/new', element: <EditCollectionPage /> },
       { path: 'collections/:slug', element: <CollectionPage /> },

@@ -4,6 +4,7 @@ export { default as CollectionsPage } from './CollectionsPage/CollectionsPage';
 export { default as CollectionPage } from './CollectionPage/CollectionPage';
 export { default as EditCollectionPage } from './EditCollectionPage/EditCollectionPage';
 export { default as CreateAndEditPatchPage } from './CreateAndEditPatchPage/CreateAndEditPatchPage';
+export { default as CompositionPage } from './CompositionPage/CompositionPage';
 export { default as DevicePage } from './DevicePage/DevicePage';
 export { default as RackPage } from './RackPage/RackPage';
 export { default as Dialog } from './Dialog/Dialog';

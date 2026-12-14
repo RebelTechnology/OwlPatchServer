@@ -456,6 +456,36 @@ connects, once the UID arrives or after 3 seconds without one.
 On the Play tab, a device counts as detected when the browser lists a MIDI input port with its `name`. Connect is disabled
 otherwise. Connect uses the first `OWL-*` port, as the Connect to Device button does.
 
+### Compositions: `/compositions`
+
+A user's saved compositions: a series chain of library fx and the hardware controls that drive their parameters, as
+the composition editor writes it. For signed-in users only (anonymous `401 "Access denied."`), and a user only ever
+sees and changes their own: another user's composition is `404`, as a malformed id is. A `compositions` collection:
+`{ _id, userId, name, descriptor, boxes, createdAt, updatedAt }`. Writes need `X-Requested-With`. This is storage only:
+nothing here compiles a composition.
+
+- `GET /compositions`: `200 { success: true, result: [ { id, name, boxCount, createdAt, updatedAt } ] }`, most
+  recently updated first.
+- `GET /compositions/:id`: `200 { success: true, result: composition }`, `404 "Composition not found."`.
+- `POST /compositions` `{ name, descriptor, boxes }`: `201 { success: true, result: composition }`. At 100 compositions
+  a new one is `409`.
+- `PUT /compositions/:id` `{ name, descriptor, boxes }`: replaces the three fields; `200 { success: true, result:
+  composition }`, `404`.
+
+A composition is `{ id, name, descriptor, boxes, createdAt, updatedAt }`.
+
+- `name`: 1 to 100 characters after trimming, no control characters. Not unique.
+- `descriptor`: the composition descriptor (`composition/docs/descriptor.md`), at most 32 boxes. It must pass the
+  descriptor validator (`lib/composition-descriptor.js`, a copy of `composition/src/validate.js`: the API image is
+  built from `api/` alone; `test/composition-sync.test.js` runs the same cases through all copies). The descriptor
+  names no library patch.
+- `boxes`: an object with one entry for each box `id` of the descriptor's chain and no other:
+  `{ patchId, seoName, name }`, the library patch the box was made from (`patchId` 24 hex characters). The API does
+  not check that the patch exists or is readable: whoever compiles the composition does.
+
+A body that fails is `400 { type: "not_valid", field: "name" | "descriptor" | "boxes", message }`; for `descriptor`
+the validator's messages are also in `errors` (an array of strings that start with the path of the field).
+
 ### Collections: `/collections`
 
 Curated sets of patches with a narrative, shown at `/collections` and `/collections/:slug` on the site. Stored in the
@@ -908,5 +938,5 @@ Environment variables (`api/example.env` has the full list and comments).
 Removed: `WORDPRESS_*`, `PATCH_UPLOAD_SECRET`, `JWT_SECRET`, `API_KEY`, `PATCH_SOURCE_URL_FRAGMENT`,
 `PATCH_FILES_SOURCE_PATH`, `PATCH_BUILDER_PATH`, `HEAVY_BUILD_SCRIPT_PATH`, `BUILD_SOURCE_PATH`, `BUILD_TEMP_PATH`.
 
-Collections: patches (`MONGO_COLLECTION`), `builds` (build records), `buildqueue` (the background queue's count per night), `users`, `sessions` (unique `sidHash`, TTL on `lastSeen`), `loginstates`
+Collections: patches (`MONGO_COLLECTION`), `compositions`, `builds` (build records), `buildqueue` (the background queue's count per night), `users`, `sessions` (unique `sidHash`, TTL on `lastSeen`), `loginstates`
 (TTL ten minutes). The API creates their indexes at start (`wpUserId` is unique).

@@ -13,6 +13,9 @@
 //                                        load (there is no OIDC provider here)
 //   /api/me with the cookie mock_user=1  a signed-in user, and /api/me/devices (GET, POST, DELETE) as an
 //                                        in-memory list that starts with two devices (for the Play tab)
+//   /api/compositions                    the user's saved compositions (docs/api.md) as an in-memory list, for the signed-in
+//                                        mock user: GET, POST, GET /<id> and PUT /<id>, with the body checked by the API's
+//                                        own api/lib/composition.js
 //   /api/me with the cookie mock_user=editor   a signed-in editor (isEditor), who may use the collections routes below
 //   /api/collections*                    the collections API (docs/api.md) as an in-memory store, starting empty:
 //                                        GET for everybody (drafts only for the editor), POST/PUT/DELETE and
@@ -209,6 +212,46 @@ const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUl
 const MOCK_PNG = '/api/collections/media/0123456789abcdef.png';
 const MOCK_MP3 = '/api/collections/media/0123456789abcdef.mp3';
 
+const compositionLib = require('../api/lib/composition');
+const compositions = [];
+function handleCompositions(req, res, p, signedIn) {
+  const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  if (!signedIn) return json(401, { success: false, status: 401, message: 'Access denied.' });
+  const id = (p.match(/^\/api\/compositions\/([^/]+)$/) || [])[1];
+  const present = c => Object.assign({}, c);
+  const read = cb => {
+    let body = '';
+    req.on('data', d => { body += d; });
+    req.on('end', () => {
+      try { cb(compositionLib.parse(JSON.parse(body || '{}'))); } catch (e) {
+        json(e.status || 400, Object.assign({ success: false, status: e.status || 400 }, e.public ? e : { message: 'Bad JSON.' }, { public: undefined }));
+      }
+    });
+  };
+  if (!id) {
+    if (req.method === 'GET') {
+      return json(200, { success: true, result: compositions.map(c => ({ id: c.id, name: c.name, boxCount: c.descriptor.chain.length, createdAt: c.createdAt, updatedAt: c.updatedAt })) });
+    }
+    if (req.method === 'POST') {
+      return read(fields => {
+        const now = new Date().toISOString();
+        const made = Object.assign({ id: ('c' + (compositions.length + 1)).padEnd(24, '0'), createdAt: now, updatedAt: now }, fields);
+        compositions.unshift(made);
+        json(201, { success: true, result: present(made) });
+      });
+    }
+  } else {
+    const found = compositions.find(c => c.id === id);
+    if (!found) return json(404, { success: false, status: 404, message: 'Composition not found.' });
+    if (req.method === 'GET') return json(200, { success: true, result: present(found) });
+    if (req.method === 'PUT') {
+      return read(fields => json(200, { success: true, result: present(Object.assign(found, fields, { updatedAt: new Date().toISOString() })) }));
+    }
+  }
+  res.writeHead(405);
+  return res.end();
+}
+
 function handleCollections(req, res, p, editor) {
   const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
   const media = p.match(/^\/api\/collections\/media(?:\/(.+))?$/);
@@ -388,6 +431,9 @@ const server = http.createServer((req, res) => {
   }
   if ((p === '/api/patch/' || p.startsWith('/api/patch/')) && handleMockPatch(req, res, p, u, signedIn, who) !== null) {
     return;
+  }
+  if (p === '/api/compositions' || p.startsWith('/api/compositions/')) {
+    return handleCompositions(req, res, p, signedIn);
   }
   if (p === '/api/collections' || p.startsWith('/api/collections/')) {
     return handleCollections(req, res, p, editor);
