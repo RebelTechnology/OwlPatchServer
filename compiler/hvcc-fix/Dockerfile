@@ -1,9 +1,9 @@
 # Local OwlProgram toolchain image for the patch library compiler.
-# The published v24.1 image with hvcc 0.17.3's c2owl templates replaced by the upstream fix,
+# The published v24.2 image (v24.1 before) with hvcc 0.17.3's c2owl templates replaced by the upstream fix,
 # Wasted-Audio/hvcc be7acce47f108570aed432459f011cd838941d49 ("c2owl: build parameters without a
 # default value", #489): no default value for a [r Channel-X] receiver. The two templates are the
 # only template files that commit changes, and they differ from 0.17.3's only by that fix.
-#   docker build --build-arg BASE=<v24.1 image@digest> -t owlprogram-local:v24.1-hvccfix-owl2 .
+#   docker build --build-arg BASE=<v24.2 image@digest> -t owlprogram-local:v24.2-hvccfix-owl2 .
 ARG BASE
 FROM ${BASE}
 COPY HeavyOwl.hpp HeavyOwlConstants.h /tmp/hvcc-fix/

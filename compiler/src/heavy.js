@@ -10,7 +10,7 @@ const path = require('path');
 const { run } = require('./run');
 const { heavyName, baseName } = require('./names');
 
-// The generators compile-heavy.sh asked for that the image's hvcc still has. OwlProgram v24.1 ships
+// The generators compile-heavy.sh asked for that the image's hvcc still has. OwlProgram v24.1 and v24.2 ship
 // Wasted Audio's hvcc 0.17 (Python 3, the `hvcc` command), which dropped `bela`, `fabric` and `vst2`;
 // the older images had Enzien's hvcc.py under Tools/hvcc, run with python2.7.
 const GENERATORS = ['c', 'unity', 'wwise', 'pdext'];

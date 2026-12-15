@@ -14,7 +14,7 @@ ARG OWLPROGRAM_COMMIT=
 # A user of its own. The toolchain in /owl and /opt stays root-owned and read-only to it; the
 # only things it writes are the job directories and emscripten's cache, which emcc locks on every
 # run (the cache is already filled in the image, so nothing is downloaded).
-# v24.1 installs hvcc with pipx under /root/.local (on PATH); /root is 0700, so `owl` gets search
+# v24.1 and v24.2 install hvcc with pipx under /root/.local (on PATH); /root is 0700, so `owl` gets search
 # permission on it (o+x, no listing) to run it. Everything under it stays root-owned.
 RUN groupadd --gid 10001 owl \
  && chmod o+x /root \

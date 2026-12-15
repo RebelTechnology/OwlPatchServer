@@ -33,8 +33,9 @@ case "$base" in
   sha256:*) from="opl-toolchain:$(echo "${base#sha256:}" | cut -c1-12)"; docker tag "$base" "$from" ;;
 esac
 
+# OwlProgram's images are linux/amd64 only: say so, or BuildKit on an arm64 machine looks for an arm64 one.
 old=$(docker image inspect --format '{{.Id}}' "$image" 2>/dev/null || true)
-docker build -q \
+docker build -q --platform linux/amd64 \
   --build-arg "OWLPROGRAM_IMAGE=$base" \
   --build-arg "OWLPROGRAM_FROM=$from" \
   --build-arg "OWLPROGRAM_COMMIT=$commit" \

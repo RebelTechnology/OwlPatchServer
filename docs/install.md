@@ -346,10 +346,10 @@ platform's OwlProgram image (`compiler/image.conf`). Never build OwlProgram's ow
 Dockerfile. `deploy/up.sh` builds both as part of the stack (services `compiler`
 and `compiler-owl3`).
 
-The two images are local, not published: `owlprogram-local:v24.1-hvccfix-owl2` and
-`owlprogram-local:v24.1-hvccfix-owl3`, pinned in `image.conf` **by image id**
-(`sha256:c0473d14…8167` and `sha256:8992b1e7…e436`; no registry digest exists).
-They are the published v24.1 images (OwlProgram `a17e2531`) with hvcc's two
+The two images are local, not published: `owlprogram-local:v24.2-hvccfix-owl2` and
+`owlprogram-local:v24.2-hvccfix-owl3`, pinned in `image.conf` **by image id**
+(`sha256:67fff0a3…27a3` and `sha256:6554ee92…7283`; no registry digest exists).
+They are the published v24.2 image (OwlProgram `1329151d`; one image for every platform) with hvcc's two
 c2owl templates (`HeavyOwl.hpp`, `HeavyOwlConstants.h`) replaced by the upstream fix
 Wasted-Audio/hvcc `be7acce47f108570aed432459f011cd838941d49` ("c2owl: build
 parameters without a default value", #489; in no release, v0.18.0 lacks it). That
@@ -359,8 +359,8 @@ and says so. To make them there, pull the two base images named in `image.conf`
 (`OWLPROGRAM_BASE_OWL2`, `OWLPROGRAM_BASE_OWL3`, by digest) and, from the
 repo root, with the Dockerfile and the two templates in `compiler/hvcc-fix`:
 
-    docker build --build-arg BASE=<OWLPROGRAM_BASE_OWL2> -t owlprogram-local:v24.1-hvccfix-owl2 compiler/hvcc-fix
-    docker build --build-arg BASE=<OWLPROGRAM_BASE_OWL3> -t owlprogram-local:v24.1-hvccfix-owl3 compiler/hvcc-fix
+    docker build --platform linux/amd64 --build-arg BASE=<OWLPROGRAM_BASE_OWL2> -t owlprogram-local:v24.2-hvccfix-owl2 compiler/hvcc-fix
+    docker build --platform linux/amd64 --build-arg BASE=<OWLPROGRAM_BASE_OWL3> -t owlprogram-local:v24.2-hvccfix-owl3 compiler/hvcc-fix
 
 A rebuild gets a new id (layer timestamps): check it with matrix B
 (`compiler/test/compile-matrix.sh B`, and `OPL_PLATFORM=OWL3`), then pin it. Moving

@@ -29,16 +29,17 @@ API side and the hardware sample are still to come (see "Not done yet").
 
 ## The images: one per platform
 
-OwlProgram's libraries are built for one platform, so each platform has its own image and its own
-compiler service. `image.conf` pins two local images, by image id: the tags OwlProgram's
-`docker-publish.yml` built from the `v24.1` release (`a17e2531`, 2026-11-28; `OWLPROGRAM_BASE_*` in
-`image.conf`) with hvcc's two c2owl templates replaced by the upstream fix `be7acce4` (docs/install.md,
+Each platform has its own compiler service and its own pinned image. Since v24.2 OwlProgram
+publishes one image with the libraries of every platform (tagged `v24.2-owl1` .. `-owl3` alike), so
+the two images are built from the same base. `image.conf` pins two local images, by image id: the
+image OwlProgram's `docker-publish.yml` built from the `v24.2` release (`1329151d`, 2026-12-15;
+`OWLPROGRAM_BASE_*` in `image.conf`) with hvcc's two c2owl templates replaced by the upstream fix `be7acce4` (docs/install.md,
 "The compiler image", says how to rebuild them):
 
 | Platform | Image | Compiler image | Service (compose) |
 |---|---|---|---|
-| OWL2 | `owlprogram-local:v24.1-hvccfix-owl2` (`sha256:c0473d14…8167`) | `opl-compiler:0.2.0-owl2` | `compiler` |
-| OWL3 | `owlprogram-local:v24.1-hvccfix-owl3` (`sha256:8992b1e7…e436`) | `opl-compiler:0.2.0-owl3` | `compiler-owl3` |
+| OWL2 | `owlprogram-local:v24.2-hvccfix-owl2` (`sha256:67fff0a3…27a3`) | `opl-compiler:0.2.0-owl2` | `compiler` |
+| OWL3 | `owlprogram-local:v24.2-hvccfix-owl3` (`sha256:6554ee92…7283`) | `opl-compiler:0.2.0-owl3` | `compiler-owl3` |
 
 The Dockerfile takes `OWL_PLATFORM`, `OWLPROGRAM_IMAGE` and `OWLPROGRAM_COMMIT` as build arguments
 and keeps them in the environment; the service passes `PLATFORM=<platform>` to make (OwlProgram's
@@ -50,6 +51,13 @@ Before v24.1 the service ran on `ghcr.io/rebeltechnology/owlprogram@sha256:1feb1
 2026-11-18, OwlProgram `master` `e7f70b50`, with the linker fix `60f44ab`); every build made before
 then counts as made with that image (`LEGACY_OWL2_*`). A later image only when the operator asks or
 a fix needs it; record its digest and commit in `image.conf`.
+
+v24.2 (from v24.1, `a17e2531`) changes nothing the service relies on: the same hvcc 0.17.3 (still
+without the c2owl fix), the same web build exports. It fixes many LibSource bugs (delays, filters,
+oscillators), makes the C maths functions OWL's fast versions on the device (about 3 KB more RAM per
+patch), builds without `-mno-unaligned-access` and builds Heavy patches with `hvcc -p` (OwlProgram's
+HISTORY.md). OwlProgram's images are linux/amd64 only; `build.sh` builds for that platform, so it also
+works on an arm64 machine under emulation.
 
 What changed with v24.1, for the service and its checks:
 

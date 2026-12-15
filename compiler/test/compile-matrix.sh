@@ -61,7 +61,8 @@ status=0
 node compiler/test/matrix.js "$name" "$out" "$part" "$@" || status=1
 
 echo "== nothing outside the job directories"
-left=$(docker exec "$name" sh -c 'ls -A /jobs | wc -l')
+# .cache/rosetta is Docker Desktop's x86 emulation on an arm64 Mac (HOME is /jobs), not a job.
+left=$(docker exec "$name" sh -c 'find /jobs -mindepth 1 -maxdepth 1 ! -name .cache; find /jobs/.cache -mindepth 1 -maxdepth 1 ! -name rosetta 2>/dev/null' | wc -l | tr -d ' ')
 [ "$left" = 0 ] || { echo "$left job directories left in /jobs"; status=1; }
 stray=$(docker exec "$name" sh -c 'find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /jobs -o -path /opt/emsdk/upstream/emscripten/cache \) -prune -o -type f -newer /tmp/matrix-marker -not -name matrix-marker -print 2>/dev/null | head -n 20')
 if [ -n "$stray" ]; then echo "files written outside /jobs:"; echo "$stray"; status=1; fi

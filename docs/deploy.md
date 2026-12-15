@@ -24,7 +24,7 @@ service, a background build queue (off by default), admin stats.
 
 | Item | Change | Where it is handled |
 |---|---|---|
-| Toolchain images | Two local images pinned **by id** in `compiler/image.conf` (`owlprogram-local:v24.1-hvccfix-owl2`/`-owl3`, OwlProgram v24.1 plus the hvcc c2owl fix). In no registry. | By hand before the deploy: `docker save` on a host that has them, `docker load` on the live host ([upgrade.md](upgrade.md), step 1). `upgrade.sh` refuses to start without them. |
+| Toolchain images | Two local images pinned **by id** in `compiler/image.conf` (`owlprogram-local:v24.2-hvccfix-owl2`/`-owl3`, OwlProgram v24.2 plus the hvcc c2owl fix). In no registry. | By hand before the deploy: `docker save` on a host that has them, `docker load` on the live host ([upgrade.md](upgrade.md), step 1). `upgrade.sh` refuses to start without them. |
 | Services | New `compiler-owl3`. `web` mounts `DATA_DIR/pdlang` read-only. Optional `pdlang` profile. | `compose up --build` |
 | Env file | New required keys per platform (`OWLPROGRAM_IMAGE_OWL2/3`, `_FROM_`, `_COMMIT_`, `COMPILER_IMAGE_OWL2/3`), optional build-queue keys; `OWLPROGRAM_IMAGE` and `COMPILER_IMAGE` removed. | `deploy/upgrade-env.sh`, keeps every existing value |
 | Database | New collections `builds`, `collections`, `counters`, `devices`, `runs` and their indexes, created by the API at start. No document is rewritten. | Nothing to run; `migrate/upgrade-check.js` proves it |

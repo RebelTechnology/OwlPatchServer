@@ -45,13 +45,13 @@ collections. `isAdmin` comes from the sign-in claims; `isEditor` is set by hand,
 
 ### 1. Put the toolchain images on the host
 
-`compiler/image.conf` pins two local images by id. They are the published OwlProgram v24.1 images with two hvcc
+`compiler/image.conf` pins two local images by id. They are the published OwlProgram v24.2 image with two hvcc
 templates replaced, and they are in no registry, so an id built elsewhere is not the one pinned. Two ways:
 
 - Copy them from a host that has them (the id is kept):
 
   ```sh
-  docker save owlprogram-local:v24.1-hvccfix-owl2 owlprogram-local:v24.1-hvccfix-owl3 | gzip > toolchain.tar.gz
+  docker save owlprogram-local:v24.2-hvccfix-owl2 owlprogram-local:v24.2-hvccfix-owl3 | gzip > toolchain.tar.gz
   # on the live host
   gunzip -c toolchain.tar.gz | docker load
   ```
