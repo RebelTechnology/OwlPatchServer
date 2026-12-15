@@ -3,8 +3,9 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PatchFork } from 'components';
+import { ForkButton, forkQuestion } from './PatchFork';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const show = props => render(<MemoryRouter><PatchFork {...props} /></MemoryRouter>);
 const patch = { _id: 'abc', seoName: 'Echo', name: 'Echo', forkCount: 0 };
@@ -41,16 +42,46 @@ describe('PatchFork', () => {
     expect(container.querySelector('#fork-of a')).to.equal(null);
   });
 
-  it('forks on click and opens the copy', async () => {
+  it('asks first, then forks on click', async () => {
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
     const fork = vi.fn((p, navigate) => Promise.resolve(navigate('/patch/Echo_fork_')));
     const navigate = vi.fn();
     const { container } = show({ patch, signedIn: true, showButton: true, fork, navigate });
     fireEvent.click(container.querySelector('#fork-button'));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/patch/Echo_fork_'));
     expect(fork.mock.calls[0][0]).to.equal(patch);
+    expect(ask).toHaveBeenCalledWith(forkQuestion(patch));
+  });
+
+  it('does nothing when the question is cancelled', () => {
+    const fork = vi.fn(() => Promise.resolve());
+    const confirm = vi.fn(() => false);
+    const { container } = render(<ForkButton patch={patch} fork={fork} confirm={confirm} />);
+    fireEvent.click(container.querySelector('#fork-button'));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(fork).not.toHaveBeenCalled();
+    expect(container.querySelector('#fork-button').textContent).to.equal('FORK');
+  });
+
+  it('names the patch in the question and says the original is not changed', () => {
+    const text = forkQuestion(patch);
+    expect(text.startsWith('Fork "Echo"?')).to.equal(true);
+    expect(text).to.contain('private copy of the patch in your account');
+    expect(text).to.contain('The original is not changed.');
+  });
+
+  it('opens the copy on its Code tab', async () => {
+    const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, seoName: 'Echo_fork_' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    const navigate = vi.fn();
+    const { container } = render(<ForkButton patch={patch} navigate={navigate} confirm={() => true} />);
+    fireEvent.click(container.querySelector('#fork-button'));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/patch/Echo_fork_#Code'));
+    expect(fetchMock).toHaveBeenCalled();
   });
 
   it('shows why a fork failed and lets the user try again', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const fork = () => Promise.reject(new Error('Access denied (1).'));
     const { container } = show({ patch, signedIn: true, showButton: true, fork });
     fireEvent.click(container.querySelector('#fork-button'));

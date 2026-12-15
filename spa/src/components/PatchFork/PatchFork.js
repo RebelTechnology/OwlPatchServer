@@ -10,7 +10,7 @@ import { authorPath } from '../../lib/authorPath';
 // NIGHT; `showButton` puts it here instead.
 //
 // `patch.forkCount` and `patch.forkOf` come from GET /patch (docs/api.md). Forking POSTs /patch/:id/fork and opens
-// the copy, which is private and owned by the user; it is not built until its owner presses COMPILE.
+// the copy on its Code tab. The copy is private and owned by the user; it is not built until its owner presses COMPILE.
 const forkPatch = (patch, navigate) => apiRequest('/patch/' + patch._id + '/fork', { method: 'POST' })
   .then(response => response.json().then(json => {
     if (response.status >= 400 || !json.success) {
@@ -18,14 +18,23 @@ const forkPatch = (patch, navigate) => apiRequest('/patch/' + patch._id + '/fork
     }
     return json;
   }))
-  .then(json => navigate('/patch/' + json.seoName));
+  .then(json => navigate('/patch/' + json.seoName + '#Code'));
+
+// Asked before forking (window.confirm, like Delete patch).
+export const forkQuestion = patch => 'Fork "' + ((patch && patch.name) || 'this patch') + '"?\n\n'
+  + 'This makes a private copy of the patch in your account, with its source files, description and parameters. '
+  + 'You can then edit, compile and publish your copy. The original is not changed.';
 
 // The Fork button, with the reason when a fork fails. `className` styles it (the Code tab's row uses btn-large).
-export const ForkButton = ({ patch, className = 'fork-button', fork = forkPatch, navigate = path => customHistory.push(path), style }) => {
+export const ForkButton = ({ patch, className = 'fork-button', fork = forkPatch, navigate = path => customHistory.push(path), style,
+  confirm = message => window.confirm(message) }) => {
   const [ busy, setBusy ] = useState(false);
   const [ error, setError ] = useState(null);
   const onClick = e => {
     e.preventDefault();
+    if (!confirm(forkQuestion(patch))) {
+      return;
+    }
     setBusy(true);
     setError(null);
     fork(patch, navigate).catch(err => {
@@ -49,7 +58,8 @@ ForkButton.propTypes = {
   className: PropTypes.string,
   fork: PropTypes.func,
   navigate: PropTypes.func,
-  style: PropTypes.object
+  style: PropTypes.object,
+  confirm: PropTypes.func
 };
 
 const PatchFork = ({ patch, signedIn, showButton = false, fork, navigate }) => {

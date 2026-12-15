@@ -115,9 +115,20 @@ wait_for "!!document.querySelector('.patchcode-toolbar #fork-button, .pd-editor-
 ab screenshot "$OUT/patch-page.png" >/dev/null 2>&1
 check_errors
 
-step="fork"
+step="fork question"
+# window.confirm is stubbed so the smoke can answer it; Cancel forks nothing.
+ab eval "window.__asked = []; window.__answer = false; window.confirm = m => { window.__asked.push(m); return window.__answer; }; 1" >/dev/null 2>&1
 ab click '#fork-button' >/dev/null 2>&1 || fail "could not click FORK"
-wait_for "location.pathname === '/patch/Fork_Source_fork_'" "the fork to open"
+wait_for "window.__asked.length === 1" "the fork question"
+expect_js "String(window.__asked[0].startsWith('Fork \"Fork_Source\"?') && window.__asked[0].includes('The original is not changed.'))" true "the fork question's text"
+expect_js "location.pathname" "/patch/Fork_Source" "staying on the original after Cancel"
+check_errors
+
+step="fork"
+ab eval "window.__answer = true; 1" >/dev/null 2>&1
+ab click '#fork-button' >/dev/null 2>&1 || fail "could not click FORK"
+wait_for "location.pathname === '/patch/Fork_Source_fork_' && location.hash === '#Code'" "the fork to open on its Code tab"
+wait_for "!!document.querySelector('.patchcode-toolbar, .pd-editor-toolbar, .patch-code')" "the Code tab of the fork"
 wait_for "!!document.querySelector('#fork-of')" "the link back"
 expect_text '#fork-of' "Forked from Fork_Source by Other Author"
 expect_js "document.querySelector('#fork-of a').getAttribute('href')" "/patch/Fork_Source" "the link back"
