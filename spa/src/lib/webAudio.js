@@ -1,167 +1,244 @@
 /*
- * http://thealphanerd.io/blog/from-faust-to-webaudio/
+ * Runs a compiled OWL web patch in an AudioWorklet (public/audio-worklet/patch-processor.js).
+ *
+ * The page fetches the patch's Emscripten build as text (fetchPatchJavaScriptFile, via
+ * owl.setPatchSource) and posts it to the worklet, which evaluates it. Everything the patch needs
+ * crosses the worklet's MessagePort:
+ *
+ *   page -> worklet   { type: 'load', source }
+ *                     { type: 'param', id, value }          parameter 0..1
+ *                     { type: 'button', id, value }         1 PUSHBUTTON, 4 BUTTON_A, 5 BUTTON_B ...
+ *                     { type: 'midi', status, d1, d2 }
+ *                     { type: 'meter', enable, samples }    start or stop the meter data
+ *   worklet -> page   { type: 'ready', patchName, parameterNames, parameters }
+ *                     { type: 'state', buttons, parameters, message, status, blocks, peak, finite }
+ *                     { type: 'meter', peak: {in, out}, rms: {in, out} }   per channel, 0..1
+ *                     { type: 'scope', sampleRate, samples: [Float32Array, Float32Array] }
+ *                     { type: 'error', message }
+ *
+ * Audio input reaches the worklet through that.inputTarget (a GainNode), audio out through
+ * connectToOutput. The functions that used to read the patch synchronously (getParameter,
+ * getButtons, getMessage ...) answer from the last 'state' message.
  */
 
 var owl = owl || {};
 
 owl.audioContext = null;
+owl.patchSource = null;
+owl.workletUrl = (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.BASE_URL : '/') +
+    'audio-worklet/patch-processor.js';
 
 owl.webAudioApiIsAvailable = function(){
-    return (!!window.AudioContext || !!window.webkitAudioContext);
+    return (!!window.AudioContext || !!window.webkitAudioContext) && typeof window.AudioWorkletNode !== 'undefined';
 };
 
-// Cross-browser compatibility for getUserMedia
-navigator.getUserMedia = navigator.getUserMedia ||
-    navigator.webkitGetUserMedia ||
-    navigator.mozGetUserMedia ||
-    navigator.msGetUserMedia;
+// The text of the patch's web build, set by the action that fetches it.
+owl.setPatchSource = function(source){
+    owl.patchSource = source;
+};
 
+var getUserMedia = function(constraints){
+    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+        return navigator.mediaDevices.getUserMedia(constraints);
+    }
+    return Promise.reject(new Error('no getUserMedia'));
+};
 
-owl.initPatchAudio = function () {
+// options.source: the patch's web build, instead of the one owl.setPatchSource set (the second patch of an A/B
+// compare); options.expose === false: do not publish the instance as globalThis.__owlPatchAudio (the first
+// patch's stays the one the browser checks read).
+owl.initPatchAudio = function (options) {
+    options = options || {};
     if(owl.webAudioApiIsAvailable()){
         var AudioContext = window.AudioContext || window.webkitAudioContext;
         owl.audioContext = owl.audioContext || new AudioContext(); // makes sure there's only one audioContext
     } else {
         throw new Error('no web audio api');
     }
-
-    var WEB_setup = Module.cwrap('WEB_setup', 'number', ['number', 'number']);
-    var WEB_processBlock = Module.cwrap('WEB_processBlock', 'number', ['number', 'number']);
-    var WEB_setParameter = Module.cwrap('WEB_setParameter', 'number', ['number', 'number']);
-    var WEB_getPatchName = Module.cwrap('WEB_getPatchName', 'string', []);
-    var WEB_getParameterName = Module.cwrap('WEB_getParameterName', 'string', ['number']);
-    var WEB_getMessage = Module.cwrap('WEB_getMessage', 'string', []);
-    var WEB_getStatus = Module.cwrap('WEB_getStatus', 'string', []);
-    var WEB_setButton;
-    var WEB_getButtons;
-    var WEB_processMidi;
-    var WEB_getParameter;
-    try {
-	WEB_setButton = Module.cwrap('WEB_setButton', 'number', ['number', 'number']);
-	WEB_getButtons = Module.cwrap('WEB_getButtons', 'number', []);
-	WEB_processMidi = Module.cwrap('WEB_processMidi', 'number', ['number', 'number', 'number', 'number']);
-	WEB_getParameter = Module.cwrap('WEB_getParameter', 'number', ['number']);
-    }catch(x){}
+    var ctx = owl.audioContext;
+    var source = typeof options.source === 'string' ? options.source : owl.patchSource;
 
     var that = {};
     that.model = {
 	inputNode: null,
-	fileNode: null, // owl.audioContext.createMediaElementSource(document.getElementById('patch-test-audio')),
+	fileNode: null,
 	micNode: null
     };
-    that.vectorsize = 2048;
+    that.audioContext = ctx;
 
-    WEB_setup(owl.audioContext.sampleRate, that.vectorsize);
-    console.log("audio[fs "+owl.audioContext.sampleRate+"][bs "+that.vectorsize+"]");
+    // Stable endpoints, so callers can connect before the worklet is up: input in, patch out.
+    var inputGain = ctx.createGain();
+    var outputGain = ctx.createGain();
+    that.inputTarget = inputGain; // for the keyboard's Sine and Saw modes (lib/keyTone) and audio input
+    that.node = null;       // the AudioWorkletNode, once ready
+    that.patchName = '';
+    that.parameterNames = [];
+    that.parameterValues = [];
+    that.buttons = 0;
+    that.message = '';
+    that.status = '';
+    that.stats = { blocks: 0, peak: 0, finite: true };
+    that.meter = null;      // { peak, rms } last received
+    that.scope = null;      // { sampleRate, samples } last received
+    var meterListeners = [];
+    var scopeListeners = [];
+    var queue = [];         // messages sent before the worklet was ready
 
-    for(var i = 0; i < 5; i++){
-	console.log("parameter "+i+": "+WEB_getParameterName(i));
-    }
+    var send = function(msg, transfer){
+	if(that.node){
+	    that.node.port.postMessage(msg, transfer);
+	}else{
+	    queue.push(msg);
+	}
+    };
 
-    // Bind to C++ Member Functions
+    var onMessage = function(msg){
+	switch(msg.type){
+	case 'state':
+	    that.buttons = msg.buttons;
+	    that.parameterValues = msg.parameters;
+	    that.message = msg.message;
+	    that.status = msg.status;
+	    that.stats = { blocks: msg.blocks, peak: msg.peak, finite: msg.finite };
+	    break;
+	case 'meter':
+	    that.meter = { peak: msg.peak, rms: msg.rms };
+	    meterListeners.forEach(function(cb){ cb(that.meter); });
+	    break;
+	case 'scope':
+	    that.scope = { sampleRate: msg.sampleRate, samples: msg.samples };
+	    scopeListeners.forEach(function(cb){ cb(that.scope); });
+	    break;
+	case 'error':
+	    console.error('patch worklet: ' + msg.message);
+	    break;
+	}
+    };
+
+    // Resolves when the patch is running in the worklet and its names and values are known.
+    that.ready = new Promise(function(resolve, reject){
+	if(typeof source !== 'string' || !source){
+	    reject(new Error('no patch source'));
+	    return;
+	}
+	ctx.audioWorklet.addModule(owl.workletUrl).then(function(){
+	    var node = new AudioWorkletNode(ctx, 'owl-patch', {
+		numberOfInputs: 1,
+		numberOfOutputs: 1,
+		channelCount: 2,
+		channelCountMode: 'explicit',
+		outputChannelCount: [2]
+	    });
+	    node.port.onmessage = function(e){
+		var msg = e.data || {};
+		if(msg.type === 'ready'){
+		    that.patchName = msg.patchName;
+		    that.parameterNames = msg.parameterNames;
+		    that.parameterValues = msg.parameters;
+		    that.node = node;
+		    inputGain.connect(node);
+		    node.connect(outputGain);
+		    queue.forEach(function(m){ node.port.postMessage(m); });
+		    queue = [];
+		    resolve(that);
+		}else if(msg.type === 'error' && !that.node){
+		    reject(new Error(msg.message));
+		}else{
+		    onMessage(msg);
+		}
+	    };
+	    node.port.postMessage({ type: 'load', source: source });
+	}).catch(reject);
+    });
+
     that.getNumInputs = function () {
-	return 2; // DSP_getNumInputs(that.ptr);
+	return 2;
     };
 
     that.getNumOutputs = function () {
-	return 2; //DSP_getNumOutputs(that.ptr);
+	return 2;
     };
 
     that.getMessage = function() {
-	return WEB_getMessage();
-    }
+	return that.message;
+    };
 
     that.getStatus = function() {
-	return WEB_getStatus();
-    }
-
-    that.compute = function (e) {
-	var dspOutChans = HEAP32.subarray(that.outs >> 2, (that.outs + that.numOut * that.ptrsize) >> 2);
-	var dspInChans = HEAP32.subarray(that.ins >> 2, (that.ins + that.ins * that.ptrsize) >> 2);
-	for (var i = 0; i < that.numIn; i++)
-	{
-	    var input = e.inputBuffer.getChannelData(i);
-	    var dspInput = HEAPF32.subarray(dspInChans[i] >> 2, (dspInChans[i] + that.vectorsize * that.ptrsize) >> 2);
-
-	    for (var j = 0; j < input.length; j++) {
-		dspInput[j] = input[j];
-	    }
-	}
-
-	WEB_processBlock(that.ins, that.outs);
-
-	for(var i = 0; i < that.numOut; i++){
-	    var output = e.outputBuffer.getChannelData(i);
-	    var dspOutput = HEAPF32.subarray(dspOutChans[i] >> 2, (dspOutChans[i] + that.vectorsize * that.ptrsize) >> 2);
-	    for (var j = 0; j < output.length; j++) {
-		output[j] = dspOutput[j];
-	    }
-	}
-	return that;
+	return that.status;
     };
 
     // Change the input into the OWL patch node
     that.connectInput = function (node) {
         that.clearInput();
-        node.connect(that.scriptNode);
+        node.connect(inputGain);
         that.model.inputNode = node;
-    }
+    };
 
     that.clearInput = function () {
         if (that.model.inputNode) {
-            that.model.inputNode.disconnect(that.scriptNode);
+            that.model.inputNode.disconnect(inputGain);
         }
         that.model.inputNode = null;
-    }
+    };
 
     that.useMicrophoneInput = function () {
 	if (that.model.micNode) {
 	    that.connectInput(that.model.micNode);
 	} else {
-	    navigator.getUserMedia.call(navigator, {audio: true}, function (stream) {
-                that.model.micNode = owl.audioContext.createMediaStreamSource(stream);
+	    getUserMedia({audio: true}).then(function (stream) {
+                that.model.micNode = ctx.createMediaStreamSource(stream);
 		that.connectInput(that.model.micNode);
 	    }, function (err) {
 		console.error(err);
 	    });
 	}
-    }
+    };
 
     that.useFileInput = function (audioNode) {
-        that.model.fileNode = that.model.fileNode || owl.audioContext.createMediaElementSource(audioNode);
+        // A media element can be the source of one node only, and the Play tab's audio element is a new one each time the
+        // tab is shown: a source made for an earlier element is silent for the page's current one.
+        if(!that.model.fileNode || that.model.fileElement !== audioNode){
+            that.model.fileNode = ctx.createMediaElementSource(audioNode);
+            that.model.fileElement = audioNode;
+        }
         that.connectInput(that.model.fileNode);
-    }
+    };
 
     that.onFileSelect = function (files) {
 	var fileUrl = files[0] ? URL.createObjectURL(files[0]) : '';
 	var audioElement = document.getElementById('patch-test-audio');
 	audioElement.src = fileUrl;
-    }
+    };
 
     that.getParameterName = function(pid){
-	return WEB_getParameterName(pid);
-    }
+	return that.parameterNames[pid] || '';
+    };
 
     that.getPatchName = function(){
-	return WEB_getPatchName();
-    }
+	return that.patchName;
+    };
 
     that.setButton = function(key, value) {
 	// key should be 1 for PUSHBUTTON, 4 for BUTTON_A, 5 for BUTTON_B et c
-	if(WEB_setButton)
-	    WEB_setButton(key, value);
+	send({ type: 'button', id: key, value: value });
+	// reflect it at once; the next state message confirms it
+	if(value){
+	    that.buttons |= (1 << key);
+	}else{
+	    that.buttons &= ~(1 << key);
+	}
         return that;
     };
 
     that.getParameter = function(key) {
-	if(WEB_getParameter)
-	    return WEB_getParameter(key);
-	return 0.5;
+	var v = that.parameterValues[key];
+	return v === undefined ? 0.5 : v;
     };
 
     that.update = function (key, value) {
 	if(key < 80){
-  	    WEB_setParameter(key, value);
+	    send({ type: 'param', id: key, value: value });
+	    that.parameterValues[key] = value;
 	}else if(key == 80){
 	    that.setButton(1, value);
 	    that.setButton(4, value);
@@ -172,81 +249,111 @@ owl.initPatchAudio = function () {
     };
 
     that.getButtons = function() {
-        if(WEB_getButtons){
-            return WEB_getButtons();
-        } else {
-            return 0;
-        }
+        return that.buttons;
     };
 
     that.getPushButtonLedColour = function(){
-        if(WEB_getButtons){
-            var buttonState = WEB_getButtons();
-            if(buttonState & 0x04){ // bit 3 high is green
-                return 'green';
-            }
-            if(buttonState & 0x08){ // bit 4 high is red
-                return 'red';
-            }
+        var buttonState = that.buttons;
+        if(buttonState & 0x04){ // bit 3 high is green
+            return 'green';
+        }
+        if(buttonState & 0x08){ // bit 4 high is red
+            return 'red';
         }
         return null;
     };
 
+    // options.destination: a node to connect to instead of the speakers (the A/B compare's crossfade gains).
     that.connectToOutput = function(options){
         options = options || {};
+        var destination = options.destination || ctx.destination;
         if(options.outputs === 1){
-            var splitter = owl.audioContext.createChannelSplitter(2);
-            that.scriptNode.connect(splitter);
+            var splitter = ctx.createChannelSplitter(2);
+            outputGain.connect(splitter);
             that.outputNode = splitter;
         } else {
-            that.outputNode = that.scriptNode;
+            that.outputNode = outputGain;
         }
-        that.outputNode.connect(owl.audioContext.destination);
+        that.outputNode.connect(destination);
+    };
+
+    // A tap on the patch's output for recording: { stream, release }. Silent while the output is disconnected.
+    that.createRecordingStream = function(){
+        var destination = ctx.createMediaStreamDestination();
+        outputGain.connect(destination);
+        return {
+            stream: destination.stream,
+            release: function(){
+                try { outputGain.disconnect(destination); } catch(e) { /* already disconnected */ }
+            }
+        };
     };
 
     that.disconnectFromOutput = function(){
-        that.outputNode.disconnect();
+        if(that.outputNode){
+            that.outputNode.disconnect();
+            if(that.outputNode !== outputGain){
+                outputGain.disconnect();
+            }
+        }
     };
 
+    // The patches that get what this one gets (an A/B compare, lib/compare): the audio that reaches inputTarget,
+    // whatever its source, and the MIDI messages. Returns a function that ends it.
+    var mirrors = [];
+    that.addMirror = function(other){
+	mirrors.push(other);
+	inputGain.connect(other.inputTarget);
+	return function(){
+	    mirrors = mirrors.filter(function(m){ return m !== other; });
+	    try { inputGain.disconnect(other.inputTarget); } catch(e) { /* already disconnected */ }
+	};
+    };
 
     that.processMidi = function(status, d1, d2) {
-	var port = 0;
-	if(WEB_processMidi){
-    	    return WEB_processMidi(port, status, d1, d2);
-	} else {
-	    return 0;
+	send({ type: 'midi', status: status, d1: d1, d2: d2 });
+	mirrors.forEach(function(m){ m.processMidi(status, d1, d2); });
+	return 0;
+    };
+
+    // Meter data: levels (peak and RMS per channel, in and out) about 40 times a second, and with
+    // { samples: true } blocks of output samples for an audio scope or frequency graph.
+    // Returns a function that stops the subscription.
+    var updateMeter = function(){
+	var samples = scopeListeners.length > 0;
+	send({ type: 'meter', enable: meterListeners.length > 0 || samples, samples: samples });
+    };
+
+    that.onMeter = function(cb){
+	meterListeners.push(cb);
+	updateMeter();
+	return function(){
+	    meterListeners = meterListeners.filter(function(f){ return f !== cb; });
+	    updateMeter();
+	};
+    };
+
+    that.onScope = function(cb){
+	scopeListeners.push(cb);
+	updateMeter();
+	return function(){
+	    scopeListeners = scopeListeners.filter(function(f){ return f !== cb; });
+	    updateMeter();
+	};
+    };
+
+    // Stops the worklet and drops the audio graph.
+    that.close = function(){
+	if(that.node){
+	    that.node.port.onmessage = null;
+	    that.node.disconnect();
+	    that.node = null;
 	}
-    }
+	inputGain.disconnect();
+    };
 
-    that.ptrsize = 4; // assuming pointer in emscripten are 32bits
-    // that.vectorsize = 2048;
-    that.samplesize = 4;
-
-    // Get input / output counts
-    that.numIn = that.getNumInputs();
-    that.numOut = that.getNumOutputs();
-
-    // Create OWL patch web audio node
-    that.scriptNode = owl.audioContext.createScriptProcessor(that.vectorsize, that.numIn, that.numOut);
-    that.scriptNode.onaudioprocess = that.compute;
-
-    // TODO the below calls to malloc are not yet being freed, potential memory leak
-    // allocate memory for input / output arrays
-    that.ins = Module._malloc(that.ptrsize * that.numIn);
-
-    // assign to our array of pointer elements an array of 32bit floats, one for each channel. currently we assume pointers are 32bits
-    for (var i = 0; i < that.numIn; i++) {
-        // assign memory at that.ins[i] to a new ptr value. maybe there's an easier way, but this is clearer to me than any typedarray magic beyond the presumably TypedArray HEAP32
-        HEAP32[(that.ins >> 2) + i] = Module._malloc(that.vectorsize * that.samplesize);
-    }
-
-    //ptrsize, change to eight or use Runtime.QUANTUM? or what?
-    that.outs = Module._malloc(that.ptrsize * that.numOut);
-
-    // assign to our array of pointer elements an array of 64bit floats, one for each channel. currently we assume pointers are 32bits
-    for (var i = 0; i < that.numOut; i++) {
-        // assign memory at that.ins[i] to a new ptr value. maybe there's an easier way, but this is clearer to me than any typedarray magic beyond the presumably TypedArray HEAP32
-        HEAP32[(that.outs >> 2) + i] = Module._malloc(that.vectorsize * that.samplesize);
+    if(options.expose !== false){
+	globalThis.__owlPatchAudio = that; // for the browser checks
     }
 
     return that;

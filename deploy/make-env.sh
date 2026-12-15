@@ -10,10 +10,14 @@
 #   WEB_BIND [127.0.0.1]             the address web publishes on; 0.0.0.0 only behind a firewall you control
 #   WEB_PORT [8080]
 #   PUBLIC_BASE_URL [http://<WEB_BIND>:<WEB_PORT>]   the site's public origin, e.g. https://www.rebeltech.org
-#   DATA_DIR [deploy/data]           Mongo's data, uploaded sources, builds (created here)
+#   DATA_DIR [deploy/data]           Mongo's data, uploaded sources, builds, and pdlang/ for the in-browser
+#                                    compiler the operator installs (docs/install.md) (created here)
 #   OIDC_WORDPRESS_ISSUER, OIDC_WORDPRESS_CLIENT_ID, OIDC_WORDPRESS_CLIENT_SECRET,
 #   OIDC_GOOGLE_CLIENT_ID, OIDC_GOOGLE_CLIENT_SECRET [empty: the provider is off]
 #   COMPILE_TIMEOUT [180]
+#   ON_DEMAND_BUILDS [0]             1 queues an OWL3 compile when a signed-in user asks for a missing OWL3 build
+#   BACKGROUND_BUILDS [0]            1 turns on the background OWL3 queue (BACKGROUND_BUILD_WINDOW [02:00-06:00] UTC,
+#                                    BACKGROUND_BUILD_PER_NIGHT [20]); see docs/api.md, "Build queue"
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 out="${1:-$here/.env}"
@@ -26,6 +30,25 @@ command -v python3 >/dev/null 2>&1 || { echo "make-env.sh: python3 not found" >&
 
 # The pinned OwlProgram image and the compiler image's name.
 . "$here/../compiler/image.conf"
+
+# What the compiler images build on. A local image pinned by id (sha256:...) cannot be named in FROM,
+# so it gets the local tag compiler/build.sh uses, opl-toolchain:<first 12 hex digits of the id>; it is
+# in no registry, so it must already be on this host (compiler/image.conf says how to rebuild it).
+toolchain_from() {
+  case "$1" in
+    sha256:*)
+      tag="opl-toolchain:$(echo "${1#sha256:}" | cut -c1-12)"
+      docker image inspect "$1" >/dev/null 2>&1 || {
+        echo "make-env.sh: the local image $1 (compiler/image.conf) is not on this host; rebuild it as image.conf says" >&2
+        return 1
+      }
+      docker tag "$1" "$tag" || return 1
+      echo "$tag" ;;
+    *) echo "$1" ;;
+  esac
+}
+from_owl2=$(toolchain_from "$OWLPROGRAM_IMAGE_OWL2") || exit 2
+from_owl3=$(toolchain_from "$OWLPROGRAM_IMAGE_OWL3") || exit 2
 
 name=$(printf '%s' "${COMPOSE_PROJECT_NAME:-opl}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')
 bind=${WEB_BIND:-127.0.0.1}
@@ -42,7 +65,7 @@ if [ "$uid" = 0 ]; then
   gid=10001
 fi
 
-mkdir -p "$data/mongo" "$data/patch-files" "$data/build" "$data/build-js" "$data/build-c" || exit 2
+mkdir -p "$data/mongo" "$data/patch-files" "$data/build" "$data/build-js" "$data/build-c" "$data/pdlang" || exit 2
 if [ "$(id -u)" = 0 ]; then
   chown -R "$uid:$gid" "$data" || exit 2
 fi
@@ -60,9 +83,19 @@ umask 077
   echo "DATA_DIR=$data"
   echo "OPL_UID=$uid"
   echo "OPL_GID=$gid"
-  echo "OWLPROGRAM_IMAGE=$OWLPROGRAM_IMAGE"
-  echo "COMPILER_IMAGE=$COMPILER_IMAGE"
+  echo "OWLPROGRAM_IMAGE_OWL2=$OWLPROGRAM_IMAGE_OWL2"
+  echo "OWLPROGRAM_FROM_OWL2=$from_owl2"
+  echo "OWLPROGRAM_COMMIT_OWL2=$OWLPROGRAM_COMMIT_OWL2"
+  echo "OWLPROGRAM_IMAGE_OWL3=$OWLPROGRAM_IMAGE_OWL3"
+  echo "OWLPROGRAM_FROM_OWL3=$from_owl3"
+  echo "OWLPROGRAM_COMMIT_OWL3=$OWLPROGRAM_COMMIT_OWL3"
+  echo "COMPILER_IMAGE_OWL2=$COMPILER_IMAGE_OWL2"
+  echo "COMPILER_IMAGE_OWL3=$COMPILER_IMAGE_OWL3"
   echo "COMPILE_TIMEOUT=$timeout_s"
+  echo "ON_DEMAND_BUILDS=${ON_DEMAND_BUILDS:-0}"
+  echo "BACKGROUND_BUILDS=${BACKGROUND_BUILDS:-0}"
+  echo "BACKGROUND_BUILD_WINDOW=${BACKGROUND_BUILD_WINDOW:-02:00-06:00}"
+  echo "BACKGROUND_BUILD_PER_NIGHT=${BACKGROUND_BUILD_PER_NIGHT:-20}"
   echo "OIDC_WORDPRESS_ISSUER=${OIDC_WORDPRESS_ISSUER:-}"
   echo "OIDC_WORDPRESS_CLIENT_ID=${OIDC_WORDPRESS_CLIENT_ID:-}"
   echo "OIDC_WORDPRESS_CLIENT_SECRET=${OIDC_WORDPRESS_CLIENT_SECRET:-}"

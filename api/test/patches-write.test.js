@@ -62,12 +62,12 @@ describe('POST /patches', () => {
 
   it('keeps only known fields, normalised', async () => {
     const { body } = await create({
-      name: '  padded  ', description: ' d ', instructions: 'i', tags: [' a ', 'b'], published: '1',
+      name: '  padded  ', description: ' d ', instructions: 'i', tags: [' a ', 'b'], published: '0',
       inputs: '2', outputs: 1, cycles: 12, bytes: 99, evil: 'x', soundcloud: ['https://soundcloud.com/a/b'],
       github: ['https://github.com/o/r/blob/master/F.hpp'],
     }, { cookie: alice });
     expect(body.patch).toMatchObject({
-      name: 'padded', description: 'd', tags: ['a', 'b'], published: true, inputs: 2, outputs: 1,
+      name: 'padded', description: 'd', tags: ['a', 'b'], published: false, inputs: 2, outputs: 1,
       cycles: 12, bytes: 99, github: ['https://github.com/o/r/blob/master/F.hpp'],
     });
     expect(body.patch).not.toHaveProperty('evil');
@@ -88,6 +88,19 @@ describe('POST /patches', () => {
     const { status, body } = await create({ name: 'p', cycles: 12.4 }, { cookie: alice });
     expect(status).toBe(400);
     expect(body).toMatchObject({ field: 'cycles', message: 'Value must be an integer.' });
+  });
+
+  it('refuses published: true with the publish_checks 422, as PUT does', async () => {
+    const { status, body } = await create({ name: 'p', description: 'd', instructions: 'i', published: true }, { cookie: alice });
+    expect(status).toBe(422);
+    expect(body).toMatchObject({ success: false, type: 'publish_checks' });
+    expect(body.failures.map(f => f.id)).toEqual([ 'parameters', 'sysex' ]);
+    expect(await api.collection.findOne({ name: 'p' })).toBeNull();
+    const named = await create({ name: 'q', description: 'd', instructions: 'i', published: '1',
+      parameters: [ { id: 0, name: 'Cutoff', io: 'input', type: 'float' } ] }, { cookie: alice });
+    expect(named.status).toBe(422); // no build can exist yet
+    expect(named.body.failures.map(f => f.id)).toEqual([ 'sysex' ]);
+    expect((await create({ name: 'r', description: 'd', instructions: 'i', published: false }, { cookie: alice })).status).toBe(200);
   });
 
   it('requires a description and instructions for a published patch', async () => {
@@ -194,7 +207,7 @@ describe('POST /patches', () => {
 
     it('rejects an unknown compilationType', () => invalid({ compilationType: 'java' }, 'compilationType'));
     it('accepts every known compilationType, in any case', async () => {
-      for (const [i, type] of ['cpp', 'faust', 'pd', 'heavy', 'gen', 'soul', 'maximilian', 'FAUST'].entries()) {
+      for (const [i, type] of ['cpp', 'faust', 'pd', 'heavy', 'gen', 'soul', 'maximilian', 'pdlang', 'FAUST', 'PdLang'].entries()) {
         const { status, body } = await create({ name: `patch ${i}`, compilationType: type }, { cookie: alice });
         expect(status).toBe(200);
         expect(body.patch.compilationType).toBe(type);
@@ -291,8 +304,9 @@ describe('POST /patches', () => {
 describe('PUT /patch/:id', () => {
   let id;
   beforeEach(async () => {
-    const { body } = await create({ name: 'Mine', description: 'd', instructions: 'i', published: true, tags: ['a'] }, { cookie: alice });
+    const { body } = await create({ name: 'Mine', description: 'd', instructions: 'i', tags: ['a'] }, { cookie: alice });
     id = body._id;
+    await api.collection.update({ _id: id }, { $set: { published: true } }); // POST creates private
   });
 
   it('requires authentication', async () => {

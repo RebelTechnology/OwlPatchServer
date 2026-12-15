@@ -1,0 +1,81 @@
+This is research/wasm-compiler/pdlang-wasm.patch of the pdlang repo, refreshed for the pdlang-loop commit
+2cf05033e6e25fc4104bf783384d702a857482aa. The pdlang copy no longer applies there: the comment above the inkwell
+dependency in Cargo.toml and the context of its crates/pdlang-driver/src/lib.rs hunk have changed. The changes are
+the same as in that copy; only the hunk context differs.
+It is carried here until the pdlang repo has a patch that applies. scripts/build-pdlang-wasm.sh uses it by
+default (PDLANG_WASM_PATCH). pdlang should replace its own copy with this file's diff (the text from the
+first "diff --git" line on); once it has, delete this file and the PDLANG_WASM_PATCH default.
+Check: git apply --check scripts/pdlang-wasm.patch in a pdlang checkout of that commit.
+
+diff --git a/Cargo.toml b/Cargo.toml
+index 91cea59..5c8cfb5 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -36,7 +36,8 @@ pdlang-driver = { path = "crates/pdlang-driver" }
+ # inkwell feature flag MUST match the container's LLVM major (ci/Dockerfile: LLVM 23.1.4,
+ # `llvm-config --version` => 23.1.4, LLVM_SYS_231_PREFIX=/opt/llvm). See docs/TOOLCHAIN.md.
+ # Change this flag only alongside the container's LLVM. Exact version pin (=) on purpose.
+-inkwell = { version = "=0.11.0", features = ["llvm23-1"] }
++# The wasm-hosted build has no libffi (LLVM's interpreter, which the compiler never runs, is its only user).
++inkwell = { version = "=0.11.0", features = ["llvm23-1", "no-libffi-linking"] }
+ 
+ [lints.rust]
+ # O13: a `pub` item must be reachable from outside the crate, so the
+diff --git a/crates/pdlang-codegen/src/lib.rs b/crates/pdlang-codegen/src/lib.rs
+index ab30b1e..0a5cc8f 100644
+--- a/crates/pdlang-codegen/src/lib.rs
++++ b/crates/pdlang-codegen/src/lib.rs
+@@ -27,6 +27,10 @@ pub use lower::{
+ 
+ /// Initialize every target backend LLVM was built with.
+ pub fn init_all_targets() {
++    // The wasm-hosted compiler links a WebAssembly-only LLVM: initialize that backend alone.
++    #[cfg(target_family = "wasm")]
++    Target::initialize_webassembly(&InitializationConfig::default());
++    #[cfg(not(target_family = "wasm"))]
+     Target::initialize_all(&InitializationConfig::default());
+ }
+ 
+diff --git a/crates/pdlang-driver/src/lib.rs b/crates/pdlang-driver/src/lib.rs
+index 138e0aa..a6c87cc 100644
+--- a/crates/pdlang-driver/src/lib.rs
++++ b/crates/pdlang-driver/src/lib.rs
+@@ -68,6 +68,13 @@ pub fn main_entry() -> ExitCode {
+     ExitCode::from(code)
+ }
+ 
++/// The driver on explicit arguments (`args[0]` the program name): the wasm-hosted compiler's entry,
++/// which a page calls once per compile on one instance.
++#[cfg(target_family = "wasm")]
++pub fn run_args(args: &[String]) -> u8 {
++    run(args)
++}
++
+ /// The usage text of the internal commands (printed to stderr on a usage error of `dev` or of a
+ /// `render-emit-*` command; the public `--help` is `driver::opts::HELP`, `--help-all` `driver::opts::HELP_ALL`).
+ fn usage() -> String {
+diff --git a/src/main.rs b/src/main.rs
+index 8581fd9..c9749d7 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -9,3 +9,20 @@
+ fn main() -> std::process::ExitCode {
+     pdlang_driver::main_entry()
+ }
++
++/// The wasm-hosted compiler's export: one driver run on `argc` / `argv` (C strings, `argv[0]` the program
++/// name), returning its exit code. A page calls it once per compile on one instance; `main` would keep
++/// the first call's arguments (the Rust runtime reads argv once).
++#[cfg(target_family = "wasm")]
++#[no_mangle]
++pub extern "C" fn pdlang_run(argc: i32, argv: *const *const std::ffi::c_char) -> i32 {
++    let args: Vec<String> = (0..argc.max(0) as usize)
++        .map(|i| {
++            // SAFETY: the caller passes argc valid NUL-terminated strings.
++            unsafe { std::ffi::CStr::from_ptr(*argv.add(i)) }
++                .to_string_lossy()
++                .into_owned()
++        })
++        .collect();
++    i32::from(pdlang_driver::run_args(&args))
++}

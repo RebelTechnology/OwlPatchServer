@@ -1,21 +1,29 @@
 import * as owl from 'lib/owlCmd';
 
+import { devicePlatform } from 'lib/devicePlatform';
+
 import newDialog from './newDialog';
+import prepareDeviceBuild from './prepareDeviceBuild';
 
 const storePatchInDeviceSlot = (patch, slot) => {
-  return (dispatch) => {
+  return (dispatch, getState) => {
     owl.pollStatusStop();
 
     dispatch({
-      type: 'STORE_PATCH_ON_DEVICE_REQUEST'
+      type: 'STORE_PATCH_ON_DEVICE_REQUEST',
+      patchId: patch && patch._id
     });
 
-    return owl.storePatchInDeviceSlot(patch._id, slot).then(() => {
+    const platform = devicePlatform(getState().owlState) || 'OWL2';
+
+    return dispatch(prepareDeviceBuild(patch, platform))
+      .then(() => owl.storePatchInDeviceSlot(patch._id, slot, platform)).then(() => {
 
       dispatch({
         type: 'STORE_PATCH_ON_DEVICE_SUCCESS'
       });
 
+      owl.requestDevicePresets();
       owl.pollStatus();
 
     }).catch(err => {
@@ -32,7 +40,7 @@ const storePatchInDeviceSlot = (patch, slot) => {
         tabs: [{
           header: 'Error',
           isError: true,
-          contents: 'Failed to store the patch on the device'
+          contents: 'Failed to store the patch on the device' + (err && err.message ? ': ' + err.message : '')
         }]
       }));
 

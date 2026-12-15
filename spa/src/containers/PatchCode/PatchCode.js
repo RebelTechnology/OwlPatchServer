@@ -1,4 +1,4 @@
-import React, { Component } from 'react';
+import React, { Component, Suspense, lazy } from 'react';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import {
@@ -8,13 +8,18 @@ import {
 } from 'actions';
 import classNames from 'classnames';
 import { isGitHubUrl, isHostedUrl } from 'utils';
-import { GenPatchFileSVG, Icon } from 'components';
+import { GenPatchFileSVG, Icon, ForkButton } from 'components';
 import customHistory from '../../customHistory';
+import { editorKindOf } from '../../pdEditor/eligibility';
+import { fileTabLabel, sourceFileView, storedFileName, UNSAVED_WARNING } from '../../pdEditor/sourceTab';
 import pdfu from 'pd-fileutils';
 import AceEditor from 'react-ace';
 import 'ace-builds/src-noconflict/mode-c_cpp';
 import 'ace-builds/src-noconflict/theme-github';
 import 'ace-builds/src-noconflict/theme-monokai';
+
+// The Pd editor (D33 (1)), the same panel as the /patch/:patchSeoName/editor route, in its own chunk.
+const PdEditorPanel = lazy(() => import('../../pdEditor/PdEditorPanel'));
 
 class PatchCode extends Component {
   constructor(props){
@@ -24,8 +29,29 @@ class PatchCode extends Component {
       editModeActive: false,
       editorNightMode: false,
       hasGenDspFile: false,
-      patchSourceCodeFilesLoaded: false
+      patchSourceCodeFilesLoaded: false,
+      editorDirty: false,
+      editorToolbarSlot: null
     };
+    this.handleEditorDirtyChange = this.handleEditorDirtyChange.bind(this);
+    this.setEditorToolbarSlot = this.setEditorToolbarSlot.bind(this);
+  }
+
+  // The element the Pd editor's button row is rendered into (above the file tabs, where the C++ view has
+  // its toolbar, D34 (2)). The panel mounts once it exists, so the row never shows anywhere else.
+  setEditorToolbarSlot(el){
+    if(el !== this.state.editorToolbarSlot){
+      this.setState({ editorToolbarSlot: el });
+    }
+  }
+
+  handleEditorDirtyChange(editorDirty){
+    if(editorDirty !== this.state.editorDirty){
+      this.setState({ editorDirty });
+    }
+    if(this.props.onUnsavedChange){
+      this.props.onUnsavedChange(editorDirty);
+    }
   }
 
   patchFilesConstainsGenDsp(files){
@@ -186,6 +212,9 @@ class PatchCode extends Component {
   }
 
   handleAddFileClick(){
+    if(this.state.editorDirty && !window.confirm(UNSAVED_WARNING)){
+      return;
+    }
     customHistory.push('/edit-patch/'+ this.props.patch.seoName);
   }
 
@@ -194,7 +223,7 @@ class PatchCode extends Component {
   }
 
   render(){
-    const { fileUrls, patchSourceCodeFiles, patch, canEdit } = this.props;
+    const { fileUrls, patchSourceCodeFiles, patch, canEdit, signedIn } = this.props;
     const { activeTab, editModeActive, editorNightMode } = this.state;
 
     if(!fileUrls){
@@ -206,7 +235,21 @@ class PatchCode extends Component {
     const isGitHubfile = this.isGitHubfile(fileUrls[activeTab]);
     const activeTabFileName = fileUrls.length && this.getFileName(fileUrls[activeTab]);
     const filesAreSaving = patchSourceCodeFiles[patch._id] && patchSourceCodeFiles[patch._id].some(file => file.isSaving);
-    const isPdFile = /\.pd$/i.test(activeTabFileName);
+    const views = fileUrls.map(fileUrl => sourceFileView(patch, fileUrl));
+    const activeView = views[activeTab];
+    // One editor for the patch's whole stored Pd set, mounted from the first time a Pd file tab shows and
+    // kept mounted (hidden) on the other tabs, so its unsaved edits survive a file tab change. A Pd file
+    // tab shows that file in it: the main file, or an abstraction opened on top of it. Its layout is the
+    // C++ view's (D34 (2)): its button row (Save, Compile or Sign in to compile, the note) under the
+    // heading, then the file tabs, then the editor in the tab content, without its own canvas tabs
+    // (D34 (5)).
+    const editorKind = editorKindOf(patch);
+    const showsEditor = activeView === 'editor';
+    if(showsEditor){
+      this.editorFile = storedFileName(patch, fileUrls[activeTab]);
+    }
+    const mountEditor = !!this.editorFile && views.includes('editor');
+    const isPdFile = activeView === 'pd-drawing';
     const isGenFile = /\.gendsp$/i.test(activeTabFileName); //  || /\.maxpat$/i.test(activeTabFileName) || /\.maxproj$/i.test(activeTabFileName); fix GenPatchFileSVG to support maxpat and maxproj structures
     const isBinFile = /\.wav$/i.test(activeTabFileName) || /\.bin$/i.test(activeTabFileName);
     const unsavedFileChanges = patchSourceCodeFiles[patch._id] && this.getPatchCodeHasBeenEdited(patchSourceCodeFiles[patch._id]);
@@ -214,7 +257,7 @@ class PatchCode extends Component {
     const editorReadOnly = !canEdit || filesAreSaving || !isHostedFile || !editModeActive;
     let pdPatchSvg = null;
     let genFileJson;
-    const showPatchCodeEditControls = !isPdFile && !isGenFile && !isBinFile;
+    const showPatchCodeEditControls = !isPdFile && !showsEditor && !isGenFile && !isBinFile;
 
     if(isPdFile && typeof activeTabFileString === 'string' && activeTabFileString !== 'Loading...'){
       pdPatchSvg = <div dangerouslySetInnerHTML={{__html: this.getSvgString(activeTabFileString)}} />
@@ -228,7 +271,7 @@ class PatchCode extends Component {
       const fileName = this.getFileName(fileUrl);
       return (
         <li onClick={(e) => this.handleTabClick(e,i)} key={i} className={ classNames({active: (i === activeTab)}) }>
-          <span>{fileName}</span>
+          <span>{fileTabLabel(fileUrl)}</span>
           { i === activeTab && (
             <a onClick={(e)=> e.stopPropagation()} target="_blank" download={fileName} className="file-download-link" href={this.getDownloadUrl(fileUrl)}></a>
           )}
@@ -239,9 +282,16 @@ class PatchCode extends Component {
     return (
       <div id="git-code">
           <h2 className="bolder">Patch code</h2>
-          { canEdit && (
+          { mountEditor && (
+            <div
+              ref={this.setEditorToolbarSlot}
+              className="pd-editor-toolbar-slot"
+              style={showsEditor ? {marginBottom: '10px'} : {display: 'none'}}
+            />
+          )}
+          { (canEdit || signedIn) && !showsEditor && (
             <h6 className="patchcode-toolbar" style={{marginBottom: '10px'}}>
-              { showPatchCodeEditControls && (
+              { canEdit && showPatchCodeEditControls && (
                 <button
                   onClick={e => this.handleEditPatchCodeClick(e)}
                   disabled={filesAreSaving}
@@ -250,7 +300,7 @@ class PatchCode extends Component {
                   { editModeActive ? 'EDITING' : 'EDIT'}
                 </button>
               )}
-              { showPatchCodeEditControls && (
+              { canEdit && showPatchCodeEditControls && (
                 <button
                   onClick={e => this.handleSavePatchFiles(e)}
                   disabled={filesAreSaving || !unsavedFileChanges}
@@ -259,13 +309,16 @@ class PatchCode extends Component {
                   {filesAreSaving && <i className="loading-spinner"></i>}
                 </button>
               )}
-              <button
-                onClick={e => this.handleSaveAndCompilePatchFiles(e, {unsavedFileChanges})}
-                disabled={filesAreSaving || patch.isCompiling}
-                className="btn-large save-and-compile-patch-code">
-                {unsavedFileChanges ? 'SAVE & COMPILE' : 'COMPILE' }
-                { (filesAreSaving || patch.isCompiling) && <i className="loading-spinner"></i> }
-              </button>
+              { canEdit && (
+                <button
+                  onClick={e => this.handleSaveAndCompilePatchFiles(e, {unsavedFileChanges})}
+                  disabled={filesAreSaving || patch.isCompiling}
+                  className="btn-large save-and-compile-patch-code">
+                  {unsavedFileChanges ? 'SAVE & COMPILE' : 'COMPILE' }
+                  { (filesAreSaving || patch.isCompiling) && <i className="loading-spinner"></i> }
+                </button>
+              )}
+              { signedIn && <ForkButton patch={patch} className="btn-large fork-button" /> }
               <button
                 onClick={e => this.editorToggelDayNightMode(e)}
                 className="btn-large">
@@ -308,6 +361,24 @@ class PatchCode extends Component {
 
               { isGenFile && genFileJson && <GenPatchFileSVG data={genFileJson} /> }
 
+              { mountEditor && this.state.editorToolbarSlot && (
+                <div className="patch-source-pd-editor" style={showsEditor ? {} : {display: 'none'}}>
+                  <Suspense fallback={<p className="pd-editor-loading">Loading the editor…</p>}>
+                    <PdEditorPanel
+                      patch={patch}
+                      kind={editorKind}
+                      file={this.editorFile}
+                      returnTo={'/patch/' + patch.seoName + '#Source'}
+                      onDirtyChange={this.handleEditorDirtyChange}
+                      toolbarTarget={this.state.editorToolbarSlot}
+                      canvasTabs={false}
+                      controls={signedIn ? <ForkButton patch={patch} className="btn-large fork-button" /> : null}
+                      frameStyle={{ height: '70vh', minHeight: 480 }}
+                    />
+                  </Suspense>
+                </div>
+              )}
+
             </div>
           </div>
       </div>
@@ -332,7 +403,10 @@ PatchCode.propTypes = {
   fileUrls: PropTypes.array,
   patch: PropTypes.object,
   canEdit: PropTypes.bool,
-  onCompileClick: PropTypes.func
+  // Signed in: the FORK button, between COMPILE and NIGHT.
+  signedIn: PropTypes.bool,
+  onCompileClick: PropTypes.func,
+  onUnsavedChange: PropTypes.func
 }
 
 const mapStateToProps = ({ patchSourceCodeFiles }) => {

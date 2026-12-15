@@ -9,13 +9,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const API_TARGET = process.env.OWL_API_TARGET || 'https://www.rebeltech.org';
 
 // The sources use JSX in .js files and import from src/ by bare names ('actions', 'components', ...).
-const srcDirs = ['actions', 'components', 'containers', 'lib', 'reducers', 'utils'];
+// rack: the rack component (src/rack), this project's own; its interface is src/rack/index.js.
+const srcDirs = ['actions', 'components', 'containers', 'lib', 'rack', 'reducers', 'utils'];
 
 const jsxInJs = () => ({
   name: 'owl-jsx-in-js',
   enforce: 'pre',
   transform(code, id) {
-    if (!/\/src\/.*\.js$/.test(id)) return null;
+    // not the rack's plain modules (src/rack/): they are not JSX, and the rack's worklet is served as it is
+    if (!/\/src\/.*\.js$/.test(id) || /\/src\/rack\//.test(id)) return null;
     return transformWithOxc(code, id, { lang: 'jsx', jsx: { runtime: 'classic' } });
   },
 });
@@ -84,6 +86,10 @@ export default defineConfig({
   },
   server: { host: '127.0.0.1', port: 5173, proxy: apiProxy },
   preview: { host: '127.0.0.1', port: 4173, proxy: apiProxy },
+  // The in-browser compiler's Worker (@pd-editor/run, `?worker&url`) is a module Worker with imports: the
+  // default worker format (iife) cannot bundle it. The AudioWorklet processor and wasm-link's rt.o are
+  // emitted as assets by their own `?worker&url` and `?url` imports; nothing else is needed (docs/pd-editor.md).
+  worker: { format: 'es' },
   build: {
     outDir: 'dist',
     sourcemap: true,

@@ -13,7 +13,11 @@ const mapMeToCurrentUser = (me) => {
     loggedIn: true,
     ID: me.wpUserId,
     display_name: me.displayName,
-    isAdmin: !!me.isAdmin
+    isAdmin: !!me.isAdmin,
+    isEditor: !!me.isEditor,
+    blurb: me.blurb || '',
+    website: me.website || '',
+    avatarUrl: me.avatarUrl || null
   };
 };
 

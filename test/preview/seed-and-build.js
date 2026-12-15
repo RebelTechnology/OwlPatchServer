@@ -1,7 +1,7 @@
 'use strict';
 // Seeds the preview patches (test/preview/patches.js) into the running API and compiles each one
 // through the real compiler, so every patch page has a .syx (the device Load/Run control) and a
-// .min.js web build (the Emulate preview). Used by test/hw-sample.sh and ci/full.d/73-preview.sh,
+// .min.js web build (the Play-tab preview). Used by ci/full.d/73-preview.sh and the preview servers,
 // which bring up Mongo, the compiler (no network, reached through api/test/int/exec-bridge.js) and
 // the API first. Follows the same create+build path as api/test/int/compile-int.js: a user and a
 // session straight in Mongo, then POST /uploads, POST /patches and PUT /builds/:id over HTTP.
@@ -107,11 +107,12 @@ const main = async () => {
         parameters: p.parameters,
         github: uploaded.files.map(f => f.path),
         // No `author`: with POLICY_STRICT_AUTHOR off the session user (the admin wpUserId above)
-        // becomes the author, so the admin session may build it. A published patch needs both
-        // instructions and description (api/lib/patch.js).
-        published: true,
+        // becomes the author, so the admin session may build it. Created private: POST refuses
+        // published:true; the patch is published below straight in Mongo once built:
+        // these fixtures are not meant to pass the publish checks (some have no named parameters).
+        published: false,
         description: p.description || 'Preview fixture patch.',
-        instructions: 'Seeded preview patch; see test/hw-sample.md.',
+        instructions: 'Seeded preview patch.',
       },
     };
     const created = await call('POST', '/patches', { json: create });
@@ -143,6 +144,16 @@ const main = async () => {
     });
     log(`${p.key}: ${p.name} (${patch.seoName}) built, .syx and web build stored`);
   }
+
+  // Publish the built fixtures in Mongo (the API's publish checks apply to PUT, not to this seeding).
+  const pub = await MongoClient.connect(env('MONGO_URL'));
+  const { ObjectId } = require(require.resolve('mongodb', { paths: [ apiDir ] }));
+  await pub.collection('patches').updateMany({ _id: { $in: results.map(r => new ObjectId(r.id)) } }, { $set: { published: true } });
+  // The author test user (4243, test/preview/oidc-wrapper.js) owns three of the fixtures, the admin (4242) the rest, a
+  // plain user (4244) none, so owner-only behaviour can be tried with each.
+  const handedOver = results.filter(r => [ 'cpp', 'faust', 'pd' ].includes(r.key)).map(r => new ObjectId(r.id));
+  await pub.collection('patches').updateMany({ _id: { $in: handedOver } }, { $set: { 'author.wordpressId': 4243, 'author.name': 'Preview Author' } });
+  await pub.close();
 
   const out = JSON.stringify(results, null, 2) + '\n';
   if (outFile) {

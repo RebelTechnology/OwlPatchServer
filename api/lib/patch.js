@@ -1,6 +1,7 @@
 'use strict';
 
 const patchFieldValidators = require('./patch-field-validators');
+const { DEFAULT_PARAMETERS } = require('./publish-check');
 
 /**
  * Patch validation error.
@@ -72,43 +73,7 @@ class Patch {
     }
     if (!this.parameters) {
       // set default parameters
-      this.parameters = [{
-        id: 0,
-        name: "A",
-        io: "input",
-        type: "float"
-      },
-      {
-        id: 1,
-        name: "B",
-        io: "input",
-        type: "float"
-      },
-      {
-        id: 2,
-        name: "C",
-        io: "input",
-        type: "float"
-      },
-      {
-        id: 3,
-        name: "D",
-        io: "input",
-        type: "float"
-      },
-      {
-        id: 4,
-        name: "Exp",
-        io: "input",
-        type: "float"
-      },
-      {
-        id: 80,
-        name: "Pushbutton",
-        io: "input",
-        type: "bool"
-      }];
-
+      this.parameters = DEFAULT_PARAMETERS.map(parameter => Object.assign({}, parameter));
     }
     if (!this.compilationType) {
       this.compilationType = 'cpp';
@@ -122,6 +87,12 @@ class Patch {
     }
     if (!this.starList) {
       this.starList = [];
+    }
+    if (typeof this.githubUrl === 'string' && !this.githubUrl.trim()) {
+      delete this.githubUrl; // no link
+    }
+    if (typeof this.originalAuthor === 'string' && !this.originalAuthor.trim()) {
+      delete this.originalAuthor; // none
     }
     // The below fields should all be generated somewhere else:
     // - seoName

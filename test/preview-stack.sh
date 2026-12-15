@@ -1,20 +1,22 @@
 #!/bin/sh
-# Shared stack for the two preview checks (test/hw-sample.sh, ci/full.d/73-preview.sh): the
+# Shared stack for the preview checks (ci/full.d/73-preview.sh, and any script that serves the stack for a browser): the
 # real compiler, Mongo, the API and a single-origin front door, all on 127.0.0.1, with six patches
 # (one per compilation type, test/preview/patches.js) seeded and compiled at startup so each patch
-# page has a .syx (the device Load/Run control) and a .min.js web build (the Emulate preview).
+# page has a .syx (the device Load/Run control) and a .min.js web build (the Play-tab preview).
 #
 # Sourced, not run. The caller sets (optionally) PREVIEW_NAME (a docker-safe prefix) and
 # PREVIEW_OUT (a scratch directory under build/), then calls, in order:
 #
 #   preview_stack_prepare    build the SPA, the API deps and the compiler image; pick free ports;
 #                            start the front door (SITE is set). The front door answers at once and
-#                            502s /api until the API is up, so a caller may create a tunnel on
+#                            502s /api until the API is up, so a caller may expose
 #                            WEB_PORT now and read its public URL before the backends start.
 #   preview_stack_backends   start Mongo, the compiler (no network, reached through exec-bridge),
 #                            the API and the mock OIDC provider, then seed and compile the patches
 #                            and write the manifest to $PREVIEW_OUT/patches.json.
 #   preview_stack_cleanup    stop everything and remove the containers (idempotent).
+#
+# PREVIEW_WEB_PORT (optional) fixes the front door's port instead of a free one.
 #
 # The caller arranges to call preview_stack_cleanup on exit and, for a foreground server, on
 # SIGTERM. The compiler has no network; the API reaches it through api/test/int/exec-bridge.js
@@ -23,10 +25,10 @@
 # from one origin; it is the only thing a caller exposes.
 #
 # Login note: the seeded patches are published, so the operator (or the browser check) views every
-# patch page, the Emulate preview and the device Load/Run control anonymously, which is all the
+# patch page, the Play-tab preview and the device Load/Run control anonymously, which is all the
 # hardware sample needs. The mock provider (test/preview/oidc-wrapper.js) is wired behind the front
 # door with PUBLIC_BASE_URL = SITE (the local origin), so the login chooser and the server-side
-# OIDC calls work when SITE is opened directly; signing in through the HTTPS tunnel is not needed
+# OIDC calls work when SITE is opened directly; signing in through a tunnel is not needed
 # and not relied on. No real credentials are used anywhere.
 
 PREVIEW_NAME="${PREVIEW_NAME:-$(printf '%s' "${OPL_SESSION:-opl-dev}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_\n-' '-')-preview}"
@@ -54,15 +56,9 @@ preview_stack_cleanup() {
 
 _preview_die() { echo "preview-stack: $*" >&2; return 1; }
 
-preview_stack_prepare() {
-  PREVIEW_ROOT=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd) || PREVIEW_ROOT=$(pwd)
-  command -v docker >/dev/null 2>&1 || { _preview_die "docker not found"; return 1; }
-  command -v node >/dev/null 2>&1 || { _preview_die "node not found"; return 1; }
-  command -v python3 >/dev/null 2>&1 || { _preview_die "python3 not found"; return 1; }
-
-  rm -rf "$PREVIEW_OUT"
-  mkdir -p "$PREVIEW_OUT/uploads" "$PREVIEW_OUT/build" "$PREVIEW_OUT/build-js" "$PREVIEW_OUT/build-c" || { _preview_die "mkdir"; return 1; }
-
+# The build steps the stack needs: the SPA, the API's dependencies, the compiler image (sets PREVIEW_IMAGE).
+# Needs PREVIEW_ROOT and PREVIEW_OUT (created).
+_preview_build() {
   if [ ! -s "$PREVIEW_ROOT/spa/dist/index.html" ]; then
     echo "== building the SPA"
     (cd "$PREVIEW_ROOT/spa" && { [ -d node_modules ] || npm ci --no-audit --no-fund --prefer-offline; } && npm run build) \
@@ -76,6 +72,18 @@ preview_stack_prepare() {
   PREVIEW_IMAGE=$("$PREVIEW_ROOT/compiler/build.sh" 2> "$PREVIEW_OUT/image.log" | tail -n 1)
   [ -n "$PREVIEW_IMAGE" ] || { tail -n 30 "$PREVIEW_OUT/image.log"; _preview_die "compiler image build failed"; return 1; }
   echo "$PREVIEW_IMAGE"
+}
+
+preview_stack_prepare() {
+  PREVIEW_ROOT=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd) || PREVIEW_ROOT=$(pwd)
+  command -v docker >/dev/null 2>&1 || { _preview_die "docker not found"; return 1; }
+  command -v node >/dev/null 2>&1 || { _preview_die "node not found"; return 1; }
+  command -v python3 >/dev/null 2>&1 || { _preview_die "python3 not found"; return 1; }
+
+  rm -rf "$PREVIEW_OUT"
+  mkdir -p "$PREVIEW_OUT/uploads" "$PREVIEW_OUT/build" "$PREVIEW_OUT/build-js" "$PREVIEW_OUT/build-c" || { _preview_die "mkdir"; return 1; }
+
+  _preview_build || return 1
 
   _preview_ports=$(python3 -c '
 import socket
@@ -86,6 +94,8 @@ print(*[x.getsockname()[1] for x in s])
   # shellcheck disable=SC2086
   set -- $_preview_ports
   _preview_mongo_port=$1 _preview_api_port=$2 _preview_bridge_port=$3 WEB_PORT=$4
+  # A fixed web port (a long-lived preview), when the caller sets one; the others stay free ports.
+  [ -n "${PREVIEW_WEB_PORT:-}" ] && WEB_PORT=$PREVIEW_WEB_PORT
   SITE="http://127.0.0.1:$WEB_PORT"
 
   # The mock OIDC provider: a free port, behind the front door at /oidc.

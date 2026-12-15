@@ -31,9 +31,10 @@ fi
 grep -E "^. (tests|pass|fail) " "$out/unit.log"
 
 echo "== image"
-image=$(compiler/build.sh 2> "$out/build.log" | tail -n 1)
+platform=${OPL_PLATFORM:-OWL2}
+image=$(compiler/build.sh "$platform" 2> "$out/build.log" | tail -n 1)
 [ -n "$image" ] || { tail -n 30 "$out/build.log"; echo "compiler image build failed"; exit 1; }
-echo "$image on $(sed -n 's/^OWLPROGRAM_IMAGE=//p' compiler/image.conf)"
+echo "$image on $(sed -n "s/^OWLPROGRAM_IMAGE_$platform=//p" compiler/image.conf)"
 
 echo "== requests"
 node -e '
@@ -106,6 +107,7 @@ console.log("success:false, " + r.stderr.split("\n").find(l => / error/.test(l))
 ' "$out/broken.out" || { echo "the syntax error was not reported as a failed compile"; exit 1; }
 
 echo "== job directories removed"
-left=$(docker exec "$name" sh -c 'ls -A /jobs | wc -l')
-[ "$left" = 0 ] || { echo "$left job directories left in /jobs"; exit 1; }
+# .cache/rosetta is Docker Desktop's x86 emulation on an arm64 Mac (HOME is /jobs), not a job.
+left=$(docker exec "$name" sh -c 'find /jobs -mindepth 1 -maxdepth 1 ! -name .cache; find /jobs/.cache -mindepth 1 -maxdepth 1 ! -name rosetta 2>/dev/null' | wc -l | tr -d ' ')
+[ "$left" = 0 ] || { echo "$left job directories left in /jobs:"; docker exec "$name" sh -c 'ls -laR /jobs | head -40'; exit 1; }
 echo ok

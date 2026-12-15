@@ -1,18 +1,18 @@
 // SYNTHETIC test build, not compiled by OwlProgram. See test/fixtures/synthetic/README.md.
 //
 // Stands in for an Emscripten web build (/api/builds/<id>?format=js) so the SPA's preview
-// (src/lib/webAudio.js) can be exercised offline. It provides the globals an Emscripten build
-// defines (Module.cwrap, Module._malloc, HEAP32, HEAPF32) and the WEB_* functions OwlProgram's
+// (src/lib/webAudio.js) can be exercised offline. It provides the Module an Emscripten build
+// defines (Module.cwrap, Module._malloc, Module.HEAP32, Module.HEAPF32) and the WEB_* functions OwlProgram's
 // web target exports. The "patch" adds a sine tone, scaled by parameter A, to its input, so the
 // output is never silent while parameter A is above zero.
 //
-// For the checks, window.__syntheticBuild counts processed blocks and records the output peak.
+// It runs inside the AudioWorklet (lib/webAudio, public/audio-worklet/patch-processor.js), which
+// evaluates it with a fake `window`; the processor counts blocks and the output peak itself, and
+// the checks read them from window.__owlPatchAudio.stats.
 (function () {
   var heap = new ArrayBuffer(4 * 1024 * 1024);
   var HEAP32 = new Int32Array(heap);
   var HEAPF32 = new Float32Array(heap);
-  window.HEAP32 = HEAP32;
-  window.HEAPF32 = HEAPF32;
 
   var next = 64;
   function malloc(bytes) {
@@ -28,7 +28,7 @@
   var blockSize = 0;
   var phase = 0;
   var buttons = 0;
-  var stats = window.__syntheticBuild = { setup: false, blocks: 0, peak: 0, finite: true };
+  var stats = { setup: false, blocks: 0, peak: 0, finite: true };
 
   var fns = {
     WEB_setup: function (fs, bs) { sampleRate = fs; blockSize = bs; stats.setup = true; return 0; },
@@ -71,6 +71,9 @@
       if (!fns[name]) throw new Error('synthetic build: no function ' + name);
       return fns[name];
     },
-    _malloc: malloc
+    _malloc: malloc,
+    HEAP32: HEAP32,
+    HEAPF32: HEAPF32,
+    calledRun: true
   };
 })();

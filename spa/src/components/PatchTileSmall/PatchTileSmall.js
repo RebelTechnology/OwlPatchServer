@@ -2,7 +2,8 @@ import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import CSSModules from 'react-css-modules';
 import styles from './PatchTileSmall.module.css';
-import { IconButton, StarCounter, AuthorLink, Tag, PatchDetailsTile } from 'components';
+import { IconButton, StarCounter, AuthorLink, Tag, PatchDetailsTile, PublishChecklist } from 'components';
+import { LICENCES, licenceLabel } from '../../lib/licences';
 
 class PatchTileSmall extends Component {
 
@@ -72,7 +73,9 @@ class PatchTileSmall extends Component {
       onStarClick,
       starred,
       patchName,
-      published
+      published,
+      publishChecks,
+      licence
     } = this.props;
 
     const {
@@ -85,6 +88,9 @@ class PatchTileSmall extends Component {
         <div></div>
       )
     }
+    // A private patch can be published once every check passes; a published one is not locked in.
+    const canPublish = !!patch.published || !publishChecks || publishChecks.every(check => check.ok);
+    const showChecklist = editMode && !patch.published && !!publishChecks;
     const starCount = patch.starList ? patch.starList.length : 0;
     const author = patch.author;
 
@@ -131,7 +137,8 @@ class PatchTileSmall extends Component {
             <div styleName="patch-title-published-editor">
               <label>
                 <input
-                  disabled={isSaving}
+                  disabled={isSaving || !canPublish}
+                  title={canPublish ? undefined : 'Complete the checklist to publish'}
                   type="radio"
                   value="PUBLISHED"
                   name="published"
@@ -154,6 +161,8 @@ class PatchTileSmall extends Component {
             </div>
           )}
           <div styleName="star-counter-wrapper">
+            {/* Load and Store on the connected device, beside the star on every tab. */}
+            { this.props.deviceButtons }
             <StarCounter starCount={starCount} starred={starred} onStarClick={ onStarClick } />
           </div>
         </div>
@@ -170,6 +179,33 @@ class PatchTileSmall extends Component {
           /> :
           (description ? <div styleName="patch-description">{description}</div> : null)
         }
+
+        { showChecklist && <PublishChecklist checks={publishChecks} /> }
+
+        { editMode ? (
+          <div styleName="licence-editor" id="licence-editor">
+            <label htmlFor="frm-patch-licence" style={{ color: "#fff", textTransform: "none" }}>Licence</label>
+            <input
+              id="frm-patch-licence"
+              type="text"
+              list="licence-options"
+              maxLength={100}
+              placeholder="not specified"
+              disabled={isSaving}
+              value={licence || ''}
+              onChange={ e => this.props.onLicenceChange(e.target.value) }
+            />
+            <datalist id="licence-options">
+              { LICENCES.map(l => <option key={l.value} value={l.value}>{l.label}</option>) }
+            </datalist>
+          </div>
+        ) : (
+          licenceLabel(licence) ? <div styleName="patch-licence" id="patch-licence">Licence: {licenceLabel(licence)}</div> : null
+        )}
+
+        { patch.originalAuthor && (
+          <div styleName="patch-licence" id="patch-original-author">Original author: {patch.originalAuthor}</div>
+        )}
 
         <div styleName="tags-wrapper">
           { tags && tags.map(tag => <Tag editMode={editMode} onDelete={() => this.handleDeleteTag(tag)} key={tag} tag={tag} />) }
@@ -216,6 +252,9 @@ PatchTileSmall.propTypes = {
   patch: PropTypes.object,
   patchName: PropTypes.string,
   published: PropTypes.bool,
+  publishChecks: PropTypes.array,
+  licence: PropTypes.string,
+  onLicenceChange: PropTypes.func,
   canEdit: PropTypes.bool,
   editMode: PropTypes.bool,
   isSaving: PropTypes.bool,
@@ -224,6 +263,7 @@ PatchTileSmall.propTypes = {
   onPatchNameChange: PropTypes.func,
   onDescriptionChange: PropTypes.func,
   onStarClick: PropTypes.func,
+  deviceButtons: PropTypes.node,
   onSaveClick: PropTypes.func,
   onCancelClick: PropTypes.func,
   onEditClick: PropTypes.func,
@@ -236,6 +276,7 @@ PatchTileSmall.propTypes = {
 PatchTileSmall.defaultProps = {
   onChangePublished: () => {},
   onPatchNameChange: () => {},
+  onLicenceChange: () => {},
   onDescriptionChange: () => {},
   onSaveClick: () => {},
   onCancelClick: () => {},

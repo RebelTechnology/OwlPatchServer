@@ -1,6 +1,7 @@
 #!/bin/sh
 # browser smoke of the built SPA against the synthetic fixtures: the patch lists, a patch
-# page with every tab, the web audio preview, the sources, the device page and the dev server,
+# page with every tab, the web audio preview, the sources, the Pd editor route
+# (/patch/<seoName>/editor mounts the editor), the device page and the dev server,
 # with no page or console errors and the expected counts. See test/smoke-spa.sh.
 set -eu
 cd "$(dirname "$0")/../.."

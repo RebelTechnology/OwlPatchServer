@@ -31,6 +31,10 @@ function run(fn, msg) {
 };
 
 function setup(midi) {
+	// init() may run again for each device that connects: start from the ports the browser has now.
+	inputs.length = 0;
+	outputs.length = 0;
+
 	const vis = midi.inputs.values();
 
 	for (let i = vis.next(); i && !i.done; i = vis.next()) {
@@ -88,6 +92,18 @@ export function selectOutput(id) {
 		console.log("selecting MIDI output", output);
 		return output;
 	}
+};
+
+// Make the given ports the ones that commands are sent to (the target device); their messages are
+// handled by the handlers set with listen(), so this leaves those alone.
+export function setTarget(newInput, newOutput) {
+	input = newInput;
+	output = newOutput;
+};
+
+// The handler for the messages of one input port (one per connected device).
+export function listen(port, handler) {
+	port.onmidimessage = handler;
 };
 
 export function init(_messageHandler) {

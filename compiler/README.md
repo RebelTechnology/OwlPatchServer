@@ -7,10 +7,12 @@ API side and the hardware sample are still to come (see "Not done yet").
 
 ## Files
 
-- `image.conf`: the pinned OwlProgram image (by digest), the OwlProgram commit it was built from,
-  and the name of the compiler image built on it.
-- `Dockerfile`, `build.sh`: the compiler image. `compiler/build.sh` pulls the pinned image if it is
-  missing and builds `opl-compiler:<version>` on it. Never build OwlProgram's own Dockerfile.
+- `image.conf`: one pinned OwlProgram image per platform (OWL2, OWL3; by digest), the OwlProgram
+  commit each was built from, the names of the compiler images built on them, and the image used
+  before the platforms existed (`LEGACY_OWL2_*`, what an old build without a record was made with).
+- `Dockerfile`, `build.sh`: the compiler image. `compiler/build.sh [OWL2|OWL3]` (default OWL2) pulls
+  that platform's pinned image if it is missing and builds `opl-compiler:<version>-owl2|-owl3` on it.
+  Never build OwlProgram's own Dockerfile.
 - `src/`: the service. Plain Node, no npm packages; it runs on the image's own Node (emsdk's
   12.18), so it avoids syntax newer than that (`?.`, `??`).
   - `server.js`: HTTP, the concurrency limit; `request.js`: validation and make arguments;
@@ -25,12 +27,52 @@ API side and the hardware sample are still to come (see "Not done yet").
   client run inside the container), `slow-make.sh` (the time-out case), `fixtures/` (see "The
   compile matrix").
 
-## The image
+## The images: one per platform
 
-`image.conf` pins `ghcr.io/rebeltechnology/owlprogram@sha256:1feb17cd…cd2d`: `owl2` and `latest`
-on 2026-11-18, built by OwlProgram's `docker-publish.yml` from `master` `e7f70b50`, which has the
-linker fix `60f44ab`. `PLATFORM=OWL2` is baked into that image's libraries. A later image only
-when the operator asks or a fix needs it; record its digest and commit in `image.conf`.
+Each platform has its own compiler service and its own pinned image. Since v24.2 OwlProgram
+publishes one image with the libraries of every platform (tagged `v24.2-owl1` .. `-owl3` alike), so
+the two images are built from the same base. `image.conf` pins two local images, by image id: the
+image OwlProgram's `docker-publish.yml` built from the `v24.2` release (`1329151d`, 2026-12-15;
+`OWLPROGRAM_BASE_*` in `image.conf`) with hvcc's two c2owl templates replaced by the upstream fix `be7acce4` (docs/install.md,
+"The compiler image", says how to rebuild them):
+
+| Platform | Image | Compiler image | Service (compose) |
+|---|---|---|---|
+| OWL2 | `owlprogram-local:v24.2-hvccfix-owl2` (`sha256:67fff0a3…27a3`) | `opl-compiler:0.2.0-owl2` | `compiler` |
+| OWL3 | `owlprogram-local:v24.2-hvccfix-owl3` (`sha256:6554ee92…7283`) | `opl-compiler:0.2.0-owl3` | `compiler-owl3` |
+
+The Dockerfile takes `OWL_PLATFORM`, `OWLPROGRAM_IMAGE` and `OWLPROGRAM_COMMIT` as build arguments
+and keeps them in the environment; the service passes `PLATFORM=<platform>` to make (OwlProgram's
+Makefile defaults to OWL2 whatever the libraries were built for), refuses a request whose
+`platform` is another one (`400`), and reports all three in `GET /health` and in every compile
+answer (`compiler: { platform, image, commit }`), which is what the API records with each build.
+
+Before v24.1 the service ran on `ghcr.io/rebeltechnology/owlprogram@sha256:1feb17cd…cd2d` (`owl2` on
+2026-11-18, OwlProgram `master` `e7f70b50`, with the linker fix `60f44ab`); every build made before
+then counts as made with that image (`LEGACY_OWL2_*`). A later image only when the operator asks or
+a fix needs it; record its digest and commit in `image.conf`.
+
+v24.2 (from v24.1, `a17e2531`) changes nothing the service relies on: the same hvcc 0.17.3 (still
+without the c2owl fix), the same web build exports. It fixes many LibSource bugs (delays, filters,
+oscillators), makes the C maths functions OWL's fast versions on the device (about 3 KB more RAM per
+patch), builds without `-mno-unaligned-access` and builds Heavy patches with `hvcc -p` (OwlProgram's
+HISTORY.md). OwlProgram's images are linux/amd64 only; `build.sh` builds for that platform, so it also
+works on an arm64 machine under emulation.
+
+What changed with v24.1, for the service and its checks:
+
+- hvcc is Wasted Audio's hvcc 0.17.3 (Python 3, the `hvcc` command, installed with pipx under
+  `/root/.local`), no longer Enzien's `Tools/hvcc/hvcc.py` on python2.7. The Heavy C export runs
+  `hvcc` (`COMPILER_HVCC`) with the generators it still has (`c`, `unity`, `wwise`, `pdext`; `bela`
+  and `fabric` are gone). `/root` is `0700` in the image, so the Dockerfile gives others search
+  permission on it (`o+x`, no listing) so that `owl` can run hvcc.
+- hvcc 0.17.3's OWL generator fails on classic `[r Channel-A]` parameters (`c2owl: unsupported
+  operand type(s) for -: 'NoneType' and 'int'`): most Pd patches in the library. The local images
+  have hvcc's upstream fix (see above), so matrix B builds those patches; `imageBug` in
+  `test/fixtures/B/patches.json` stays available for a patch that fails only on the pinned image.
+- The web build exports `HEAP32` and `HEAPF32` but not `HEAPU32`, and uses `TextDecoder`,
+  `TextEncoder` and `performance`: `webjs.js` writes pointers through `HEAP32` (as the SPA's audio
+  worklet does) and gives its VM those globals.
 
 On top of it the compiler image adds a user `owl` (uid 10001) and the service. The toolchain
 stays root-owned; `owl` writes only `/jobs` and emscripten's cache (emcc locks it on every run;
@@ -40,7 +82,7 @@ Run it with no network, no capabilities and a tmpfs for the jobs, as `compile-ch
 
     docker run -d --init --name <name> --network none --cap-drop ALL --security-opt no-new-privileges \
       --memory 2g --pids-limit 512 --tmpfs /jobs:rw,uid=10001,gid=10001,mode=0700,size=512m \
-      opl-compiler:0.1.0
+      opl-compiler:0.2.0-owl2
 
 `--init` matters: a time-out kills make's process group, and the orphans of a killed make
 (`sleep`, a compiler) are re-parented to the container's first process, which for the service is
@@ -50,7 +92,8 @@ needs `init: true`.
 
 ## HTTP
 
-`GET /health`: `{"ok": true, "running": 0, "maxConcurrent": 2, "timeoutS": 180}`.
+`GET /health`: `{"ok": true, "running": 0, "maxConcurrent": 2, "timeoutS": 180, "platform": "OWL2",
+"image": "ghcr.io/rebeltechnology/owlprogram:v24.1-owl2@sha256:…", "commit": "a17e2531…"}`.
 
 `POST /compile`, `Content-Type: application/json`:
 
@@ -63,7 +106,8 @@ needs `init: true`.
   "parameters": [{ "id": 0, "name": "Gain", "io": "input", "type": "float" }],
   "files": [{ "name": "GainPatch.hpp", "content": "<base64>" }, { "name": "GainCurve.h", "content": "<base64>" }],
   "main": "GainPatch.hpp",
-  "targets": ["sysex", "web"]
+  "targets": ["sysex", "web"],
+  "platform": "OWL2"
 }
 ```
 
@@ -84,6 +128,7 @@ needs `init: true`.
     "sysex": { "name": "patch.syx", "size": 8320, "content": "<base64>" },
     "web": { "name": "patch.min.js", "size": 47670, "content": "<base64>" }
   },
+  "compiler": { "platform": "OWL2", "image": "ghcr.io/rebeltechnology/owlprogram:v24.1-owl2@sha256:…", "commit": "a17e2531…" },
   "durationMs": 3046
 }
 ```
@@ -102,7 +147,7 @@ needs `init: true`.
   `targets`: `sysex` (`patch.syx`), `web` (`patch.min.js`) and, for `pd`/`heavy` only, `heavy`: the
   Heavy C export, `patch.zip`, the output of hvcc's `c`, `unity`, `wwise`, `bela`, `fabric` and
   `pdext` generators (`compile-heavy.sh` also asked for `vst2`, which fails in this hvcc), holding
-  `c/HvHeavy.cpp`. hvcc runs locally; `patch-builder.php`'s `HEAVYTOKEN` was for an online compiler
+  `c/HvHeavy.cpp`. (With v24.1's hvcc: `c`, `unity`, `wwise` and `pdext`.) hvcc runs locally; `patch-builder.php`'s `HEAVYTOKEN` was for an online compiler
   and is not needed. A compile that asks only for `heavy` skips make.
 
 - A compile error or a time-out is HTTP 200 with `success: false`, the compiler's output in
@@ -122,7 +167,8 @@ Environment variables (defaults in `src/config.js` and the Dockerfile):
 | `COMPILER_PORT` | `8080` | |
 | `COMPILER_MAX_FILE`, `COMPILER_MAX_FILES`, `COMPILER_MAX_BODY` | 256 kB, 32, 16 MB | |
 | `COMPILER_KEEP_JOBS` | unset | `1` keeps job directories (debugging) |
-| `COMPILER_MAKE`, `COMPILER_PYTHON2`, `COMPILER_PYTHON3` | `make`, `python2.7`, `python3` | commands the service runs (the matrix's time-out case swaps make for `test/slow-make.sh`); python2.7 runs hvcc, python3 zips the Heavy export |
+| `OWL_PLATFORM`, `OWLPROGRAM_IMAGE`, `OWLPROGRAM_COMMIT` | set by the Dockerfile | the platform the image's libraries are built for (`OWL2` or `OWL3`; anything else and the service does not start) and what it is built on; reported, never read from a request |
+| `COMPILER_MAKE`, `COMPILER_HVCC`, `COMPILER_PYTHON3` | `make`, `hvcc`, `python3` | commands the service runs (the matrix's time-out case swaps make for `test/slow-make.sh`); hvcc makes the Heavy export, python3 zips it |
 
 ## How a compile runs, and why it is safe
 
@@ -169,7 +215,7 @@ spaces, quotes or non-ASCII characters:
   `escapeshellarg`, so make got `PATCHNAME=My Patch` and the unquoted `printf` wrote two `.string`
   lines; the device saw `My`. A name with a quote or `$` broke the build or the shell.
 
-Matrix B (real patches, cycle 5) shows the same: `Juhana's GVerb` is `Juhana_s_GVerb`,
+Matrix B (real patches) shows the same: `Juhana's GVerb` is `Juhana_s_GVerb`,
 `Basic "String"` `Basic__String_`, and `Zita Rev1 «Réverbération» 日本` is
 `Zita_Rev1__R_verb_ration____` in the web build and, cut to 23 characters,
 `Zita_Rev1__R_verb_ratio` on the device. Every one compiles, with a valid `.syx` and web build.
@@ -248,18 +294,22 @@ id after that, runs part of it; the outputs are in `build/compile-matrix/out/`.
 
 ## The gate check
 
-`ci/quick.d/70-compile-cpp.sh` runs `compiler/test/compile-check.sh`: the unit tests, the image
-build (cached), one container (named `$OPL_SESSION-compiler`, no network, removed on exit), the
+`ci/quick.d/70-compile-cpp.sh` runs `compiler/test/compile-check.sh` once per platform (OWL2, then
+OWL3: `OPL_PLATFORM`): the unit tests, the image build (cached), one container (named `$OPL_SESSION-compiler`, no network, removed on exit), the
 Gain fixture compiled (`.syx` framing, header, length and CRC-32 as FirmwareSender writes them;
 the `.min.js` loaded in a VM, its patch and parameter names, finite and non-silent output for a
 sine input), and a syntax error (HTTP 200, `success: false`, the compiler's error). About 10 s
-with the images present; the first run pulls the OwlProgram image (about 5 GB).
+a platform with the images present; the first run pulls the OwlProgram images (about 5 GB each).
+
+The full gate runs matrices A and C on OWL2 (`71`), B on OWL2 (`74`) and A and B on OWL3
+(`ci/full.d/75-compile-matrix-owl3.sh`; `OPL_PLATFORM=OWL3`, outputs in `build/compile-matrix-OWL3/`).
 
 ## Not done yet
 
 - The browser preview check (matrices A and B check the web build in a VM, without a browser) and
   the hardware sample for the operator.
 - Time-out and concurrency tuning against real patches.
-- The API side: send the files, store the outputs, keep the response the SPA shows; remove
-  `patch-builder.php` and the API's patch-builder settings.
+- OWL3 builds on demand (a queue, `202`), the background queue for missing OWL3 builds, and the
+  upload picking the build for the connected device's platform. The API builds
+  OWL3 when `PUT /builds/:id` asks for `platform: "OWL3"`.
 - A read-only root file system (needs emscripten's cache moved to a writable volume).

@@ -16,6 +16,11 @@
 //
 //   node test/oidc/provider.js --port 4010 --client-id ID --client-secret SECRET --redirect-uri URI [--identity JSON]
 //
+//   Options `internalUrl` and `users` (test/preview/oidc-wrapper.js): when the issuer is a public
+//   URL that only a browser reaches, `internalUrl` (e.g. http://127.0.0.1:3001) is where discovery tells a client to
+//   send the token, userinfo and jwks requests, so the API reaches the provider locally while the browser is sent to
+//   the public authorize URL; `users` makes /authorize show a page to pick whom to sign in as.
+//
 //   POST /__identity  (JSON claims) replaces the identity; GET /__identity shows it; {"deny": true} makes the
 //   next sign-ins fail with access_denied.
 
@@ -31,6 +36,7 @@ const createProvider = (options = {}) => {
     clientId = 'mock-client',
     clientSecret = 'mock-secret',
     redirectUris = [],
+    users = null, // [{ key, label, about, claims }]: /authorize offers them instead of signing in `identity`
   } = options;
 
   const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -73,16 +79,29 @@ const createProvider = (options = {}) => {
     return { id: form.get('client_id'), secret: form.get('client_secret') };
   };
 
+  const esc = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const chooser = params => {
+    const link = key => {
+      const next = new URLSearchParams(params);
+      next.set('as', key);
+      return `?${next}`;
+    };
+    const items = users.map(u => `<li><a href="${esc(link(u.key))}" data-user="${esc(u.key)}"><b>${esc(u.label)}</b></a> ${esc(u.about || '')}</li>`);
+    return `<!doctype html><html><head><meta charset="utf-8"><title>Test sign-in</title></head><body>` +
+      `<h1>Test sign-in</h1><p>A test provider: pick who to sign in as. No password.</p><ul>${items.join('')}</ul></body></html>`;
+  };
+
   const handle = async (req, res) => {
     const url = new URL(req.url, idp.issuer);
 
     if (req.method === 'GET' && url.pathname === '/.well-known/openid-configuration') {
+      const server = options.internalUrl ? options.internalUrl.replace(/\/+$/, '') : idp.issuer;
       return send(res, 200, {
         issuer: idp.issuer,
         authorization_endpoint: `${idp.issuer}/authorize`,
-        token_endpoint: `${idp.issuer}/token`,
-        userinfo_endpoint: `${idp.issuer}/userinfo`,
-        jwks_uri: `${idp.issuer}/jwks`,
+        token_endpoint: `${server}/token`,
+        userinfo_endpoint: `${server}/userinfo`,
+        jwks_uri: `${server}/jwks`,
         response_types_supported: [ 'code' ],
         subject_types_supported: [ 'public' ],
         id_token_signing_alg_values_supported: [ 'RS256' ],
@@ -104,6 +123,16 @@ const createProvider = (options = {}) => {
       if (q.get('client_id') !== clientId || !redirectUris.includes(redirectUri)) {
         return send(res, 400, { error: 'invalid_request', error_description: 'unknown client or redirect_uri' });
       }
+      let identity = idp.identity;
+      if (users) {
+        const chosen = users.find(u => u.key === q.get('as'));
+        if (!chosen) {
+          const params = new URLSearchParams(q);
+          params.delete('as');
+          return send(res, 200, chooser(params), { 'Content-Type': 'text/html; charset=utf-8' });
+        }
+        identity = chosen.claims;
+      }
       const state = q.get('state');
       const back = new URL(redirectUri);
       if (state) {
@@ -112,11 +141,11 @@ const createProvider = (options = {}) => {
       idp.log.push({ type: 'authorize', params: Object.fromEntries(q) });
       if (q.get('response_type') !== 'code' || q.get('code_challenge_method') !== 'S256' || !q.get('code_challenge')) {
         back.searchParams.set('error', 'invalid_request');
-      } else if (idp.identity.deny) {
+      } else if (identity.deny) {
         back.searchParams.set('error', 'access_denied');
       } else {
         const code = crypto.randomBytes(16).toString('hex');
-        codes.set(code, { claims: Object.assign({}, idp.identity), nonce: q.get('nonce'), challenge: q.get('code_challenge'), redirectUri });
+        codes.set(code, { claims: Object.assign({}, identity), nonce: q.get('nonce'), challenge: q.get('code_challenge'), redirectUri });
         back.searchParams.set('code', code);
       }
       return send(res, 302, '', { Location: back.toString() });

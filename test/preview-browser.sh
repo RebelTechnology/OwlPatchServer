@@ -1,7 +1,7 @@
 #!/bin/sh
 # in-browser web-build preview check (ci/full.d/73-preview.sh): for each compilation type's
-# matrix-A build, open the patch's Emulate preview in the real, built SPA driven by a real browser,
-# press Play, and check that the web build starts, shows the patch's name and parameters, and
+# matrix-A build, open the patch's Play-tab preview in the real, built SPA driven by a real browser,
+# press SOUND, and check that the web build starts, shows the patch's name and parameters, and
 # produces finite, non-silent audio. This is the in-browser counterpart to compiler/test/webjs.js
 # (which runs a web build in a Node VM): the preview is also exercised in the
 # SPA with agent-browser. Fails on any agent-browser page/console error and on missing content.
@@ -85,7 +85,7 @@ TAB='.patch-library > ul.tab-nav > li'
 
 ab set viewport 1280 900 >/dev/null 2>&1 || { echo "agent-browser did not start" >&2; exit 1; }
 
-# For each patch: open #Emulate, inject the audio hook, press Play, assert the build starts and
+# For each patch: open #Play, inject the audio hook, press SOUND, assert the build starts and
 # produces finite non-silent audio, and that the patch name and parameters are shown. The web
 # opts (buttons/midi) per type come from the manifest (test/preview/patches.js): a Faust patch
 # needs button A pressed and a SOUL synth a MIDI note to be heard.
@@ -99,12 +99,12 @@ while [ "$i" -lt "$count" ]; do
 
   step="patch $key ($seo) load"
   ab open "about:blank" >/dev/null 2>&1; ab errors --clear >/dev/null 2>&1; ab console --clear >/dev/null 2>&1
-  ab open "$SITE/patch/$seo#Emulate" >/dev/null 2>&1 || fail "could not open $seo"
+  ab open "$SITE/patch/$seo#Play" >/dev/null 2>&1 || fail "could not open $seo"
   wait_for "document.querySelectorAll('$TAB').length === 4" "the patch page for $seo"
   expect_text '.patch-library' "$name"
-  # Make sure the Emulate tab is active (the #Emulate hash selects it; click to be safe).
-  ab find role listitem click --name "Emulate" >/dev/null 2>&1 || ab click "$TAB:nth-child(3)" >/dev/null 2>&1
-  wait_for "[...document.querySelectorAll('.patch-preview-buttons button')].some(b => b.textContent.trim() === 'Play' && !b.disabled)" "an enabled Play button for $seo"
+  # Make sure the Play tab is active (the #Play hash selects it; click to be safe).
+  ab find role listitem click --name "Play" >/dev/null 2>&1 || ab click "$TAB:nth-child(2)" >/dev/null 2>&1
+  wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" "an enabled SOUND button for $seo"
 
   # The parameters the patch declares are listed in the preview; check each.
   if [ -n "$params" ]; then
@@ -116,9 +116,9 @@ while [ "$i" -lt "$count" ]; do
   check_errors
 
   step="patch $key ($seo) audio"
-  # Inject the measuring hook before the build loads, then press Play.
+  # Inject the measuring hook before the build loads, then press SOUND.
   ab eval "$HOOK" >/dev/null 2>&1 || fail "could not inject the audio hook"
-  ab find role button click --name Play >/dev/null 2>&1 || fail "could not press Play"
+  ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND"
   # The build loads and starts; the analyser tap begins polling (blocks advance on a timer).
   wait_for "window.__previewAudio && window.__previewAudio.taps > 0 && window.__previewAudio.blocks > 2" "the preview to start for $seo"
 
@@ -126,22 +126,24 @@ while [ "$i" -lt "$count" ]; do
   # test/smoke-spa.sh does; synths (faust with button A, soul with a MIDI note) also get their
   # stimulus below. Reset the measured peak so the non-silent check reflects audio after the input
   # and stimulus are applied.
-  ab select '#patch-test-source' synth >/dev/null 2>&1 || fail "no audio input selector for $seo"
+  # The mini player starts on Jazz Guitar (there is no No input); next steps Rock Beat, Synth Lead; play starts the input.
+  for _ in 1 2; do ab click '.mini-player-next' >/dev/null 2>&1 || fail "no mini player"; done
+  wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-lead'" "the mini player on Synth Lead"
+  ab click '.mini-player-play' >/dev/null 2>&1 || fail "no mini player play button"
   wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the input sample to play for $seo"
 
-  # Apply the per-type stimulus (a button or a MIDI note). The web build exports its WEB_* functions
-  # on the global Module (spa/src/lib/webAudio.js uses the same), so drive them directly as
-  # compiler/test/webjs.js does, from the per-type opts in the manifest (test/preview/patches.js).
+  # Apply the per-type stimulus (a button or a MIDI note). The patch runs in an AudioWorklet, so drive it
+  # through the page's patch instance (window.__owlPatchAudio, spa/src/lib/webAudio.js), from the per-type opts in the manifest (test/preview/patches.js).
   stim=$(node -e '
     const a=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
     const w=(a[+process.argv[2]].web)||{};
     const js=[];
-    (w.buttons||[]).forEach(b=>js.push("M.cwrap(\"WEB_setButton\",null,[\"number\",\"number\"])("+(+b)+",1)"));
-    (w.midi||[]).forEach(m=>js.push("M.cwrap(\"WEB_processMidi\",\"number\",[\"number\",\"number\",\"number\",\"number\"])(0,"+(+m[0])+","+(+m[1])+","+(+m[2])+")"));
+    (w.buttons||[]).forEach(b=>js.push("M.setButton("+(+b)+",1)"));
+    (w.midi||[]).forEach(m=>js.push("M.processMidi("+(+m[0])+","+(+m[1])+","+(+m[2])+")"));
     process.stdout.write(js.join(";"));
   ' "$PATCHES" "$i")
   if [ -n "$stim" ]; then
-    ab eval "(function(){var M=window.Module; if(!M||!M.cwrap){return 'no-module';} try{$stim;}catch(e){return 'stim-error: '+e.message;} return 'ok';})()" > "$OUT/$key-stim.out" 2>&1 \
+    ab eval "(function(){var M=window.__owlPatchAudio; if(!M||!M.setButton){return 'no-module';} try{$stim;}catch(e){return 'stim-error: '+e.message;} return 'ok';})()" > "$OUT/$key-stim.out" 2>&1 \
       || fail "could not apply the stimulus"
     grep -q 'no-module\|stim-error' "$OUT/$key-stim.out" && fail "stimulus problem: $(cat "$OUT/$key-stim.out")"
   fi
@@ -157,7 +159,7 @@ while [ "$i" -lt "$count" ]; do
   check_errors
 
   step="patch $key ($seo) stop"
-  ab find role button click --name "Stop Audio" >/dev/null 2>&1 || ab click '.patch-preview-buttons button' >/dev/null 2>&1
+  ab click '.toggle-sound' >/dev/null 2>&1 || fail "could not press SOUND to stop the audio"
   check_errors
 
   i=$((i + 1))

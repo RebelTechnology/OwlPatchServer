@@ -1,6 +1,5 @@
 'use strict';
-// The patches seeded and compiled for the two preview checks (test/hw-sample.sh and
-// ci/full.d/73-preview.sh), one per compilation type, from the known-good matrix-A fixtures in
+// The patches seeded and compiled for the preview checks (ci/full.d/73-preview.sh), one per compilation type, from the known-good matrix-A fixtures in
 // compiler/test/fixtures/ (the same patches ci/full.d/71-compile-matrix.sh builds). Each entry
 // carries what the API's create+build path needs (name, compilationType, parameters, source
 // files, the main file when it is not the first) and what the browser preview needs to be heard

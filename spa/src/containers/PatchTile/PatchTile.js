@@ -14,7 +14,7 @@ class PatchTile extends Component {
 
   handleAuthorNameClick(e, authorName){
     e.stopPropagation();
-    this.props.router.push('/patches/authors/'+ authorName);
+    this.props.router.push('/patches/authors/'+ encodeURIComponent(authorName));
   }
 
   loadAndRunPatchOnDeviceClick(patch){

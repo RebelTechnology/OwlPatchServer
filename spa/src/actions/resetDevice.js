@@ -9,9 +9,9 @@ const resetDevice = () => {
 
     owl.resetDevice();
 
-    window.setTimeout(() => {
-      owl.requestDevicePresets();
-    }, 1000);
+    owl.waitForDevice().then(result => {
+      if (!result.lost) owl.requestDevicePresets();
+    });
 
   }
 }

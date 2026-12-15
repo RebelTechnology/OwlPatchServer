@@ -1,6 +1,6 @@
 {
  "success": true,
- "count": 7,
+ "count": 8,
  "result": [
   "Delay",
   "Drone",
@@ -8,6 +8,7 @@
   "Gain",
   "Modulation",
   "Oscillator",
+  "Rack",
   "Synthetic"
  ]
 }

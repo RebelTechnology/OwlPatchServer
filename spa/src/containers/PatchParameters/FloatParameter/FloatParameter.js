@@ -54,7 +54,15 @@ class FloatParameter extends Component {
       this.props.param.value = this.perc_to_midi(val);
 
     this.setState({ value: val });
-    this.props.onParamValueChange(this.perc_to_midi(val));
+    this.props.onParamValueChange(this.perc_to_midi(val), val);
+  }
+
+  // A value set from outside (a shared link) replaces the shown one when it changes.
+  static getDerivedStateFromProps(props, state) {
+    if (props.value !== undefined && props.value !== state.propValue) {
+      return { value: props.value, propValue: props.value };
+    }
+    return null;
   }
 
   handlePointerDown = (e) => {
@@ -106,7 +114,7 @@ class FloatParameter extends Component {
     if (this.props.param)
       this.setState({ value: this.midi_to_perc(this.props.param.value) });
 
-    return (this.state.value !== nextState.value) || (nextProps.active !== this.state.active);
+    return (this.state.value !== nextState.value) || (nextProps.value !== this.props.value) || (nextProps.letter !== this.props.letter) || (nextProps.active !== this.state.active);
   }
 
   getParameterValueAsRotationDegrees(val) {
@@ -118,8 +126,6 @@ class FloatParameter extends Component {
 
     const isInputParam = io === 'input';
     const activeColor = isInputParam ? '#ed7800' : '#007095';
-    const pidEntry = availableIds.find(item => item.id === id);
-    const pid = pidEntry ? pidEntry.displayName.split('_')[1] : "N/A";
 
     const editModeWrapperStyles = editMode ? {
       background: isInputParam ? '#f9c996' : '#73b9d0',
@@ -155,7 +161,6 @@ class FloatParameter extends Component {
             </select>
           )}
 
-          { !editMode && (<span styleName="parameter-io">{ isInputParam ? pid+' IN' : pid+' OUT' }</span>)}
           <svg width="100" height="100" viewBox="0 0 100 100">
             <path style={{fill: 'none', stroke: '#eee', strokeWidth: 10}} d="
               M 22, 79
@@ -185,7 +190,7 @@ class FloatParameter extends Component {
               ) : name
             }
           </span>
-          <span styleName="parameter-value">{this.state.value}</span>
+          <span styleName="parameter-value">{this.props.letter ? this.props.letter : this.state.value}</span>
           { editMode && (
             <div styleName="parameter-id-dropdown" >
               <span>ID: </span>
@@ -218,10 +223,11 @@ FloatParameter.propTypes = {
   onDelete: PropTypes.func,
   isSaving: PropTypes.bool,
   param: PropTypes.object,
+  value: PropTypes.number,
+  letter: PropTypes.string,
 }
 
 FloatParameter.defaultProps = {
-  value: 0,
   min: 0,
   max: 100,
   onParamValueChange: () => {},

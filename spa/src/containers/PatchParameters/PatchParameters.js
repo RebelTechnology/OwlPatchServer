@@ -70,12 +70,26 @@ class PatchParameters extends Component {
     this.props.onChangeParameters(parameters);
   }
 
-  sendValue(parameter, value) {
-    if (this.props.deviceIsConnected) {
-      this.props.setMIDIPatchParameter({ ...parameter, value });
-      owl.setParameter(parameter);
+  // The assignment letter of a parameter id (0 is A, 1 is B, 8 is AA): what the patch calls it, without PARAMETER_.
+  letterOf(id) {
+    const name = this.getDisplayNameFromId('float', id);
+    return name ? name.replace(/^PARAMETER_/, '') : undefined;
+  }
+
+  // The emulated patch gets value (a float's percent, 0 to 100; a button's state, 1 or 0) and a connected device
+  // gets deviceValue (a float's MIDI value, 0 to 127; a button's 4095 or 0). With onSend (the second patch of the
+  // Compare tab) the value goes to onSend instead, and nowhere else.
+  sendValue(parameter, value, deviceValue = value) {
+    if (this.props.onSend) {
+      this.props.onSend(parameter, value);
+      return;
     }
-    else if (this.props.patchIsActive)
+    if (this.props.deviceIsConnected) {
+      const devParameter = { ...parameter, value: deviceValue };
+      this.props.setMIDIPatchParameter(devParameter);
+      owl.setParameter(devParameter);
+    }
+    if (this.props.patchIsActive)
       this.props.setWebAudioPatchParameter({ ...parameter, value });
   }
 
@@ -101,6 +115,7 @@ class PatchParameters extends Component {
       isSaving,
       editMode,
       parameters,
+      showLetters,
     } = this.props;
 
     const availableFloatIds = availableParameterIds.float.filter(e => parameters.find(p => p.type === 'float' && p.id !== e.id));
@@ -120,9 +135,11 @@ class PatchParameters extends Component {
         return (
           <FloatParameter
             active={patchIsActive || deviceIsConnected}
-            onParamValueChange={ v => this.sendValue({ ...p, value: (p.value || v) })}
+            value={this.props.values ? (this.props.values[p.id] || 0) : undefined}
+            onParamValueChange={ (v, percent) => { this.props.onValueChange(p.id, percent); this.sendValue(p, percent, v); }}
             key={i}
             id={p.id}
+            letter={showLetters ? this.letterOf(p.id) : undefined}
             io={p.io}
             isSaving={isSaving}
             name={p.name}
@@ -154,8 +171,8 @@ class PatchParameters extends Component {
             onDelete={ () => this.handleDeleteParam(p.id) }
             onEdit={ e => this.handleEditedParam(p,e) }
             availableIds={available_ids}
-            onPushButtonDown={() => this.sendValue({ ...p, value: 4095, press: 1 })}
-            onPushButtonUp={() => this.sendValue({ ...p, value: 0, press: 0 })}
+            onPushButtonDown={() => this.sendValue({ ...p, press: 1 }, 1, 4095)}
+            onPushButtonUp={() => this.sendValue({ ...p, press: 0 }, 0, 0)}
             param={this.consumeParam(p)}
           />);
       });
@@ -185,7 +202,7 @@ class PatchParameters extends Component {
   }
 
   componentWillUnmount(){
-    this.props.stopAudio();
+    if (this.props.stopAudio) this.props.stopAudio();
   }
 }
 
@@ -195,16 +212,21 @@ PatchParameters.propTypes = {
   editMode: PropTypes.bool,
   isSaving: PropTypes.bool,
   onChangeParameters: PropTypes.func,
-  parameters: PropTypes.array
+  parameters: PropTypes.array,
+  showLetters: PropTypes.bool,
+  onSend: PropTypes.func,
+  ignoreDevice: PropTypes.bool
 };
 
 PatchParameters.defaultProps = {
-  onChangeParameters: () => {}
+  onChangeParameters: () => {},
+  onValueChange: () => {}
 };
 
-const mapStateToProps = ({ owlState: { param } }) => {
+// A connected device's parameter changes show on the Play tab's patch, not on the Compare tab's second patch.
+const mapStateToProps = ({ owlState: { param } }, { ignoreDevice }) => {
   return {
-    param
+    param: ignoreDevice ? null : param
   }
 };
 

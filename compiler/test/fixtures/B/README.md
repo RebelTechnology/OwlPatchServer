@@ -78,6 +78,18 @@ change that makes one build shows up as a failure to update the table.
 | `B-cpp-shortconvolution` | Needs `ShortPatch.h`, which the current SDK no longer has. It is the largest patch found (161 kB, `impulse-response.h`); the largest that builds is `B-cpp-drumsynth` (38.6 kB, `DrumSynthVoice.h`). Matrix C checks the 256 kB limit itself. |
 | `B-pd-kaosseq` | Compiles, with a valid `.syx`, but the web build aborts on its first block: `hv.vline`'s `[pipe 0]` queues more delayed messages than Heavy's limit of 8 (`HvControlDelay.c` assertion). |
 
+## Failing on the pinned image: `imageBug`
+
+A patch that builds with a working toolchain but not with the pinned OwlProgram image carries
+`imageBug` (`{ error, reason }`, like `exclude`): it is compiled on every run and must fail with that
+error, so pinning a fixed image shows up as a failure to drop the entry. The matrix prints these as
+`IMAGE BUG`. None carries it now. The four patches that did (`B-pd-flanger`, `B-heavy-hypersaw`,
+`B-pd-kaosseq`, `B-heavy-kick`) hit hvcc 0.17.3's OWL generator (c2owl), which gave a classic
+`[r Channel-A]` parameter no default and stopped with `c2owl: unsupported operand type(s) for -:
+'NoneType' and 'int'`. The pinned images (`compiler/image.conf`) are v24.1 with hvcc's upstream fix
+be7acce4 (#489), and all four build on OWL2 and OWL3 (`B-pd-kaosseq` still fails in the web build as
+recorded above).
+
 No real Maximilian patch was found in any public repository (Maximilian's own examples use
 `play(double*)`, OwlProgram's wrapper `play(float*)`); matrix A's `Maximilian` fixture is the only
 one. Tried and left out: `MyPatches/Clarinet.dsp` builds, but stays silent in the Node check for

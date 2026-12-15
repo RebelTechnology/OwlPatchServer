@@ -13,9 +13,11 @@ const eraseDeviceStorage = () => {
 
     owl.eraseDeviceStorage();
 
-    window.setTimeout(() => {
+    owl.waitForDevice().then(result => {
+      if (result.lost) return;
       owl.requestDevicePresets();
-    }, 1000);
+      owl.requestDeviceResources();
+    });
 
   }
 }

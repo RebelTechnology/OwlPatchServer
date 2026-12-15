@@ -2,6 +2,7 @@
 
 const config = require('../lib/config');
 const UserModel = require('./user');
+const { publicProfile } = require('../lib/profile');
 
 /**
  * Author model.
@@ -80,6 +81,7 @@ class Author {
           result.push({
             name: user.displayName,
             wordpressId: wpUserId,
+            ...publicProfile(user),
           });
         });
 

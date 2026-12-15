@@ -2,6 +2,9 @@
 
 const urlParser = require('url');
 
+const fileNames = require('./file-names');
+const { checkGithubUrl } = require('./github-url');
+
 class PatchFieldValidationError extends Error {
   constructor(field, message = 'Illegal value.') {
     super(message);
@@ -11,8 +14,13 @@ class PatchFieldValidationError extends Error {
   }
 }
 
-// A source file stored by this API: /api/patch/<patch id, or tmp-<hash> before the patch is saved>/files/<name>
-const API_FILE_PATH = /^\/api\/patch\/(?:[a-f\d]{24}|tmp-[a-f\d]{32})\/files\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+// A source file stored by this API: /api/patch/<patch id, or tmp-<hash> before the patch is saved>/files/<name>, where
+// the name follows lib/file-names.js (up to three `/`-separated segments: `lib/voice.pd`).
+const API_FILE_PREFIX = /^\/api\/patch\/(?:[a-f\d]{24}|tmp-[a-f\d]{32})\/files\/(.+)$/;
+const isApiFilePath = value => {
+  const match = API_FILE_PREFIX.exec(value);
+  return !!match && fileNames.isValidName(match[1]);
+};
 
 const requiredParameterProperties = [
   { name: 'id', type: 'number' }, 
@@ -64,7 +72,7 @@ const patchFieldValidators = {
   compilationType: {
     required: false,
     validate(val) {
-      const validTypes = [ 'cpp', 'faust', 'pd', 'heavy', 'gen', 'soul', 'maximilian' ];
+      const validTypes = [ 'cpp', 'faust', 'pd', 'heavy', 'gen', 'soul', 'maximilian', 'pdlang' ];
       if (typeof val !== 'string' || !validTypes.includes(val.toLowerCase())) {
         throw new PatchFieldValidationError('compilationType');
       }
@@ -278,6 +286,14 @@ const patchFieldValidators = {
 
       const validHosts = validRebelTechHosts.concat(validGitHubHosts);
 
+      // The files stored by this API are at most UPLOAD_MAX_FILES per patch (review F2); GitHub entries do not count.
+      const maxFiles = require('./config').uploads.maxFiles;
+      const stored = val.filter(entry => typeof entry === 'string'
+        && (entry.charAt(0) === '/' ? isApiFilePath(entry) : isApiFilePath(urlParser.parse(entry).pathname || '')));
+      if (stored.length > maxFiles) {
+        throw new PatchFieldValidationError('github', `At most ${maxFiles} files per patch.`);
+      }
+
       for (let i = 0, max = val.length; i < max; i++) {
         if (typeof val[i] !== 'string') {
           const err = new PatchFieldValidationError('github', 'Invalid URL (1).');
@@ -287,7 +303,7 @@ const patchFieldValidators = {
 
         // A file stored by this API, as a path: /api/patch/<id>/files/<name>
         if (val[i].charAt(0) === '/') {
-          if (!API_FILE_PATH.test(val[i])) {
+          if (!isApiFilePath(val[i])) {
             const err = new PatchFieldValidationError('github', 'URL does not seem to belong to a source file hosted on our servers.');
             err.index = i;
             throw err;
@@ -313,7 +329,7 @@ const patchFieldValidators = {
           // e.g.: http://hoxtonowl.localhost:8000/wp-content/uploads/patch-files/tmp55f9a1bd53df71.81542285/Chorus2Patch.hpp
           // url.path = /wp-content/uploads/patch-files/tmp55f9a1bd53df71.81542285/Chorus2Patch.hpp
           // The old form is accepted while the stored URLs are migrated; the new form is /api/patch/<id>/files/<name>.
-          if (!/^\/wp-content\/uploads\/patch\-files\/[a-z0-9\-]+\/.+$/i.test(url.path) && !API_FILE_PATH.test(url.pathname || '')) {
+          if (!/^\/wp-content\/uploads\/patch\-files\/[a-z0-9\-]+\/.+$/i.test(url.path) && !isApiFilePath(url.pathname || '')) {
             const err = new PatchFieldValidationError('github', 'URL does not seem to belong to a source file hosted on our servers.');
             err.index = i;
             throw err;
@@ -331,6 +347,22 @@ const patchFieldValidators = {
           throw err;
         }
       }
+    }
+  },
+
+  // The patch's own GitHub link (a repository, page, file or issue): one https link on github.com, optional. Not
+  // `github`, which holds the paths of the patch's source files. Empty means none (Patch.sanitize drops it).
+  githubUrl: {
+    required: false,
+    validate(val) {
+      try {
+        checkGithubUrl(val);
+      } catch (e) {
+        throw new PatchFieldValidationError('githubUrl', e.message);
+      }
+    },
+    sanitize(val) {
+      return checkGithubUrl(val) || '';
     }
   },
 
@@ -396,6 +428,66 @@ const patchFieldValidators = {
     },
     sanitize(val) {
       return parseInt(val, 10);
+    }
+  },
+
+  // Free form (an SPDX identifier when one fits, see docs/api.md). Empty or missing is "not specified".
+  licence: {
+    required: false,
+    validate(val) {
+      if (typeof val !== 'string') {
+        throw new PatchFieldValidationError('licence');
+      }
+      if (val.length > 100) {
+        throw new PatchFieldValidationError('licence', 'This field should be at most 100 characters long.');
+      }
+    },
+    sanitize(val) {
+      return val.trim();
+    }
+  },
+
+  // Who wrote the patch first, when it is a port of someone else's work: plain text, optional. Empty means none
+  // (Patch.sanitize drops it).
+  originalAuthor: {
+    required: false,
+    validate(val) {
+      if (typeof val !== 'string') {
+        throw new PatchFieldValidationError('originalAuthor');
+      }
+      if (val.length > 100) {
+        throw new PatchFieldValidationError('originalAuthor', 'This field should be at most 100 characters long.');
+      }
+      if (/[\u0000-\u001f\u007f<>]/.test(val)) {
+        throw new PatchFieldValidationError('originalAuthor', 'This field should be plain text.');
+      }
+    },
+    sanitize(val) {
+      return val.trim();
+    }
+  },
+
+  // The patch this one was forked from: `{ id, seoName, name }` of the original, set by POST /patch/:id/fork
+  // only. The server owns it (lib/policy.js), so the validator only describes its shape.
+  forkOf: {
+    required: false,
+    validate(val) {
+      if (!val || typeof val !== 'object' || !/^[a-f\d]{24}$/i.test(String(val.id)) ||
+          typeof val.seoName !== 'string' || typeof val.name !== 'string') {
+        throw new PatchFieldValidationError('forkOf');
+      }
+    }
+  },
+
+  // The recording kept as the patch's preview: `{ name, type, version, size }`, set by
+  // POST /patch/:id/preview-audio only. The server owns it (lib/policy.js), so the validator only describes its shape.
+  previewAudio: {
+    required: false,
+    validate(val) {
+      if (!val || typeof val !== 'object' || typeof val.name !== 'string' || typeof val.type !== 'string' ||
+          typeof val.version !== 'string') {
+        throw new PatchFieldValidationError('previewAudio');
+      }
     }
   },
 

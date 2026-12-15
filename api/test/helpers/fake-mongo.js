@@ -60,6 +60,12 @@ const matchCondition = (values, condition) => {
       if (op === '$ne') {
         return !values.some(value => same(value, condition.$ne));
       }
+      if (op === '$gte') {
+        return values.some(value => value >= condition.$gte);
+      }
+      if (op === '$lte') {
+        return values.some(value => value <= condition.$lte);
+      }
       if (op === '$in') {
         return values.some(value => condition.$in.some(candidate => same(value, candidate)));
       }
@@ -80,7 +86,12 @@ const matches = (doc, query) =>
     if (key === '$and') {
       return query.$and.every(sub => matches(doc, sub));
     }
-    return matchCondition(valuesAt(doc, key), query[key]);
+    const condition = query[key];
+    if (condition && typeof condition === 'object' && Object.keys(condition).join() === '$exists') {
+      // By path only, so `list.<n>` is the n-th element of an array (no search through arrays).
+      return (getPath(doc, key) !== undefined) === !!condition.$exists;
+    }
+    return matchCondition(valuesAt(doc, key), condition);
   });
 
 const getPath = (doc, path) => {
@@ -200,6 +211,13 @@ const applyUpdate = (doc, update) => {
         setPath(out, path, list.filter(item => !matches(item, arg)));
       } else if (op === '$set') {
         setPath(out, path, clone(arg));
+      } else if (op === '$unset') {
+        const parts = path.split('.');
+        const last = parts.pop();
+        const parent = parts.length ? getPath(out, parts.join('.')) : out;
+        if (parent && typeof parent === 'object') {
+          delete parent[last];
+        }
       } else if (op === '$inc') {
         setPath(out, path, (current || 0) + arg);
       } else {

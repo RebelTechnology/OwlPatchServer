@@ -59,7 +59,7 @@ describe('the callback', () => {
     expect(api.users.docs).toHaveLength(before); // matched, not created
     expect(userBy(42)).toMatchObject({ displayName: 'Fourty Two', isAdmin: true, identities: [{ provider: 'wordpress', subject: 'wp-42' }] });
     expect((await me(result.sid)).body).toEqual({
-      loggedIn: true, id: String(userBy(42)._id), wpUserId: 42, displayName: 'Fourty Two', isAdmin: true,
+      loggedIn: true, id: String(userBy(42)._id), wpUserId: 42, displayName: 'Fourty Two', isAdmin: true, isEditor: false,
     });
   });
 

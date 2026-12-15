@@ -133,7 +133,7 @@ MONGO_URL="mongodb://127.0.0.1:$mongo_port/owl_flow"
 # a patch the user creates, not on these). Synthetic fixtures, not live data.
 echo "== seed"
 MONGO_CONNECTION_STRING="$MONGO_URL" MONGO_COLLECTION=patches API_DIR="$ROOT/api" \
-  node test/seed/seed.js --synthetic > "$OUT/seed.log" 2>&1 || { cat "$OUT/seed.log"; echo "smoke-flow: seed failed" >&2; exit 1; }
+  node test/seed/seed.js --synthetic --no-pd > "$OUT/seed.log" 2>&1 || { cat "$OUT/seed.log"; echo "smoke-flow: seed failed" >&2; exit 1; }
 seeded=$(sed -n 's/^SEEDED \([0-9]*\) .*/\1/p' "$OUT/seed.log")
 [ -n "$seeded" ] || { cat "$OUT/seed.log"; echo "smoke-flow: could not read the seed count" >&2; exit 1; }
 echo "seeded $seeded patches"
@@ -235,8 +235,8 @@ wait_for "[...document.querySelectorAll('#patch-add-edit-form a[id^=frm-patch-gi
 expect_text '#patch-add-edit-form' "Flow.hpp"
 check_errors
 
-# Save (no compile: there is no compiler here). Saving redirects to the patch page's Source tab. The
-# uploaded file is stored as a relative API URL (/api/patch/<id>/files/Flow.hpp); the Source tab must
+# Save (no compile: there is no compiler here). Saving redirects to the patch page's Code tab. The
+# uploaded file is stored as a relative API URL (/api/patch/<id>/files/Flow.hpp); the Code tab must
 # render it (it once crashed on a relative URL: docs/bugfixes.md), with no page or console errors.
 step="save new patch"
 ab find role button click --name "Save" >/dev/null 2>&1 || ab click '#patch-add-edit-form button.btn-large' >/dev/null 2>&1 || fail "could not press Save"
@@ -244,7 +244,7 @@ ab wait --url "**/patch/Flow_Browser_Patch*" >/dev/null 2>&1 || fail "save did n
 
 step="source tab of the saved patch"
 wait_for "document.querySelectorAll('.patch-library > ul.tab-nav > li').length === 4" "the patch page"
-wait_for "document.body.innerText.includes('Flow test source')" "the uploaded file's content on the Source tab"
+wait_for "document.body.innerText.includes('Flow test source')" "the uploaded file's content on the Code tab"
 expect_text '.patch-library' "$PATCH_NAME"
 expect_text '.patch-library' "Flow.hpp"
 ab screenshot --full "$OUT/source-tab.png" >/dev/null 2>&1 || ab screenshot "$OUT/source-tab.png" >/dev/null 2>&1

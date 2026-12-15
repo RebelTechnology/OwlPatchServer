@@ -21,7 +21,7 @@
   "outputs": 2,
   "soundcloud": [],
   "github": [
-   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a0000000000000000000003/delay.pd"
+   "/api/patch/5a0000000000000000000003/files/delay.pd"
   ],
   "tags": [
    "Synthetic",
@@ -33,7 +33,8 @@
   "downloadCount": 0,
   "starList": [],
   "sysExAvailable": false,
-  "jsAvailable": false,
-  "cAvailable": false
+  "jsAvailable": true,
+  "cAvailable": false,
+  "jsLastUpdated": "2026-01-08T13:00:00.000Z"
  }
 }

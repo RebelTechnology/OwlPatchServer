@@ -4,15 +4,6 @@
     margin: 25px 15px 27px 15px;
 }
 
-.parameter-io {
-    display: block;
-    position: absolute;
-    top: -20px;
-    width: 100%;
-    text-align: center;
-    text-transform: uppercase;
-}
-
 .parameter-name {
     display: block;
     position: absolute;

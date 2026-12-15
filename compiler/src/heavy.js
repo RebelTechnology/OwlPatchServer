@@ -10,17 +10,18 @@ const path = require('path');
 const { run } = require('./run');
 const { heavyName, baseName } = require('./names');
 
-// The generators compile-heavy.sh asked for, less vst2, which fails in this hvcc.
-const GENERATORS = ['c', 'unity', 'wwise', 'bela', 'fabric', 'pdext'];
+// The generators compile-heavy.sh asked for that the image's hvcc still has. OwlProgram v24.1 and v24.2 ship
+// Wasted Audio's hvcc 0.17 (Python 3, the `hvcc` command), which dropped `bela`, `fabric` and `vst2`;
+// the older images had Enzien's hvcc.py under Tools/hvcc, run with python2.7.
+const GENERATORS = ['c', 'unity', 'wwise', 'pdext'];
 
 // Runs hvcc and zips its output to `zipFile`. Returns { ok, stdout, stderr, timedOut }.
 async function exportHeavy(job, dirs, outDir, zipFile, cfg, env, timeoutMs) {
-  const hvcc = path.join(cfg.owlDir, 'Tools', 'hvcc', 'hvcc.py');
   const main = path.join(dirs.src, job.main);
   await fs.promises.mkdir(outDir, { mode: 0o700 });
   const opts = { cwd: cfg.owlDir, env, timeoutMs, maxLogBytes: cfg.maxLogBytes };
   const started = Date.now();
-  const r = await run(cfg.python2, [hvcc, main, '-g'].concat(GENERATORS,
+  const r = await run(cfg.hvcc, [main, '-g'].concat(GENERATORS,
     ['-n', heavyName(job.name || baseName(job.main)), '-p', dirs.src, '-o', outDir]), opts);
   if (r.timedOut) return { ok: false, timedOut: true, stdout: r.stdout, stderr: r.stderr };
   const hasMain = fs.existsSync(path.join(outDir, 'c', 'HvHeavy.cpp'));

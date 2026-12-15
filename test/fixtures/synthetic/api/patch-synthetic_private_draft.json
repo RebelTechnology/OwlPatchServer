@@ -6,7 +6,9 @@
   "seoName": "Synthetic_Private_Draft",
   "author": {
    "name": "Synthetic Author One",
-   "wordpressId": 9001
+   "wordpressId": 9001,
+   "soundcloud": "https://soundcloud.com/synthetic-author-one",
+   "bandcamp": "https://synthetic-author-one.bandcamp.com"
   },
   "description": "Synthetic fixture: a private patch.",
   "instructions": "",

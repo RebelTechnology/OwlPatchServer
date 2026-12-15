@@ -4,7 +4,7 @@ import { apiRequest } from 'utils';
 import newDialog from './newDialog';
 
 const redirectToPatchDetails = patchSeoName => {
-  customHistory.push('/patch/'+ patchSeoName + '#Source');
+  customHistory.push('/patch/'+ patchSeoName + '#Code');
 }
 
 const serverCreateOrUpdatePatch = (patch, options = {}) => {

@@ -50,8 +50,6 @@ class BoolParameter extends Component {
 
     const isInputParam = io === 'input';
     const activeColor = isInputParam ? '#ed7800' : '#007095';
-    const pidEntry = availableIds.find(item => item.id === id);
-    const pid = pidEntry ? "B"+pidEntry.displayName.split('_')[1] : "N/A";
 
     const editModeWrapperStyles = editMode ? {
       background: isInputParam ? '#f9c996' : '#73b9d0',
@@ -88,7 +86,6 @@ class BoolParameter extends Component {
                 <option value="output">OUTPUT</option>
               </select>
             )}
-          { !editMode && (<span styleName="parameter-io">{ isInputParam ? pid+' IN' : pid+' OUT' }</span>)}
           <div
             style={{
               boxShadow: isActive ? 'inset 0px 0px 2px 2px rgba(0,0,0,0.25)' : '0px 0px 2px 2px rgba(0,0,0,0.3)',

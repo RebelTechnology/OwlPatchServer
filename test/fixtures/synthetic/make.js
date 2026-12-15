@@ -2,13 +2,15 @@
 'use strict';
 // Writes the SYNTHETIC fixture set: api/*.json and manifest.json in this directory, from
 // the patch table below, with the shapes the live API returns (api/routes/*.js). The sources
-// (sources/) and the web build (builds/) are hand-written files; this script only lists them.
+// (sources/) and synthetic-gain.js (builds/) are hand-written files, builds/rack-*.min.js are written by
+// make-builds.sh (the compiler); this script only lists them.
 //
 //   node test/fixtures/synthetic/make.js
 //
 // None of this is live data: every name says "Synthetic" and every file says so in a comment.
 // test/fixtures/serve.js serves this set while the real snapshot (test/fixtures/api/) is absent.
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -16,7 +18,7 @@ const DIR = __dirname;
 const DATE = '2026-11-18';
 const UPLOADS = 'https://www.rebeltech.org/wp-content/uploads/patch-files/';
 
-const ONE = { name: 'Synthetic Author One', wordpressId: 9001 };
+const ONE = { name: 'Synthetic Author One', wordpressId: 9001, soundcloud: 'https://soundcloud.com/synthetic-author-one', bandcamp: 'https://synthetic-author-one.bandcamp.com' };
 const TWO = { name: 'Synthetic Author Two' };              // a non-WordPress author (name only)
 const THREE = { name: 'Synthétique Trois', wordpressId: 9003 };
 
@@ -40,10 +42,13 @@ const patches = [
     description: 'Synthetic fixture: a Faust tremolo.', instructions: 'A sets the rate, B the depth.',
     parameters: [float(0, 'Rate'), float(1, 'Depth')], inputs: 1, outputs: 1,
     downloadCount: 3, starList: stars(1), builds: { sysex: true } },
-  { _id: '5a0000000000000000000003', name: 'Synthetic Pd Delay', author: TWO, compilationType: 'pd',
+  // Stored in the API's own file storage (github: /api/patch/<id>/files/<name>), as a patch saved through the
+  // new API is, so the Pd editor route (/patch/<seoName>/editor) can open it over the fixtures.
+  { _id: '5a0000000000000000000003', name: 'Synthetic Pd Delay', author: TWO, compilationType: 'pd', stored: true,
     files: ['delay.pd'], tags: ['Synthetic', 'Delay'], creationTimeUtc: day(8),
     description: 'Synthetic fixture: a Pure Data delay.', instructions: '',
-    parameters: [float(0, 'Time')], inputs: 1, outputs: 2, downloadCount: 0, starList: [] },
+    parameters: [float(0, 'Time')], inputs: 1, outputs: 2, downloadCount: 0, starList: [],
+    builds: { js: 'synthetic-delay.js' } },
   { _id: '5a0000000000000000000004', name: 'Synthetic Heavy Drone', author: TWO, compilationType: 'heavy',
     files: ['drone.pd'], tags: ['Synthetic', 'Drone'], creationTimeUtc: day(7),
     description: 'Synthetic fixture: a Pure Data drone compiled with Heavy.', instructions: 'A sets the pitch.',
@@ -71,6 +76,19 @@ const patches = [
     files: ['SyntheticGainPatch.hpp'], tags: ['Synthetic', 'Private'], creationTimeUtc: day(11), published: false,
     description: 'Synthetic fixture: a private patch.', instructions: '',
     parameters: [float(0, 'Gain')], inputs: 1, outputs: 1, downloadCount: 0, starList: [] },
+  // Real web builds, compiled by make-builds.sh (owl-gen-patches docs/rack-library.md D193): the Rack page's
+  // checks play them in the rack's worklet. A web build only (no SysEx), so the smoke's choices do not change.
+  { _id: '5a000000000000000000000a', name: 'Synthetic Rack Gain', author: TWO, compilationType: 'cpp',
+    files: ['SyntheticRackGainPatch.hpp'], tags: ['Synthetic', 'Rack'], creationTimeUtc: day(2),
+    description: 'Synthetic fixture: a gain stage, with a real web build.', instructions: 'A sets the gain.',
+    parameters: [float(0, 'Gain')], inputs: 2, outputs: 2, downloadCount: 0, starList: [],
+    builds: { js: 'rack-gain.min.js' } },
+  { _id: '5a000000000000000000000b', name: 'Synthetic Rack Button', author: TWO, compilationType: 'cpp',
+    files: ['SyntheticRackButtonPatch.hpp'], tags: ['Synthetic', 'Rack'], creationTimeUtc: day(1),
+    description: 'Synthetic fixture: a tone, loud while button A is held, with a real web build.',
+    instructions: 'A sets the pitch; hold button A.',
+    parameters: [float(0, 'Pitch'), button(80, 'Tone'), { id: 80, name: 'Gate', io: 'output', type: 'bool' }],
+    inputs: 2, outputs: 2, downloadCount: 0, starList: [], builds: { js: 'rack-button.min.js' } },
 ];
 
 for (const p of patches) {
@@ -85,12 +103,19 @@ const summary = p => ({
   downloadCount: p.downloadCount, starList: p.starList,
 });
 
+// A source's `github` entry: the API's stored-file path (api/lib/patch-files.js) for a stored patch, else the
+// legacy WordPress upload URL.
+const sourceUrl = (p, f) => (p.stored ? `/api/patch/${p._id}/files/${f}` : UPLOADS + p._id + '/' + f);
+
+// The strong ETag the API gives a stored file: the sha256 of its bytes (api/lib/patch-files.js etagOf).
+const etagOf = file => `"${crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, 'sources', file))).digest('hex')}"`;
+
 // GET /api/patch/?seoName=: the whole document plus the build info (api/lib/patch-build.js).
 const detail = p => {
   const d = {
     _id: p._id, name: p.name, seoName: p.seoName, author: p.author, description: p.description,
     instructions: p.instructions, parameters: p.parameters, inputs: p.inputs, outputs: p.outputs,
-    soundcloud: [], github: p.files.map(f => UPLOADS + p._id + '/' + f), tags: p.tags,
+    soundcloud: [], github: p.files.map(f => sourceUrl(p, f)), tags: p.tags,
     compilationType: p.compilationType, published: p.published, creationTimeUtc: p.creationTimeUtc,
     downloadCount: p.downloadCount, starList: p.starList,
   };
@@ -136,12 +161,23 @@ write('api/tags.json', { success: true, count: tags.length, result: tags }, '/ap
 for (const p of patches) {
   write(`api/patch-${p.seoName.toLowerCase()}.json`, { success: true, result: detail(p) },
     '/api/patch/?seoName=' + encodeURIComponent(p.seoName), 'patch detail, ' + p.compilationType);
+  // GET /api/patch/:id, which the editor's host (host-owlps storage.open) reads; the same document.
+  if (p.stored) {
+    entries.push({ request: '/api/patch/' + p._id, file: `api/patch-${p.seoName.toLowerCase()}.json`, status: 200,
+      kind: 'synthetic patch detail by id, ' + p.compilationType, fetchedAt: DATE });
+  }
 }
 write('api/patch-not-found.json', { message: 'Patch not found.', status: 404 },
   '/api/patch/?seoName=no-such-patch-fixture', 'patch detail, not found', { status: 404 });
 
 for (const p of patches) {
   for (const f of p.files) {
+    if (p.stored) {
+      // GET /api/patch/:id/files/:name (api/routes/patch.js): plain text with the strong ETag of the bytes.
+      entries.push({ request: sourceUrl(p, f), file: 'sources/' + f, status: 200, kind: 'synthetic stored patch file',
+        fetchedAt: DATE, contentType: 'text/plain; charset=utf-8', etag: etagOf(f) });
+      continue;
+    }
     entries.push({ request: '/wp-content/uploads/patch-files/' + p._id + '/' + f, file: 'sources/' + f, status: 200,
       kind: 'synthetic patch source', fetchedAt: DATE, contentType: 'text/plain; charset=utf-8' });
   }

@@ -181,8 +181,8 @@ router.get('/me', (req, res) => {
   if (!res.locals.authenticated) {
     return res.status(200).json({ loggedIn: false });
   }
-  const { id, wpUserId, displayName, isAdmin } = res.locals.userInfo;
-  return res.status(200).json({ loggedIn: true, id, wpUserId, displayName, isAdmin });
+  const { id, wpUserId, displayName, isAdmin, isEditor, profile } = res.locals.userInfo;
+  return res.status(200).json(Object.assign({ loggedIn: true, id, wpUserId, displayName, isAdmin, isEditor }, profile));
 });
 
 module.exports = router;

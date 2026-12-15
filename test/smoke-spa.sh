@@ -1,8 +1,9 @@
 #!/bin/sh
 # Browser smoke of the built SPA against the fixture mock: the patch lists (latest,
 # popular, an author, a tag, search), a patch page with every tab, the web audio preview,
-# the sources (C++, multi-file, Pd, gen), the not-found page, the device page, and the Vite
-# dev server. Fails on page errors, console errors, missing content and wrong counts.
+# the sources (C++, multi-file, Pd, gen, a stored Pd file), the Pd editor route
+# (/patch/<seoName>/editor, read-only when signed out), the not-found page, the device page, and
+# the Vite dev server. Fails on page errors, console errors, missing content and wrong counts.
 #
 #   test/smoke-spa.sh            (from the repo root or anywhere; builds spa/dist if missing)
 #
@@ -137,8 +138,27 @@ ab set viewport 1280 900 >/dev/null 2>&1 || { echo "agent-browser did not start"
 # --- lists -------------------------------------------------------------------------------
 list_check "patches/latest" "$PUBLIC_COUNT" "$AUTHOR_TOTAL" "$LATEST_FIRST"
 list_check "patches/popular" "$PUBLIC_COUNT" "$AUTHOR_TOTAL" "$POPULAR_FIRST"
-list_check "patches/authors/$(enc "$AUTHOR")" "$AUTHOR_COUNT" "$AUTHOR_AUTHORS"
+list_check "patches/authors" "$PUBLIC_COUNT" "$AUTHOR_TOTAL"
 expect_text '#filter-bar' "$AUTHOR"
+
+# The old /patches/authors/<name> link resolves, now to the author page: the name, the
+# author's public patches (no contact link: the fixture author has no community username).
+step="author page $AUTHOR"
+visit "patches/authors/$(enc "$AUTHOR")"
+wait_for "document.querySelectorAll('#author-patches .patch-tile').length === $AUTHOR_COUNT" "$AUTHOR_COUNT patch tiles on the author page"
+expect_text '#author-name' "$AUTHOR"
+expect_no_text '#author-page' "To get in touch"
+[ -n "$PRIVATE_NAME" ] && expect_no_text '#author-page' "$PRIVATE_NAME"
+check_errors
+# The fixture's first synthetic author still carries SoundCloud and Bandcamp values (as an author stored
+# before those fields were taken off the profile): the author page shows none of them, nor GitHub or community.
+step="author page without social links"
+visit "patches/authors/$(enc 'Synthetic Author One')" "$SYNBASE"
+wait_for "!!document.querySelector('#author-name')" "the author page"
+ab eval "String(!!document.querySelector('#author-soundcloud, #author-bandcamp, #author-github, #author-community, #author-contact, #author-profile a[href*=soundcloud], #author-profile a[href*=bandcamp]'))" 2>&1 | grep -qF false || fail "social links shown on the author page"
+ab screenshot "$OUT/author-page.png" >/dev/null 2>&1
+check_errors
+
 list_check "patches/tags/$(enc "$TAG")" "$TAG_COUNT" "$TAG_AUTHORS"
 expect_text '#filter-bar' "$TAG"
 
@@ -156,8 +176,8 @@ expect_text '#patch-counter' "$SEARCH_COUNT public patch"
 check_errors
 
 # --- a patch page, every tab ---------------------------------------------------------------
-# About and Device render from the patch detail alone, so they run against the main server
-# (the real snapshot when present). The Emulate (web-audio preview) and Source tabs need the
+# About and Play (before sound is enabled) render from the patch detail alone, so they run against the main server
+# (the real snapshot when present). Enabling sound (the web-audio preview) and the Code tab need the
 # uploaded sources and a web build, which only the synthetic set has, so they run against the
 # synthetic server ($SYNBASE), driven by the SYN_* expectations.
 TAB='.patch-library > ul.tab-nav > li'
@@ -168,37 +188,163 @@ expect_text '.patch-library' "$ABOUT_NAME"
 expect_text "$TAB:nth-child(1)" "About"
 for p in $(echo "$ABOUT_PARAMS" | tr ' |' '_ '); do expect_text '.white-box2' "$(echo "$p" | tr '_' ' ')"; done
 [ -n "$ABOUT_SYSEX" ] && expect_text '.white-box2' "SysEx"
+# The served build is labelled with its compiler; an anonymous user never sees a failed compile.
+if [ -n "$ABOUT_SYSEX" ]; then
+  expect_text '.white-box2' "with OwlProgram v24.1"
+  expect_no_text '.white-box2' "compile failed"
+fi
 check_errors
 
-step="patch $ABOUT_SEO, Device"
-ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Device tab"
-expect_text '.white-box2' "Connect to device"
+step="patch $ABOUT_SEO, Play"
+ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
+# SOUND, CONNECT (MIDI once a device is connected), RECORD, RACK and SHARE; sound stays off until clicked.
+wait_for "[...document.querySelectorAll('.play-buttons button')].map(b => b.textContent.trim()).join('|') === 'SOUND|CONNECT|RECORD|RACK|SHARE'" "the five Play buttons"
+[ "$(ab eval "document.querySelector('.toggle-sound').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "SOUND is on at the start"
+# The on-screen keyboard: octave transpose above the wheels, a minimise icon above the MIDI icon and a
+# sustain pedal under the Saw icon; no Hide keyboard or Release button.
+ab eval "String(['Octave down','Octave up','Minimise keyboard','MIDI','Sine','Saw','Sustain'].every(n => document.querySelector('.midi-keyboard [aria-label=\"' + n + '\"]')) && !/hide keyboard|release/i.test(document.querySelector('.midi-keyboard').textContent))" 2>&1 | grep -qF true || fail "the keyboard controls are not as expected"
+ab eval "document.querySelector('.midi-keyboard').scrollIntoView({block: 'center'})" >/dev/null 2>&1
+ab screenshot "$OUT/play-keyboard.png" >/dev/null 2>&1
 check_errors
 
-step="patch $SYN_WEB_SEO, Emulate (synthetic)"
+ab eval "String(document.querySelectorAll('.my-devices').length)" 2>&1 | grep -qF 0 || fail "My devices shown to an anonymous user"
+
+# A signed-in user (the mock's cookie) sees their recent devices on the Device page, not on the Play tab. Headless
+# Chrome has no MIDI ports, so a stub of Web MIDI stands in: it starts with one port, OWL-MIDI-2 (only that device
+# can be connected), and a second, OWL-MIDI-1, appears later. Every message sent to a port is counted in
+# window.__midi. The stub has no sysex replies, so a device is recorded by its port name after a short wait. The
+# page is left through the nav bar and come back to with the browser's Back, so the connections are kept.
+step="patch $ABOUT_SEO, Play, my devices"
+ab cookies set mock_user 1 >/dev/null 2>&1 || ab eval "document.cookie = 'mock_user=1; path=/'" >/dev/null 2>&1
+visit "patch/$(enc "$ABOUT_SEO")"
+wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
+ab eval "(() => { const sent = { o1: 0, o2: 0 }; const mk = (n, id) => ({ id, name: n, state: 'connected' }); const out = id => { const o = { id, name: 'OWL-MIDI-' + id.slice(1), state: 'connected', send: d => { sent[id]++; if (d && d[0] === 0xF0) window.__midi.sysex++; if (d && d[0] === 0xB0 && d[2] === 0x24) { const i = access.inputs.get('p' + id.slice(1)); if (i && i.onmidimessage) i.onmidimessage({ data: [0xF0, 0x7D, 0x20, 0x24, 0x4F, 0xF7] }); } } }; Object.setPrototypeOf(o, window.MIDIOutput.prototype); return o; }; const access = { inputs: new Map([['p2', mk('OWL-MIDI-2', 'p2')]]), outputs: new Map([['o2', out('o2')]]), onstatechange: null }; window.__midi = { sent, sysex: 0, access, addFirst: () => { access.inputs.set('p1', mk('OWL-MIDI-1', 'p1')); access.outputs.set('o1', out('o1')); if (access.onstatechange) access.onstatechange({}); } }; navigator.requestMIDIAccess = () => Promise.resolve(access); return 1; })()" >/dev/null 2>&1 || fail "could not stub Web MIDI"
+ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
+ab eval "window.MIDIOutput = window.MIDIOutput || class {}; 1" >/dev/null 2>&1
+wait_for "!!document.querySelector('.play-buttons')" "the Play tab"
+[ "$(ab eval "String(document.querySelectorAll('.my-devices').length)" 2>&1)" = '"0"' ] || fail "My devices is still on the Play tab"
+ab click 'a[href="/device"]' >/dev/null 2>&1 || fail "no Device link in the nav bar"
+wait_for "document.querySelectorAll('.my-device').length === 2" "the two devices of the user on the Device page"
+wait_for "[...document.querySelectorAll('.my-device')].map(li => li.querySelector('.my-device-name').textContent + ':' + li.querySelector('.my-device-connect').disabled).join('|') === 'OWL-MIDI-1:true|OWL-MIDI-2:false'" "Connect disabled for the device that is not detected only"
+# The heading is a small section title, not the default h3.
+[ "$(ab eval "String(document.querySelectorAll('.my-devices h3').length)" 2>&1)" = '"0"' ] || fail "My devices still has the default h3 heading"
+ab eval "String(parseFloat(getComputedStyle(document.querySelector('.my-devices-title')).fontSize) <= 16)" 2>&1 | grep -qF true || fail "My devices is not styled as a small section"
+ab screenshot "$OUT/device-my-devices.png" >/dev/null 2>&1
+
+# Connect on a device connects that device's port (here OWL-MIDI-2), not the first OWL-* port.
+step="device page, connect the chosen device"
+ab click '.my-device:nth-child(2) .my-device-connect' >/dev/null 2>&1 || fail "no Connect button on OWL-MIDI-2"
+wait_for "document.querySelector('.my-device:nth-child(2) .my-device-connect').textContent === 'Connected'" "OWL-MIDI-2 to connect"
+wait_for "window.__midi.sent.o2 > 0" "requests to the OWL-MIDI-2 port"
+[ "$(ab eval "String(window.__midi.sent.o1)" 2>&1)" = '"0"' ] || fail "something was sent to OWL-MIDI-1, which is not connected"
+# A second device connects from the list.
+step="device page, a second device"
+ab eval "window.__midi.addFirst(); 1" >/dev/null 2>&1
+wait_for "!document.querySelector('.my-device:nth-child(1) .my-device-connect').disabled" "OWL-MIDI-1 to be detected"
+ab click '.my-device:nth-child(1) .my-device-connect' >/dev/null 2>&1 || fail "no Connect button on OWL-MIDI-1"
+wait_for "[...document.querySelectorAll('.my-device-connect')].every(b => b.textContent === 'Connected')" "both devices to show Connected"
+# Forget removes a device from the list and from the server (it stays connected).
+step="device page, forget a device"
+ab click '.my-device:nth-child(1) .my-device-forget' >/dev/null 2>&1 || fail "no Forget button"
+wait_for "document.querySelectorAll('.my-device').length === 1" "the forgotten device to go"
+ab eval "fetch('/api/me/devices',{credentials:'include'}).then(r=>r.json()).then(j=>j.result.map(d=>d.name).join())" 2>&1 | grep -qF 'OWL-MIDI-2' || fail "the device was not deleted on the server"
+check_errors
+
+# Back on the Play tab: CONNECT has become the MIDI toggle, off until pressed, and the target picker has both
+# devices, with the newest as the target.
+step="patch $ABOUT_SEO, Play, two devices"
+ab eval "history.back(); 1" >/dev/null 2>&1
+wait_for "!!document.querySelector('.play-buttons')" "the Play tab again"
+wait_for "!document.querySelector('.connect-device') && document.querySelector('.toggle-midi') && document.querySelector('.toggle-midi').textContent.trim() === 'MIDI'" "CONNECT to turn into MIDI"
+[ "$(ab eval "document.querySelector('.toggle-midi').getAttribute('aria-pressed')" 2>&1)" = '"false"' ] || fail "MIDI is on before it is pressed"
+wait_for "document.querySelectorAll('.target-device .selector-option').length === 2 && !document.querySelector('.target-device select')" "the target device picker with two devices"
+wait_for "document.getElementById('target-device-select').textContent.startsWith('OWL-MIDI-1')" "the new device to be the target"
+ab screenshot "$OUT/play-multi-devices.png" >/dev/null 2>&1
+# The stats poll goes to the target only: choose OWL-MIDI-2 and only its port counts up.
+ab click '#target-device-select' >/dev/null 2>&1 || fail "no target device picker"
+ab click '.target-device .selector-option[data-value="p2"]' >/dev/null 2>&1 || fail "could not choose a target device"
+ab eval "window.__midi.mark = { o1: window.__midi.sent.o1, o2: window.__midi.sent.o2 }; 1" >/dev/null 2>&1
+wait_for "window.__midi.sent.o2 > window.__midi.mark.o2" "the stats requests to reach the target, OWL-MIDI-2"
+[ "$(ab eval "String(window.__midi.sent.o1 === window.__midi.mark.o1)" 2>&1)" = '"true"' ] || fail "the stats requests also went to the device that is not the target"
+check_errors
+# The patch page labels the build and shows the author the failed compile with its log.
+step="patch $ABOUT_SEO, About, build label and failure"
+if [ -n "$ABOUT_SYSEX" ]; then
+  ab click "$TAB:nth-child(1)" >/dev/null 2>&1 || fail "no About tab"
+  expect_text '.white-box2' "with OwlProgram v24.1"
+  expect_text '.white-box2' "The latest OWL2 compile failed"
+  expect_text '.white-box2' "The build above is the last good one"
+  ab click '.build-failure summary' >/dev/null 2>&1 || fail "no compiler log"
+  expect_text '.build-failure-log' "error: expected"
+  ab screenshot "$OUT/patch-build-label.png" >/dev/null 2>&1
+  ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
+fi
+check_errors
+# Recording by port name waits a few seconds; let it finish before the device is forgotten.
+sleep 4
+check_errors
+ab cookies clear >/dev/null 2>&1 || ab eval "document.cookie = 'mock_user=; path=/; max-age=0'" >/dev/null 2>&1
+
+step="patch $SYN_WEB_SEO, Play (synthetic)"
 visit "patch/$(enc "$SYN_WEB_SEO")" "$SYNBASE"
 wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
 expect_text '.patch-library' "$SYN_WEB_NAME"
-ab click "$TAB:nth-child(3)" >/dev/null 2>&1 || fail "no Emulate tab"
-wait_for "[...document.querySelectorAll('.patch-preview-buttons button')].some(b => b.textContent.trim() === 'Play' && !b.disabled)" "an enabled Play button"
-ab find role button click --name Play >/dev/null 2>&1 || fail "could not press Play"
-wait_for "window.__syntheticBuild && window.__syntheticBuild.blocks > 3" "the preview to process audio"
-expect_text '.patch-preview-buttons' "Stop Audio"
-ab select '#patch-test-source' synth >/dev/null 2>&1 || fail "no audio input selector"
-wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the Synth sample to play"
-wait_for "window.__syntheticBuild.blocks > 10 && window.__syntheticBuild.finite && window.__syntheticBuild.peak > 0" "finite, non-silent output"
-ab find role button click --name "Stop Audio" >/dev/null 2>&1 || fail "could not stop the audio"
-expect_text '.patch-preview-buttons' "Start Audio"
+ab click "$TAB:nth-child(2)" >/dev/null 2>&1 || fail "no Play tab"
+wait_for "[...document.querySelectorAll('.play-buttons button')].some(b => b.textContent.trim() === 'SOUND' && !b.disabled)" "an enabled SOUND button"
+expect_text '.play-buttons .play-message' "Press SOUND to play"
+ab find role button click --name "SOUND" >/dev/null 2>&1 || fail "could not press SOUND"
+wait_for "window.__owlPatchAudio && window.__owlPatchAudio.stats.blocks > 3" "the preview to process audio"
+wait_for "document.querySelector('.toggle-sound').getAttribute('aria-pressed') === 'true'" "SOUND to show it is on"
+wait_for "document.querySelector('.toggle-sound').textContent.trim() === 'STOP'" "SOUND to read STOP while playing"
+# The mini player starts on Jazz Guitar (there is no No input); next steps Rock Beat, Synth Lead; play starts the input.
+for _ in 1 2; do ab click '.mini-player-next' >/dev/null 2>&1 || fail "no mini player"; done
+wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-lead'" "the mini player on Synth Lead"
+ab click '.mini-player-play' >/dev/null 2>&1 || fail "no mini player play button"
+wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the Synth Lead sample to play"
+wait_for "window.__owlPatchAudio.stats.blocks > 10 && window.__owlPatchAudio.stats.finite && window.__owlPatchAudio.stats.peak > 0" "finite, non-silent output"
+# The patch runs in an AudioWorklet: meter data, a parameter, a button and MIDI cross to it and back.
+ab eval "window.__meterSeen = null; window.__owlPatchAudio.onMeter(m => { window.__meterSeen = m; }); window.__owlPatchAudio.update(0, 1); window.__owlPatchAudio.update(80, 1); window.__owlPatchAudio.processMidi(0x90, 60, 100); 1" >/dev/null 2>&1 || fail "could not drive the worklet patch"
+wait_for "window.__meterSeen && window.__meterSeen.peak.out[0] > 0.05 && window.__meterSeen.rms.out[0] > 0.01" "meter data from the worklet"
+wait_for "window.__owlPatchAudio.getParameter(0) === 1 && (window.__owlPatchAudio.getButtons() & 16) !== 0" "the parameter and button to reach the worklet patch"
+# The Play tab's displays: one at a time (VU meter bars, scope, frequency graph), a click steps to
+# the next, and the one not shown has no canvas and requests no frames.
+step="patch $SYN_WEB_SEO, Play displays (synthetic)"
+shown='[...document.querySelectorAll(".play-display canvas")].map(c => c.id).join()'
+wait_for "(c => c && Number(c.dataset.draws) > 2 && Number(c.dataset.signal) > 0.01)(document.getElementById('play-meter-canvas'))" "the VU meter bars to draw non-zero data"
+[ "$(ab eval "$shown" 2>&1)" = '"play-meter-canvas"' ] || fail "the VU meter is not the only display shown at first"
+ab screenshot "$OUT/play-displays-shown.png" >/dev/null 2>&1
+for d in scope spectrum; do
+  ab click ".play-displays canvas" >/dev/null 2>&1 || fail "could not click through to the $d display"
+  wait_for "(c => c && Number(c.dataset.draws) > 2 && Number(c.dataset.signal) > 0.01)(document.getElementById('play-$d-canvas'))" "the $d display to draw non-zero data"
+  [ "$(ab eval "$shown" 2>&1)" = "\"play-$d-canvas\"" ] || fail "more than the $d display is shown"
+done
+ab click ".play-displays canvas" >/dev/null 2>&1
+wait_for "document.getElementById('play-meter-canvas') !== null && document.getElementById('play-spectrum-canvas') === null" "the click after the frequency graph to return to the VU meter"
+# One minus, to the right of the meter above the selector, collapses and restores the audio player and the meter.
+[ "$(ab eval "[...document.querySelector('.play-display-side').children].map(e => e.className).join()" 2>&1)" = '"play-display-minimise,play-display-select play-meter-select selected,play-display-select play-scope-select,play-display-select play-spectrum-select"' ] || fail "the minus is not above the three display icons"
+ab click ".play-display-minimise" >/dev/null 2>&1 || fail "no minus beside the meter"
+wait_for "!document.querySelector('.mini-player') && !document.querySelector('.play-display canvas')" "the audio player and the meter to collapse"
+ab click ".play-display-minimise" >/dev/null 2>&1 || fail "no minus to restore the meter"
+wait_for "!!document.querySelector('.mini-player') && !!document.getElementById('play-meter-canvas')" "the audio player and the meter to come back"
+# The Play tab, sound on, at desktop and phone width (the keyboard's side controls run its height).
+ab set viewport 1280 900 >/dev/null 2>&1
+ab screenshot --full "$OUT/play-tab-desktop.png" >/dev/null 2>&1
+ab set viewport 375 800 >/dev/null 2>&1
+ab screenshot --full "$OUT/play-tab-phone.png" >/dev/null 2>&1
+ab set viewport 1280 900 >/dev/null 2>&1
+ab eval "navigator.userAgent" 2>/dev/null | sed 's/^/browser: /'
+ab click '.toggle-sound' >/dev/null 2>&1 || fail "could not press SOUND to stop the audio"
+wait_for "document.querySelector('.toggle-sound').getAttribute('aria-pressed') === 'false' && document.querySelector('.toggle-sound').textContent.trim() === 'SOUND'" "SOUND to show it is off"
 check_errors
 
-step="patch $SYN_WEB_SEO, Source (synthetic)"
-ab click "$TAB:nth-child(4)" >/dev/null 2>&1 || fail "no Source tab"
+step="patch $SYN_WEB_SEO, Code (synthetic)"
+ab click "$TAB:nth-child(4)" >/dev/null 2>&1 || fail "no Code tab"
 wait_for "document.querySelectorAll('#github-files .ace_line').length > 3" "the source in the editor"
 expect_text '#github-files .tab-nav' "$SYN_WEB_FILE"
 check_errors
 
-step="patch $SYN_MULTI_SEO, Source (#Source in the URL, synthetic)"
-visit "patch/$(enc "$SYN_MULTI_SEO")#Source" "$SYNBASE"
+step="patch $SYN_MULTI_SEO, Source (#Code in the URL, synthetic)"
+visit "patch/$(enc "$SYN_MULTI_SEO")#Code" "$SYNBASE"
 wait_for "document.querySelectorAll('#github-files .tab-nav li').length === $(echo "$SYN_MULTI_FILES" | tr '|' '\n' | wc -l)" "a tab per source file"
 expect_text '.patch-library' "$SYN_MULTI_NAME"
 for f in $(echo "$SYN_MULTI_FILES" | tr '|' ' '); do expect_text '#github-files .tab-nav' "$f"; done
@@ -209,10 +355,68 @@ check_errors
 
 for seo in "$SYN_PD_SEO" "$SYN_GEN_SEO"; do
   step="patch $seo, Source (synthetic)"
-  visit "patch/$(enc "$seo")#Source" "$SYNBASE"
+  visit "patch/$(enc "$seo")#Code" "$SYNBASE"
   wait_for "document.querySelectorAll('#github-files .tab-content svg').length > 0" "the patch drawing"
   check_errors
 done
+
+# Links to the old tab names go to the new tabs, keeping the query string.
+for old in Device:Play:2 Emulate:Play:2 Source:Code:4; do
+  oldname=${old%%:*}; rest=${old#*:}; newname=${rest%%:*}; nth=${rest#*:}
+  step="patch $SYN_WEB_SEO, #$oldname redirects to #$newname"
+  visit "patch/$(enc "$SYN_WEB_SEO")?ref=old#$oldname" "$SYNBASE"
+  wait_for "document.querySelectorAll('$TAB').length === 4" "the four patch tabs"
+  wait_for "document.querySelector('$TAB:nth-child($nth)').classList.contains('active')" "the $newname tab to be active"
+  wait_for "location.hash === '#$newname' && location.search === '?ref=old'" "the URL to become ?ref=old#$newname"
+  check_errors
+done
+
+# --- the Pd editor route (docs/pd-editor.md) ----------------------
+# A Pd patch whose files the API stores (/api/patch/<id>/files/<name>, with an ETag), over the synthetic set:
+# its Source tab opens the stored file in the Pd editor (D33 (1)), read-only for a signed-out user, laid out
+# as the C++ view (D34 (2)): the button row above the file tabs, the editor in the tab content, without the
+# editor's canvas tabs (D34 (5)) or a link to the full page (D34 (4)); the About tab has no "Open in editor";
+# /patch/<seoName>/editor mounts the editor on the file, read-only too, with its
+# canvas tabs (short titles, D34 (1)), with no page or console errors.
+step="patch $SYN_EDITOR_SEO, Source of a stored file in the editor (synthetic)"
+visit "patch/$(enc "$SYN_EDITOR_SEO")#Code" "$SYNBASE"
+wait_for "document.querySelectorAll('#github-files .tab-content .pde-editor .pde-boxes .pde-box').length > 0" "the editor's boxes in the Source tab"
+expect_text '#github-files .tab-nav' "$SYN_EDITOR_FILE"
+expect_text '#git-code > .pd-editor-toolbar-slot .pd-editor-toolbar' "Read only"
+[ "$(ab eval "[...document.querySelectorAll('#git-code .pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" 2>&1)" = "\"Run\"" ] \
+  || fail "the signed-out Source tab editor shows a Save or Compile button, or no Run button (docs/pd-editor.md)"
+[ "$(ab eval "!!(document.querySelector('#git-code > .pd-editor-toolbar-slot').compareDocumentPosition(document.querySelector('#github-files > .tab-nav')) & Node.DOCUMENT_POSITION_FOLLOWING)" 2>&1)" = "true" ] \
+  || fail "the Source tab's editor row is not above the file tabs"
+[ "$(ab eval "document.querySelectorAll('#github-files .pd-editor-toolbar, #github-files .pde-tablist').length" 2>&1)" = "0" ] \
+  || fail "the Source tab shows the editor's row or canvas tabs under the file tabs"
+expect_text '#github-files .pde-crumbs' "${SYN_EDITOR_FILE%.pd}"
+[ "$(ab eval "document.querySelectorAll('#github-files .tab-content svg:not(.pde-editor svg)').length" 2>&1)" = "0" ] \
+  || fail "the Source tab still shows the pd-fileutils drawing for a stored Pd file"
+[ "$(ab eval "document.querySelectorAll('#git-code a[href$=\"/editor\"]').length" 2>&1)" = "0" ] \
+  || fail "the Source tab still links to the full-page editor"
+ab screenshot "$OUT/source-tab-editor.png" >/dev/null 2>&1
+check_errors
+
+step="patch $SYN_EDITOR_SEO, no Open in editor on the About tab (synthetic)"
+visit "patch/$(enc "$SYN_EDITOR_SEO")" "$SYNBASE"
+wait_for "document.querySelectorAll('.white-box2').length > 0" "the patch page"
+[ "$(ab eval "document.querySelectorAll('.open-in-editor').length" 2>&1)" = "0" ] \
+  || fail "the About tab still shows Open in editor"
+check_errors
+
+step="editor route $SYN_EDITOR_SEO (synthetic)"
+visit "patch/$(enc "$SYN_EDITOR_SEO")/editor" "$SYNBASE"
+wait_for "document.querySelectorAll('.pd-editor-page .pde-editor .pde-boxes .pde-box').length > 0" "the editor's boxes"
+expect_text '.pd-editor-page h5' "$SYN_EDITOR_NAME"
+expect_text '.pd-editor-page .pde-tablist' "${SYN_EDITOR_FILE%.pd}"
+[ "$(ab eval "document.querySelector('.pd-editor-page .pde-tablist [role=tab]').getAttribute('title')" 2>&1)" = "\"$SYN_EDITOR_FILE\"" ] \
+  || fail "the route page's canvas tab has not the file name as its tooltip"
+expect_text '.pd-editor-toolbar' "Read only"
+[ "$(ab eval "[...document.querySelectorAll('.pd-editor-toolbar button')].map(b => b.textContent.trim()).join('|')" 2>&1)" = "\"Run\"" ] \
+  || fail "the signed-out editor shows a Save or Compile button, or no Run button (docs/pd-editor.md)"
+expect_text '.pd-editor-page' "Back to the patch page"
+ab screenshot "$OUT/pd-editor.png" >/dev/null 2>&1
+check_errors
 
 step="patch not found"
 visit "patch/no-such-patch-fixture"
@@ -229,6 +433,45 @@ expect_text '.content-container' "Connect to device"
 expect_text '#two-thirds .tab-nav' "Resources"
 ab click '#two-thirds .tab-nav li:nth-child(2)' >/dev/null 2>&1 || fail "no Resources tab"
 ab click '#two-thirds .tab-nav li:nth-child(1)' >/dev/null 2>&1 || fail "no Patches tab"
+check_errors
+
+# --- the Rack page -----------------------------------------------------------------------
+# The rack (the rack component, spa/src/rack) with the library catalogue, against the
+# synthetic set: its two real web builds (Synthetic Rack Gain and Synthetic Rack Button, written by
+# test/fixtures/synthetic/make-builds.sh) found by the search, added and played through the rack's worklet
+# (player -> Gain -> Button -> speaker): finite, not silent. The audio is measured by the preview check's
+# hook (test/preview/audio-hook.js), put in before Play. The browser run on a real stack, with a device
+# per module and the link, is test/rack-browser.sh.
+step="rack (synthetic)"
+visit "rack" "$SYNBASE"
+wait_for "!!window.owlRack && owlRack.slots().map(s => s.kind).join() === 'player,speaker'" "the rack (player, speaker)"
+# the instructions are short and shown
+expect_text '#rack-page' "Add patches from the library"
+expect_no_text '#rack-page' "Several OWL devices in a row"
+ab fill '.rack-search input' 'Synthetic Rack' >/dev/null 2>&1 || fail "no search box"
+wait_for "document.querySelectorAll('ul.rack-results li').length === 2" "the two Synthetic Rack patches in the search"
+# Both Adds are pressed in one go: once the rack has a device the search box is hidden.
+ab eval "['Synthetic_Rack_Gain', 'Synthetic_Rack_Button'].forEach(n => document.querySelector('ul.rack-results li[data-seo-name=' + n + '] button').click())" >/dev/null 2>&1 || fail "no Add for the Synthetic Rack patches"
+wait_for "owlRack.slots().filter(s => s.patch).length === 2" "both Synthetic Rack patches in the rack"
+wait_for "!document.querySelector('.rack-search')" "the search box hidden once the rack has devices"
+wait_for "[...document.querySelectorAll('.rack-patch h2 a')].map(a => a.getAttribute('href')).join() === '/patch/Synthetic_Rack_Gain,/patch/Synthetic_Rack_Button'" "a section with a link to its patch page for each patch"
+wait_for "owlRack.slots().filter(s => s.device).every(s => s.device === 'Modular')" "both patches on an OWL Modular"
+wait_for "owlRack.slots().map(s => s.patch || s.kind).join() === 'player,Synthetic_Rack_Gain,Synthetic_Rack_Button,speaker'" "the row player, Gain, Button, speaker"
+ab eval "$(cat "$ROOT/test/preview/audio-hook.js")" >/dev/null 2>&1 || fail "could not put in the audio hook"
+ab click '.rack-host [data-part="play"]' >/dev/null 2>&1 || fail "no Play"
+wait_for "window.__previewAudio && window.__previewAudio.taps > 0 && window.__previewAudio.blocks > 10 && window.__previewAudio.finite && window.__previewAudio.peak > 1e-3" "finite, non-silent audio from the rack"
+expect_text '.rack-host [data-part="status"]' "loaded"
+ab screenshot "$OUT/rack-page.png" >/dev/null 2>&1
+check_errors
+
+# The patch page's Add to rack, on the About tab: it opens the rack with that patch in it.
+step="Add to rack from the patch page (synthetic)"
+visit "patch/Synthetic_Rack_Gain#About" "$SYNBASE"
+wait_for "!!document.querySelector('button.add-to-rack-button') && !document.querySelector('button.add-to-rack-button').disabled" "an enabled Add to rack on the About tab"
+ab screenshot "$OUT/patch-add-to-rack.png" >/dev/null 2>&1
+ab click 'button.add-to-rack-button' >/dev/null 2>&1 || fail "no Add to rack"
+wait_for "!!window.owlRack && owlRack.slots().map(s => s.patch || s.kind).join() === 'player,Synthetic_Rack_Gain,Synthetic_Rack_Button,Synthetic_Rack_Gain,speaker'" "the kept rack with Synthetic Rack Gain appended by Add to rack"
+ab screenshot "$OUT/rack-add-to-rack.png" >/dev/null 2>&1
 check_errors
 
 # --- the login chooser --------------------------------------------------------------------
@@ -253,7 +496,7 @@ check_errors
 
 # --- the header at phone width -------------------------------------------------------------
 # The theme's off-canvas menu and search overlay need its JavaScript, which is not reproduced:
-# the menu and search buttons are plain links to the main site (cycle 1, spa-vite).
+# the menu and search buttons are plain links to the main site .
 step="header at phone width"
 ab set viewport 390 844 >/dev/null 2>&1
 visit "patches/latest"

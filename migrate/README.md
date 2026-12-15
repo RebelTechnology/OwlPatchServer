@@ -185,7 +185,7 @@ node migrate/migrate.js --source build/live-data --no-mongo --quiet
 ci/full.d/92-parity-real.sh
 ```
 
-What it gave (cycle 8): 7020 patches, 1201 users (of the 70959 WordPress users, the authors and starrers),
+What it gave: 7020 patches, 1201 users (of the 70959 WordPress users, the authors and starrers),
 `SUMMARY mode=dry-run changes=8229 patch=7020 user=1201 file=4 build=4 warnings=11196`; a second apply changes
 nothing; parity `ok lists=1161 pages=7020/7020 sources=4 builds=4 compiled=1`. The warnings are what a subset
 gives: 11194 uploaded sources whose files are not in the 10 directories (rewritten anyway; 404 on both sides),
@@ -194,6 +194,13 @@ patch. Of the two patches whose sources are all present, Flanjoe recompiles; wta
 page saved from GitHub, not a Pd file, and is not compiled. The run found one bug, a 500 for a patch without an
 author (`docs/bugfixes.md`). This validates the migration on a subset; full-site parity (every source and build) still
 needs the full dump with all of `patch-files`, `build/`, `build-js/` and `build-c/`.
+
+**The full dump** (`$OPL_ROOT/opl-migration/full/`, same layout as the subset plus `build-c/`; `92-parity-real.sh`
+uses it when present): 7025 patches, `SUMMARY mode=dry-run changes=30150 patch=7025 user=1201 file=11205
+build=10719 warnings=5`; a second apply changes nothing; parity `ok sanity ... sample=6810 pages=6810 sources=11205
+builds=10719`, and recompiles of `02_meter` (C++), `1_LFO` (Faust) and `ElectroPiano` (SOUL) pass. The five warnings
+are three sources missing from `patch-files` (404 on the live site too), one patch without an author and one author
+id (54555) WordPress does not know. No migration bug turned up.
 
 **On the new site's server** (cutover, `docs/cutover.md`), with the stack up (`deploy/up.sh`) and the copy in
 `/srv/live-data`. The migration runs in the API container, so it uses the API's own database and data

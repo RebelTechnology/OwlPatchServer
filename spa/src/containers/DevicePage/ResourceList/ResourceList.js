@@ -1,10 +1,12 @@
 import React, { Component } from 'react';
+import DeviceValue from '../../OwlControl/DeviceValue';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import CSSModules from 'react-css-modules';
 import { deleteDeviceResourceFromSlot, storeResourceOnDevice } from 'actions';
 import styles from './ResourceList.module.css';
 import { IconButton } from 'components';
+import { MAX_RESOURCES } from 'lib/openWareMidi';
 
 class ResourceList extends Component {
 
@@ -49,9 +51,13 @@ class ResourceList extends Component {
                   <td></td>
                   <td></td>
                   <td>
-                    <label className="btn"
-                           style={{ padding: '20px', lineHeight: '0', display: 'inline-block', marginTop: '3px' }}
-                           htmlFor="resource-add-file">Add</label>
+                    { resources.length >= MAX_RESOURCES ? (
+                      <span>The device holds {MAX_RESOURCES} resources, the most it lists. Delete one to add another.</span>
+                    ) : (
+                      <label className="btn"
+                             style={{ padding: '20px', lineHeight: '0', display: 'inline-block', marginTop: '3px' }}
+                             htmlFor="resource-add-file">Add</label>
+                    ) }
 
                     <input style={{ display: 'none' }}
                            id="resource-add-file"
@@ -64,7 +70,7 @@ class ResourceList extends Component {
                   return (
                     <tr key={i}>
                       <td>{resource.name}</td>
-                      <td><code>{resource.size}</code></td>
+                      <td><DeviceValue>{resource.size}</DeviceValue></td>
                       <td><button onClick={() => this.handleDeleteClick(resource.slot)}>Delete</button></td>
                     </tr>
                   );

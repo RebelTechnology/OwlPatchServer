@@ -31,11 +31,37 @@ describe('GET /patches', () => {
     expect(body.count).toBe(3);
     expect(body.result.map(p => p.name)).toEqual(['Anon', 'Delay Two', 'reverb one']);
     expect(Object.keys(body.result[0]).sort()).toEqual([
-      '_id', 'author', 'creationTimeUtc', 'description', 'downloadCount',
+      '_id', 'author', 'compilationType', 'creationTimeUtc', 'description', 'downloadCount',
       'name', 'published', 'seoName', 'starList', 'tags',
     ]);
     expect(body.result[0]).not.toHaveProperty('instructions');
     expect(body.result[0]).not.toHaveProperty('github');
+  });
+
+  it('gives each summary the compilationType the build uses: the stored type, else the main file\'s extension', async () => {
+    const hex = 'a'.repeat(24);
+    const extra = [
+      patchFixture({ name: 'x pdlang', seoName: 'x_pdlang', compilationType: 'pdlang', github: [ `/api/patch/${hex}/files/Main.pd` ] }),
+      patchFixture({ name: 'x pd file', seoName: 'x_pd_file', compilationType: 'cpp', github: [ `/api/patch/${hex}/files/Drone.pd`, `/api/patch/${hex}/files/X.hpp` ] }),
+      patchFixture({ name: 'x heavy', seoName: 'x_heavy', compilationType: 'heavy', github: [ `/api/patch/${hex}/files/Drone.pd` ] }),
+      patchFixture({ name: 'x github faust', seoName: 'x_github_faust', compilationType: undefined, github: [ 'https://github.com/o/r/blob/master/Fx/Fx.dsp' ] }),
+      patchFixture({ name: 'x no files', seoName: 'x_no_files', compilationType: undefined, github: undefined }),
+    ];
+    const inserted = [];
+    for (const doc of extra) {
+      inserted.push((await api.collection.insert(doc))._id);
+    }
+    try {
+      const { body } = await api.request('GET', '/patches');
+      const types = Object.fromEntries(body.result.filter(p => p.name.startsWith('x ')).map(p => [ p.name, p.compilationType ]));
+      expect(types).toEqual({ 'x pdlang': 'pdlang', 'x pd file': 'pd', 'x heavy': 'heavy', 'x github faust': 'faust', 'x no files': 'cpp' });
+      expect(body.result.find(p => p.name === 'Anon').compilationType).toBe('cpp');
+      body.result.forEach(p => expect(p).not.toHaveProperty('github'));
+    } finally {
+      for (const _id of inserted) {
+        await api.collection.remove({ _id });
+      }
+    }
   });
 
   it('excludes unpublished patches from the anonymous list (private-patch policy)', async () => {

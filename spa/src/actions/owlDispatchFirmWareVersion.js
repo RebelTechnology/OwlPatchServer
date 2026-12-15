@@ -1,9 +1,10 @@
 import { dispatch } from '../index';
 
-const owlDispatchFirmWareVersion = (firmWare) => {
+const owlDispatchFirmWareVersion = (firmWare, connectionId) => {
   dispatch({
     type: 'OWL_FIRMWARE_VERSION_RECEIVED',
-    firmWare
+    firmWare,
+    connectionId
   });
 }
 

@@ -10,6 +10,9 @@ const errorResponse = require('../lib/error-response');
 const config = require('../lib/config');
 const patchFiles = require('../lib/patch-files');
 const policy = require('../lib/policy');
+const counters = require('../lib/counters');
+const publishCheck = require('../lib/publish-check');
+const { DEFAULT_LICENCE } = require('../lib/licence');
 const { requireUser } = require('../middleware/session');
 
 /**
@@ -47,6 +50,7 @@ router.post('/', requireUser('Access denied.'), (req, res) => {
   const patchModel = new PatchModel(req.db);
   const newPatch = new Patch();
   Object.assign(newPatch, req.body.patch);
+  delete newPatch.forkOf; // server-owned
 
   const user = res.locals.userInfo;
   const isAdmin = user.isAdmin;
@@ -72,7 +76,21 @@ router.post('/', requireUser('Access denied.'), (req, res) => {
       }
     })
     .then(() => newPatch.generateSeoName()) // throws a validation error if the name is not a valid string
+    .then(() => {
+      if (newPatch.licence === undefined) {
+        newPatch.licence = DEFAULT_LICENCE; // new patches only; existing patches are never given one
+      }
+    })
     .then(() => newPatch.validate()) // will throw an error if patch is not valid
+    .then(() => {
+      // A new patch has no build, so it can never pass the publish checks: same 422 as PUT.
+      if (publishCheck.wantsPublished(newPatch.published)) {
+        const error = publishCheck.refusal(newPatch, { hasSysex: false });
+        if (error) {
+          throw error;
+        }
+      }
+    })
     .then(() => patchModel.patchNameTaken(newPatch.name, newPatch.seoName))
     .then(nameAlreadyTaken => {
       if (nameAlreadyTaken) {
@@ -105,6 +123,7 @@ router.post('/', requireUser('Access denied.'), (req, res) => {
           process.stderr.write(`could not move the uploaded files to patch ${patch._id}: ${e.message}\n`);
         }
       }
+      counters.count(req.db, patch._id, 'stores');
       return res.status(200).json({
         message: 'New patch saved.',
         patch: patch,

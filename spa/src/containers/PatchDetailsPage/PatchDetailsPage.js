@@ -10,12 +10,18 @@ import {
   setPatchStarAndSendToSever
 } from 'actions';
 import classNames from 'classnames';
-import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchDetailsTile } from 'components';
-import { PatchPreview, PatchCode } from 'containers';
+import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchPreviewAudio, PatchDetailsTile, RelatedPatches, RunBadges } from 'components';
+import { PatchPreview, PatchCode, OwlControl } from 'containers';
 import customHistory from '../../customHistory';
+import { useParams } from 'react-router-dom';
+import AddToRack from '../RackPage/AddToRack';
 import withRouter from '../../lib/withRouter';
-
-const TABS = ['About', 'Device', 'Emulate', 'Source'];
+import { TABS, tabFromHash, isLegacyTabHash } from '../../lib/patchTabs';
+import { parseCompareParams } from '../../lib/shareLink';
+import { canKeepClip } from '../../lib/clipRecorder';
+import { publishChecks, hasSysexBuild } from '../../lib/publishCheck';
+import { safeGithubUrl } from '../../lib/githubUrl';
+import { TILE_BACKGROUND, TILE_COLOUR, instructionsText } from '../../lib/tileColours';
 
 class PatchDetailsPage extends Component {
 
@@ -33,6 +39,7 @@ class PatchDetailsPage extends Component {
       instructions='',
       name='',
       published,
+      licence='',
       soundcloud=[],
       parameters=[],
       tags=[]
@@ -41,16 +48,21 @@ class PatchDetailsPage extends Component {
 
     this.state = {
       activeTab: 0,
+      keptPreviewUrl: undefined, // set when a clip is kept or removed on this page; undefined means the patch's own
       showingAbout: true,
       description,
       instructions,
       published,
+      licence,
       name,
       editMode: false,
       soundcloud,
       parameters,
-      tags
+      tags,
+      sourceVisited: false,
+      sourceUnsaved: false
     };
+    this.handleSourceUnsavedChange = sourceUnsaved => this.setState({ sourceUnsaved });
   }
 
   patchIsCached(patchSeoName){
@@ -99,6 +111,24 @@ class PatchDetailsPage extends Component {
     });
   }
 
+  handleChangeLicence(licence){
+    this.setState({
+      licence
+    });
+  }
+
+  // The checks a private patch must pass to be published, on what is in the form now.
+  currentPublishChecks(patch){
+    const { description, instructions, parameters } = this.state;
+    return publishChecks({ description, instructions, parameters }, { hasSysex: hasSysexBuild(patch) });
+  }
+
+  // Published only if the patch already is, or passes every check (the API refuses it otherwise).
+  effectivePublished(patch){
+    const { published } = this.state;
+    return !!published && (!!(patch && patch.published) || this.currentPublishChecks(patch).every(check => check.ok));
+  }
+
   handleChangePublished(published){
     this.setState({
       published
@@ -145,6 +175,7 @@ class PatchDetailsPage extends Component {
       instructions='',
       name='',
       published,
+      licence='',
       soundcloud=[],
       parameters=[],
       tags=[]
@@ -154,6 +185,7 @@ class PatchDetailsPage extends Component {
       description,
       instructions,
       published,
+      licence,
       name,
       editMode: false,
       soundcloud,
@@ -167,11 +199,14 @@ class PatchDetailsPage extends Component {
       instructions,
       description,
       name,
-      published,
+      licence,
       soundcloud,
       parameters,
       tags
     } = this.state;
+    const { routeParams: { patchSeoName }, patchDetails } = this.props;
+    const saved = patchDetails.patches[patchSeoName] || {};
+    const published = this.effectivePublished(saved);
 
     const filteredSoundcloudUrls = soundcloud.filter(url => /^https:\/\/soundcloud\.com\/.+\/.+/.test(url));
 
@@ -186,7 +221,9 @@ class PatchDetailsPage extends Component {
       published,
       soundcloud: filteredSoundcloudUrls,
       parameters,
-      tags
+      tags,
+      // A patch with no licence is not given one by an edit that leaves the field empty.
+      ...(licence !== (saved.licence || '') ? { licence } : {})
     });
 
   }
@@ -214,26 +251,26 @@ class PatchDetailsPage extends Component {
     });
   }
 
-  handleChangeTab(_,activeTab,name){
-    let showingAbout, showingSource, showingEdit, showingDevice, showingEmulate = false;
+  handleChangeTab(_,activeTab,name,replace){
+    let showingAbout, showingCode, showingEdit, showingPlay, showingCompare = false;
 
-    const { routeParams: { patchSeoName } } = this.props;
+    const { routeParams: { patchSeoName }, location } = this.props;
 
     switch (name) {
-    case 'Source':
-      showingSource = true;
+    case 'Code':
+      showingCode = true;
       break;
 
     case 'Edit':
       showingEdit = true;
       break;
 
-    case 'Emulate':
-      showingEmulate = true;
+    case 'Play':
+      showingPlay = true;
       break;
 
-    case 'Device':
-      showingDevice = true;
+    case 'Compare':
+      showingCompare = true;
       break;
 
     default:
@@ -244,20 +281,37 @@ class PatchDetailsPage extends Component {
 
     this.setState({
       showingAbout,
-      showingSource,
-      showingEmulate,
-      showingDevice,
+      showingCode,
+      showingPlay,
+      showingCompare,
       showingEdit,
       activeTab,
+      sourceVisited: this.state.sourceVisited || !!showingCode,
     });
 
-    customHistory.push('/patch/'+ patchSeoName + '#' + name);
+    // The query string stays with the page.
+    const search = (location && location.search) || '';
+    const path = '/patch/' + patchSeoName + search + '#' + name;
+    if(replace){
+      customHistory.replace(path);
+    } else {
+      customHistory.push(path);
+    }
   }
 
   handleChangeTags(tags){
     this.setState({
       tags
     });
+  }
+
+  componentDidUpdate(prevProps){
+    const hash = this.props.location && this.props.location.hash;
+    const prevHash = prevProps.location && prevProps.location.hash;
+    // Back and forward buttons, and links to old tab names, change only the hash.
+    if(hash !== prevHash && tabFromHash(hash) && tabFromHash(hash) !== TABS[this.state.activeTab]){
+      this.openTabFromHash(hash);
+    }
   }
 
   UNSAFE_componentWillReceiveProps(nextProps){
@@ -300,6 +354,12 @@ class PatchDetailsPage extends Component {
         });
       }
 
+      if(nextPatch.licence !== thisPatch.licence){
+        this.setState({
+          licence: nextPatch.licence || ''
+        });
+      }
+
       if(nextPatch.published !== thisPatch.published){
         this.setState({
           published: nextPatch.published
@@ -312,6 +372,7 @@ class PatchDetailsPage extends Component {
         description: nextPatch.description,
         name: nextPatch.name,
         published: nextPatch.published,
+        licence: nextPatch.licence || '',
         soundcloud: nextPatch.soundcloud || [],
         parameters: nextPatch.parameters || [],
         tags: nextPatch.tags || []
@@ -340,18 +401,21 @@ class PatchDetailsPage extends Component {
       editMode,
       name,
       published,
+      licence,
       soundcloud,
       parameters,
       tags,
       showingAbout,
-      showingSource,
-      showingEmulate,
-      showingDevice,
+      showingPlay,
+      showingCode,
       showingEdit,
+      sourceVisited,
     } = this.state;
 
     const patch = patchDetails.patches[patchSeoName];
     const canEdit = currentUser.isAdmin || this.currentUserCanEdit(patch);
+    const keepClip = canKeepClip(currentUser, patch);
+    const previewAudioUrl = this.state.keptPreviewUrl === undefined ? (patch && patch.previewAudioUrl) : (this.state.keptPreviewUrl || undefined);
     const starForThisPatch = this.getCurrentUserStarForThisPatch(patch, currentUser);
     const starred = !!starForThisPatch;
     const tab = null;
@@ -384,7 +448,11 @@ class PatchDetailsPage extends Component {
               onChangePublished={published => this.handleChangePublished(published)}
               onStarClick={(e)=> this.handleStarClick(e,patch, starForThisPatch)}
               starred={starred}
-              published={published}
+              deviceButtons={<OwlControl patch={patch} storeButton loadButton buttonsOnly />}
+              published={this.effectivePublished(patch)}
+              publishChecks={editMode ? this.currentPublishChecks(patch) : undefined}
+              licence={editMode ? licence : (patch.licence || '')}
+              onLicenceChange={licence => this.handleChangeLicence(licence)}
             />
 
             <ul className="tab-nav">
@@ -401,6 +469,14 @@ class PatchDetailsPage extends Component {
               }
             </ul>
 
+            {/* The fork count and "Forked from" line (PatchFork) is not shown for now. */}
+
+            { safeGithubUrl(patch.githubUrl) && (
+              <p id="patch-github" style={{ margin: '8px 10px', fontSize: '14px' }}>
+                <a href={safeGithubUrl(patch.githubUrl)} rel="noopener noreferrer" target="_blank">GitHub: {safeGithubUrl(patch.githubUrl)}</a>
+              </p>
+            )}
+
             <div className="white-box2">
               <PatchPreview
                 onCompileClick={(e) => this.handleCompileClick(e,patch)}
@@ -409,10 +485,18 @@ class PatchDetailsPage extends Component {
                 parameters={parameters}
                 detailsState={this.state}
                 onChangeParameters={parameters => this.handleChangeParameters(parameters)}
+                canKeepClip={keepClip}
+                onPreviewKept={url => this.setState({ keptPreviewUrl: url })}
                 patch={patch} />
 
               {showingAbout && (
                 <div>
+                  <PatchPreviewAudio
+                    url={previewAudioUrl}
+                    canEdit={keepClip}
+                    patchId={patch._id}
+                    onRemoved={() => this.setState({ keptPreviewUrl: null })} />
+
                   <PatchSoundcloud
                     soundcloud={soundcloud}
                     editMode={editMode}
@@ -420,16 +504,18 @@ class PatchDetailsPage extends Component {
                     savedSuccess={patchDetails.savedSuccess}
                     onChangeSoundCloudArr={ soundcloudArr => this.handleChangeSoundCloudArr(soundcloudArr)} />
 
-                  { (patch.instructions || canEdit) &&
+                  { (patch.instructions || patch.description || canEdit) &&
                     <PatchDetailsTile
-                      style={{background: 'grey'}}
+                      style={{background: TILE_BACKGROUND, color: TILE_COLOUR}}
                       title="Instructions"
-                      text={instructions}
+                      text={editMode ? instructions : instructionsText(instructions, patch.description)}
                       onTextChange={instructions => this.handlePatchDetailsInstructionsChange(instructions)}
                       isSaving={patchDetails.isSaving}
                       editMode={editMode}
                     />
                   }
+
+                  <RunBadges patch={patch} />
 
                   <PatchStats
                     isSaving={patchDetails.isSaving}
@@ -437,15 +523,24 @@ class PatchDetailsPage extends Component {
                     patch={patch}
                     isSaving={patchDetails.isSaving}
                   />
+
+                  { !editMode && <AddToRack patch={patch} /> }
+
+                  <RelatedPatches patchId={patch._id} />
                 </div>
               )}
 
-              {showingSource && (
-                <PatchCode
-                  onCompileClick={(e) => this.handleCompileClick(e,patch)}
-                  canEdit={canEdit}
-                  patch={patch}
-                  fileUrls={patch.github} />
+              {(showingCode || sourceVisited) && (
+                // Kept mounted (hidden) once shown, so the Pd editor's unsaved edits survive a tab change.
+                <div className="patch-source-tab" style={showingCode ? {} : {display: 'none'}}>
+                  <PatchCode
+                    onCompileClick={(e) => this.handleCompileClick(e,patch)}
+                    onUnsavedChange={this.handleSourceUnsavedChange}
+                    canEdit={canEdit}
+                    signedIn={!!currentUser.ID}
+                    patch={patch}
+                    fileUrls={patch.github} />
+                </div>
               )}
             </div>
           </div>
@@ -454,14 +549,26 @@ class PatchDetailsPage extends Component {
     );
   }
 
-  componentDidMount(){
-    const ti = TABS.indexOf(location.hash.replace('#', ''));
+  // Opens the tab named by the location hash. A link to an old tab name (Device, Emulate, Source)
+  // is replaced by the current one, keeping the query string. `opening` is the page opening on a link:
+  // a link to the Play tab that carries a compare (a shared link made before the Compare tab) opens Compare.
+  openTabFromHash(hash, replace, opening){
+    let name = tabFromHash(hash);
+    if(!name) return;
+    let moved = false;
+    if(opening && name === 'Play' && parseCompareParams(this.props.location ? this.props.location.search : window.location.search)){
+      name = 'Compare';
+      moved = true;
+    }
+    this.handleChangeTab(null, TABS.indexOf(name), name, replace || moved || isLegacyTabHash(hash));
+  }
 
-    if (ti > -1)
-      this.handleChangeTab(null, ti, TABS[ti]);
+  componentDidMount(){
+    this.openTabFromHash(this.props.location ? this.props.location.hash : window.location.hash, true, true);
 
     const { fetchPatchDetails, routeParams: {patchSeoName}, availableTags } = this.props;
-    if(patchSeoName && !this.patchIsCached(patchSeoName)){
+    // Always fetched, a cached patch too: its fork count and builds change without this page knowing.
+    if(patchSeoName){
       this.props.fetchPatchDetails(patchSeoName);
     }
 
@@ -477,7 +584,7 @@ const mapStateToProps = ({ patchDetails, currentUser, tags }) => ({
     availableTags: tags
 });
 
-export default withRouter(connect(mapStateToProps, {
+const ConnectedPatchDetailsPage = withRouter(connect(mapStateToProps, {
   fetchPatchDetails,
   fetchTags,
   deletePatch,
@@ -485,3 +592,12 @@ export default withRouter(connect(mapStateToProps, {
   setPatchStarAndSendToSever,
   serverUpdatePatch
 })(PatchDetailsPage));
+
+// A link from one patch to another (More like this, a fork and its original) changes only the route parameter, which
+// would keep this page's state and not fetch the new patch: the page is mounted afresh for each patch.
+const KeyedPatchDetailsPage = props => {
+  const { patchSeoName } = useParams();
+  return <ConnectedPatchDetailsPage key={patchSeoName} {...props} />;
+};
+
+export default KeyedPatchDetailsPage;

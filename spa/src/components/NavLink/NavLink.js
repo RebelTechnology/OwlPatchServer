@@ -20,10 +20,12 @@ class NavLink extends Component {
         styleName="nav-link"
         onClick={ onClick }
         style={{
-          opacity: this.isActiveLink() ? 1 : 0.5
+          opacity: this.isActiveLink() ? 1 : 0.5,
+          // a link without an icon: the text sits where the icon labels do
+          paddingTop: icon ? undefined : 47
         }}
       >
-        <Icon size={40} color={true ? '#fff' : '#fff'} textPosition="bottom" name={icon} />
+        {icon && <Icon size={40} color={true ? '#fff' : '#fff'} textPosition="bottom" name={icon} />}
         {children}
       </Link>
     );
@@ -31,7 +33,7 @@ class NavLink extends Component {
 }
 
 NavLink.propTypes = {
-  icon: PropTypes.string.isRequired,
+  icon: PropTypes.string,
   children: PropTypes.node,
   target: PropTypes.string.isRequired,
   className: PropTypes.string

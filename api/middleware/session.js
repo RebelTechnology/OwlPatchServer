@@ -4,6 +4,7 @@ const config = require('../lib/config');
 const errorResponse = require('../lib/error-response');
 const SessionStore = require('../models/session');
 const UserModel = require('../models/user');
+const { publicProfile } = require('../lib/profile');
 
 /**
  * Attributes of the session cookie. HttpOnly keeps it from scripts, SameSite=Lax keeps it off
@@ -28,7 +29,7 @@ const clearSessionCookie = res => {
 /**
  * Loads the session named by the cookie. Sets:
  * - `res.locals.authenticated` (boolean);
- * - `res.locals.userInfo` = { id, wpUserId, displayName, isAdmin }, from the `users` collection
+ * - `res.locals.userInfo` = { id, wpUserId, displayName, isAdmin, isEditor }, from the `users` collection
  *   (so a change of the admin flag or name applies to the next request, not the next login).
  * An unknown, expired or orphaned session is anonymous; its cookie is cleared.
  */
@@ -52,6 +53,8 @@ const loadSession = (req, res, next) => {
         wpUserId: found.user.wpUserId,
         displayName: found.user.displayName,
         isAdmin: !!found.user.isAdmin,
+        isEditor: !!found.user.isEditor,
+        profile: publicProfile(found.user),
       };
       if (found.session.refreshed) {
         setSessionCookie(res, sid);

@@ -9,6 +9,7 @@ import MidiPortSelector from './MidiPortSelector/MidiPortSelector';
 import PresetList from './PresetList/PresetList';
 import ResourceList from './ResourceList/ResourceList';
 import * as owl from 'lib/owlCmd';
+import MyDevices from '../PatchPreview/MyDevices';
 
 class DevicePage extends Component {
   constructor(props) {
@@ -99,10 +100,13 @@ class DevicePage extends Component {
           <div id="one-third" className="patch-library">
             <DevicePageTile title="Device Status">
               <div>
-                <OwlControl />
+                <OwlControl disconnectButton />
                 <MidiPortSelector />
               </div>
             </DevicePageTile>
+
+            {/* The signed-in user's devices: connect one, or forget it (nothing for an anonymous user). */}
+            <MyDevices />
 
             { isConnected && (
               <DevicePageTile title="Device Commands">

@@ -51,9 +51,21 @@ const restrictServerOwnedFields = (patch, existing, user) => {
   if (existing) {
     patch.downloadCount = existing.downloadCount;
     patch.starList = existing.starList;
+    if (existing.previewAudio) { // the kept recording is set by the preview-audio route only
+      patch.previewAudio = existing.previewAudio;
+    } else {
+      delete patch.previewAudio;
+    }
+    if (existing.forkOf) { // the link back to the original is set by the fork route only
+      patch.forkOf = { id: existing.forkOf.id, seoName: existing.forkOf.seoName, name: existing.forkOf.name };
+    } else {
+      delete patch.forkOf;
+    }
   } else {
     delete patch.downloadCount;
     delete patch.starList;
+    delete patch.forkOf;
+    delete patch.previewAudio;
   }
   if (!user.isAdmin) {
     if (existing) {
@@ -84,4 +96,15 @@ const visibleFilter = user => {
   return { $or: filter };
 };
 
-module.exports = { chooseAuthor, needsKnownUsers, restrictServerOwnedFields, visibleFilter };
+/**
+ * (d) Who may create, change and delete collections, and see unpublished ones.  [the collection policy]
+ *
+ * Administrators and editors (`users.isEditor`, set in the database; no login claim sets it). Everybody else,
+ * anonymous included, sees published collections only.
+ *
+ * @param {?Object} user - null when anonymous
+ * @return {boolean}
+ */
+const canEditCollections = user => !!user && (!!user.isAdmin || !!user.isEditor);
+
+module.exports = { canEditCollections, chooseAuthor, needsKnownUsers, restrictServerOwnedFields, visibleFilter };

@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import DeviceValue from '../../OwlControl/DeviceValue';
 import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import CSSModules from 'react-css-modules';
@@ -51,7 +52,7 @@ class PresetList extends Component {
                       <tr key={i} className={active ? styles['is-active'] : null } style={{fontWeight: active ? 'bold': 'normal' }}>
                         <td>{ ram ? 'RAM' : p.slot }</td>
                         <td>{p.name}</td>
-                        <td><code>{p.size}</code></td>
+                        <td><DeviceValue>{p.size}</DeviceValue></td>
                         {ram && <td></td>}
                         {ram && <td></td>}
                         {!ram && (

@@ -76,6 +76,7 @@ async function compile(job, cfg) {
       stdout: r.stdout,
       stderr: r.stderr,
       outputs: {},
+      compiler: { platform: cfg.platform, image: cfg.image, commit: cfg.commit },
       durationMs: 0,
     };
     if (r.timedOut) {

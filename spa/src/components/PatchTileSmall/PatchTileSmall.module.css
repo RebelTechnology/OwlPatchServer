@@ -39,7 +39,14 @@
   padding: 1em;
 }
 
-.star-counter-wrapper {}
+.star-counter-wrapper {
+  /* Load and Store (when a device is connected), then the star, on one line; the device's platform question, when
+     Load or Store asks it, on a line of its own under them (OwlControl's buttonsOnly: display: contents). */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+}
 
 .patch-title-published-editor {}
 
@@ -95,4 +102,23 @@
 .tag-dropdown li:hover {
   background: #e19758;
   color: #fff;
+}
+
+.licence-editor {
+  margin: 10px;
+  color: #fff;
+  text-align: left;
+}
+
+.licence-editor label {
+  display: inline-block;
+  margin-right: 10px;
+  font-weight: normal;
+}
+
+.patch-licence {
+  color: #fff;
+  margin: 5px 10px;
+  font-size: 14px;
+  text-align: left;
 }

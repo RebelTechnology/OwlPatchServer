@@ -1,0 +1,52 @@
+{
+ "success": true,
+ "result": {
+  "_id": "5a000000000000000000000b",
+  "name": "Synthetic Rack Button",
+  "seoName": "Synthetic_Rack_Button",
+  "author": {
+   "name": "Synthetic Author Two"
+  },
+  "description": "Synthetic fixture: a tone, loud while button A is held, with a real web build.",
+  "instructions": "A sets the pitch; hold button A.",
+  "parameters": [
+   {
+    "id": 0,
+    "name": "Pitch",
+    "io": "input",
+    "type": "float"
+   },
+   {
+    "id": 80,
+    "name": "Tone",
+    "io": "input",
+    "type": "bool"
+   },
+   {
+    "id": 80,
+    "name": "Gate",
+    "io": "output",
+    "type": "bool"
+   }
+  ],
+  "inputs": 2,
+  "outputs": 2,
+  "soundcloud": [],
+  "github": [
+   "https://www.rebeltech.org/wp-content/uploads/patch-files/5a000000000000000000000b/SyntheticRackButtonPatch.hpp"
+  ],
+  "tags": [
+   "Synthetic",
+   "Rack"
+  ],
+  "compilationType": "cpp",
+  "published": true,
+  "creationTimeUtc": 1767268800000,
+  "downloadCount": 0,
+  "starList": [],
+  "sysExAvailable": false,
+  "jsAvailable": true,
+  "cAvailable": false,
+  "jsLastUpdated": "2026-01-01T13:00:00.000Z"
+ }
+}

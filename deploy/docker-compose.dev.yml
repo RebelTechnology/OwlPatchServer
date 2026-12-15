@@ -5,7 +5,9 @@
 # Needs the variables in deploy/gen-env.sh's output (COMPOSE_PROJECT_NAME, API_HOST_PORT, ...).
 # Nothing is published except the API on 127.0.0.1:${API_HOST_PORT}. Mongo is reachable only
 # from the stack's network; add docker-compose.dev.mongo-port.yml to publish it on 127.0.0.1.
-# No named volumes: Mongo's data lives in tmpfs and is gone with the container.
+# No named volumes: Mongo's data lives in tmpfs and is gone with the container. The API's upload storage
+# (UPLOAD_PATH) is an anonymous volume, shared with the seed job (which writes the Pd seed's files there) and
+# removed by `down -v`.
 
 services:
   mongo:
@@ -48,13 +50,42 @@ services:
       # Where builds are stored. Patches are compiled by the compiler service (compiler/), which this stack
       # does not run yet (it is added on an internal network): PUT /builds/:id answers 502 here.
       COMPILER_URL: http://compiler:8080
+      # The pd-editor's pdlang compile service behind /compile (docs/api.md, "Compile proxy"). Empty: 503. With the
+      # `pdlang` profile on, set it to http://127.0.0.1:8741 (the pdlang-compiler service below).
+      PDLANG_COMPILER_URL: ${PDLANG_COMPILER_URL:-}
+      PDLANG_COMPILER_MAX_BODY: ${PDLANG_COMPILER_MAX_BODY:-4194304}
       SYSEX_PATH: /tmp/build
       JS_PATH: /tmp/build-js
       C_PATH: /tmp/build-c
+    volumes:
+      - /tmp/uploads  # UPLOAD_PATH; anonymous, owned by the image's node user (api.dev.Dockerfile)
     ports:
       - "127.0.0.1:${API_HOST_PORT}:3000"
 
-  # One-shot: loads the seed into Mongo. `run --rm seed` (profile, so `up` does not start it).
+  # The pd-editor's pdlang compile service, only with the `pdlang` profile (`--profile pdlang`, or
+  # COMPOSE_PROFILES=pdlang) and an image in PDLANG_COMPILER_IMAGE (deploy/README.md, "pdlang compile service").
+  # It listens on 127.0.0.1 only, so it shares the API container's network namespace: the API reaches it at
+  # http://127.0.0.1:8741; it publishes nothing (the API's published port is the API's alone).
+  pdlang-compiler:
+    profiles: ["pdlang"]
+    image: ${PDLANG_COMPILER_IMAGE:-pdlang-compiler-image-not-set}
+    container_name: ${COMPOSE_PROJECT_NAME}-pdlang-compiler
+    init: true
+    network_mode: "service:api"
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      PDE_COMPILER_PORT: "8741"
+      PDE_COMPILER_MAX_BODY: ${PDLANG_COMPILER_MAX_BODY:-4194304}
+      PDE_COMPILER_TMP: /tmp/pde-compile-service
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # One-shot: loads the seed into Mongo, and the Pd seed's files (test/seed/pd-seed.js) into the API's
+  # UPLOAD_PATH, which it shares with the API (volumes_from). `run --rm seed` (profile, so `up` does not start it).
   seed:
     profiles: ["seed"]
     image: ${COMPOSE_PROJECT_NAME}-api:dev
@@ -63,7 +94,10 @@ services:
         condition: service_healthy
     environment: *api-env
     working_dir: /seed
+    volumes_from:
+      - api
     volumes:
       - ../test/seed:/seed:ro
       - ../test/fixtures:/fixtures:ro
+      - ../compiler/test/fixtures:/compiler/test/fixtures:ro
     command: ["node", "seed.js"]

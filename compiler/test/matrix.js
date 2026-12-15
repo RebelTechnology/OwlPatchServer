@@ -189,6 +189,12 @@ async function runB() {
     await guard(c.id, async () => {
       const res = await post(c.id, c.req);
       const size = ' (' + c.req.files.length + ' files, ' + (c.bytes / 1024).toFixed(1) + ' kB)';
+      // A patch that only fails because of a bug in the pinned image (`imageBug`, same fields as `exclude`):
+      // it must still fail that way, so the case shows up when a fixed image is pinned.
+      if (c.imageBug) {
+        expectFail(res, new RegExp(c.imageBug.error), JSON.stringify(c.imageBug.error));
+        return 'IMAGE BUG, fails as recorded: ' + c.imageBug.reason + size;
+      }
       if (c.exclude && c.exclude.stage === 'web') {
         // It compiles; the web build must still fail the way the table says.
         try {
@@ -374,7 +380,7 @@ async function runC(timeoutRun) {
     });
   }
   if (want('C-names-reach-device')) {
-    // Backlog 32d7069e: which of a real patch's names reach the device and the web build?
+    // Which of a real patch's names reach the device and the web build?
     await guard('C-names-reach-device', async () => {
       const names = ['My Patch', 'Réverb «Ü» 日本', 'Say "hi"', "O'Brien's Delay"];
       const lines = [];

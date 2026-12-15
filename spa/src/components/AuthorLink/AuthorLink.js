@@ -16,7 +16,7 @@ class AuthorLink extends Component {
     return (
 
       <div styleName="patch-author" onClick={this.onClick} >
-        <Link styleName="author-name" to={`/patches/authors/${author}`}>{author}</Link>
+        <Link styleName="author-name" to={`/patches/authors/${encodeURIComponent(author)}`}>{author}</Link>
       </div>
     );
   }
