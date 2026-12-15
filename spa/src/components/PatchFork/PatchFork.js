@@ -10,7 +10,7 @@ import { authorPath } from '../../lib/authorPath';
 // NIGHT; `showButton` puts it here instead.
 //
 // `patch.forkCount` and `patch.forkOf` come from GET /patch (docs/api.md). Forking POSTs /patch/:id/fork and opens
-// the copy, which is private and owned by the user; its OWL2 build starts on the server.
+// the copy, which is private and owned by the user; it is not built until its owner presses COMPILE.
 const forkPatch = (patch, navigate) => apiRequest('/patch/' + patch._id + '/fork', { method: 'POST' })
   .then(response => response.json().then(json => {
     if (response.status >= 400 || !json.success) {

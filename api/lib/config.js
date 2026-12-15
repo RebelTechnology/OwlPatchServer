@@ -146,8 +146,7 @@ const config = {
   },
   // Builds the API starts itself (lib/build-queue.js, lib/background-builds.js; docs/api.md "Build queue").
   buildQueue: {
-    // On-demand OWL3 builds, asked for by a signed-in user. Off unless ON_DEMAND_BUILDS is on (a fork's OWL2 build
-    // uses the same queue and is always on).
+    // On-demand OWL3 builds, asked for by a signed-in user. Off unless ON_DEMAND_BUILDS is on.
     interactive: {
       onDemand: flag('ON_DEMAND_BUILDS', false),
       concurrency: int('BUILD_QUEUE_CONCURRENCY', 1), // compiles of this kind at once (the compiler takes 2 in all)

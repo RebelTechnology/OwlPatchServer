@@ -275,8 +275,8 @@ Anonymous callers may use it.
 Signed in only (`401 "Access denied (1)."`). Copies the patch to the caller: sources (the files stored by this API are
 copied to the new patch's directory and their `github` URLs rewritten; GitHub URLs are kept), `description`,
 `instructions`, `parameters`, `tags`, `licence`, `originalAuthor` and the other technical fields. The copy is **private**, owned by the
-caller, with the name `<name> (fork)` (`(fork 2)`, ... when taken), `forkOf` set, no stars and no downloads. Its OWL2 build
-is queued as for any on-demand build (`docs/api.md`, "Build queue"). A private patch can be forked by its owner or an
+caller, with the name `<name> (fork)` (`(fork 2)`, ... when taken), `forkOf` set, no stars and no downloads. It is not
+built: like any new patch, it is compiled when its owner presses COMPILE. A private patch can be forked by its owner or an
 admin only (`404` for anyone else, as for an unknown id).
 `200 { success, message, _id, seoName, patch }`.
 
@@ -684,8 +684,7 @@ Anonymous users never make that request. No API field is needed for the patch pa
 Two things start compiles on their own, both in `api/lib` and both OWL3-only, and both leave the compiler's own limit
 (2 at once, 503 when full) in charge: a 503 or an unreachable compiler means "try later", never "failed".
 
-- **On-demand** (`lib/build-queue.js`): above, off unless `ON_DEMAND_BUILDS=1`; a fork's OWL2 build uses the same
-  queue and is always on. At most `BUILD_QUEUE_CONCURRENCY` (default 1) at once, so a slot stays
+- **On-demand** (`lib/build-queue.js`): above, off unless `ON_DEMAND_BUILDS=1`. At most `BUILD_QUEUE_CONCURRENCY` (default 1) at once, so a slot stays
   for authors' own compiles. Jobs are kept in memory.
 - **Background** (`lib/background-builds.js`), **off unless `BACKGROUND_BUILDS=1`**: builds the OWL3 builds that are
   missing, one at a time, and never rebuilds an existing build, so a new compiler image does not recompile the

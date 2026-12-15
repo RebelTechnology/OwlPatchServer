@@ -17,7 +17,6 @@ const publishCheck = require('../lib/publish-check');
 const { publicProfile } = require('../lib/profile');
 const { canonicalPatchId, isValidPatchId, requireValidPatchId } = require('../lib/ids');
 const related = require('../lib/related');
-const queue = require('../lib/build-queue');
 const patchPreview = require('../lib/patch-preview');
 const config = require('../lib/config');
 const monk = require('monk');
@@ -303,7 +302,7 @@ router.get('/:id/related', requireValidPatchId, (req, res) => {
 });
 
 /**
- * Forks a patch: a private copy owned by the caller, linked to the original, with its OWL2 build queued.
+ * Forks a patch: a private copy owned by the caller, linked to the original, not built (COMPILE builds it).
  *
  * POST /patch/{id}/fork
  */
@@ -348,12 +347,7 @@ router.post('/:id/fork', requireValidPatchId, requireUser('Access denied (1).'),
       } catch (e) {
         process.stderr.write(`could not copy the files to fork ${stored._id}: ${e.message}\n`);
       }
-      // The normal OWL2 build of the copy (the interactive queue; its outcome is recorded as for any build).
-      try {
-        queue.request(stored, 'OWL2', new BuildModel(req.db));
-      } catch (e) {
-        process.stderr.write(`could not queue the build of fork ${stored._id}: ${e.message}\n`);
-      }
+      // No build: like any new patch, the copy is compiled when its owner presses COMPILE.
       return res.status(200).json({
         success: true, message: 'Patch forked.', _id: stored._id, seoName: stored.seoName, patch: stored,
       });

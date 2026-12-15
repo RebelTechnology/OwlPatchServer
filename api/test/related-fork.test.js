@@ -127,13 +127,13 @@ describe('POST /patch/:id/fork', () => {
     expect(fs.existsSync(path.join(api.uploadsDir, id, 'EchoPatch.hpp'))).toBe(true); // the original keeps its files
   });
 
-  it('queues the OWL2 build of the copy', async () => {
+  it('does not build the copy: like any new patch, it is compiled when its owner presses COMPILE', async () => {
     const id = await source();
     const { body } = await fork(id, bob);
     await new Promise(resolve => setTimeout(resolve, 300));
-    expect(compiles.length).toBe(1);
-    expect(JSON.stringify(compiles[0])).toContain('OWL2');
-    expect(JSON.stringify(compiles[0])).toContain(Buffer.from('class EchoPatch {};').toString('base64'));
+    expect(compiles.length).toBe(0);
+    const copy = await api.collection.findOne({ _id: body._id });
+    expect(copy.sysExAvailable).toBeFalsy();
     expect(body.seoName).toBe('Echo_fork_');
   });
 
