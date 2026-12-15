@@ -191,8 +191,8 @@ the same steps.
 
 On the live data of 7 December, 20 patches list more than 20 source files (up to 86). Reading, downloading and
 building them is not affected. Saving one through the new API answers a field error for `github` until files are
-removed from it. The limit is `UPLOAD_MAX_FILES` in the API's environment; `docker-compose.yml` does not pass it, so
-to raise it add `UPLOAD_MAX_FILES: "100"` to the `api` service's environment. `upgrade-check.js` reports how many
+removed from it. The limit is `UPLOAD_MAX_FILES` in the env file (default 20), passed to the API by `docker-compose.yml`;
+`UPLOAD_MAX_FILES=100` covers every live patch. `upgrade-check.js` reports how many
 patches are in this state.
 
 ## Check

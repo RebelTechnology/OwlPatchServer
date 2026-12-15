@@ -70,6 +70,8 @@ services:
       OIDC_GOOGLE_CLIENT_SECRET: ${OIDC_GOOGLE_CLIENT_SECRET:-}
       # Sources and builds.
       UPLOAD_PATH: /data/patch-files
+      # At most this many source files per patch (docs/upgrade.md, "Patches over the file limit").
+      UPLOAD_MAX_FILES: ${UPLOAD_MAX_FILES:-20}
       SYSEX_PATH: /data/build
       JS_PATH: /data/build-js
       C_PATH: /data/build-c
