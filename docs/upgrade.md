@@ -89,8 +89,9 @@ settings the new compose file requires, taking them from `compiler/image.conf`. 
 `COMPILER_IMAGE`, creates `DATA_DIR/pdlang`, and keeps the old file as `deploy/.env.before-upgrade`. Running it
 again changes nothing. It stops without touching the file when a toolchain image is missing (step 1).
 
-The background build queue is off (`BACKGROUND_BUILDS=0`). To build the missing OWL3 builds overnight, set it to `1`
-afterwards and see `docs/api.md`, "Build queue".
+The background build queue is off (`BACKGROUND_BUILDS=0`), and so are on-demand OWL3 builds (`ON_DEMAND_BUILDS=0`).
+To build the missing OWL3 builds overnight, or when a signed-in user asks for one, set them to `1` afterwards and see
+`docs/api.md`, "Build queue".
 
 ### 4. Build the new images while the old stack still runs
 

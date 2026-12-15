@@ -11,10 +11,12 @@ const patch = { _id: 'abc', seoName: 'Echo', name: 'Echo', forkCount: 0 };
 
 describe('PatchFork', () => {
 
-  it('offers Fork to a signed-in user and not to an anonymous one', () => {
-    expect(show({ patch, signedIn: true }).container.querySelector('#fork-button')).to.exist;
+  it('offers Fork, when asked to, to a signed-in user and not to an anonymous one', () => {
+    expect(show({ patch, signedIn: true }).container.querySelector('#fork-button')).to.equal(null);
     cleanup();
-    expect(show({ patch, signedIn: false }).container.querySelector('#fork-button')).to.equal(null);
+    expect(show({ patch, signedIn: true, showButton: true }).container.querySelector('#fork-button')).to.exist;
+    cleanup();
+    expect(show({ patch, signedIn: false, showButton: true }).container.querySelector('#fork-button')).to.equal(null);
   });
 
   it('shows the fork count to everyone', () => {
@@ -42,7 +44,7 @@ describe('PatchFork', () => {
   it('forks on click and opens the copy', async () => {
     const fork = vi.fn((p, navigate) => Promise.resolve(navigate('/patch/Echo_fork_')));
     const navigate = vi.fn();
-    const { container } = show({ patch, signedIn: true, fork, navigate });
+    const { container } = show({ patch, signedIn: true, showButton: true, fork, navigate });
     fireEvent.click(container.querySelector('#fork-button'));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/patch/Echo_fork_'));
     expect(fork.mock.calls[0][0]).to.equal(patch);
@@ -50,13 +52,13 @@ describe('PatchFork', () => {
 
   it('shows why a fork failed and lets the user try again', async () => {
     const fork = () => Promise.reject(new Error('Access denied (1).'));
-    const { container } = show({ patch, signedIn: true, fork });
+    const { container } = show({ patch, signedIn: true, showButton: true, fork });
     fireEvent.click(container.querySelector('#fork-button'));
     await waitFor(() => expect(container.querySelector('.fork-error').textContent).to.equal('Access denied (1).'));
     expect(container.querySelector('#fork-button').disabled).to.equal(false);
   });
 
-  it('hides the Fork button when the page says it is not the Code tab, keeping the count and the link', () => {
+  it('leaves the Fork button out by default (it is on the Code tab), keeping the count and the link', () => {
     const forked = { ...patch, forkCount: 2, forkOf: { seoName: 'Orig', name: 'Orig', author: { name: 'Zed Q' } } };
     const c = show({ patch: forked, signedIn: true, showButton: false });
     expect(c.container.querySelector('#fork-button')).to.equal(null);

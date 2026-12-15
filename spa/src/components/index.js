@@ -8,7 +8,7 @@ export { default as MinusButton } from './MinusButton/MinusButton';
 export { default as NavLink } from './NavLink/NavLink';
 export { default as PatchCounter } from './PatchCounter/PatchCounter';
 export { default as PatchDetailsTile } from './PatchDetailsTile/PatchDetailsTile';
-export { default as PatchFork } from './PatchFork/PatchFork';
+export { default as PatchFork, ForkButton } from './PatchFork/PatchFork';
 export { default as PatchPreviewAudio } from './PatchPreviewAudio/PatchPreviewAudio';
 export { default as PatchSoundcloud } from './PatchSoundcloud/PatchSoundcloud';
 export { default as PatchStats } from './PatchStats/PatchStats';

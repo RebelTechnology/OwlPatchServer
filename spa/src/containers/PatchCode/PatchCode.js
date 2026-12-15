@@ -8,7 +8,7 @@ import {
 } from 'actions';
 import classNames from 'classnames';
 import { isGitHubUrl, isHostedUrl } from 'utils';
-import { GenPatchFileSVG, Icon } from 'components';
+import { GenPatchFileSVG, Icon, ForkButton } from 'components';
 import customHistory from '../../customHistory';
 import { editorKindOf } from '../../pdEditor/eligibility';
 import { fileTabLabel, sourceFileView, storedFileName, UNSAVED_WARNING } from '../../pdEditor/sourceTab';
@@ -223,7 +223,7 @@ class PatchCode extends Component {
   }
 
   render(){
-    const { fileUrls, patchSourceCodeFiles, patch, canEdit } = this.props;
+    const { fileUrls, patchSourceCodeFiles, patch, canEdit, signedIn } = this.props;
     const { activeTab, editModeActive, editorNightMode } = this.state;
 
     if(!fileUrls){
@@ -289,9 +289,9 @@ class PatchCode extends Component {
               style={showsEditor ? {marginBottom: '10px'} : {display: 'none'}}
             />
           )}
-          { canEdit && !showsEditor && (
+          { (canEdit || signedIn) && !showsEditor && (
             <h6 className="patchcode-toolbar" style={{marginBottom: '10px'}}>
-              { showPatchCodeEditControls && (
+              { canEdit && showPatchCodeEditControls && (
                 <button
                   onClick={e => this.handleEditPatchCodeClick(e)}
                   disabled={filesAreSaving}
@@ -300,7 +300,7 @@ class PatchCode extends Component {
                   { editModeActive ? 'EDITING' : 'EDIT'}
                 </button>
               )}
-              { showPatchCodeEditControls && (
+              { canEdit && showPatchCodeEditControls && (
                 <button
                   onClick={e => this.handleSavePatchFiles(e)}
                   disabled={filesAreSaving || !unsavedFileChanges}
@@ -309,13 +309,16 @@ class PatchCode extends Component {
                   {filesAreSaving && <i className="loading-spinner"></i>}
                 </button>
               )}
-              <button
-                onClick={e => this.handleSaveAndCompilePatchFiles(e, {unsavedFileChanges})}
-                disabled={filesAreSaving || patch.isCompiling}
-                className="btn-large save-and-compile-patch-code">
-                {unsavedFileChanges ? 'SAVE & COMPILE' : 'COMPILE' }
-                { (filesAreSaving || patch.isCompiling) && <i className="loading-spinner"></i> }
-              </button>
+              { canEdit && (
+                <button
+                  onClick={e => this.handleSaveAndCompilePatchFiles(e, {unsavedFileChanges})}
+                  disabled={filesAreSaving || patch.isCompiling}
+                  className="btn-large save-and-compile-patch-code">
+                  {unsavedFileChanges ? 'SAVE & COMPILE' : 'COMPILE' }
+                  { (filesAreSaving || patch.isCompiling) && <i className="loading-spinner"></i> }
+                </button>
+              )}
+              { signedIn && <ForkButton patch={patch} className="btn-large fork-button" /> }
               <button
                 onClick={e => this.editorToggelDayNightMode(e)}
                 className="btn-large">
@@ -369,6 +372,7 @@ class PatchCode extends Component {
                       onDirtyChange={this.handleEditorDirtyChange}
                       toolbarTarget={this.state.editorToolbarSlot}
                       canvasTabs={false}
+                      controls={signedIn ? <ForkButton patch={patch} className="btn-large fork-button" /> : null}
                       frameStyle={{ height: '70vh', minHeight: 480 }}
                     />
                   </Suspense>
@@ -399,6 +403,8 @@ PatchCode.propTypes = {
   fileUrls: PropTypes.array,
   patch: PropTypes.object,
   canEdit: PropTypes.bool,
+  // Signed in: the FORK button, between COMPILE and NIGHT.
+  signedIn: PropTypes.bool,
   onCompileClick: PropTypes.func,
   onUnsavedChange: PropTypes.func
 }

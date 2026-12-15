@@ -654,7 +654,8 @@ Anonymous. Downloads a build of a patch. Query:
   `X-Build-Platform` (`OWL2`/`OWL3`), `X-Build-Compiler` (`OwlProgram v24.1`), `X-Build-Compiler-Image`,
   `X-Build-Compiled-At`. They describe the last good build; a failed compile never replaces it. (`GET /patch/:id`
   lists the same per platform as `builds`.)
-- **On-demand OWL3 build.** `platform=OWL3` with no OWL3 build: a signed-in user's request queues a compile and is
+- **On-demand OWL3 build**, **off unless `ON_DEMAND_BUILDS=1`** (when off, everybody gets the normal 404 below).
+  `platform=OWL3` with no OWL3 build: a signed-in user's request queues a compile and is
   answered `202 { success, status: 202, message, build }` with `Retry-After: 10`; `build` is the job,
   `{ platform, state, attempts, queuedAt, retryAt?, message? }`, `state` one of `queued`, `compiling`, `waiting`
   (compiler busy or unavailable: retried after `BUILD_QUEUE_RETRY_SECONDS`, at most `BUILD_QUEUE_MAX_ATTEMPTS`
@@ -683,7 +684,8 @@ Anonymous users never make that request. No API field is needed for the patch pa
 Two things start compiles on their own, both in `api/lib` and both OWL3-only, and both leave the compiler's own limit
 (2 at once, 503 when full) in charge: a 503 or an unreachable compiler means "try later", never "failed".
 
-- **On-demand** (`lib/build-queue.js`): above. At most `BUILD_QUEUE_CONCURRENCY` (default 1) at once, so a slot stays
+- **On-demand** (`lib/build-queue.js`): above, off unless `ON_DEMAND_BUILDS=1`; a fork's OWL2 build uses the same
+  queue and is always on. At most `BUILD_QUEUE_CONCURRENCY` (default 1) at once, so a slot stays
   for authors' own compiles. Jobs are kept in memory.
 - **Background** (`lib/background-builds.js`), **off unless `BACKGROUND_BUILDS=1`**: builds the OWL3 builds that are
   missing, one at a time, and never rebuilds an existing build, so a new compiler image does not recompile the
@@ -895,6 +897,7 @@ Environment variables (`api/example.env` has the full list and comments).
 | `COMPILER_URL_OWL3` | The OWL3 compiler service (default `http://compiler-owl3:8080`). |
 | `LEGACY_COMPILER_IMAGE`, `LEGACY_COMPILER_COMMIT` | What an OWL2 build without a build record was made with (default: the image pinned before v24.1, `compiler/image.conf` `LEGACY_OWL2_*`). |
 | `COMPILE_TIMEOUT`, `COMPILER_CLIENT_TIMEOUT` | The compiler's time-out (180 s, set it to the service's) and the API's (default + 30 s; must be longer). |
+| `ON_DEMAND_BUILDS` | Queue an OWL3 compile when a signed-in user asks for a missing OWL3 build: off. |
 | `BUILD_QUEUE_CONCURRENCY`, `BUILD_QUEUE_RETRY_SECONDS`, `BUILD_QUEUE_MAX_ATTEMPTS`, `BUILD_QUEUE_FAILURE_COOLDOWN` | On-demand OWL3 builds: simultaneous compiles (1, at most 2), wait after a busy compiler (60), attempts (5), seconds before a failed patch is queued again (600). |
 | `BACKGROUND_BUILDS`, `BACKGROUND_BUILD_WINDOW`, `BACKGROUND_BUILD_PER_NIGHT`, `BACKGROUND_BUILD_IDLE_MINUTES`, `BACKGROUND_BUILD_TICK_SECONDS`, `BACKGROUND_BUILD_RETRY_DAYS` | The background OWL3 queue: off, `02:00-06:00` UTC, 20, 10, 60, 30. |
 | `RUNS_RATE_LIMIT`, `RUNS_RATE_WINDOW_SECONDS` | `POST /runs` requests allowed per user per window (60; 0 is no limit) and the window's length (3600). |

@@ -81,6 +81,9 @@ services:
       # proxy answers 503. With the `pdlang` profile on, http://127.0.0.1:8741 (the pdlang-compiler service below).
       PDLANG_COMPILER_URL: ${PDLANG_COMPILER_URL:-}
       PDLANG_COMPILER_MAX_BODY: ${PDLANG_COMPILER_MAX_BODY:-4194304}
+      # On-demand OWL3 builds for signed-in users (docs/api.md, "Build queue"). OFF by default: set
+      # ON_DEMAND_BUILDS=1 in deploy/.env to queue a compile when an OWL3 build is missing.
+      ON_DEMAND_BUILDS: ${ON_DEMAND_BUILDS:-0}
       # The background OWL3 queue (docs/api.md, "Build queue"). OFF by default: set BACKGROUND_BUILDS=1 in
       # deploy/.env to build the missing OWL3 builds, one at a time, in the window below (UTC, may pass
       # midnight), at most BACKGROUND_BUILD_PER_NIGHT compiles per window, and only when no request has

@@ -126,8 +126,8 @@ while [ "$i" -lt "$count" ]; do
   # test/smoke-spa.sh does; synths (faust with button A, soul with a MIDI note) also get their
   # stimulus below. Reset the measured peak so the non-silent check reflects audio after the input
   # and stimulus are applied.
-  # The mini player: next steps No input, Jazz Guitar, Rock Beat, Synth Lead; play starts the input.
-  for _ in 1 2 3; do ab click '.mini-player-next' >/dev/null 2>&1 || fail "no mini player"; done
+  # The mini player starts on Jazz Guitar (there is no No input); next steps Rock Beat, Synth Lead; play starts the input.
+  for _ in 1 2; do ab click '.mini-player-next' >/dev/null 2>&1 || fail "no mini player"; done
   wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-lead'" "the mini player on Synth Lead"
   ab click '.mini-player-play' >/dev/null 2>&1 || fail "no mini player play button"
   wait_for "(a => a && a.readyState >= 2 && a.currentTime > 0 && !a.error)(document.getElementById('patch-test-audio'))" "the input sample to play for $seo"

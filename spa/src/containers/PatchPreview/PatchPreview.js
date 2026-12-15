@@ -15,7 +15,7 @@ import Compare from './Compare';
 import ReportRun from './ReportRun';
 import TargetDevicePicker from './TargetDevicePicker';
 import classNames from 'classnames';
-import { audioFileInput, neighbourInput } from './audioInputs';
+import { audioFileInput, neighbourInput, startInput } from './audioInputs';
 import MiniPlayer from './MiniPlayer';
 import MinusButton from 'components/MinusButton/MinusButton';
 import { modeIconStyle } from 'components/MinusButton/sideIconStyle';
@@ -36,7 +36,9 @@ class PatchPreview extends Component {
     // A shared link carries knob values and an audio input. They are applied to the page; sound and MIDI stay
     // off until the user enables them.
     const shared = parseShareParams(typeof window !== 'undefined' ? window.location.search : '', null);
-    this.pendingInput = !!shared.input && shared.input !== 'none';
+    this.pendingInput = startInput(shared.input) === shared.input;
+    // Whether an input was chosen (by the link or the user): the first loop, untouched, is no input in a share link.
+    this.inputChosen = this.pendingInput;
     // ... and maybe the second patch of an A/B compare, which starts once the sound is on.
     this.sharedCompare = parseCompareParams(typeof window !== 'undefined' ? window.location.search : '');
     // `compareB` is the second patch's instance while it runs: the meter shows the side that is heard.
@@ -49,7 +51,7 @@ class PatchPreview extends Component {
     // The second patch chosen on the Compare tab, chosen again when the tab is opened again.
     this.resumeCompare = null;
     this.state = {
-      audioSelectValue: shared.input || 'none',
+      audioSelectValue: startInput(shared.input),
       inputPlaying: false,
       paramValues: shared.values,
       compare: null,
@@ -142,6 +144,7 @@ class PatchPreview extends Component {
 
   // The input chosen (by previous and next, or from the drop-down on the mini player's title).
   handleSelectAudioSource(audioSelectValue){
+    this.inputChosen = true;
     if(this.state.inputPlaying){
       this.applyAudioSource(audioSelectValue);
     } else {
@@ -158,18 +161,14 @@ class PatchPreview extends Component {
   }
 
   applyAudioSource(audioSelectValue){
+    this.inputChosen = true;
     const { instance } = this.props.webAudioPatch;
     if(!instance){
       this.setState({ audioSelectValue });
       return;
     }
-    this.setState({ audioSelectValue, inputPlaying: audioSelectValue !== 'none' });
+    this.setState({ audioSelectValue, inputPlaying: true });
     if(this.audioNode && !audioFileInput(audioSelectValue)) this.audioNode.pause();
-
-    if(audioSelectValue === 'none'){
-      instance.clearInput();
-      return;
-    }
 
     if(audioSelectValue === 'mic'){
       const asking = instance.useMicrophoneInput();
@@ -368,7 +367,7 @@ class PatchPreview extends Component {
       seoName: patch.seoName,
       parameters,
       values: this.state.paramValues,
-      input: this.state.audioSelectValue,
+      input: this.inputChosen ? this.state.audioSelectValue : 'none',
       compare: this.currentCompare()
     });
   }
@@ -631,7 +630,8 @@ class PatchPreview extends Component {
 
         <TargetDevicePicker />
 
-        <MyDevices />
+        {/* Records a device when it connects; the list of the user's devices is on the Device page. */}
+        <MyDevices listed={false} />
 
         { this.renderParameters() }
 
@@ -641,9 +641,10 @@ class PatchPreview extends Component {
 
         <BuildStatus patch={patch} />
 
-        <ReportRun patch={patch} />
+        {/* Load and Store are in the patch page's header, beside the star. */}
+        <OwlControl patch={patch} connectButton={false} compact />
 
-        <OwlControl patch={patch} storeButton loadButton connectButton={false} />
+        <ReportRun patch={patch} />
       </div>
     )
   }

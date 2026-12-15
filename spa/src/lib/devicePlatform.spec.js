@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { detectPlatform, devicePlatform } from './devicePlatform';
+import { setOwl3Detection } from './devicePlatform';
+// These tests are of the OWL3 detection, which is off in the app for now (lib/devicePlatform.js).
+beforeAll(() => setOwl3Detection(true));
+afterAll(() => setOwl3Detection(false));
 
 describe('detectPlatform', () => {
   it('reads the product from the firmware string', () => {
@@ -22,5 +26,18 @@ describe('devicePlatform', () => {
   it('uses the names, else null', () => {
     expect(devicePlatform(state({ firmWareVersion: 'Genius v24.1' }))).toBe('OWL3');
     expect(devicePlatform(state())).toBe(null);
+  });
+});
+
+describe('OWL3 detection off (the app for now)', () => {
+  it('takes every connected device to be OWL2, also one that names OWL3 or was set to it', () => {
+    setOwl3Detection(false);
+    try {
+      expect(devicePlatform({ isConnected: true, firmWareVersion: 'OWL Genius v22', connections: [] })).toBe('OWL2');
+      expect(devicePlatform({ isConnected: true, platform: 'OWL3', connections: [] })).toBe('OWL2');
+      expect(devicePlatform({ isConnected: false })).toBe(null);
+    } finally {
+      setOwl3Detection(true);
+    }
   });
 });

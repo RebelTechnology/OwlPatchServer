@@ -17,9 +17,17 @@ export function detectPlatform(...texts) {
   return null;
 }
 
+// OWL3 detection is off for now: every connected device is taken to be OWL2, so Load and Store send the OWL2 build,
+// no device is asked about, and no OWL3 build is asked for (the API's on-demand OWL3 builds are off as well,
+// ON_DEMAND_BUILDS). setOwl3Detection(true) turns it on (the tests of the detection use it).
+let owl3Detection = false;
+export const setOwl3Detection = on => { owl3Detection = !!on; };
+export const owl3DetectionOn = () => owl3Detection;
+
 // The platform of the target device in an owlState: the one the user chose, else the one its names say.
 export function devicePlatform(owlState) {
   if (!owlState || !owlState.isConnected) return null;
+  if (!owl3Detection) return 'OWL2';
   if (owlState.platform) return owlState.platform;
   const target = (owlState.connections || []).find(c => c.id === owlState.targetId);
   return detectPlatform(target && target.name, owlState.firmWareVersion);

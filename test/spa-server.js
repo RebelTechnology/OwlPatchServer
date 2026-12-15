@@ -21,7 +21,7 @@
 //   /api/builds/:id?platform=OWL3       for the signed-in mock user: 202 with Retry-After: 1 and a job, then 200 with a
 //                                        small file once /api/builds/:id/status has answered `compiling` once and then
 //                                        `ready` (the on-demand OWL3 build, docs/api.md); anonymous: 404. OWL2 builds
-//                                        come from the fixtures. /api/_mock/builds lists the requests as JSON.
+//                                        come from the fixtures, and for a mock patch with sysExAvailable the same file. /api/_mock/builds lists the requests as JSON.
 //   /api/patch/?seoName=...              the fixture, plus `builds` (an OWL2 build made with OwlProgram v24.1) and,
 //                                        for the signed-in mock user, `buildFailures` (a failed OWL2 compile with a log)
 //   /api/patch/?seoName=Publish_Draft, Publish_Ready and PUT /api/patch/<id> (signed-in mock user only): two private
@@ -313,8 +313,17 @@ function handleBuilds(req, res, u, signedIn) {
   const p = u.pathname;
   if (p === '/api/_mock/builds') return json(200, buildRequests);
   const m = p.match(/^\/api\/builds\/([^/]+)(\/status)?$/);
-  if (!m || String(u.searchParams.get('platform') || 'OWL2').toUpperCase() !== 'OWL3') return false;
+  if (!m) return false;
   const id = decodeURIComponent(m[1]);
+  if (String(u.searchParams.get('platform') || 'OWL2').toUpperCase() !== 'OWL3') {
+    // An OWL2 build of a mock patch that says it has one (Publish_Ready, for Load in test/smoke-runs.sh): the same
+    // small file. Fixture patches' builds are served as before.
+    const own = !m[2] && Object.values(mockPatches).find(x => x._id === id && x.sysExAvailable);
+    if (!own) return false;
+    buildRequests.push(req.method + ' ' + req.url);
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'X-Build-Platform': 'OWL2', 'Content-Length': MOCK_SYSEX.length });
+    return res.end(MOCK_SYSEX);
+  }
   buildRequests.push(req.method + ' ' + req.url);
   const job = owl3Jobs[id];
   if (m[2]) {

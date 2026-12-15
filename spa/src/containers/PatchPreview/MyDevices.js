@@ -8,8 +8,9 @@ import MyDevicesList from './MyDevicesList';
 // How long to wait for the device's UID before recording it by port name.
 const UID_WAIT_MS = 3000;
 
-// The user's recent devices on the Play tab, for signed-in users. Records the device when it connects.
-export const MyDevices = ({ loggedIn, owlState, connectToOwl }) => {
+// The user's recent devices, for signed-in users: the list is on the Device page. Records each device when it
+// connects; with `listed={false}` (the Play tab) it only records them and shows nothing.
+export const MyDevices = ({ loggedIn, owlState, connectToOwl, listed = true }) => {
   const [devices, setDevices] = useState([]);
   const [detectedNames, setDetectedNames] = useState([]);
   const connections = owlState.connections || [];
@@ -18,14 +19,14 @@ export const MyDevices = ({ loggedIn, owlState, connectToOwl }) => {
   const recordKey = connections.map(c => [c.id, c.name, c.uuid || '', c.firmWareVersion || ''].join('|')).join('\n');
   const recorded = useRef({});
 
-  const reload = useCallback(() => fetchDevices().then(r => { if (r.ok) setDevices(r.devices); }), []);
+  const reload = useCallback(() => (listed ? fetchDevices().then(r => { if (r.ok) setDevices(r.devices); }) : Promise.resolve()), [listed]);
 
   useEffect(() => { if (loggedIn) reload(); }, [loggedIn, reload]);
 
   useEffect(() => {
-    if (!loggedIn) return undefined;
+    if (!loggedIn || !listed) return undefined;
     return watchMidiPortNames(setDetectedNames);
-  }, [loggedIn]);
+  }, [loggedIn, listed]);
 
   // Record each connection once its UID has arrived, or without it after a short wait.
   useEffect(() => {
@@ -44,7 +45,7 @@ export const MyDevices = ({ loggedIn, owlState, connectToOwl }) => {
     return () => timers.forEach(clearTimeout);
   }, [loggedIn, recordKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!loggedIn) return null;
+  if (!loggedIn || !listed) return null;
   return (
     <MyDevicesList
       devices={devices}

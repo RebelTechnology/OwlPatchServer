@@ -136,7 +136,7 @@ The kept images matter because the old and new compose files both name the image
 ### 6. Afterwards
 
 - Optional: install `pdlang.wasm` ([install.md](install.md)), turn on `BACKGROUND_BUILDS=1` to build the missing OWL3
-  builds overnight ([api.md](api.md), "Build queue"), and grant `isEditor` to collection editors
+  builds overnight, or `ON_DEMAND_BUILDS=1` to build them when a signed-in user asks ([api.md](api.md), "Build queue"), and grant `isEditor` to collection editors
   ([upgrade.md](upgrade.md)).
 - After a week, remove the backup, `<env file>.before-upgrade`, the `:rollback` images and the old release directory.
   Then run `docker image prune -f`.

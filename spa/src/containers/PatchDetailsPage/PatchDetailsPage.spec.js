@@ -10,10 +10,11 @@ vi.mock('containers', () => ({
     <div id="preview" data-play={String(!!detailsState.showingPlay)} data-compare={String(!!detailsState.showingCompare)} />
   ),
   PatchCode: () => <div id="code" />,
+  OwlControl: ({ buttonsOnly, loadButton, storeButton }) => <span id="device-buttons" data-only={String(!!buttonsOnly)} data-load={String(!!loadButton)} data-store={String(!!storeButton)} />,
 }));
 vi.mock('components', () => {
   const Stub = () => <div />;
-  return { Tag: Stub, PatchStats: () => <div id="about" />, PatchTileSmall: Stub,
+  return { Tag: Stub, PatchStats: () => <div id="about" />, PatchTileSmall: ({ deviceButtons }) => <div id="tile">{deviceButtons}</div>,
            PatchSoundcloud: Stub, PatchPreviewAudio: Stub, PatchDetailsTile: ({ title, text, style }) => <div className="details-tile" data-title={title} data-text={text} data-background={style && style.background} />, RunBadges: Stub, PatchFork: ({ showButton }) => <div id="fork" data-button={String(!!showButton)} />, RelatedPatches: Stub };
 });
 vi.mock('actions', () => {
@@ -148,11 +149,21 @@ describe('PatchDetailsPage Add to rack', () => {
 
 describe('PatchDetailsPage FORK button', () => {
   afterEach(cleanup);
-  // Hidden on every tab (SHOW_FORK_BUTTON); it was shown on the Code tab.
+  // Not in the header on any tab: the Code tab's button row has it (PatchCode).
   it.each([['', 'false'], ['#Play', 'false'], ['#Compare', 'false'], ['#Code', 'false']])(
     'on %s the Fork button is shown: %s', (hash, shown) => {
       expect(setup('/patch/foo' + hash).container.querySelector('#fork').dataset.button).toBe(shown);
     });
+});
+
+// Load and Store sit beside the star in the header, on every tab.
+describe('PatchDetailsPage Load and Store in the header', () => {
+  afterEach(cleanup);
+  it.each(['', '#Play', '#Compare', '#Code'])('are in the header on %s', hash => {
+    const b = setup('/patch/foo' + hash).container.querySelector('#tile #device-buttons');
+    expect(b).not.toBeNull();
+    expect([b.dataset.only, b.dataset.load, b.dataset.store]).toEqual(['true', 'true', 'true']);
+  });
 });
 
 describe('PatchDetailsPage Instructions box (109)', () => {

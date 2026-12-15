@@ -45,6 +45,15 @@ describe('MyDevices', () => {
     expect(recordDevice.mock.calls.map(c => c[0].uid).sort()).toEqual(['u1', 'u2']);
   });
 
+  it('on the Play tab records the connected device and shows no list', async () => {
+    const { fetchDevices } = await import('actions/userDevices');
+    const connections = [{ id: 'i1', name: 'OWL-MIDI-1', uuid: 'u1', firmWareVersion: 'v1' }];
+    const { container } = render(<MyDevices loggedIn listed={false} owlState={owlState(connections)} connectToOwl={vi.fn()} />);
+    await waitFor(() => expect(recordDevice).toHaveBeenCalledTimes(1));
+    expect(container.innerHTML).toBe('');
+    expect(fetchDevices).not.toHaveBeenCalled();
+  });
+
   it('shows nothing to an anonymous user', () => {
     const { container } = render(<MyDevices loggedIn={false} owlState={owlState([])} connectToOwl={vi.fn()} />);
     expect(container.innerHTML).toBe('');

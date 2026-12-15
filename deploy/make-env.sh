@@ -15,6 +15,7 @@
 #   OIDC_WORDPRESS_ISSUER, OIDC_WORDPRESS_CLIENT_ID, OIDC_WORDPRESS_CLIENT_SECRET,
 #   OIDC_GOOGLE_CLIENT_ID, OIDC_GOOGLE_CLIENT_SECRET [empty: the provider is off]
 #   COMPILE_TIMEOUT [180]
+#   ON_DEMAND_BUILDS [0]             1 queues an OWL3 compile when a signed-in user asks for a missing OWL3 build
 #   BACKGROUND_BUILDS [0]            1 turns on the background OWL3 queue (BACKGROUND_BUILD_WINDOW [02:00-06:00] UTC,
 #                                    BACKGROUND_BUILD_PER_NIGHT [20]); see docs/api.md, "Build queue"
 set -u
@@ -91,6 +92,7 @@ umask 077
   echo "COMPILER_IMAGE_OWL2=$COMPILER_IMAGE_OWL2"
   echo "COMPILER_IMAGE_OWL3=$COMPILER_IMAGE_OWL3"
   echo "COMPILE_TIMEOUT=$timeout_s"
+  echo "ON_DEMAND_BUILDS=${ON_DEMAND_BUILDS:-0}"
   echo "BACKGROUND_BUILDS=${BACKGROUND_BUILDS:-0}"
   echo "BACKGROUND_BUILD_WINDOW=${BACKGROUND_BUILD_WINDOW:-02:00-06:00}"
   echo "BACKGROUND_BUILD_PER_NIGHT=${BACKGROUND_BUILD_PER_NIGHT:-20}"

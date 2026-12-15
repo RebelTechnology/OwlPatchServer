@@ -5,7 +5,7 @@ import Selector from '../../components/Selector/Selector';
 
 const ITEMS = MINI_PLAYER_INPUTS.map(i => ({ value: i.value, label: i.label }));
 
-// The audio input of the emulator, as a small player: the input it is on (no input, one of the loops or the
+// The audio input of the emulator, as a small player: the input it is on (one of the loops or the
 // microphone), previous and next to change it, play to start it and stop to end it. On the Play tab it stands to the left
 // of the VU meter, at its height. Clicking the title opens a selector (a menu of the inputs) to choose the input directly.
 const MiniPlayer = ({ value, playing, onPrevious, onNext, onPlay, onStop, onSelect }) => {
@@ -19,7 +19,7 @@ const MiniPlayer = ({ value, playing, onPrevious, onNext, onPlay, onStop, onSele
       <div className="mini-player-controls">
         <button type="button" className="mini-player-previous" aria-label="Previous input" title="Previous input" onClick={onPrevious}>{'\u23ee'}</button>
         <button type="button" className="mini-player-play" aria-label="Play the input" title="Play the input"
-          aria-pressed={!!playing} disabled={!!playing || current.value === 'none'} onClick={onPlay}>{'\u25b6'}</button>
+          aria-pressed={!!playing} disabled={!!playing} onClick={onPlay}>{'\u25b6'}</button>
         <button type="button" className="mini-player-stop" aria-label="Stop the input" title="Stop the input"
           disabled={!playing} onClick={onStop}>{'\u25a0'}</button>
         <button type="button" className="mini-player-next" aria-label="Next input" title="Next input" onClick={onNext}>{'\u23ed'}</button>

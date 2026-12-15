@@ -99,11 +99,18 @@ ab eval "(() => { window.MIDIOutput = window.MIDIOutput || class {}; const inp =
 wait_for "!document.querySelector('.connect-device').disabled" "the Connect button"
 ab click '.connect-device' >/dev/null 2>&1 || fail "no Connect button"
 wait_for "!!window.__midi.inp.onmidimessage" "the device input to be listened to"
-[ "$(ab eval "String(document.querySelectorAll('.report-run').length)" 2>&1)" = '"1"' ] || fail "no report buttons with a device connected"
+# The question comes only once the patch was tried on the device: Load, in the header beside the star.
+[ "$(ab eval "String(document.querySelectorAll('.report-run').length)" 2>&1)" = '"0"' ] || fail "report buttons before Load or Store"
+[ "$(ab eval "String(!!document.querySelector('.owl-device-control .device-load'))" 2>&1)" = '"false"' ] || fail "a Load button in the Play tab's body"
+ab click '.owl-device-buttons .device-load' >/dev/null 2>&1 || fail "no Load button in the header"
+ab eval "window.scrollTo(0, 0); 1" >/dev/null 2>&1
+ab screenshot "$OUT/header-load-store.png" >/dev/null 2>&1
+wait_for "document.querySelectorAll('.report-run').length === 1" "the report buttons after Load"
 # The device answers the status request: CPU: 38% Memory: 12345.
 ab eval "(() => { const t = 'CPU: 38% Memory: 12345'; window.__midi.inp.onmidimessage({ data: Uint8Array.from([0xF0, 0x7D, 0x52, 0x24, ...[...t].map(c => c.charCodeAt(0)), 0xF7]) }); return 1; })()" >/dev/null 2>&1
-wait_for "!!document.querySelector('.report-usage')" "the CPU read from the device"
-expect_text '.report-usage' "CPU 38%"
+wait_for "!!document.querySelector('.owl-device-usage')" "the CPU and memory read from the device"
+expect_text '.owl-device-usage' "CPU/MEM"
+expect_text '.owl-device-usage' "38% / 12KB"
 expect_text '.report-run' "Works"
 expect_text '.report-run' "Fails"
 ab fill '.report-run-note' "Sounds great" >/dev/null 2>&1

@@ -146,8 +146,10 @@ const config = {
   },
   // Builds the API starts itself (lib/build-queue.js, lib/background-builds.js; docs/api.md "Build queue").
   buildQueue: {
-    // On-demand OWL3 builds, asked for by a signed-in user.
+    // On-demand OWL3 builds, asked for by a signed-in user. Off unless ON_DEMAND_BUILDS is on (a fork's OWL2 build
+    // uses the same queue and is always on).
     interactive: {
+      onDemand: flag('ON_DEMAND_BUILDS', false),
       concurrency: int('BUILD_QUEUE_CONCURRENCY', 1), // compiles of this kind at once (the compiler takes 2 in all)
       retrySeconds: int('BUILD_QUEUE_RETRY_SECONDS', 60), // wait after "compiler busy or unavailable"
       maxAttempts: int('BUILD_QUEUE_MAX_ATTEMPTS', 5),
@@ -255,6 +257,7 @@ const configSchema = joi.object().keys({
   }).required(),
   buildQueue: joi.object().keys({
     interactive: joi.object().keys({
+      onDemand: joi.boolean().required(),
       concurrency: joi.number().integer().min(1).max(2).required(),
       retrySeconds: joi.number().integer().min(0).required(),
       maxAttempts: joi.number().integer().min(1).required(),

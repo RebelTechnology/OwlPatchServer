@@ -13,7 +13,7 @@ const owlDispatchPatchStatus = (status, connectionId) => {
       ['MEMORY', formatBytes(m[2]).string],
     ]
   } else {
-    s = ['STATUS', status]
+    s = [['STATUS', status]] // a list of [label, value], as above
   }
 
   dispatch({

@@ -111,7 +111,7 @@ for width in 1280 390; do
   # Switching to the About tab and back, any number of times, leaves the meter working
   step="tabs $width"
   tab() { ab eval "[...document.querySelectorAll('.patch-library > ul.tab-nav > li')].find(li => li.textContent.trim() === '$1').click()" >/dev/null 2>&1 || fail "could not click the $1 tab"; }
-  for _ in 1 2 3; do ab eval "document.querySelector('.mini-player-next').click()" >/dev/null 2>&1; done
+  for _ in 1 2; do ab eval "document.querySelector('.mini-player-next').click()" >/dev/null 2>&1; done
   wait_for "document.querySelector('.mini-player-track').dataset.value === 'synth-lead'" "the audio input on Synth Lead"
   for round in 1 2 3 4; do
     tab About

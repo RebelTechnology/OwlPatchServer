@@ -47,7 +47,7 @@ const startStub = async () => {
 
 beforeAll(async () => {
   stub = await startStub();
-  api = await startApi({ env: { COMPILER_URL_OWL3: stub.url, BUILD_QUEUE_RETRY_SECONDS: '0', BUILD_QUEUE_FAILURE_COOLDOWN: '600' } });
+  api = await startApi({ env: { COMPILER_URL_OWL3: stub.url, ON_DEMAND_BUILDS: '1', BUILD_QUEUE_RETRY_SECONDS: '0', BUILD_QUEUE_FAILURE_COOLDOWN: '600' } });
   alice = api.addUser('alice', { id: 7 });
 });
 afterAll(async () => {
@@ -90,6 +90,20 @@ const status = async id => (await api.request('GET', `/builds/${id}/status?platf
 const ask = (id, cookie = alice) => api.request('GET', `/builds/${id}?platform=OWL3`, { cookie });
 
 describe('on-demand OWL3 builds', () => {
+  it('are off without ON_DEMAND_BUILDS: a signed-in request gets the normal 404 and nothing compiles', async () => {
+    const config = require('../lib/config');
+    const id = await addPatch();
+    config.buildQueue.interactive.onDemand = false;
+    try {
+      const res = await ask(id);
+      expect(res.status).toBe(404);
+      expect(res.body.message).toMatch(/not available .*OWL3/);
+    } finally {
+      config.buildQueue.interactive.onDemand = true;
+    }
+    expect(stub.requests).toBe(0);
+  });
+
   it('a signed-in request queues the compile, answers 202, and joins concurrent requests into one compile', async () => {
     const id = await addPatch();
     let open;

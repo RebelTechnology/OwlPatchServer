@@ -126,3 +126,14 @@ describe('owlState no reply', () => {
     expect(s.noReply).toBe(false);
   });
 });
+
+describe('owlState tried', () => {
+  it('records the patch and the device of the last Load or Store', () => {
+    let s = owlState(undefined, { type: 'RECEIVE_CONNECTION_FROM_OWL', isConnected: true, connectionId: 'a', connectionName: 'OWL-A' });
+    expect([s.triedPatchId, s.triedTargetId]).toEqual([null, null]);
+    s = owlState(s, { type: 'BEGIN_LOAD_PATCH_ON_TO_OWL', patchId: 'p1' });
+    expect([s.triedPatchId, s.triedTargetId]).toEqual(['p1', 'a']);
+    s = owlState(s, { type: 'STORE_PATCH_ON_DEVICE_REQUEST', patchId: 'p2' });
+    expect([s.triedPatchId, s.triedTargetId]).toEqual(['p2', 'a']);
+  });
+});

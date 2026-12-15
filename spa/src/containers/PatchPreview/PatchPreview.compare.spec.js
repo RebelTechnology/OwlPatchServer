@@ -97,15 +97,15 @@ describe('Compare tab functions of the Play tab', () => {
     const q = sel => container.querySelector('.audio-input-selector ' + sel);
     expect(q('.mini-player')).not.toBeNull();
     const track = () => q('.mini-player-track').getAttribute('data-value');
-    expect(track()).toBe('none');
+    expect(track()).toBe('gtr-jazz');
     fireEvent.click(q('.mini-player-next'));
-    expect(track()).not.toBe('none');
+    expect(track()).toBe('rock-beat');
     fireEvent.click(q('.mini-player-play'));
     expect(instance.useFileInput).toHaveBeenCalled();
     fireEvent.click(q('.mini-player-stop'));
     expect(instance.clearInput).toHaveBeenCalled();
     fireEvent.click(q('.mini-player-previous'));
-    expect(track()).toBe('none');
+    expect(track()).toBe('gtr-jazz');
   });
 
   it('has SOUND and the meters, and no MIDI, CONNECT, RECORD or SHARE', () => {

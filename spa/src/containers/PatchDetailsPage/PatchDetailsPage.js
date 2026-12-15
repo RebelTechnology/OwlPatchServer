@@ -11,7 +11,7 @@ import {
 } from 'actions';
 import classNames from 'classnames';
 import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchPreviewAudio, PatchDetailsTile, PatchFork, RelatedPatches, RunBadges } from 'components';
-import { PatchPreview, PatchCode } from 'containers';
+import { PatchPreview, PatchCode, OwlControl } from 'containers';
 import customHistory from '../../customHistory';
 import { useParams } from 'react-router-dom';
 import AddToRack from '../RackPage/AddToRack';
@@ -22,11 +22,6 @@ import { canKeepClip } from '../../lib/clipRecorder';
 import { publishChecks, hasSysexBuild } from '../../lib/publishCheck';
 import { safeGithubUrl } from '../../lib/githubUrl';
 import { TILE_BACKGROUND, TILE_COLOUR, instructionsText } from '../../lib/tileColours';
-
-
-// The Fork button is hidden for now; the fork count, the "Forked from" link and POST /api/patch/:id/fork stay.
-// Set to true to show it again on the Code tab.
-const SHOW_FORK_BUTTON = false;
 
 class PatchDetailsPage extends Component {
 
@@ -453,6 +448,7 @@ class PatchDetailsPage extends Component {
               onChangePublished={published => this.handleChangePublished(published)}
               onStarClick={(e)=> this.handleStarClick(e,patch, starForThisPatch)}
               starred={starred}
+              deviceButtons={<OwlControl patch={patch} storeButton loadButton buttonsOnly />}
               published={this.effectivePublished(patch)}
               publishChecks={editMode ? this.currentPublishChecks(patch) : undefined}
               licence={editMode ? licence : (patch.licence || '')}
@@ -473,7 +469,7 @@ class PatchDetailsPage extends Component {
               }
             </ul>
 
-            <PatchFork patch={patch} signedIn={!!currentUser.ID} showButton={SHOW_FORK_BUTTON && showingCode} />
+            <PatchFork patch={patch} signedIn={!!currentUser.ID} />
 
             { safeGithubUrl(patch.githubUrl) && (
               <p id="patch-github" style={{ margin: '8px 10px', fontSize: '14px' }}>
@@ -541,6 +537,7 @@ class PatchDetailsPage extends Component {
                     onCompileClick={(e) => this.handleCompileClick(e,patch)}
                     onUnsavedChange={this.handleSourceUnsavedChange}
                     canEdit={canEdit}
+                    signedIn={!!currentUser.ID}
                     patch={patch}
                     fileUrls={patch.github} />
                 </div>

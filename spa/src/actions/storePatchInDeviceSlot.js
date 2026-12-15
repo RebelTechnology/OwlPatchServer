@@ -10,7 +10,8 @@ const storePatchInDeviceSlot = (patch, slot) => {
     owl.pollStatusStop();
 
     dispatch({
-      type: 'STORE_PATCH_ON_DEVICE_REQUEST'
+      type: 'STORE_PATCH_ON_DEVICE_REQUEST',
+      patchId: patch && patch._id
     });
 
     const platform = devicePlatform(getState().owlState) || 'OWL2';

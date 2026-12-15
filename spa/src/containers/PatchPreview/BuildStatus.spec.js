@@ -1,10 +1,14 @@
 import React from 'react';
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi, beforeAll, afterAll } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 
 vi.mock('actions', () => ({ prepareDeviceBuild: vi.fn() }));
 
 import { BuildStatus, BuildStatusView } from './BuildStatus';
+import { setOwl3Detection } from 'lib/devicePlatform';
+// These tests are of the OWL3 detection, which is off in the app for now (lib/devicePlatform.js).
+beforeAll(() => setOwl3Detection(true));
+afterAll(() => setOwl3Detection(false));
 
 afterEach(cleanup);
 

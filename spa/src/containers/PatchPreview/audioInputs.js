@@ -14,9 +14,9 @@ export function audioFileInput(value) {
   return AUDIO_FILE_INPUTS.find(i => i.value === value);
 }
 
-// Every input the mini player steps through, in order: no input, the loops, then the microphone.
+// Every input the mini player steps through, in order: the loops, then the microphone. There is no "No input":
+// the player's stop button silences the input, and the first loop is selected, stopped, until something is played.
 export const MINI_PLAYER_INPUTS = [
-  { value: 'none', label: 'No input' },
   ...AUDIO_FILE_INPUTS.map(i => ({ value: i.value, label: i.label })),
   { value: 'mic', label: 'Microphone' },
 ];
@@ -27,3 +27,7 @@ export function neighbourInput(value, delta) {
   const n = MINI_PLAYER_INPUTS.length;
   return MINI_PLAYER_INPUTS[(i + delta + n) % n].value;
 }
+
+// The input a page starts on: the one of a shared link when it is one of the inputs, else the first loop.
+export const DEFAULT_INPUT = MINI_PLAYER_INPUTS[0].value;
+export const startInput = value => (MINI_PLAYER_INPUTS.some(i => i.value === value) ? value : DEFAULT_INPUT);

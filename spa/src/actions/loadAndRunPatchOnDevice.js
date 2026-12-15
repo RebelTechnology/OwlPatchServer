@@ -10,7 +10,8 @@ const loadAndRunPatchOnDevice = (patch) => {
     owl.pollStatusStop();
 
     dispatch({
-      type: 'BEGIN_LOAD_PATCH_ON_TO_OWL'
+      type: 'BEGIN_LOAD_PATCH_ON_TO_OWL',
+      patchId: patch && patch._id
     });
 
     // The build for the target device's platform; an OWL3 build is compiled first when it does not exist.

@@ -37,6 +37,10 @@ const initialState = {
   patchLoaded: false,
   patchIsStoring: false,
   patchStoredSuccess: false,
+  // The patch a Load or Store was last tried with, and the device it was tried on: the Play tab asks whether the
+  // patch runs only after that.
+  triedPatchId: null,
+  triedTargetId: null,
   // The connected devices: { id, name, connectedMidiInputPort, connectedMidiOutputPort, ...device fields },
   // and the id of the one that commands go to.
   connections: [],
@@ -166,6 +170,8 @@ const owlState = (state = initialState, action) => {
     case 'BEGIN_LOAD_PATCH_ON_TO_OWL':
       return {
         ...state,
+        triedPatchId: action.patchId || null,
+        triedTargetId: state.targetId,
         patchIsLoading: true,
         patchLoaded: false
       }
@@ -190,6 +196,8 @@ const owlState = (state = initialState, action) => {
     case 'STORE_PATCH_ON_DEVICE_REQUEST':
       return {
         ...state,
+        triedPatchId: action.patchId || null,
+        triedTargetId: state.targetId,
         patchIsStoring: true,
         patchStoredSuccess: false
       };

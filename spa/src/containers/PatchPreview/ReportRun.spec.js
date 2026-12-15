@@ -1,19 +1,35 @@
 import React from 'react';
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi, beforeAll, afterAll } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
 vi.mock('actions/deviceRuns', () => ({ postRun: vi.fn() }));
 
 import { ReportRun, buildRun } from './ReportRun';
+import { setOwl3Detection } from 'lib/devicePlatform';
+// These tests are of the OWL3 detection, which is off in the app for now (lib/devicePlatform.js).
+beforeAll(() => setOwl3Detection(true));
+afterAll(() => setOwl3Detection(false));
 
 afterEach(cleanup);
 
 const patch = { _id: 'p1', builds: { OWL2: { compiler: 'OwlProgram v24.1' } } };
 const owlState = {
   isConnected: true, targetId: 'b', firmWareVersion: 'OWL Modular v22', platform: null, usage: { cpu: 38, mem: 12345 },
-  connections: [{ id: 'a', name: 'OWL-MIDI-1' }, { id: 'b', name: 'OWL-MIDI-2' }]
+  connections: [{ id: 'a', name: 'OWL-MIDI-1' }, { id: 'b', name: 'OWL-MIDI-2' }],
+  // Load or Store was tried with p1 on b.
+  triedPatchId: 'p1', triedTargetId: 'b'
 };
 
 describe('ReportRun', () => {
+  it('is shown only after Load or Store was tried with this patch on the target device', () => {
+    expect(render(<ReportRun patch={patch} owlState={{ ...owlState, triedPatchId: null, triedTargetId: null }} loggedIn />).container.innerHTML).toBe('');
+    cleanup();
+    expect(render(<ReportRun patch={patch} owlState={{ ...owlState, triedPatchId: 'other' }} loggedIn />).container.innerHTML).toBe('');
+    cleanup();
+    expect(render(<ReportRun patch={patch} owlState={{ ...owlState, triedTargetId: 'a' }} loggedIn />).container.innerHTML).toBe('');
+    cleanup();
+    expect(render(<ReportRun patch={patch} owlState={owlState} loggedIn />).container.querySelector('.report-works')).not.toBe(null);
+  });
+
   it('is shown to a signed-in user with a connected device only', () => {
     expect(render(<ReportRun patch={patch} owlState={owlState} loggedIn={false} />).container.innerHTML).toBe('');
     cleanup();

@@ -4,7 +4,7 @@ import { render, fireEvent, cleanup, act } from '@testing-library/react';
 import configureStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import * as owl from 'lib/owlCmd';
-import MidiKeyboard, { octavesForWidth, firstOctave, noteName, baseNoteName, SIDE_COLUMN_STYLE } from './MidiKeyboard';
+import MidiKeyboard, { octavesForWidth, firstOctave, shiftRange, lowestKeyName, noteName, SIDE_COLUMN_STYLE } from './MidiKeyboard';
 
 vi.mock('lib/owlCmd', () => ({
   sendNoteOn: vi.fn(),
@@ -633,18 +633,49 @@ describe('MidiKeyboard octaves by width', () => {
   });
 
   it('keeps the computer keys on screen at every width and octave shift', () => {
-    for(const w of [360, 800, 1400]){
-      for(let shift = -3; shift <= 3; shift++){
-        const count = octavesForWidth(w);
+    for(const w of [360, 800, 1000, 1400]){
+      const count = octavesForWidth(w);
+      const [lo, hi] = shiftRange(count);
+      for(let shift = lo; shift <= hi; shift++){
         const first = firstOctave(count, shift);
         // the keys A..L play notes 48..62 (+12 per shift); their octaves are 2+shift and 3+shift
-        const lo = 2 + shift, hi = 3 + shift;
-        if(lo >= 0 && hi <= 7){
-          expect(first).toBeLessThanOrEqual(lo);
-          expect(first + count - 1).toBeGreaterThanOrEqual(hi);
-        }
+        expect(first).toBeLessThanOrEqual(2 + shift);
+        expect(first + count - 1).toBeGreaterThanOrEqual(3 + shift);
+        expect(first + count).toBeLessThanOrEqual(8);
       }
     }
+  });
+
+  // Every setting shows other keys, and the indicator names the lowest of them.
+  it.each([[360, ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7']], [800, ['C1', 'C2', 'C3', 'C4', 'C5']], [1400, ['C1', 'C2']]])(
+    'at %ipx the octave setting runs through the lowest keys %j', (w, names) => {
+      width = w;
+      const { container, getByLabelText } = setup();
+      const down = getByLabelText('Octave down');
+      const up = getByLabelText('Octave up');
+      while(!down.disabled){ fireEvent.click(down); }
+      const seen = [];
+      for(;;){
+        const lowest = container.querySelector('svg g[id^="octave-"]').id.replace('octave-', '');
+        const label = container.querySelector('.midi-keyboard-transpose-value').textContent;
+        expect(label).toBe(noteName(24 + 12 * Number(lowest)));
+        seen.push(label);
+        if(up.disabled) break;
+        fireEvent.click(up);
+      }
+      expect(seen).toEqual(names);
+    });
+
+  it('keeps the shift in range when the keyboard gets wider', () => {
+    width = 360;
+    const { container, getByLabelText } = setup();
+    for(let i = 0; i < 4; i++){ fireEvent.click(getByLabelText('Octave up')); }
+    expect(container.querySelector('.midi-keyboard-transpose-value').textContent).toBe('C7');
+    resize(1400);
+    expect(container.querySelector('.midi-keyboard-transpose-value').textContent).toBe('C2');
+    expect(getByLabelText('Octave up').disabled).toBe(true);
+    fireEvent.keyDown(document, { code: 'KeyA' });
+    expect(processMidi).toHaveBeenCalledWith(0x90, 60, 100);
   });
 
   it('plays the shifted note on the visible keyboard at a phone width', () => {
@@ -695,16 +726,18 @@ describe('MidiKeyboard octave transpose', () => {
     expect(queryByText(/octave shift/i)).toBeNull();
   });
 
-  it('transposes by octaves within plus and minus three', () => {
+  // Five octaves (the width is unknown here): C1 to B5 at shift 0, and three steps up to C4 to B8.
+  it('moves the shown range by octaves as far as it goes', () => {
     const { container, getByLabelText } = setup();
     const down = getByLabelText('Octave down');
     const up = getByLabelText('Octave up');
-    expect(shown(container)).toBe('C3');
+    expect(shown(container)).toBe('C1');
+    expect(down.disabled).toBe(true);
     for(let i = 0; i < 5; i++){ fireEvent.click(up); }
-    expect(shown(container)).toBe('C6');
+    expect(shown(container)).toBe('C4');
     expect(up.disabled).toBe(true);
     for(let i = 0; i < 8; i++){ fireEvent.click(down); }
-    expect(shown(container)).toBe('C0');
+    expect(shown(container)).toBe('C1');
     expect(down.disabled).toBe(true);
     expect(up.disabled).toBe(false);
   });
@@ -718,37 +751,27 @@ describe('MidiKeyboard octave transpose', () => {
     fireEvent.keyDown(document, { code: 'KeyA' });
     expect(processMidi).toHaveBeenLastCalledWith(0x90, 60, 100);
     fireEvent.keyUp(document, { code: 'KeyA' });
-    fireEvent.click(getByLabelText('Octave down'));
+    expect(shown(container)).toBe('C2');
     fireEvent.click(getByLabelText('Octave down'));
     fireEvent.keyDown(document, { code: 'KeyA' });
-    expect(processMidi).toHaveBeenLastCalledWith(0x90, 36, 100);
+    expect(processMidi).toHaveBeenLastCalledWith(0x90, 48, 100);
     fireEvent.keyUp(document, { code: 'KeyA' });
-    expect(shown(container)).toBe('C2');
+    expect(shown(container)).toBe('C1');
   });
 
   it('keeps the Z and X keys as shortcuts for the same control', () => {
     const { container } = setup();
     fireEvent.keyUp(document, { code: 'KeyX' });
     fireEvent.keyUp(document, { code: 'KeyX' });
-    expect(shown(container)).toBe('C5');
+    expect(shown(container)).toBe('C3');
     fireEvent.keyUp(document, { code: 'KeyZ' });
-    expect(shown(container)).toBe('C4');
+    expect(shown(container)).toBe('C2');
   });
 
-  // The indicator is the note name of the lowest note the computer keys play, which is the note of the A key.
-  it('shows the name of the lowest computer-key note at each octave shift, from C0 to C6', () => {
-    expect([-3, -2, -1, 0, 1, 2, 3].map(baseNoteName)).toEqual(['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6']);
-    const { container, getByLabelText } = setup();
-    const seen = [shown(container)];
-    for(let i = 0; i < 3; i++){ fireEvent.click(getByLabelText('Octave down')); seen.unshift(shown(container)); }
-    expect(seen).toEqual(['C0', 'C1', 'C2', 'C3']);
-    // the name is the note the A key plays: C2 is note 36
-    fireEvent.click(getByLabelText('Octave up'));
-    fireEvent.click(getByLabelText('Octave up'));
-    expect(shown(container)).toBe('C2');
-    fireEvent.keyDown(document, { code: 'KeyA' });
-    expect(processMidi).toHaveBeenLastCalledWith(0x90, 36, 100);
-    fireEvent.keyUp(document, { code: 'KeyA' });
+  it('names the lowest key shown', () => {
+    expect([0, 1, 2, 3].map(shift => lowestKeyName(5, shift))).toEqual(['C1', 'C2', 'C3', 'C4']);
+    expect([-2, 0, 4].map(shift => lowestKeyName(2, shift))).toEqual(['C1', 'C3', 'C7']);
+    expect([0, 1].map(shift => lowestKeyName(7, shift))).toEqual(['C1', 'C2']);
   });
 
   it('names notes in the usual way: middle C is C4 and note 69 is A4', () => {
@@ -832,11 +855,10 @@ describe('MidiKeyboard Sine and Saw pitch bend, octave shift and held keys', () 
       fireEvent.keyDown(document, { code: 'KeyA' });
       fireEvent.keyUp(document, { code: 'KeyA' });
       expect(tone.noteOn).toHaveBeenLastCalledWith(60);
-      fireEvent.click(getByLabelText('Octave down'));
-      fireEvent.click(getByLabelText('Octave down'));
+      fireEvent.click(getByLabelText('Octave up'));
       fireEvent.keyDown(document, { code: 'KeyA' });
       fireEvent.keyUp(document, { code: 'KeyA' });
-      expect(tone.noteOn).toHaveBeenLastCalledWith(36);
+      expect(tone.noteOn).toHaveBeenLastCalledWith(72);
     });
   });
 
@@ -859,9 +881,11 @@ describe('MidiKeyboard Sine and Saw pitch bend, octave shift and held keys', () 
       expect(paintedNotes(container)).toEqual([note + 12]);
       expect(noteOffCalls()).toContain(note);
       expect(noteOnCalls()).toContain(note + 12);
+      fireEvent.click(getByLabelText('Octave up'));
+      expect(paintedNotes(container)).toEqual([note + 24]);
       fireEvent.click(getByLabelText('Octave down'));
       fireEvent.click(getByLabelText('Octave down'));
-      expect(paintedNotes(container)).toEqual([note - 12]);
+      expect(paintedNotes(container)).toEqual([note]);
     });
 
     it('a note held with shift plus a computer key moves with the shift', () => {

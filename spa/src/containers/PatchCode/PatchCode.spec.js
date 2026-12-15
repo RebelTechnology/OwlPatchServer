@@ -37,7 +37,7 @@ afterEach(() => {
 const ID = '0123456789abcdef01234567';
 const stored = (name) => '/api/patch/' + ID + '/files/' + name;
 
-function show({ patch, files, canEdit = false, onUnsavedChange }) {
+function show({ patch, files, canEdit = false, signedIn = false, onUnsavedChange }) {
   const p = { _id: ID, seoName: 'my-patch', name: 'My patch', ...patch };
   const state = {
     patchSourceCodeFiles: { [ID]: files.map((fileString) => ({ fileString, isLoading: false })) },
@@ -47,7 +47,7 @@ function show({ patch, files, canEdit = false, onUnsavedChange }) {
   return render(
     <Provider store={store}>
       <MemoryRouter>
-        <PatchCode patch={p} fileUrls={p.github} canEdit={canEdit} onUnsavedChange={onUnsavedChange} onCompileClick={() => {}} />
+        <PatchCode patch={p} fileUrls={p.github} canEdit={canEdit} signedIn={signedIn} onUnsavedChange={onUnsavedChange} onCompileClick={() => {}} />
       </MemoryRouter>
     </Provider>
   );
@@ -137,5 +137,33 @@ describe('PatchCode (the Source tab)', () => {
   it('does not load the editor for a patch without Pd files', () => {
     const { queryByTestId } = show({ patch: { compilationType: 'cpp', github: [stored('main.cpp')] }, files: ['int x;\n'] });
     expect(queryByTestId('panel')).toBeNull();
+  });
+});
+
+// FORK: on the Code tab for a signed-in user, between COMPILE and NIGHT (after Compile in the Pd editor's row).
+describe('PatchCode FORK button', () => {
+  const CPP = { compilationType: 'cpp', github: [stored('main.cpp')] };
+  const labels = c => [...c.container.querySelectorAll('.patchcode-toolbar button')].map(b => b.textContent.trim());
+
+  it('sits between COMPILE and NIGHT for a signed-in editor', () => {
+    const c = show({ patch: CPP, files: ['int x;'], canEdit: true, signedIn: true });
+    expect(labels(c)).toEqual(['EDIT', 'SAVE', 'COMPILE', 'FORK', 'NIGHT']);
+  });
+
+  it('shows FORK and NIGHT, without the editing buttons, to a signed-in user who cannot edit', () => {
+    const c = show({ patch: CPP, files: ['int x;'], signedIn: true });
+    expect(labels(c)).toEqual(['FORK', 'NIGHT']);
+  });
+
+  it('is not there for an anonymous user', () => {
+    const c = show({ patch: CPP, files: ['int x;'] });
+    expect(c.container.querySelector('#fork-button')).toBeNull();
+  });
+
+  it('is in the Pd editor\'s button row for a Pd patch', async () => {
+    const c = show({ patch: { compilationType: 'pd', github: [stored('main.pd')] }, files: [PD], signedIn: true });
+    const row = await c.findByTestId('row');
+    expect(row.querySelector('#fork-button')).not.toBeNull();
+    expect(c.container.querySelector('.patchcode-toolbar')).toBeNull();
   });
 });

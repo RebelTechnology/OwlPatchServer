@@ -16,6 +16,15 @@ import { askSlotsStore } from 'utils';
 
 import styles from './OwlControl.module.css';
 
+// The memory a patch uses, short: 939KB, or 1.2MB from a megabyte on.
+export const formatMem = bytes => (bytes >= 1024 * 1024
+  ? (Math.round(bytes / 104857.6) / 10) + 'MB'
+  : Math.round(bytes / 1024) + 'KB');
+
+// What the target device runs, in one line: "ModalPlate loaded on Lich v22.6.1", or "ModalPlate loaded" when the
+// firmware is not known.
+export const loadedLine = (patchName, firmware) => patchName + ' loaded' + (firmware ? ' on ' + firmware : '');
+
 class OwlControl extends Component {
 
   constructor(props){
@@ -73,33 +82,18 @@ class OwlControl extends Component {
     }
   }
 
-  render(){
-    const { owlState, storeButton, loadButton, connectButton, disconnectButton, style } = this.props;
-
-    const {
-      firmWareVersion,
-      status,
-      programMessage,
-      programError,
-      noReply,
-      isConnecting,
-      isConnected,
-      patchIsLoading,
-      patchIsStoring,
-      presets,
-      activePresetSlot,
-      uuid,
-    } = owlState;
-
-    if (!uuid && isConnected) owl.deviceUUID();
-
-    const loadedPreset = presets.length && presets.find(preset => preset.slot === activePresetSlot);
-    const loadedPatchName = !!loadedPreset && loadedPreset.name;
-
+  // In the header (`inHeader`) the buttons are small and inline, before the star, and the platform question is a
+  // dark box on a line of its own under them.
+  renderButtons(inHeader){
+    const { owlState, storeButton, loadButton } = this.props;
+    const buttonStyle = inHeader ? { marginRight: 8, padding: '4px 10px' } : undefined;
+    const { isConnected, patchIsLoading, patchIsStoring } = owlState;
     return (
-      <div className="owl-device-control" style={style}>
+      <>
         { loadButton && isConnected && (
           <button
+            className="device-load"
+            style={buttonStyle}
             onClick={() => this.withPlatform('loadAndRunPatchOnDevice')}
             disabled={patchIsLoading}>
             {patchIsLoading ? 'Loading ... ' : 'Load'}
@@ -109,6 +103,8 @@ class OwlControl extends Component {
 
         { storeButton && isConnected && (
           <button
+            className="device-store"
+            style={buttonStyle}
             onClick={() => this.withPlatform('handleStorePatchButtonClick')}
             disabled={patchIsStoring}>
             {patchIsStoring ? 'Storing ... ' : 'Store'}
@@ -117,8 +113,53 @@ class OwlControl extends Component {
         )}
 
         { this.state.askPlatformFor && isConnected && (
-          <PlatformQuestion onChoose={p => this.choosePlatform(p)} />
+          inHeader ? (
+            <div style={{ order: 1, flexBasis: '100%', display: 'flex', justifyContent: 'flex-end' }}>
+              <div style={{ maxWidth: 360, marginTop: 8, padding: '8px 10px', textAlign: 'left',
+                             background: 'rgba(0,0,0,0.75)', color: '#fff', fontSize: 13 }}>
+                <PlatformQuestion onChoose={p => this.choosePlatform(p)} />
+              </div>
+            </div>
+          ) : <PlatformQuestion onChoose={p => this.choosePlatform(p)} />
         )}
+      </>
+    );
+  }
+
+  render(){
+    const { owlState, connectButton, disconnectButton, style, buttonsOnly, compact } = this.props;
+
+    const {
+      firmWareVersion,
+      status,
+      usage,
+      programMessage,
+      programError,
+      noReply,
+      isConnecting,
+      isConnected,
+      presets,
+      activePresetSlot,
+      uuid,
+    } = owlState;
+
+    // Only Load and Store (and the platform question they may ask), as in the patch page's header.
+    if (buttonsOnly) {
+      return <div className="owl-device-buttons" style={{ display: 'contents', ...style }}>{this.renderButtons(true)}</div>;
+    }
+
+    // Asked for also when it is not shown: My devices records a device by it.
+    if (!uuid && isConnected) owl.deviceUUID();
+
+    const loadedPreset = presets.length && presets.find(preset => preset.slot === activePresetSlot);
+    const loadedPatchName = !!loadedPreset && loadedPreset.name;
+    const label = text => <span className={styles['device-label']}>{text}</span>;
+    // Compact (the Play tab): one line for the patch and the firmware, one for CPU and memory, no UUID.
+    const otherStatus = (status || []).filter(t => !(compact && usage && (t[0] === 'CPU' || t[0] === 'MEMORY')));
+
+    return (
+      <div className="owl-device-control" style={style}>
+        { this.renderButtons() }
 
         { connectButton && !isConnected && (
           <button
@@ -136,26 +177,30 @@ class OwlControl extends Component {
         <DeviceChoice />
 
         <div className={'owl-device-stats ' + styles['device-stats']}>
-          { loadedPatchName && (<p><span className={styles['device-label']}>Loaded Patch:</span><DeviceValue>{loadedPatchName}</DeviceValue></p>) }
-          { firmWareVersion && (<p><span className={styles['device-label']}>Firmware:</span><DeviceValue>{firmWareVersion}</DeviceValue></p>) }
-          { status && status.map((t,i) => { return (<p key={i}><span className={styles['device-label']}>{t[0]}:</span><DeviceValue>{t[1]}</DeviceValue></p>) }) }
-          { programMessage && (<p><span className={styles['device-label']}>{programMessage[0]}:</span><DeviceValue>{programMessage[1]}</DeviceValue></p>) }
-          { programError && (<p><span className={styles['device-label']}>Error:</span><DeviceValue>{programError}</DeviceValue></p>) }
-          { noReply && (<p className="owl-no-reply"><span className={styles['device-label']}>No reply:</span><DeviceValue>The device does not answer on any MIDI channel. Check that no other program is using its MIDI port, then disconnect and connect again.</DeviceValue></p>) }
-          { uuid && (<p><span className={styles['device-label']}>Device UUID:</span><DeviceValue>{uuid}</DeviceValue></p>) }
+          { compact && loadedPatchName && (<p className="owl-device-loaded"><DeviceValue>{loadedLine(loadedPatchName, firmWareVersion)}</DeviceValue></p>) }
+          { compact && !loadedPatchName && firmWareVersion && (<p>{label('Firmware:')}<DeviceValue>{firmWareVersion}</DeviceValue></p>) }
+          { !compact && loadedPatchName && (<p>{label('Loaded Patch:')}<DeviceValue>{loadedPatchName}</DeviceValue></p>) }
+          { !compact && firmWareVersion && (<p>{label('Firmware:')}<DeviceValue>{firmWareVersion}</DeviceValue></p>) }
+          { compact && usage && (<p className="owl-device-usage">{label('CPU/MEM:')}<DeviceValue>{usage.cpu}% / {formatMem(usage.mem)}</DeviceValue></p>) }
+          { otherStatus.map((t,i) => { return (<p key={i}>{label(t[0] + ':')}<DeviceValue>{t[1]}</DeviceValue></p>) }) }
+          { programMessage && (<p>{label(programMessage[0] + ':')}<DeviceValue>{programMessage[1]}</DeviceValue></p>) }
+          { programError && (<p>{label('Error:')}<DeviceValue>{programError}</DeviceValue></p>) }
+          { noReply && (<p className="owl-no-reply">{label('No reply:')}<DeviceValue>The device does not answer on any MIDI channel. Check that no other program is using its MIDI port, then disconnect and connect again.</DeviceValue></p>) }
+          { !compact && uuid && (<p>{label('Device UUID:')}<DeviceValue>{uuid}</DeviceValue></p>) }
         </div>
       </div>
     );
   }
 
+  // The header's buttons do not poll the device's status; the Play tab and the device page do.
   componentDidMount(){
-    if(this.props.owlState.isConnected){
+    if(this.props.owlState.isConnected && !this.props.buttonsOnly){
       owl.pollStatus();
     }
   }
 
   componentWillUnmount(){
-    owl.pollStatusStop();
+    if(!this.props.buttonsOnly) owl.pollStatusStop();
   }
 }
 
@@ -169,6 +214,10 @@ OwlControl.propTypes = {
   patch: PropTypes.object,
   storeButton: PropTypes.bool,
   loadButton: PropTypes.bool,
+  // Only the Load and Store buttons (the patch page's header).
+  buttonsOnly: PropTypes.bool,
+  // The Play tab's short form of the device's state.
+  compact: PropTypes.bool,
   style: PropTypes.object
 }
 

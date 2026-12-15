@@ -161,6 +161,8 @@ class PatchTileSmall extends Component {
             </div>
           )}
           <div styleName="star-counter-wrapper">
+            {/* Load and Store on the connected device, beside the star on every tab. */}
+            { this.props.deviceButtons }
             <StarCounter starCount={starCount} starred={starred} onStarClick={ onStarClick } />
           </div>
         </div>
@@ -261,6 +263,7 @@ PatchTileSmall.propTypes = {
   onPatchNameChange: PropTypes.func,
   onDescriptionChange: PropTypes.func,
   onStarClick: PropTypes.func,
+  deviceButtons: PropTypes.node,
   onSaveClick: PropTypes.func,
   onCancelClick: PropTypes.func,
   onEditClick: PropTypes.func,

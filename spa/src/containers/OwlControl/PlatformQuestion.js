@@ -7,7 +7,7 @@ const PlatformQuestion = ({ onChoose }) => (
   <div className="platform-question">
     <p>Which kind of device is this? Patches are built separately for each.</p>
     { PLATFORMS.map(p => (
-      <button key={p} className={'platform-' + p.toLowerCase()} onClick={() => onChoose(p)}>{p}</button>
+      <button key={p} className={'platform-' + p.toLowerCase()} style={{ marginRight: 8 }} onClick={() => onChoose(p)}>{p}</button>
     ))}
     <p className="platform-hint">OWL3: Genius, Xibeca. OWL2: Pedal, Modular, Magus, Wizard, Alchemist, Witch, Lich.</p>
   </div>

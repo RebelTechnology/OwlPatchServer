@@ -18,17 +18,16 @@ export const KEY_MODES = [
   { id: 'saw', label: 'Saw' },
 ];
 
-// Octaves on the keyboard: as many as fit the width, about OCTAVE_WIDTH pixels each.
-// The computer keys play notes 48-62 shifted by the octave shift, so at least two octaves
-// are shown, and the shown range moves up and down with the shift to keep them on screen.
+// Octaves on the keyboard: as many as fit the width, about OCTAVE_WIDTH pixels each, out of TOTAL_OCTAVES
+// (C1 to B8: octave n starts at note LOWEST_NOTE + 12 n). The octave shift moves the shown range one octave at a
+// time, as far as it can go, and the computer keys move with it: they play notes 48-62 at shift 0, shifted by 12 a
+// step, and always on keys that are shown (at least two octaves are).
 export const OCTAVE_WIDTH = 200;
 export const MIN_OCTAVES = 2;
 export const MAX_OCTAVES = 7;
 export const TOTAL_OCTAVES = 8;
 export const DEFAULT_OCTAVES = 5;
-// The octave transpose range, in octaves either way.
-export const MAX_OCTAVE_SHIFT = 3;
-
+export const LOWEST_NOTE = 24;
 const transposeStyle = { width: 28, height: 22, padding: 0, fontSize: 10, cursor: 'pointer' };
 
 export const octavesForWidth = width => (
@@ -37,9 +36,22 @@ export const octavesForWidth = width => (
     : DEFAULT_OCTAVES
 );
 
-export const firstOctave = (count, octaveShift) => (
-  Math.max(0, Math.min(TOTAL_OCTAVES - count, 4 + octaveShift - count))
-);
+// The first octave shown at shift 0: the computer keys' two octaves (2 and 3) at the top of a narrow keyboard, the
+// bottom octave on a wide one.
+const homeOctave = count => Math.max(0, 4 - count);
+
+// The octave shifts at which the shown range still moves: [lowest, highest].
+export const shiftRange = count => [-homeOctave(count), TOTAL_OCTAVES - count - homeOctave(count)];
+
+export const clampShift = (count, octaveShift) => {
+  const [lo, hi] = shiftRange(count);
+  return Math.max(lo, Math.min(hi, octaveShift));
+};
+
+export const firstOctave = (count, octaveShift) => homeOctave(count) + clampShift(count, octaveShift);
+
+// The octave indicator: the name of the lowest key shown.
+export const lowestKeyName = (count, octaveShift) => noteName(LOWEST_NOTE + 12 * firstOctave(count, octaveShift));
 
 // Small icons for the keyboard modes: a MIDI connector, a sine wave and a sawtooth wave.
 const ModeIcon = ({ mode }) => (
@@ -63,11 +75,6 @@ const ModeIcon = ({ mode }) => (
 // The name of a MIDI note, such as C3 or A4 (middle C, note 60, is C4 and note 69 is A4).
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const noteName = note => NOTE_NAMES[((note % 12) + 12) % 12] + (Math.floor(note / 12) - 1);
-
-// The octave indicator: the name of the lowest note the computer keys play (the A key, note 48 untransposed, which is C3),
-// at the octave shift. It runs from C0 at -3 to C6 at +3.
-export const COMPUTER_KEYS_BASE_NOTE = 48;
-export const baseNoteName = octaveShift => noteName(COMPUTER_KEYS_BASE_NOTE + octaveShift * 12);
 
 // The columns beside the keys run the full height of the keys: the first control is at the top of the keys and the
 // last at the bottom, with the rest spread between them. The keys' own height follows from their width, so the
@@ -332,11 +339,7 @@ class MidiKeyboard extends Component {
       octaveShift
     } = this.state;
 
-    if(octaveShift === -MAX_OCTAVE_SHIFT && (amount < 0)){
-      return;
-    }
-
-    if(octaveShift === MAX_OCTAVE_SHIFT && (amount > 0)){
+    if(clampShift(this.state.octaves, octaveShift + amount) !== octaveShift + amount){
       return;
     }
 
@@ -521,7 +524,8 @@ class MidiKeyboard extends Component {
     }
     const octaves = octavesForWidth(this.keysEl.clientWidth);
     if(octaves !== this.state.octaves){
-      this.setState({ octaves });
+      // A wider keyboard moves less: keep the shift where the shown range still moves.
+      this.setState(({ octaveShift }) => ({ octaves, octaveShift: clampShift(octaves, octaveShift) }));
     }
   }
 
@@ -647,19 +651,19 @@ class MidiKeyboard extends Component {
                   type="button"
                   aria-label="Octave down"
                   title="Transpose down an octave (Z)"
-                  disabled={octaveShift <= -MAX_OCTAVE_SHIFT}
+                  disabled={octaveShift <= shiftRange(octaves)[0]}
                   style={transposeStyle}
                   onClick={() => this.shiftOctave(-1)}>
                   &#9664;
                 </button>
-                <span className="midi-keyboard-transpose-value" aria-live="polite" title="Octave: the lowest note of the computer keys" style={{fontSize: 11, minWidth: 28, textAlign: 'center'}}>
-                  {baseNoteName(octaveShift)}
+                <span className="midi-keyboard-transpose-value" aria-live="polite" title="The lowest key shown" style={{fontSize: 11, minWidth: 28, textAlign: 'center'}}>
+                  {lowestKeyName(octaves, octaveShift)}
                 </span>
                 <button
                   type="button"
                   aria-label="Octave up"
                   title="Transpose up an octave (X)"
-                  disabled={octaveShift >= MAX_OCTAVE_SHIFT}
+                  disabled={octaveShift >= shiftRange(octaves)[1]}
                   style={transposeStyle}
                   onClick={() => this.shiftOctave(1)}>
                   &#9654;

@@ -9,6 +9,7 @@ const { requireUser } = require('../middleware/session');
 const { download: downloadBuild, build, compilationTypeOf, hasDeviceBuild, PLATFORMS, DEFAULT_PLATFORM } = require('../lib/patch-build');
 const errorResponse = require('../lib/error-response');
 const queue = require('../lib/build-queue');
+const config = require('../lib/config');
 const { describeBuilds, sysexFile } = require('../lib/patch-build');
 const fs = require('fs');
 const counters = require('../lib/counters');
@@ -52,7 +53,7 @@ const getPlatform = (platform = DEFAULT_PLATFORM) => {
  * state (to poll); within the cool-down after a failed compile it is a 404 that says so. Anonymous: the usual 404.
  */
 const missingBuild = (req, res, patch, platform) => {
-  if (!res.locals.authenticated) {
+  if (!res.locals.authenticated || !config.buildQueue.interactive.onDemand) {
     throw { status: 404, public: true, message: `Build file not available for this patch (in sysex format, ${platform}).` };
   }
   const job = queue.request(patch, platform, new BuildModel(req.db));
@@ -99,7 +100,7 @@ router.get('/:id', requireValidPatchId, function (req, res) {
       }
       const served = result => { counters.count(req.db, patch._id, 'loads'); return result; }; // a build is served
       if (format === 'sysex' && platform !== DEFAULT_PLATFORM && !fs.existsSync(sysexFile(patch, platform))) {
-        return missingBuild(req, res, patch, platform); // queue it for a signed-in user, else the usual 404
+        return missingBuild(req, res, patch, platform); // queue it for a signed-in user (ON_DEMAND_BUILDS), else the usual 404
       }
       if (format !== 'sysex') {
         return served(downloadBuild(patch, patchModel, stream, format, res, platform));

@@ -19,11 +19,13 @@ export const buildRun = (patch, owlState, result, note) => {
   return run;
 };
 
-// On the Play tab: a signed-in user with a connected device says whether the patch works or fails on it.
+// On the Play tab, at the bottom of the device's block: once the user has tried this patch on the target device
+// (Load or Store), a signed-in user says whether it works or fails on it.
 export const ReportRun = ({ patch, owlState, loggedIn, report = postRun }) => {
   const [note, setNote] = useState('');
   const [state, setState] = useState(null); // null, 'sending', { ok, message }
   if (!loggedIn || !patch || !owlState || !owlState.isConnected) return null;
+  if (owlState.triedPatchId !== patch._id || owlState.triedTargetId !== owlState.targetId) return null;
   const platform = devicePlatform(owlState) || 'OWL2';
   const hasBuild = !!(patch.builds && patch.builds[platform]);
 
@@ -45,9 +47,8 @@ export const ReportRun = ({ patch, owlState, loggedIn, report = postRun }) => {
         placeholder="Note (optional)"
         value={note}
         onChange={e => setNote(e.target.value)} />
-      <button className="report-works" disabled={!hasBuild || state === 'sending'} onClick={() => send('works')}>Works</button>
-      <button className="report-fails" disabled={!hasBuild || state === 'sending'} onClick={() => send('fails')}>Fails</button>
-      { owlState.usage && <span className="report-usage"> CPU {owlState.usage.cpu}%</span> }
+      <button className="report-works" style={{ marginRight: 8 }} disabled={!hasBuild || state === 'sending'} onClick={() => send('works')}>Works</button>
+      <button className="report-fails" style={{ marginRight: 8 }} disabled={!hasBuild || state === 'sending'} onClick={() => send('fails')}>Fails</button>
       { !hasBuild && <div className="report-run-message">There is no {platform} build of this patch to report on.</div> }
       { state && state !== 'sending' && <div className={'report-run-message ' + (state.ok ? 'ok' : 'error')}>{state.message}</div> }
     </div>
