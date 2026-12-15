@@ -10,7 +10,7 @@ import {
   setPatchStarAndSendToSever
 } from 'actions';
 import classNames from 'classnames';
-import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchPreviewAudio, PatchDetailsTile, PatchFork, RelatedPatches, RunBadges } from 'components';
+import { Tag, PatchStats, PatchTileSmall, PatchSoundcloud, PatchPreviewAudio, PatchDetailsTile, RelatedPatches, RunBadges } from 'components';
 import { PatchPreview, PatchCode, OwlControl } from 'containers';
 import customHistory from '../../customHistory';
 import { useParams } from 'react-router-dom';
@@ -469,7 +469,7 @@ class PatchDetailsPage extends Component {
               }
             </ul>
 
-            <PatchFork patch={patch} signedIn={!!currentUser.ID} />
+            {/* The fork count and "Forked from" line (PatchFork) is not shown for now. */}
 
             { safeGithubUrl(patch.githubUrl) && (
               <p id="patch-github" style={{ margin: '8px 10px', fontSize: '14px' }}>

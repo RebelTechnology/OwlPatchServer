@@ -149,10 +149,10 @@ describe('PatchDetailsPage Add to rack', () => {
 
 describe('PatchDetailsPage FORK button', () => {
   afterEach(cleanup);
-  // Not in the header on any tab: the Code tab's button row has it (PatchCode).
-  it.each([['', 'false'], ['#Play', 'false'], ['#Compare', 'false'], ['#Code', 'false']])(
-    'on %s the Fork button is shown: %s', (hash, shown) => {
-      expect(setup('/patch/foo' + hash).container.querySelector('#fork').dataset.button).toBe(shown);
+  // Not under the tabs on any tab, and no fork line either: the Code tab's button row has FORK (PatchCode).
+  it.each([[''], ['#Play'], ['#Compare'], ['#Code']])(
+    'on "%s" there is no fork line under the tabs', hash => {
+      expect(setup('/patch/foo' + hash).container.querySelector('#fork')).toBe(null);
     });
 });
 

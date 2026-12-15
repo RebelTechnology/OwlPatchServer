@@ -98,7 +98,7 @@ wait_for "!!document.querySelector('#related-patches .related-patch')" "the More
 expect_text '#related-patches' "More like this"
 expect_text '#related-patches' "Fork_Sibling"
 expect_text '#related-patches' "Third Author"
-expect_text '#fork-count' "0 forks"
+expect_js "String(!!document.querySelector('#fork-count, #fork-of'))" false "the fork line under the tabs (not shown for now)"
 expect_js "String(!!document.querySelector('#fork-button'))" false "Fork button for an anonymous user"
 expect_js "String(!!document.querySelector('#related-patches a[href=\"/patch/Publish_Draft\"]'))" false "a private patch in the row"
 ab screenshot "$OUT/anonymous.png" >/dev/null 2>&1
@@ -108,7 +108,7 @@ check_errors
 step="signed in"
 ab eval "document.cookie = 'mock_user=1; path=/'" >/dev/null 2>&1
 visit "patch/Fork_Source"
-wait_for "!!document.querySelector('#fork-count')" "the patch page"
+wait_for "!!document.querySelector('.tab-nav')" "the patch page"
 expect_js "String(!!document.querySelector('#fork-button'))" false "Fork button outside the Code tab"
 visit "patch/Fork_Source#Code"
 wait_for "!!document.querySelector('.patchcode-toolbar #fork-button, .pd-editor-toolbar #fork-button')" "the FORK button on the Code tab"
@@ -129,17 +129,15 @@ ab eval "window.__answer = true; 1" >/dev/null 2>&1
 ab click '#fork-button' >/dev/null 2>&1 || fail "could not click FORK"
 wait_for "location.pathname === '/patch/Fork_Source_fork_' && location.hash === '#Code'" "the fork to open on its Code tab"
 wait_for "!!document.querySelector('.patchcode-toolbar, .pd-editor-toolbar, .patch-code')" "the Code tab of the fork"
-wait_for "!!document.querySelector('#fork-of')" "the link back"
-expect_text '#fork-of' "Forked from Fork_Source by Other Author"
-expect_js "document.querySelector('#fork-of a').getAttribute('href')" "/patch/Fork_Source" "the link back"
+expect_js "String(!!document.querySelector('#fork-count, #fork-of'))" false "the fork line on the copy (not shown for now)"
 expect_text '.patch-visibility' "PRIVATE"
 ab screenshot "$OUT/fork.png" >/dev/null 2>&1
 check_errors
 
-step="fork count"
-ab click '#fork-of a' >/dev/null 2>&1 || fail "could not follow the link back"
-wait_for "location.pathname === '/patch/Fork_Source' && document.querySelector('#fork-count') && document.querySelector('#fork-count').dataset.count === '1'" "the original to count one fork"
-expect_text '#fork-count' "1 fork"
+# The API still links the copy to the original and counts the fork (the page does not show them for now).
+step="fork link and count"
+expect_js "fetch('/api/patch/?seoName=Fork_Source_fork_').then(r => r.json()).then(j => j.result.forkOf.seoName)" "Fork_Source" "the copy's forkOf"
+expect_js "fetch('/api/patch/?seoName=Fork_Source').then(r => r.json()).then(j => String(j.result.forkCount))" "1" "the original's fork count"
 check_errors
 
 if [ $status -eq 0 ]; then echo "fork smoke ok (screenshots in $OUT)"; else echo "fork smoke FAILED (screenshots in $OUT)"; fi
