@@ -145,10 +145,23 @@ docker exec "$project-mongo" mongodump --db owl --archive --gzip > "$backup/owl.
 cp -p "$env_file" "$backup/env" || fail "could not copy the env file"
 [ -f "$env_file.release" ] && cp -p "$env_file.release" "$backup/release.previous"
 # Keep the running web and api images: the build replaces <project>-*:latest, which a rollback would otherwise reuse.
+# A container names its image by id. With the containerd image store that id can be one `docker tag` does not accept;
+# then keep the name the container was started from, but only if a container made from that name now records the same
+# id, i.e. the name still is the running image (a rebuild since the start would make it another one).
+keep_image() { # container, new tag
+  kept=$(docker inspect --format '{{.Image}}' "$1" 2>/dev/null) && [ -n "$kept" ] || return 1
+  docker tag "$kept" "$2" 2>/dev/null && return 0
+  ref=$(docker inspect --format '{{.Config.Image}}' "$1" 2>/dev/null) && [ -n "$ref" ] || return 1
+  probe=$(docker create "$ref" 2>/dev/null) && [ -n "$probe" ] || return 1
+  same=$(docker inspect --format '{{.Image}}' "$probe" 2>/dev/null)
+  docker rm "$probe" >/dev/null 2>&1
+  [ "$same" = "$kept" ] || { echo "upgrade.sh: $ref is no longer the image $1 runs ($kept)" >&2; return 1; }
+  docker tag "$ref" "$2"
+}
 for svc in web api; do
-  img=$(docker inspect --format '{{.Image}}' "$project-$svc" 2>/dev/null) && [ -n "$img" ] ||
+  [ "$(docker inspect --format '{{.State.Running}}' "$project-$svc" 2>/dev/null)" = true ] ||
     fail "$project-$svc is not running; nothing was changed"
-  docker tag "$img" "$project-$svc:rollback" || fail "could not keep the $svc image; nothing was changed"
+  keep_image "$project-$svc" "$project-$svc:rollback" || fail "could not keep the $svc image; nothing was changed"
 done
 
 count() { curl -fsS -m 120 "$base/api/patches" | sed -n 's/^{"count":\([0-9][0-9]*\).*/\1/p'; }

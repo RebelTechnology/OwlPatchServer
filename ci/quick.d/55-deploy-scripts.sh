@@ -20,11 +20,14 @@ cat > "$work/bin/docker" <<'EOF'
 echo "docker $*" >> "$STUB_LOG"
 case "$1" in
   info) case "$*" in *DockerRootDir*) echo "$STUB_DIR" ;; esac; exit 0 ;;
-  tag) exit 0 ;;
+  tag) case "$*" in *"tag sha256:running "*) [ -n "${STUB_TAG_ID_FAIL:-}" ] && exit 1 ;; esac; exit 0 ;;
+  create) echo probe1; exit 0 ;;
+  rm) exit 0 ;;
   exec) case "$*" in *mongodump*) printf 'dump' ;; esac; exit 0 ;;
   ps) printf '%s\n' "${STUB_PORTS:-p-web 127.0.0.1:18080->8080/tcp}" "p-api 8080/tcp" "p-mongo 27017/tcp"; exit 0 ;;
   image) case "$*" in *"${STUB_MISSING:-none}"*) exit 1 ;; esac; exit 0 ;;
-  inspect) case "$*" in *State.Running*) echo true ;; *'{{.Image}}'*) echo sha256:running ;; esac; exit 0 ;;
+  inspect) case "$*" in *State.Running*) echo true ;; *Config.Image*) for a; do :; done; echo "$a:latest" ;;
+    *'{{.Image}}'*probe1*) echo "${STUB_PROBE_ID:-sha256:running}" ;; *'{{.Image}}'*) echo sha256:running ;; esac; exit 0 ;;
   compose)
     case "$*" in
       *"compose version"*) exit 0 ;;
@@ -138,6 +141,7 @@ done < "$log")
 [ "$order" = "dump keep build save up compare " ] || fail "steps out of order: $order"
 ok "--apply backs up, keeps the images, then builds, checks, replaces and checks again"
 
+
 : > "$log"
 up --env-file "$env" --rollback "$old" > "$work/rollback.out" 2>&1 && fail "--rollback into a directory with no compose file passed"
 cp -R "$rel/deploy" "$old/"
@@ -146,6 +150,22 @@ cmp -s "$env" "$work/env.orig" || fail "--rollback did not restore the env file"
 grep -q 'docker tag p-web:rollback p-web:latest' "$log" || fail "--rollback did not restore the kept web image"
 grep -q 'up -d --no-build' "$log" || fail "--rollback rebuilt although the images were kept"
 ok "--rollback restores the env file and the kept images"
+
+# The containerd image store: the container's image id is not one docker tag accepts. The name it was started from is
+# kept when it still is the running image, and the upgrade stops before changing anything when it is not.
+cp -p "$work/env.orig" "$env"; rm -f "$env.before-upgrade" "$env.release"
+: > "$log"
+STUB_TAG_ID_FAIL=1 up --env-file "$env" --apply > "$work/apply-ctr.out" 2>&1 || { cat "$work/apply-ctr.out"; fail "--apply failed with the containerd image store"; }
+grep -q 'docker tag p-web:latest p-web:rollback' "$log" && grep -q 'docker tag p-api:latest p-api:rollback' "$log" ||
+  fail "the images were not kept by name"
+cp -p "$work/env.orig" "$env"; rm -f "$env.before-upgrade" "$env.release"
+: > "$log"
+STUB_TAG_ID_FAIL=1 STUB_PROBE_ID=sha256:rebuilt up --env-file "$env" --apply > "$work/apply-moved.out" 2>&1 &&
+  fail "--apply went on although the tag is no longer the running image"
+grep -q 'no longer the image' "$work/apply-moved.out" || fail "no reason given for a moved tag"
+grep -q 'compose.* build' "$log" && fail "it built after refusing to keep the images"
+cmp -s "$env" "$work/env.orig" || fail "the env file changed although nothing should have"
+ok "--apply keeps the images by name on the containerd image store, and stops when the name moved"
 
 rm -rf "$work"
 echo "55-deploy-scripts: ok"
