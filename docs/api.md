@@ -599,7 +599,8 @@ no PHP).
 Exactly one of these preconditions:
 
 - **`If-Match: "<etag>"`** (or a list, or `*`): replace the file if it exists and its current tag is one of these
-  (strong comparison: a weak `W/"…"` tag never matches; `*` matches any existing file).
+  (the tag, or its weak form `W/"…"`, which nginx's gzip makes of it when it compresses the file; `*` matches any
+  existing file).
   `200 { success: true, name, path, etag }` with `ETag: "<new tag>"`. `github` is not changed.
 - **`If-None-Match: *`**: create the file if it does not exist. The same request appends its URL path
   (`/api/patch/<id>/files/<name>`) to the end of the patch's `github` list (one MongoDB `$addToSet`: the main file
