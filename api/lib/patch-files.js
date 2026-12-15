@@ -616,7 +616,7 @@ const withFileLock = (dir, name, fn) => {
 
 /**
  * Writes a file of a patch if the request's precondition holds (call it inside `withFileLock`). The precondition is
- * the request's `If-Match` (replace: the file exists and its tag is one of these, or `*`; a weak tag never matches)
+ * the request's `If-Match` (replace: the file exists and its tag is one of these, or `*`; the weak form of the tag matches too, see below)
  * or `If-None-Match: *` (create: there is no such file). The name and the bytes get the checks of an upload
  * (`checkFile`). The bytes go to a temporary name first and are renamed, so a reader never sees half a file.
  *
@@ -654,7 +654,10 @@ const writeFileIfMatch = (dir, name, buffer, precondition = {}) => {
   const failed = () => ({ public: true, status: 412, message: 'Precondition failed.', etag: current });
   if (ifMatch !== undefined) {
     const tags = parseTags(ifMatch);
-    if (current === null || !(tags === '*' || tags.some(t => !t.weak && t.tag === current))) {
+    // The tag is the sha256 of the stored bytes, so W/"<that hash>" can only be a proxy's weakened copy of it: nginx's
+    // gzip turns `ETag: "<hash>"` into `W/"<hash>"` when it compresses the file, and the browser sends that back. It
+    // names the same bytes, so it matches (a strict comparison refused every save behind the live site's nginx).
+    if (current === null || !(tags === '*' || tags.some(t => t.tag === current))) {
       throw failed();
     }
   }

@@ -92,8 +92,11 @@ describe('PUT /patch/:id/files/:name', () => {
     expect(onDisk('Main.pd')).toBe('first');
   });
 
-  it('never matches a weak tag in If-Match; If-Match: * replaces any existing file', async () => {
-    expect((await put('Main.pd', 'w', { headers: { 'If-Match': `W/${tag(MAIN)}` } })).status).toBe(412);
+  it('matches the weak form of the current tag (a compressing proxy weakens it), not a weak other tag; If-Match: * replaces any existing file', async () => {
+    expect((await put('Main.pd', 'w', { headers: { 'If-Match': `W/${tag('other')}` } })).status).toBe(412);
+    expect(onDisk('Main.pd')).toBe(MAIN);
+    expect((await put('Main.pd', 'w', { headers: { 'If-Match': `W/${tag(MAIN)}` } })).status).toBe(200);
+    expect(onDisk('Main.pd')).toBe('w');
     expect((await put('Main.pd', 'any', { headers: { 'If-Match': '*' } })).status).toBe(200);
     expect(onDisk('Main.pd')).toBe('any');
   });
