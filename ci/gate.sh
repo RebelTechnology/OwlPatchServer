@@ -26,7 +26,9 @@ run_one() {
   start=$(date +%s)
   # The agent-browser wrapper keeps one browser container per LOOP_SESSION and removes it when a smoke
   # script finishes, so each check gets a session name of its own to keep parallel checks apart.
-  if LOOP_SESSION="${LOOP_SESSION:-local}-$name" "$check" > "$log" 2>&1; then
+  # Keep the suffix short: the browser fails to start when a check appends its own suffix to a long session name.
+  tag="${name%%-*}$(( $(printf '%s' "$name" | cksum | cut -d' ' -f1) % 100 ))"
+  if LOOP_SESSION="${LOOP_SESSION:-local}-$tag" "$check" > "$log" 2>&1; then
     echo "ok    $name ($(( $(date +%s) - start ))s)"
   else
     {
