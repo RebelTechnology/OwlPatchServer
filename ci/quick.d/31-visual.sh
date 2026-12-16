@@ -8,6 +8,6 @@ set -eu
 cd "$(dirname "$0")/../.."
 command -v agent-browser >/dev/null 2>&1 || { echo "agent-browser not found"; exit 1; }
 [ -d spa/node_modules ] || (cd spa && npm ci --no-audit --no-fund --prefer-offline)
-# 10-spa-build.sh builds spa/dist first; build here when this check runs alone.
+# 05-spa-build.sh builds spa/dist first; build here when this check runs alone.
 [ -s spa/dist/index.html ] || (cd spa && npm run build)
 exec test/visual.sh

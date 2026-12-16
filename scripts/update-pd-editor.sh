@@ -12,7 +12,7 @@
 #   - updates the pd-editor entries of spa/package-lock.json (version, path, integrity and the dependency
 #     fields, which come from each tarball's package.json),
 #   - prints the old and new pd-editor commit and every package version that changed.
-# It never runs npm. Afterwards: `cd spa && npm ci --prefer-offline` (the gate's 10-spa-build does), update the
+# It never runs npm. Afterwards: `cd spa && npm ci --prefer-offline` (the gate's 05-spa-build does), update the
 # "Current set" paragraph of spa/vendor/pd-editor/README.md, and commit.
 #
 # UPDATE_PD_EDITOR_ROOT points the script at another copy of the repo (the gate check runs it in a temp copy).

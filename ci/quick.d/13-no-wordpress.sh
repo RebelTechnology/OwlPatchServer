@@ -18,7 +18,7 @@
 set -eu
 cd "$(dirname "$0")/../../spa"
 
-# Build if a dist is not already there (10-spa-build.sh builds it first in a full gate run).
+# Build if a dist is not already there (05-spa-build.sh builds it first in a full gate run).
 if [ ! -s dist/index.html ]; then
   [ -d node_modules ] || npm ci --no-audit --no-fund --prefer-offline
   npm run build
