@@ -38,8 +38,8 @@ image OwlProgram's `docker-publish.yml` built from the `v24.2` release (`1329151
 
 | Platform | Image | Compiler image | Service (compose) |
 |---|---|---|---|
-| OWL2 | `owlprogram-local:v24.2-hvccfix-owl2` (`sha256:67fff0a3…27a3`) | `opl-compiler:0.3.0-owl2` | `compiler` |
-| OWL3 | `owlprogram-local:v24.2-hvccfix-owl3` (`sha256:6554ee92…7283`) | `opl-compiler:0.3.0-owl3` | `compiler-owl3` |
+| OWL2 | `owlprogram-local:v24.2-hvccfix-owl2` (`sha256:7a224759…ff17`) | `opl-compiler:0.3.0-owl2` | `compiler` |
+| OWL3 | `owlprogram-local:v24.2-hvccfix-owl3` (`sha256:7a224759…ff17`) | `opl-compiler:0.3.0-owl3` | `compiler-owl3` |
 
 The Dockerfile takes `OWL_PLATFORM`, `OWLPROGRAM_IMAGE` and `OWLPROGRAM_COMMIT` as build arguments
 and keeps them in the environment; the service passes `PLATFORM=<platform>` to make (OwlProgram's
