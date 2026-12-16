@@ -1,0 +1,80 @@
+.device-settings {
+  color: #fff;
+}
+
+.table-wrapper {
+  border: 1px solid #5d5d5d;
+  border-radius: 5px;
+  background: #5d5d5d;
+  margin-bottom: 10px;
+}
+
+.device-settings table {
+  border-collapse: collapse;
+  margin: 1px;
+  width: calc(100% - 2px);
+}
+
+.device-settings caption {
+  background: #5d5d5d;
+  color: #fff;
+  font-size: 19px;
+  font-weight: bold;
+  padding: 12px 10px 8px;
+  text-align: left;
+}
+
+.device-settings tr {
+  min-height: 50px;
+}
+
+.device-settings td, .device-settings th {
+  background: #5d5d5d;
+  color: #fff;
+  border-bottom: 1px solid #fff;
+  font-size: 16px;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.device-settings td:first-child {
+  width: 40%;
+  color: #e19758;
+}
+
+.device-settings button {
+  padding: 20px;
+  line-height: 0;
+  margin: 3px 10px 3px 0;
+}
+
+.device-settings input[type="number"], .device-settings select {
+  width: 120px;
+  margin: 3px 10px 3px 0;
+}
+
+.device-settings .note {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  margin-top: 4px;
+  opacity: 0.85;
+}
+
+.device-settings .waiting {
+  background: #5d5d5d;
+  color: #fff;
+  border-radius: 5px;
+  padding: 15px 20px;
+  margin-bottom: 10px;
+}
+
+.notice {
+  background: #5d5d5d;
+  color: #fff;
+  border-radius: 5px;
+  padding: 10px 20px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}

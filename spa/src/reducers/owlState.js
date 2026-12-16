@@ -17,6 +17,9 @@ const initialDevice = {
   presets: [],
   resources: [],
   uuid: null,
+  // The settings the device reported, by their two-letter names (lib/deviceSettings.js); empty until it answers.
+  // Settings the device cannot report are never in it.
+  settings: {},
   // The build platform the user said this device is (OWL2 or OWL3), when its names do not tell.
   platform: null
 };
@@ -82,6 +85,10 @@ const deviceReducer = (device, action) => {
           { name: action.name, slot: action.slot, size: action.size }
         ]
       };
+    case 'DEVICE_SETTING_RECEIVED':
+      return { settings: { ...device.settings, [action.name]: action.value } };
+    case 'CLEAR_DEVICE_SETTINGS':
+      return { settings: {} };
     case 'SET_DEVICE_PLATFORM':
       return { platform: action.platform };
     case 'DEVICE_UUID_RECEIVED':

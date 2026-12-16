@@ -10,9 +10,33 @@ export const MAX_RESOURCE_SIZE = 1024 * 1024;
 export const MAX_PROGRAM_SIZE = 144 * 1024;
 
 const CMD = {
-  PRESET_NAME: 0x01, RESOURCE_NAME: 0x04, FIRMWARE_VERSION: 0x20, UPLOAD: 0x10, STORE: 0x11, RUN: 0x12, ERASE: 0x14, RESET: 0x7D, SAVE: 0x17,
+  PRESET_NAME: 0x01, CONFIGURATION: 0x03, RESOURCE_NAME: 0x04, FIRMWARE_VERSION: 0x20, UPLOAD: 0x10, STORE: 0x11, RUN: 0x12, ERASE: 0x14,
+  SETTINGS_RESET: 0x15, SETTINGS_STORE: 0x16, RESET: 0x7D, SAVE: 0x17, SEND: 0x18,
   PROGRAM_STATS: 0x24, PROGRAM_ERROR: 0x30
 };
+
+// What the device reports when it is asked for its configuration (OpenWare MidiController.cpp SendSettingsTask), as
+// the firmware holds it by default. Anything else it can be set to is kept in `applied` and never reported.
+export const DEFAULT_SETTINGS = {
+  FS: 48000, BD: 24, DF: 0, BS: 64, BY: 0, SW: 0, PC: 1, BL: 0, IO: -2048, IS: -4096, OO: 2048, OS: -4096
+};
+// Which codec settings each codec chip implements (OpenWare Source/Codec.cpp and the chip drivers).
+export const CODEC_CHIPS = {
+  cs4271: ['BY', 'OG', 'HP'],
+  pcm3168a: ['IG', 'OG', 'HP'],
+  wm8731: ['BY', 'IG', 'OG', 'HP'],
+  none: []
+};
+
+// encodeSysexData of the host, written again from the definition: groups of up to 7 bytes after a header byte.
+export function encode7bit(bytes) {
+  const out = [];
+  for (let i = 0; i < bytes.length; i += 7) {
+    const group = bytes.slice(i, i + 7);
+    out.push(group.reduce((h, b, k) => h | ((b >> 7) << k), 0), ...group.map(b => b & 0x7F));
+  }
+  return out;
+}
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -58,7 +82,19 @@ export class SimulatedDevice {
   // busyMs: after a store, save, run or erase the device does not answer requests for this long, as a device
   // that writes flash in the background. failWith: a message the device records when it is asked to store,
   // save or run, instead of doing it, for the messages the host cannot cause.
-  constructor({ capacity = MAX_RESOURCE_SIZE, reply = () => {}, channel = null, busyMs = 0, failWith = null } = {}) {
+  //
+  // firmware: what the device reports as its firmware version, whose product decides nothing here. chip: the
+  // codec chip (a key of CODEC_CHIPS); a codec setting its chip does not implement is received and ignored, as
+  // the firmware ignores it. settings: reported settings that differ from DEFAULT_SETTINGS.
+  constructor({ capacity = MAX_RESOURCE_SIZE, reply = () => {}, channel = null, busyMs = 0, failWith = null,
+    firmware = 'Genius v22.6.0', chip = 'cs4271', settings = {} } = {}) {
+    this.firmware = firmware;
+    this.chip = chip;
+    this.defaults = { ...DEFAULT_SETTINGS, ...settings };
+    this.settings = { ...this.defaults };
+    this.applied = {};
+    this.storedSettings = null;
+    this.settingsResets = 0;
     this.busyMs = busyMs;
     this.failWith = failWith;
     this.busy = false;
@@ -115,6 +151,10 @@ export class SimulatedDevice {
       case CMD.RUN: this.command(() => this.run()); break;
       case CMD.ERASE: this.command(() => this.erase(payload)); break;
       case CMD.RESET: this.command(() => {}); break;
+      case CMD.CONFIGURATION: this.configure(payload); break;
+      case CMD.SETTINGS_RESET: this.command(() => this.resetSettings()); break;
+      case CMD.SETTINGS_STORE: this.command(() => { this.storedSettings = { settings: { ...this.settings }, applied: { ...this.applied } }; }); break;
+      case CMD.SEND: this.send(payload); break;
       default: this.setError('Invalid SysEx Message');
     }
   }
@@ -163,7 +203,11 @@ export class SimulatedDevice {
           this.reply([0xF0, 0x7D, 0x20, CMD.PROGRAM_STATS, ...text('Memory: 1234'), 0xF7]);
         break;
       case CMD.FIRMWARE_VERSION:
-        this.reply([0xF0, 0x7D, 0x20, CMD.FIRMWARE_VERSION, ...text('Genius v22.6.0'), 0xF7]);
+        this.reply([0xF0, 0x7D, 0x20, CMD.FIRMWARE_VERSION, ...text(this.firmware), 0xF7]);
+        break;
+      case CMD.CONFIGURATION:
+        Object.entries(this.settings).forEach(([name, value]) =>
+          this.reply([0xF0, 0x7D, 0x20, CMD.CONFIGURATION, ...text(name + (value | 0).toString(16)), 0xF7]));
         break;
       case CMD.PRESET_NAME:
         this.patches.forEach((p, slot) => this.reply(this.listing(CMD.PRESET_NAME, slot, p.name, p.data)));
@@ -172,6 +216,49 @@ export class SimulatedDevice {
         [...this.resources].forEach(([name, data], i) => this.reply(this.listing(CMD.RESOURCE_NAME, 40 + i, name, data)));
         break;
     }
+  }
+
+  // A configuration message from the host: two characters of name, the value in hexadecimal (strtol). Reported
+  // settings are kept in `settings`, the others in `applied`. The input channel moves the channel the device
+  // listens on.
+  configure(payload) {
+    if (payload.length < 3) return;
+    const name = String.fromCharCode(payload[0], payload[1]);
+    const digits = String.fromCharCode(...payload.slice(2));
+    if (!/^-?[0-9a-f]+$/i.test(digits)) return this.setError('Invalid SysEx Message');
+    const value = parseInt(digits, 16);
+    const codec = ['BY', 'IG', 'OG', 'HP'];
+    if (codec.includes(name) && !CODEC_CHIPS[this.chip].includes(name)) {
+      this.ignored = [...(this.ignored || []), name];
+      return;
+    }
+    if (name === 'MI') this.channel = value < 0 ? null : Math.min(15, value);
+    if (name in this.settings) this.settings[name] = value;
+    else this.applied[name] = value;
+  }
+
+  resetSettings() {
+    this.settings = { ...this.defaults };
+    this.applied = {};
+    this.channel = null;
+    this.settingsResets++;
+  }
+
+  // The messages of an upload from the device (command 18, the slot): the size, the data in groups of 203 bytes in
+  // 7-bit encoding, the CRC-32. A slot with nothing in it records an error and sends nothing.
+  send(payload) {
+    const slot = payload.length === 5 ? decodeInt(payload) : -1;
+    let data;
+    if (slot >= 1 && slot < MAX_NUMBER_OF_PATCHES) data = this.patches.has(slot) ? this.patches.get(slot).data : undefined;
+    else if (slot >= MAX_NUMBER_OF_PATCHES) data = [...this.resources.values()][slot - MAX_NUMBER_OF_PATCHES];
+    if (!data) return this.setError('Invalid SEND command');
+
+    const head = index => [0xF0, 0x7D, 0x20, CMD.UPLOAD, ...encodeInt(index)];
+    let index = 0;
+    this.reply([...head(index++), ...encodeInt(data.length), 0xF7]);
+    for (let at = 0; at < data.length; at += 203)
+      this.reply([...head(index++), ...encode7bit(Array.from(data.slice(at, at + 203))), 0xF7]);
+    this.reply([...head(index), ...encodeInt(crc32(data)), 0xF7]);
   }
 
   // A name list reply: slot, name, 0, size, checksum.

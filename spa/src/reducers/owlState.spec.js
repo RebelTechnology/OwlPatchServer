@@ -137,3 +137,26 @@ describe('owlState tried', () => {
     expect([s.triedPatchId, s.triedTargetId]).toEqual(['p2', 'a']);
   });
 });
+
+describe('owlState settings', () => {
+  it('collects what each device reported, apart per device', () => {
+    let s = connected(connected(start(), 'a', 'OWL-MIDI-1'), 'b', 'OWL-MIDI-2');
+    s = owlState(s, { type: 'DEVICE_SETTING_RECEIVED', name: 'FS', value: 48000, connectionId: 'a' });
+    s = owlState(s, { type: 'DEVICE_SETTING_RECEIVED', name: 'FS', value: 96000, connectionId: 'b' });
+    s = owlState(s, { type: 'DEVICE_SETTING_RECEIVED', name: 'BS', value: 64, connectionId: 'b' });
+    expect(s.settings).toEqual({ FS: 96000, BS: 64 });
+    s = owlState(s, { type: 'SELECT_TARGET_DEVICE', targetId: 'a' });
+    expect(s.settings).toEqual({ FS: 48000 });
+  });
+
+  it('are cleared on request, and start empty on a new connection', () => {
+    let s = connected(start(), 'a', 'OWL-MIDI-1');
+    s = owlState(s, { type: 'DEVICE_SETTING_RECEIVED', name: 'FS', value: 48000 });
+    expect(s.settings).toEqual({ FS: 48000 });
+    s = owlState(s, { type: 'CLEAR_DEVICE_SETTINGS' });
+    expect(s.settings).toEqual({});
+    s = owlState(s, { type: 'DEVICE_SETTING_RECEIVED', name: 'FS', value: 48000 });
+    s = connected(s, 'b', 'OWL-MIDI-2');
+    expect(s.settings).toEqual({});
+  });
+});
