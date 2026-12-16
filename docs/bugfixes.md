@@ -270,3 +270,9 @@ Every bug fix made while moving the patch library, with what was wrong and the c
   patch and each stored a new one, leaving an orphan patch and a `built` link to whichever finished last. Builds of
   a composition now run one after another, the composition is read once the earlier build has finished, and the
   later build updates the first one's patch. Fixed in "Serialise the builds of one composition".
+
+- **A composition did not build in the compile service, and not for the web anywhere.** The compiler's OwlProgram
+  overlay still held the build files from before v24.2, which do not match the v24.2 image's prebuilt libraries, and
+  OwlProgram's `web.mk` did not search `LibSource/` for `PatchParameter.cpp`, which a composition builds into the
+  patch. The overlay is copied again from the OwlProgram branch, whose `web.mk` now searches the directories of the
+  patch's own sources. Fixed in "Refresh the compiler's OwlProgram overlay for the v24.2 toolchain".

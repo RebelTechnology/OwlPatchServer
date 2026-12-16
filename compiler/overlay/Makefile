@@ -1,7 +1,8 @@
 BUILDROOT ?= .
 
 ifndef CONFIG
-ifdef TEST
+# CONFIG is exported, so the suite targets set it here for the per-test makes they run
+ifneq ($(TEST)$(filter tests sanitize-tests,$(MAKECMDGOALS)),)
   CONFIG=Debug
 else
   CONFIG=Release
@@ -69,7 +70,7 @@ endif
 PATCHIN     ?= 2
 PATCHOUT    ?= 2
 SLOT        ?= 0
-OWLDEVICE   ?= OWL-*
+OWLDEVICE   ?= OWL*
 BUILD       ?= $(BUILDROOT)/Build
 PATCHSOURCE ?= $(BUILDROOT)/PatchSource
 FIRMWARESENDER ?= Tools/FirmwareSender
@@ -79,22 +80,23 @@ TEST_FILES = $(notdir $(wildcard $(BUILDROOT)/TestPatches/*TestPatch.hpp))
 TESTS = $(filter-out ShortFastFourierTest, $(TEST_FILES:%Patch.hpp=%))
 
 export BUILD BUILDROOT TARGET
-export PATCHNAME PATCHCLASS PATCHSOURCE 
+export PATCHNAME PATCHCLASS PATCHSOURCE
 export PATCHFILE PATCHIN PATCHOUT
 export HEAVYTOKEN HEAVYSERVICETOKEN  HEAVY
 export SOUL SOULCLASS SOULFILE SOULHPP
 export CONFIG PLATFORM
 
-DEPS += $(BUILD)/registerpatch.cpp $(BUILD)/registerpatch.h $(BUILD)/Source/startup.s 
+DEPS += $(BUILD)/registerpatch.cpp $(BUILD)/registerpatch.h $(BUILD)/Source/startup.s
 
 all: libs patch web
 
-.PHONY: .FORCE patchcontrolstest compositepatchtest patch libs faust gen heavy soul maximilian web minify map as native test run check tables resource size clean realclean sysex load store docs tests help
+.PHONY: .FORCE patchcontrolstest compositepatchtest patch libs faust gen heavy soul maximilian web minify map as native test run sanitize sanitize-tests lint lint-libs cppcheck cppcheck-libs check tables resource size clean realclean sysex load store docs tests help
 
 .FORCE:
 	@mkdir -p $(BUILD)/Source
 	@mkdir -p $(BUILD)/web
 	@mkdir -p $(BUILD)/Test
+	@mkdir -p $(BUILD)/Sanitize
 
 $(BUILD)/registerpatch.cpp: .FORCE
 	@echo "REGISTER_PATCH($(PATCHCLASS), \"$(PATCHNAME)\", $(PATCHIN), $(PATCHOUT));" > $@
@@ -165,8 +167,9 @@ tables: ## compile tools and generate lookup tables
 clean: ## remove generated patch files
 	@rm -rf $(BUILD)/*
 
-realclean: clean ## remove all library object files
-	@find Libraries/ -maxdepth 1 -name '*.[a|o]' -delete
+realclean: clean ## remove the libraries of every platform
+	@rm -rf Libraries/lib
+	@find Libraries/ -maxdepth 1 -name '*.[a|o]' -delete # the libraries' old location
 
 size: patch ## show binary size metrics and large object summary
 	@$(MAKE) -s -f compile.mk size
@@ -188,8 +191,35 @@ test: $(DEPS) ## test patch natively
 run: $(DEPS) ## run patch natively
 	@$(MAKE) -s -f native.mk run
 
+sanitize: $(DEPS) ## run patch (or TEST) natively with address, leak and undefined behaviour sanitizers
+ifdef TEST
+	@$(MAKE) -s -f native.mk SANITIZE=1 test
+else
+	@$(MAKE) -s -f native.mk SANITIZE=1 RUN_BLOCKS=$(or $(RUN_BLOCKS),1000) run
+endif
+
+sanitize-tests: ## run all unit tests with sanitizers
+	@for nm in $(TESTS) ; do \
+		$(MAKE) -s TEST=$$nm sanitize || exit;\
+	done
+
+lint: $(DEPS) ## static analysis of the patch (clang analyzer, clang-tidy)
+	@$(MAKE) -s -f compile.mk TOOLCHAIN=llvm lint
+
+lint-libs: $(DEPS) ## static analysis of the patch libraries
+	@$(MAKE) -s -f compile.mk TOOLCHAIN=llvm lint-libs
+
+cppcheck: $(DEPS) ## static analysis of the patch with cppcheck (optional)
+	@$(MAKE) -s -f compile.mk cppcheck
+
+cppcheck-libs: $(DEPS) ## static analysis of the patch libraries with cppcheck (optional)
+	@$(MAKE) -s -f compile.mk cppcheck-libs
+
 grind: $(DEPS) ## run valgrind on patch natively
 	@$(MAKE) -s -f native.mk grind
+
+header-check: ## check that every LibSource header compiles on its own
+	@$(MAKE) -s -f native.mk header-check
 
 tests: ## run all unit tests
 	@for nm in $(TESTS) ; do \
@@ -220,7 +250,7 @@ compositepatchtest: ## test host patches that run other patches in place (host-s
 		-lm -o $(BUILD)/Test/compositepatchtest
 	@$(BUILD)/Test/compositepatchtest
 
-check: tests patchcontrolstest compositepatchtest ## run test patches and unit tests
+check: tests header-check patchcontrolstest compositepatchtest ## run test patches, unit tests and the header check
 	@unset PATCHNAME PATCHCLASS PATCHFILE && $(MAKE) PATCHSOURCE=TestPatches/CppTest PATCHNAME=CppTest clean patch webtest run
 	@unset PATCHNAME PATCHCLASS PATCHFILE && $(MAKE) USE_PATCH_CONTROLS=1 PATCHSOURCE=TestPatches/CppTest PATCHNAME=CppTest clean patch webtest run
 	@unset PATCHNAME PATCHCLASS PATCHFILE && $(MAKE) PATCHSOURCE=TestPatches/DaisySPTest PATCHNAME=DaisySPTest clean patch webtest run
