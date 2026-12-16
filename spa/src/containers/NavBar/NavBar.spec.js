@@ -7,6 +7,8 @@ import configureStore from 'redux-mock-store';
 
 let collections = [];
 const request = vi.fn(() => Promise.resolve({ json: () => Promise.resolve({ success: true, result: collections }) }));
+let composition = false;
+vi.mock('../../features', () => ({ get compositionEnabled() { return composition; } }));
 vi.mock('../../utils/apiRequest', () => ({ default: (...args) => request(...args) }));
 
 import NavBar from './NavBar';
@@ -38,5 +40,22 @@ describe('NavBar collections link', () => {
     const { container } = renderNav();
     await waitFor(() => expect(collectionsLink(container)).not.toBeNull());
     expect(collectionsLink(container).textContent).toBe('Collections');
+  });
+});
+
+describe('NavBar composition link', () => {
+  const composeLink = container => container.querySelector('#secondary-nav-bar a[href="/compose"]');
+
+  it('is hidden by default', () => {
+    composition = false;
+    const { container } = renderNav();
+    expect(composeLink(container)).toBeNull();
+  });
+
+  it('shows when composition is on', () => {
+    composition = true;
+    const { container } = renderNav();
+    expect(composeLink(container)).not.toBeNull();
+    composition = false;
   });
 });

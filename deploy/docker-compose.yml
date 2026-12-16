@@ -14,6 +14,10 @@ services:
     build:
       context: ..
       dockerfile: deploy/web.Dockerfile
+      args:
+        # The composition editor is paused (docs/api.md, "Compositions"): the SPA is built without it unless
+        # COMPOSITION_ENABLED=1 in deploy/.env; the api service below reads the same setting.
+        COMPOSITION_ENABLED: ${COMPOSITION_ENABLED:-0}
     image: ${COMPOSE_PROJECT_NAME}-web:latest
     container_name: ${COMPOSE_PROJECT_NAME}-web
     init: true
@@ -91,6 +95,8 @@ services:
       BACKGROUND_BUILDS: ${BACKGROUND_BUILDS:-0}
       BACKGROUND_BUILD_WINDOW: ${BACKGROUND_BUILD_WINDOW:-02:00-06:00}
       BACKGROUND_BUILD_PER_NIGHT: ${BACKGROUND_BUILD_PER_NIGHT:-20}
+      # The composition editor's /compositions routes. OFF by default (they answer 404); see the web service's build args.
+      COMPOSITION_ENABLED: ${COMPOSITION_ENABLED:-0}
     volumes:
       - ${DATA_DIR:?set DATA_DIR}/patch-files:/data/patch-files
       - ${DATA_DIR}/build:/data/build

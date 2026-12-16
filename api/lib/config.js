@@ -171,6 +171,11 @@ const config = {
       windowSeconds: int('RUNS_RATE_WINDOW_SECONDS', 3600),
     },
   },
+  // The composition editor is paused: its routes (/compositions) are not mounted, so they answer 404, unless this is on.
+  // The SPA has its own switch of the same name (spa/vite.config.js).
+  composition: {
+    enabled: flag('COMPOSITION_ENABLED', false),
+  },
   // What a build with no build record was made with: every <seoName>.syx from before the platforms existed
   // counts as an OWL2 build with this image (compiler/image.conf, LEGACY_OWL2_*).
   legacyBuild: {
@@ -253,6 +258,9 @@ const configSchema = joi.object().keys({
     timeoutSeconds: joi.number().integer().min(1).required(),
     clientTimeoutSeconds: joi.number().integer().min(1).required(),
     maxResponseBytes: joi.number().integer().min(1024).required(),
+  }).required(),
+  composition: joi.object().keys({
+    enabled: joi.boolean().required(),
   }).required(),
   buildQueue: joi.object().keys({
     interactive: joi.object().keys({

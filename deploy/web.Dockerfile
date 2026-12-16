@@ -7,7 +7,9 @@ COPY spa/package.json spa/package-lock.json ./
 COPY spa/vendor/ ./vendor/
 RUN npm ci --no-audit --no-fund
 COPY spa/ ./
-RUN npm run build
+# Builds the composition editor into the SPA when set to 1 (docs/api.md, "Compositions").
+ARG COMPOSITION_ENABLED=0
+RUN COMPOSITION_ENABLED=$COMPOSITION_ENABLED npm run build
 
 # brotli_static for the in-browser compiler's pdlang.wasm.br (docs/install.md, "Brotli"): the static module of
 # ngx_brotli, built as a dynamic module (--with-compat) against the base image's own nginx version (NGINX_VERSION,

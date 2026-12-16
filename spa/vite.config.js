@@ -8,6 +8,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // The live API. The dev and preview servers proxy /api here, read only: see devServer.js.
 const API_TARGET = process.env.OWL_API_TARGET || 'https://www.rebeltech.org';
 
+// The composition editor is paused: it is left out of the app (no route, no link) unless the build has
+// COMPOSITION_ENABLED set to anything but 0, false, no or off. The API has its own setting of the same name.
+const COMPOSITION_ENABLED = !/^(|0|false|no|off)$/i.test(process.env.COMPOSITION_ENABLED || '');
+
 // The sources use JSX in .js files and import from src/ by bare names ('actions', 'components', ...).
 // rack: the rack component (src/rack), this project's own; its interface is src/rack/index.js.
 const srcDirs = ['actions', 'components', 'containers', 'lib', 'rack', 'reducers', 'utils'];
@@ -65,7 +69,7 @@ export default defineConfig({
   // The app serves at '/', not WordPress's /patch-library/.
   base: '/',
   // webpack provided `global`; some of the dependencies (d3, pd-fileutils) still use it.
-  define: { global: 'globalThis' },
+  define: { global: 'globalThis', __COMPOSITION_ENABLED__: JSON.stringify(COMPOSITION_ENABLED) },
   plugins: [jsxInJs(), d3This(), devServerPlugin()],
   optimizeDeps: { rolldownOptions: { plugins: [d3This()] } },
   resolve: {
@@ -91,7 +95,7 @@ export default defineConfig({
   // emitted as assets by their own `?worker&url` and `?url` imports; nothing else is needed (docs/pd-editor.md).
   worker: { format: 'es' },
   build: {
-    outDir: 'dist',
+    outDir: process.env.SPA_OUT_DIR || 'dist',
     sourcemap: true,
     chunkSizeWarningLimit: 2000,
   },

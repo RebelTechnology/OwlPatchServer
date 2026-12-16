@@ -103,7 +103,9 @@ app.use('/builds', builds);
 app.use('/uploads', uploads);
 app.use('/users', users);
 app.use('/collections', collections);
-app.use('/compositions', compositions);
+if (config.composition.enabled) {
+  app.use('/compositions', compositions);
+}
 app.use('/me/devices', devices);
 app.use('/runs', runs);
 app.use('/stats', stats);
