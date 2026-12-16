@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { Navigate } from 'react-router-dom';
+import { compositionEnabled } from './features';
 import { App, PatchListPage, AuthorPage, PatchDetailsPage, CreateAndEditPatchPage, PatchNotFoundPage, DevicePage, RackPage, CompositionPage, LoginPage, CollectionsPage, CollectionPage, EditCollectionPage } from 'containers';
 
 // The editor and its host adapter are a separate chunk, loaded on the editor URL only.
@@ -11,7 +12,7 @@ const PdEditorPage = lazy(() => import('./pdEditor/PdEditorPage'));
 // linked to still matches: /patches, /patches/latest, /patches/authors/<name>, /patch,
 // /patch/<seoName>, etc. App is the layout (it renders <Outlet/>); the index route
 // redirects / to patches/latest, as IndexRedirect did.
-export default [
+export const routesFor = ({ composition }) => [
   {
     path: '/',
     element: <App />,
@@ -29,7 +30,7 @@ export default [
       { path: 'edit-patch/:patchSeoName?', element: <CreateAndEditPatchPage /> },
       { path: 'device', element: <DevicePage /> },
       { path: 'rack', element: <RackPage /> },
-      { path: 'compose/:id?', element: <CompositionPage /> },
+      ...(composition ? [{ path: 'compose/:id?', element: <CompositionPage /> }] : []),
       { path: 'collections', element: <CollectionsPage /> },
       { path: 'collections/new', element: <EditCollectionPage /> },
       { path: 'collections/:slug', element: <CollectionPage /> },
@@ -38,3 +39,5 @@ export default [
     ],
   },
 ];
+
+export default routesFor({ composition: compositionEnabled });

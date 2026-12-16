@@ -458,6 +458,12 @@ otherwise. Connect uses the first `OWL-*` port, as the Connect to Device button 
 
 ### Compositions: `/compositions`
 
+The composition editor is paused and off by default: the routes below are not mounted, so each answers `404`, and the
+SPA has no `/compose` page and no Compose link. `COMPOSITION_ENABLED=1` turns the routes on in the API
+(`api/example.env`), and the same variable at SPA build time (`COMPOSITION_ENABLED=1 npm run build` in `spa/`) puts
+the page and the link back. The compose files take both from `COMPOSITION_ENABLED` in `deploy/.env` (the web image is
+rebuilt for it). Saved compositions stay in the database either way.
+
 A user's saved compositions: a series chain of library fx and the hardware controls that drive their parameters, as
 the composition editor writes it. For signed-in users only (anonymous `401 "Access denied."`), and a user only ever
 sees and changes their own: another user's composition is `404`, as a malformed id is. A `compositions` collection:

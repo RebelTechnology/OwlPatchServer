@@ -33,7 +33,7 @@ const create = (b, cookie = alice) => api.request('POST', '/compositions', { bod
 const put = (id, b, cookie = alice) => api.request('PUT', '/compositions/' + id, { body: b, cookie });
 
 beforeAll(async () => {
-  api = await startApi();
+  api = await startApi({ env: { COMPOSITION_ENABLED: '1' } });
   alice = api.addUser('alice', { id: 7 });
   bob = api.addUser('bob', { id: 8 });
 });

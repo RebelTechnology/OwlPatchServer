@@ -5,7 +5,7 @@
 # offset, save, and reopen: the saved descriptor is read back from the API and checked with the descriptor
 # validator, and the reopened page shows the same chain and assignments.
 #
-#   test/smoke-composition.sh      (builds spa/dist if missing; screenshots in test/out/composition)
+#   test/smoke-composition.sh      (builds the SPA with COMPOSITION_ENABLED=1 into spa/build/composition-dist if missing; screenshots in test/out/composition)
 set -u
 cd "$(dirname "$0")/.." || exit 2
 ROOT=$(pwd)
@@ -65,12 +65,15 @@ visit() {
   ab open "$BASE/$1" >/dev/null 2>&1 || fail "could not open $1"
 }
 
-if [ ! -s spa/dist/index.html ]; then
-  (cd spa && { [ -d node_modules ] || npm ci --no-audit --no-fund --prefer-offline; } && npm run build) \
+# The editor is only in a build with COMPOSITION_ENABLED set; the default build (spa/dist) leaves it out.
+DIST=spa/build/composition-dist
+if [ ! -s "$DIST/index.html" ]; then
+  (cd spa && { [ -d node_modules ] || npm ci --no-audit --no-fund --prefer-offline; } \
+    && COMPOSITION_ENABLED=1 SPA_OUT_DIR=build/composition-dist npm run build) \
     > "$OUT/build.log" 2>&1 || { echo "SPA build failed, see $OUT/build.log"; exit 1; }
 fi
 
-node test/spa-server.js --fixtures synthetic --port-file "$OUT/spa.port" > "$OUT/spa-server.log" 2>&1 &
+node test/spa-server.js --dist "$DIST" --fixtures synthetic --port-file "$OUT/spa.port" > "$OUT/spa-server.log" 2>&1 &
 pids="$pids $!"
 i=0
 while [ ! -s "$OUT/spa.port" ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); done

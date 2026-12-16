@@ -79,7 +79,7 @@ secret="composition-api-session-secret-0123456789"
   PUBLIC_BASE_URL="http://127.0.0.1:$api_port" SESSION_SECRET="$secret" \
   UPLOAD_PATH="$root/$out/uploads" \
   SYSEX_PATH="$root/$out/build" JS_PATH="$root/$out/build-js" C_PATH="$root/$out/build-c" \
-  COMPILER_URL="http://127.0.0.1:$bridge_port" COMPILE_TIMEOUT="$timeout_s" \
+  COMPOSITION_ENABLED=1 COMPILER_URL="http://127.0.0.1:$bridge_port" COMPILE_TIMEOUT="$timeout_s" \
   exec node bin/www
 ) > "$out/api.log" 2>&1 &
 pids="$pids $!"

@@ -47,7 +47,7 @@ const startStub = async () => {
 
 beforeAll(async () => {
   stub = await startStub();
-  api = await startApi({ env: { COMPILER_URL: stub.url, COMPILER_URL_OWL3: stub.url, COMPILE_TIMEOUT: '180' } });
+  api = await startApi({ env: { COMPOSITION_ENABLED: '1', COMPILER_URL: stub.url, COMPILER_URL_OWL3: stub.url, COMPILE_TIMEOUT: '180' } });
   alice = api.addUser('alice', { id: 7 });
   bob = api.addUser('bob', { id: 8 });
 });
