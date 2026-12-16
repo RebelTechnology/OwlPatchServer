@@ -3,7 +3,8 @@
 # Connect asks which device and connects none before the choice; the chosen device is the one connected;
 # Disconnect shows only while connected and returns the page to not connected; the device information (a
 # long error text, the UUID, the firmware) keeps the page's font and stays inside its box without
-# overlapping its labels.
+# overlapping its labels; the Settings tab shows what the device reports read-only, offers the codec settings of
+# the device and sends a setting as a configuration message.
 #
 #   test/smoke-device-page.sh      (builds spa/dist if missing; screenshots in test/out/device-page)
 set -u
@@ -71,7 +72,7 @@ ab errors --clear >/dev/null 2>&1
 ab open "$BASE/device" >/dev/null 2>&1 || { echo "could not open the Device page"; exit 1; }
 
 # Two OWL devices; window.__midi.reply(port, command, text) delivers a sysex reply from a device.
-STUB="(() => { window.MIDIOutput = window.MIDIOutput || class {}; window.MIDIInput = window.MIDIInput || class {}; const sent = { o1: 0, o2: 0 }; const inp = (id, n) => { const p = { id, name: n, state: 'connected', onmidimessage: null, onstatechange: null }; Object.setPrototypeOf(p, window.MIDIInput.prototype); return p; }; const out = (id, n) => { const o = { id, name: n, state: 'connected', send: () => { sent[id]++; } }; Object.setPrototypeOf(o, window.MIDIOutput.prototype); return o; }; const i1 = inp('p1', 'OWL-MIDI-1'), i2 = inp('p2', 'OWL-MIDI-2'); const access = { inputs: new Map([['p1', i1], ['p2', i2]]), outputs: new Map([['o1', out('o1', 'OWL-MIDI-1')], ['o2', out('o2', 'OWL-MIDI-2')]]), onstatechange: null }; window.__midi = { sent, reply: (port, cmd, text) => port.onmidimessage({ data: [0xF0, 0x7d, 0x52, cmd].concat(Array.from(text).map(c => c.charCodeAt(0)), [0xF7]) }), inputs: { p1: i1, p2: i2 } }; navigator.requestMIDIAccess = () => Promise.resolve(access); return 1; })()"
+STUB="(() => { window.MIDIOutput = window.MIDIOutput || class {}; window.MIDIInput = window.MIDIInput || class {}; const sent = { o1: 0, o2: 0 }; const inp = (id, n) => { const p = { id, name: n, state: 'connected', onmidimessage: null, onstatechange: null }; Object.setPrototypeOf(p, window.MIDIInput.prototype); return p; }; const out = (id, n) => { const o = { id, name: n, state: 'connected', send: d => { sent[id]++; window.__midi.log.push(Array.from(d)); } }; Object.setPrototypeOf(o, window.MIDIOutput.prototype); return o; }; const i1 = inp('p1', 'OWL-MIDI-1'), i2 = inp('p2', 'OWL-MIDI-2'); const access = { inputs: new Map([['p1', i1], ['p2', i2]]), outputs: new Map([['o1', out('o1', 'OWL-MIDI-1')], ['o2', out('o2', 'OWL-MIDI-2')]]), onstatechange: null }; window.__midi = { log: [], sent, reply: (port, cmd, text) => port.onmidimessage({ data: [0xF0, 0x7d, 0x52, cmd].concat(Array.from(text).map(c => c.charCodeAt(0)), [0xF7]) }), inputs: { p1: i1, p2: i2 } }; navigator.requestMIDIAccess = () => Promise.resolve(access); return 1; })()"
 
 step="not connected"
 wait_for "[...document.querySelectorAll('.owl-device-control button')].some(b => b.textContent.startsWith('Connect'))" "the Connect button"
@@ -100,6 +101,23 @@ is "(() => { const tile = document.querySelector('.owl-device-stats').closest('[
 is "(() => { const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5; const labels = [...document.querySelectorAll('.owl-device-stats p > span:not(.device-value)')].flatMap(l => [...l.getClientRects()]); const vals = [...document.querySelectorAll('.owl-device-stats .device-value')].flatMap(v => [...v.getClientRects()]); return labels.length === 3 && !labels.some(l => vals.some(v => hit(l, v))); })()" "a value overlaps a label"
 is "(() => { const t = document.querySelector('.owl-device-stats').closest('[class*="device-page-tile"]'); return t.scrollWidth <= t.clientWidth; })()" "the Device Status box overflows sideways"
 ab screenshot "$OUT/device-information.png" >/dev/null 2>&1
+check_errors
+
+step="settings tab"
+ab eval "(() => { [...document.querySelectorAll('.tab-nav li')].find(li => li.textContent === 'Settings').click(); return 1; })()" >/dev/null 2>&1 || fail "no Settings tab"
+wait_for "document.body.textContent.includes('Waiting for the device to report its settings')" "the Settings tab"
+is "window.__midi.log.some(m => m.length === 3 && (m[0] & 0xF0) === 0xB0 && m[1] === 67 && m[2] === 3)" "the settings were not requested with controller 67 and value 3"
+ab eval "(p => { const r = (n, v) => window.__midi.reply(p, 0x03, n + v); r('FS', 'bb80'); r('BD', '18'); r('DF', '0'); r('BS', '40'); r('BY', '0'); r('SW', '1'); r('PC', '1'); r('BL', '1'); r('IO', '-800'); r('IS', '-1000'); r('OO', '800'); r('OS', '-1000'); return 1; })(window.__midi.inputs.p2)" >/dev/null 2>&1
+wait_for "document.body.textContent.includes('48000 Hz')" "the reported settings"
+rowtext() { ab eval "(() => { const tr = [...document.querySelectorAll('tr')].find(t => t.firstChild.textContent === '$1'); return tr ? tr.textContent : ''; })()" 2>&1; }
+case "$(rowtext 'Bootloader lock')" in *"On"*) ;; *) fail "the bootloader lock is not shown as reported";; esac
+case "$(rowtext 'Block size')" in *"64 samples"*) ;; *) fail "the block size is not shown as reported";; esac
+is "(() => { const tr = [...document.querySelectorAll('tr')].find(t => t.firstChild.textContent === 'Sample rate'); return !tr.querySelector('button, input, select'); })()" "a reported setting has a control"
+# What the device cannot report has controls and no value.
+is "['Input gain', 'Output gain', 'MIDI input channel', 'MIDI output channel', 'Input high-pass filter'].every(l => { const tr = [...document.querySelectorAll('tr')].find(t => t.firstChild.textContent === l); return tr && !tr.querySelector('.device-value') && /does not report/.test(tr.textContent); })" "a setting the device cannot report is shown as a value, or is missing for the OWL Modular"
+ab eval "(() => { [...[...document.querySelectorAll('tr')].find(t => t.firstChild.textContent === 'Codec bypass').querySelectorAll('button')].find(b => b.textContent === 'Switch on').click(); return 1; })()" >/dev/null 2>&1
+is "window.__midi.log.some(m => String.fromCharCode(...m.slice(4, -1)) === 'BY1' && m[3] === 3)" "Switch on did not send the bypass setting"
+ab screenshot --full "$OUT/device-settings.png" >/dev/null 2>&1
 check_errors
 
 step="disconnect"

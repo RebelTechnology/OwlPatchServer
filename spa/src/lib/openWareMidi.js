@@ -36,6 +36,7 @@ export const SYSEX_CONFIGURATION_MIDI_INPUT_CHANNEL   = "MI"
 export const SYSEX_CONFIGURATION_MIDI_OUTPUT_CHANNEL  = "MO"
 export const SYSEX_CONFIGURATION_BUS_ENABLE           = "BE"
 export const SYSEX_CONFIGURATION_BUS_FORWARD_MIDI     = "BM"
+export const SYSEX_CONFIGURATION_BOOTLOADER_LOCK      = "BL"
 
 export const OpenWareMidiSysexCommand = {
   SYSEX_PRESET_NAME_COMMAND       : 0x01,

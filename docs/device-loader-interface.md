@@ -36,16 +36,16 @@ The device answers with the same framing, `F0 7D <20 | channel> <command> <paylo
 |---|---|---|---|
 | `01` | preset (patch) name | both: request is a CC, reply is the list | yes |
 | `02` | parameter name | device to host | logged only |
-| `03` | configuration | both | no |
+| `03` | configuration | both: a setting to the device, the settings as a reply | yes |
 | `04` | resource name | both: request is a CC, reply is the list | yes |
 | `10` | firmware upload | host to device (device to host when sending a resource) | host to device only |
 | `11` | store | host to device | yes |
 | `12` | run | host to device | yes |
 | `13` | flash (bootloader image) | host to device | no |
 | `14` | flash erase | host to device | yes |
-| `15`, `16` | settings reset, store | host to device | no |
+| `15`, `16` | settings reset, store | host to device | yes |
 | `17` | save (resource) | host to device | yes |
-| `18` | send (read a resource back) | host to device | no |
+| `18` | send (read a patch or resource back) | host to device; the device answers with upload messages (`10`) | yes |
 | `20` | firmware version | device to host | yes |
 | `21` | device id | device to host | yes |
 | `22` | program message | device to host | yes |
@@ -270,3 +270,31 @@ device that disconnects meanwhile is not asked.
 
 Uploading takes the device out of its normal operation: it stops the running patch (`FirmwareLoader.hpp:81-107`;
 only the Xibeca keeps it running for a small upload), and a store or erase stops it while flash is written.
+
+## Settings
+
+The host asks for the configuration with the request `B0 43 03`. The device answers with one message `03` per
+setting, from a background task (`MidiController.cpp`, `SendSettingsTask`), after a program change and the patch
+parameters:
+
+    F0 7D 2x 03 <name, 2 characters> <value in hexadecimal> F7
+
+The value has no prefix and no padding; a negative value may be written with a minus sign. The settings reported
+are `FS` sample rate, `BD` bit depth, `DF` data format, `BS` block size, `BY` codec bypass, `SW` codec left/right
+swap, `PC` program change button, `BL` bootloader lock, `IO` and `IS` CV input offset and scale, `OO` and `OS` CV
+output offset and scale.
+
+The host sets a setting with `F0 7D 52 03 <name> <value in hexadecimal> F7` (`handleConfigurationCommand`,
+`MidiHandler.cpp`). The device does not acknowledge it. It also takes settings it never reports: `IG` and `OG` codec
+input and output gain, `HP` input high-pass filter, `MI` and `MO` MIDI input and output channel (-1 is omni, 0 to 15
+the channels), `BE` and `BM` digital bus, `EP` expression pedal. `MI` changes the channel on which the device then
+listens, so the host moves to it. A codec setting (`BY`, `IG`, `OG`, `HP`, `SW`) is applied only on a device with a
+codec, and each codec chip implements some of them (see `docs/device-page.md`).
+
+Command `16` writes the settings the device holds to its flash; `15` returns them to the firmware defaults and
+restarts the patch. Neither is acknowledged.
+
+Command `18` with a slot (a 5-byte integer, as for erase) makes the device send that patch or resource as an upload
+(`MidiController.cpp`, `SendResourceTask`): a message with index 0 and the size, messages with the data (203 bytes
+each, 7-bit encoded), and a last message with the CRC-32, all as `F0 7D 2x 10 <index, 5 bytes> ... F7`. An empty
+slot makes the device record "Invalid SEND command" and send nothing.

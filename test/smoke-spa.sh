@@ -427,7 +427,7 @@ check_errors '^\[error\] bad status: 404$'
 # --- the device page ---------------------------------------------------------------------
 step="device"
 visit "device"
-wait_for "document.querySelectorAll('#two-thirds .tab-nav li').length === 2" "the Patches and Resources tabs"
+wait_for "document.querySelectorAll('#two-thirds .tab-nav li').length === 3" "the Patches, Resources and Settings tabs"
 expect_text '.content-container' "Device Status"
 expect_text '.content-container' "Connect to device"
 expect_text '#two-thirds .tab-nav' "Resources"

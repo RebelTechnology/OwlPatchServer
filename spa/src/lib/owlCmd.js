@@ -1,6 +1,8 @@
 import * as openWareMidi from './openWareMidi';
 
 import * as midiClient from './midiClient';
+import crc32 from './crc32';
+import { parseConfiguration, configurationMessage } from './deviceSettings';
 
 import { API_END_POINT } from 'constants';
 
@@ -10,6 +12,7 @@ import {
 	deviceDispatchDeviceUUIDReceived,
 	deviceDispatchProgramChange,
 	deviceDispatchControlChange,
+	deviceDispatchSettingReceived,
 	owlDispatchPatchStatus,
 	owlDispatchFirmWareVersion,
 	owlDispatchProgramMessage,
@@ -48,30 +51,6 @@ function getStringFromSysex(data, startOffset, endOffset) {
 		str += String.fromCharCode(data[i]);
 
 	return str;
-};
-
-const crcTable = (function() {
-	let c;
-	const t = [];
-
-	for (let n = 0; n < 256; n++) {
-		c = n;
-		for (let k = 0; k < 8; k++)
-			c = ((c&1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1));
-
-		t[n] = c;
-	}
-
-	return t;
-})();
-
-function crc32(arr) {
-	let crc = 0 ^ (-1);
-
-	for (let i = 0; i < arr.length; i++)
-		crc = (crc >>> 8) ^ crcTable[(crc ^ arr[i]) & 0xFF];
-
-	return (crc ^ (-1)) >>> 0;
 };
 
 function decodeInt(x) {
@@ -202,6 +181,23 @@ export function systemCalls(data, connectionId) {
 
 		break;
 	}
+
+	case OpenWareMidiSysexCommand.SYSEX_CONFIGURATION_COMMAND: {
+		const setting = parseConfiguration(data);
+
+		if (setting) {
+			deviceDispatchSettingReceived(setting, connectionId);
+			log('setting received:', setting.name, setting.value);
+		} else {
+			log('Unreadable configuration message:', data);
+		}
+
+		break;
+	}
+
+	case OpenWareMidiSysexCommand.SYSEX_FIRMWARE_UPLOAD:
+		receiveSlotData(data, connectionId);
+		break;
 
 	case OpenWareMidiSysexCommand.SYSEX_PARAMETER_NAME_COMMAND: {
 		const parameter_map = [' ', 'a', 'b', 'c', 'd', 'e'];
@@ -542,6 +538,7 @@ function removeConnection(id) {
 	if (!connections.delete(id)) return;
 	window.clearTimeout(lost.searchTimer);
 	settleStatusWaiters(id, { lost: true });
+	failSlotRead(id, new Error('The device was disconnected.'));
 	if (targetId === id) {
 		const next = connections.values().next().value;
 		if (next) setTargetConnection(next);
@@ -910,4 +907,149 @@ export function selectMidiInput() {
 
 export function selectMidiOutput() {
 	midiClient.selectOutput(...arguments);
+};
+
+// Device settings. The device reports the settings listed in deviceSettings.js when asked with controller 67 and
+// value 3; each comes back as its own configuration message. It does not acknowledge a setting that is sent.
+export function requestDeviceSettings() {
+	sendRequest(OpenWareMidiSysexCommand.SYSEX_FIRMWARE_VERSION);
+	sendRequest(OpenWareMidiSysexCommand.SYSEX_CONFIGURATION_COMMAND);
+};
+
+// Set one setting by its two-letter name. The device keeps it until it restarts, or until it is stored.
+export function sendSetting(name, value) {
+	if (!/^[A-Z]{2}$/.test(name) || !Number.isInteger(value))
+		return Promise.reject(new Error(`Not a setting: ${name} ${value}`));
+
+	midi(configurationMessage(name, value), ['sending setting', name, value]);
+	return Promise.resolve();
+};
+
+// The device listens for control changes on its input channel only (omni when -1), so the app moves to the
+// channel it has just set. Omni takes every channel: the app stays on the one it has.
+export function setMidiInputChannel(channel) {
+	if (!Number.isInteger(channel) || channel < -1 || channel > 15)
+		return Promise.reject(new Error('The MIDI channel must be Omni or 1 to 16.'));
+
+	const connection = connections.get(targetId);
+	return sendSetting(openWareMidi.SYSEX_CONFIGURATION_MIDI_INPUT_CHANNEL, channel).then(() => {
+		if (connection && channel >= 0) connection.channel = channel;
+	});
+};
+
+export function setMidiOutputChannel(channel) {
+	if (!Number.isInteger(channel) || channel < -1 || channel > 15)
+		return Promise.reject(new Error('The MIDI channel must be Omni or 1 to 16.'));
+
+	return sendSetting(openWareMidi.SYSEX_CONFIGURATION_MIDI_OUTPUT_CHANNEL, channel);
+};
+
+function sendCommand(command) {
+	midi([0xF0, MIDI_SYSEX_MANUFACTURER, MIDI_SYSEX_OMNI_DEVICE, command, 0xF7], ['sysex command', command]);
+};
+
+// Write the settings the device holds now to its flash, so that they survive a restart.
+export function storeDeviceSettings() {
+	sendCommand(OpenWareMidiSysexCommand.SYSEX_SETTINGS_STORE);
+};
+
+// Return every setting to the firmware's defaults. The device applies them at once, restarts its patch, and
+// does not store them.
+export function resetDeviceSettings() {
+	sendCommand(OpenWareMidiSysexCommand.SYSEX_SETTINGS_RESET);
+};
+
+// Reading a patch or resource back from the device (command 18 with the slot). The device answers with the
+// messages of an upload, in the same order: the size, the data in 7-bit groups, the CRC-32.
+const SLOT_READ_IDLE_MS = 5000;
+const slotReads = new Map();
+
+function decode7bit(encoded) {
+	const out = [];
+
+	for (let i = 0; i < encoded.length; i += 8) {
+		const header = encoded[i];
+		for (let k = 0; k < 7 && i + 1 + k < encoded.length; k++)
+			out.push(encoded[i + 1 + k] | (((header >> k) & 1) << 7));
+	}
+
+	return out;
+};
+
+function endSlotRead(id, outcome) {
+	const read = slotReads.get(id);
+	if (!read) return;
+	window.clearTimeout(read.timer);
+	slotReads.delete(id);
+	outcome(read);
+};
+
+function failSlotRead(id, error) {
+	endSlotRead(id, read => read.reject(error));
+};
+
+function receiveSlotData(data, connectionId) {
+	const id = connectionId !== undefined ? connectionId : targetId;
+	const read = slotReads.get(id);
+	if (!read || data.length < 10) return;
+
+	const index = decodeInt(data.slice(4, 9));
+	const payload = Array.prototype.slice.call(data, 9, data.length - 1);
+	window.clearTimeout(read.timer);
+	read.timer = window.setTimeout(() => failSlotRead(id, new Error(`The device stopped sending slot ${read.slot}.`)), SLOT_READ_IDLE_MS);
+
+	if (index === 0) {
+		read.size = payload.length === 5 ? decodeInt(payload) : -1;
+		read.index = 1;
+		read.bytes = [];
+		if (read.size < 0) failSlotRead(id, new Error(`The device sent slot ${read.slot} wrongly.`));
+		return;
+	}
+
+	if (index !== read.index || read.size === undefined) {
+		failSlotRead(id, new Error(`The device sent slot ${read.slot} out of order.`));
+		return;
+	}
+
+	read.index++;
+	if (read.bytes.length < read.size) {
+		read.bytes.push(...decode7bit(payload));
+		if (read.bytes.length > read.size) failSlotRead(id, new Error(`The device sent more than the ${read.size} bytes of slot ${read.slot}.`));
+		return;
+	}
+
+	const bytes = Uint8Array.from(read.bytes);
+	if (payload.length === 5 && decodeInt(payload) === crc32(bytes))
+		endSlotRead(id, r => r.resolve(bytes));
+	else
+		failSlotRead(id, new Error(`The checksum of slot ${read.slot} did not match what the device sent.`));
+};
+
+// Resolves with the bytes of the patch (slots 1 to 39) or resource (slots 40 and up) in a slot, checked against
+// the checksum the device sends. Rejects when the device goes quiet for SLOT_READ_IDLE_MS (which is also what a
+// slot with nothing in it does: the device records an error and sends nothing).
+export function readDeviceSlot(slot) {
+	return new Promise((resolve, reject) => {
+		const id = targetId;
+		const connection = connections.get(id);
+
+		if (!connection) {
+			reject(new Error('No device is connected.'));
+			return;
+		}
+		if (!Number.isInteger(slot) || slot < 1 || slot > 0x7F) {
+			reject(new Error(`Not a slot: ${slot}`));
+			return;
+		}
+		if (slotReads.has(id)) {
+			reject(new Error('The device is already being read.'));
+			return;
+		}
+
+		const read = { slot, resolve, reject };
+		read.timer = window.setTimeout(() => failSlotRead(id, new Error(`The device did not send slot ${slot}.`)), SLOT_READ_IDLE_MS);
+		slotReads.set(id, read);
+		midi([0xF0, MIDI_SYSEX_MANUFACTURER, MIDI_SYSEX_OMNI_DEVICE, OpenWareMidiSysexCommand.SYSEX_FIRMWARE_SEND, 0, 0, 0, 0, slot, 0xF7],
+			['sysex SEND command', slot]);
+	});
 };

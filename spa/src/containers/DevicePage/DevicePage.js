@@ -3,11 +3,12 @@ import PropTypes from 'prop-types';
 import { connect } from 'react-redux';
 import { OwlControl } from 'containers';
 import classNames from 'classnames';
-import { resetDevice, eraseDeviceStorage } from 'actions';
+import { resetDevice, eraseDeviceStorage, backupDevice } from 'actions';
 import DevicePageTile from './DevicePageTile/DevicePageTile';
 import MidiPortSelector from './MidiPortSelector/MidiPortSelector';
 import PresetList from './PresetList/PresetList';
 import ResourceList from './ResourceList/ResourceList';
+import DeviceSettings from './DeviceSettings/DeviceSettings';
 import * as owl from 'lib/owlCmd';
 import MyDevices from '../PatchPreview/MyDevices';
 
@@ -17,9 +18,16 @@ class DevicePage extends Component {
 
     this.state = {
       activeTab: 0,
-      showingPresets: true,
-      showingResources: false,
+      backup: null,
     };
+  }
+
+  handleBackupClick(){
+    if (this.state.backup) return;
+
+    this.setState({ backup: 'Reading the device' });
+    this.props.backupDevice((done, total) => this.setState({ backup: `Reading the device: ${done} of ${total}` }))
+      .then(count => this.setState({ backup: count ? `Downloaded a backup of ${count} ${count === 1 ? 'file' : 'files'}.` : null }));
   }
 
   handleEraseStorageClick(){
@@ -43,33 +51,31 @@ class DevicePage extends Component {
   }
 
   handleRefreshClick() {
-    if (this.state.showingPresets)
+    const { activeTab } = this.state;
+
+    if (activeTab === 0)
       this.getPresets();
 
-    else if (this.state.showingResources)
+    else if (activeTab === 1)
       this.getResources();
+
+    else
+      owl.requestDeviceSettings();
   }
 
   handleChangeTab(_,tab){
-	  if (this.state.activeTab === tab) return;
+    if (this.state.activeTab === tab) return;
 
-    const showingPresets = !this.state.showingPresets;
-    const showingResources = !this.state.showingResources;
-
-    this.setState({
-      showingPresets,
-      showingResources,
-	    activeTab: tab,
-    });
+    this.setState({ activeTab: tab });
 
     // Nothing to ask for without a device: the lists only show when connected, and the
-    // requests need a MIDI output.
+    // requests need a MIDI output. The settings tab asks for its own.
     if (!this.props.isConnected) return;
 
-    if (showingPresets && this.props.presets.length === 0)
+    if (tab === 0 && this.props.presets.length === 0)
       this.getPresets();
 
-    else if (showingResources && this.props.resources.length === 0)
+    else if (tab === 1 && this.props.resources.length === 0)
       this.getResources();
   }
 
@@ -81,11 +87,10 @@ class DevicePage extends Component {
 
     const {
       activeTab,
-      showingPresets,
-      showingResources,
+      backup,
     } = this.state;
 
-    const tabNavItems = ['Patches', 'Resources'].map((t,i) => (
+    const tabNavItems = ['Patches', 'Resources', 'Settings'].map((t,i) => (
       <li onClick={(e) => this.handleChangeTab(e,i)}
           key={i}
           className={ classNames({active: (i === activeTab)}) }>
@@ -120,6 +125,10 @@ class DevicePage extends Component {
                   <button onClick={() => this.handleResetDeviceClick() }>
                     Reset Device
                   </button>
+                  <button onClick={() => this.handleBackupClick() } disabled={!!backup && backup.startsWith('Reading')}>
+                    Backup
+                  </button>
+                  { backup && <p role="status">{backup}</p> }
                 </div>
               </DevicePageTile>
             )}
@@ -131,12 +140,16 @@ class DevicePage extends Component {
             </ul>
 
             <div className="tab-content" style={{ overflow: 'auto', backgroundColor: 'white' }}>
-              { isConnected && showingPresets && (
+              { isConnected && activeTab === 0 && (
                 <PresetList />
               )}
 
-              { isConnected && showingResources && (
+              { isConnected && activeTab === 1 && (
                 <ResourceList />
+              )}
+
+              { isConnected && activeTab === 2 && (
+                <DeviceSettings />
               )}
             </div>
           </div>
@@ -156,4 +169,4 @@ const mapStateToProps = ({ owlState: { isConnected, presets, resources, activePr
   }
 };
 
-export default connect(mapStateToProps, { resetDevice, eraseDeviceStorage })(DevicePage);
+export default connect(mapStateToProps, { resetDevice, eraseDeviceStorage, backupDevice })(DevicePage);
