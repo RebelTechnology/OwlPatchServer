@@ -141,7 +141,7 @@ shot patch-preview
 
 # --- the device page ---------------------------------------------------------------------
 ab open "$BASE/device" >/dev/null 2>&1 || fail device "could not open"
-wait_for "document.querySelectorAll('#two-thirds .tab-nav li').length === 2" device "the device tabs"
+wait_for "document.querySelectorAll('#two-thirds .tab-nav li').length === 3" device "the device tabs"
 settle
 shot device
 
