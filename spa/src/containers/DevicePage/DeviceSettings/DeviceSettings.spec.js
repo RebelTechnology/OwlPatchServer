@@ -43,6 +43,7 @@ describe('Device settings', () => {
   it('shows what the device reported, read-only, and a dash for what it has not', () => {
     const c = mount('Genius v22.6.0', { FS: 48000, BD: 24, BS: 64, BL: 1, PC: 0, IO: -2048 });
     const values = Object.fromEntries(rows(c).map(r => [r[0], r[1]]));
+    values['Block size'] = row(c, 'Block size').querySelector('.device-value').textContent;
     expect(values['Sample rate']).toBe('48000 Hz');
     expect(values['Bit depth']).toBe('24 bits');
     expect(values['Block size']).toBe('64 samples');
@@ -145,5 +146,31 @@ describe('Device settings', () => {
     mount('Genius v22.6.0');
     act(() => { store.dispatch({ type: 'RECEIVE_CONNECTION_FROM_OWL', isConnected: true, connectionId: 'b', connectionName: 'OWL-MIDI-2' }); });
     expect(owl.requestDeviceSettings).toHaveBeenCalledTimes(2);
+  });
+
+  describe('block size', () => {
+    it('shows the block size and sample rate, offers a change, and lists the latency of each size', () => {
+      const c = mount('Genius v22.6.0', { FS: 48000, BS: 64 });
+      expect(row(c, 'Block size').textContent).toMatch(/64 samples/);
+      expect(row(c, 'Sample rate').textContent).toMatch(/48000 Hz/);
+      expect(row(c, 'Block size').querySelector('select')).toBeTruthy();
+      expect(row(c, '64 samples (current)').lastChild.textContent).toBe('1.33 ms');
+      expect(row(c, '512 samples').lastChild.textContent).toBe('10.7 ms');
+      expect(c.textContent).toMatch(/One block of output/);
+    });
+
+    it('sends the chosen block size', () => {
+      const c = mount('Genius v22.6.0', { FS: 48000, BS: 64 });
+      fireEvent.change(row(c, 'Block size').querySelector('select'), { target: { value: '128' } });
+      click(row(c, 'Block size'), 'Set');
+      expect(h.sent).toEqual([['setting', 'BS', 128]]);
+    });
+
+    it('offers no control and no latency for firmware that reports no block size', () => {
+      const c = mount('Genius v20.0.0', { FS: 48000 });
+      expect(row(c, 'Block size').textContent).toMatch(/–/);
+      expect(row(c, 'Block size').querySelector('select, button, input')).toBeNull();
+      expect(c.textContent).not.toMatch(/Latency/);
+    });
   });
 });

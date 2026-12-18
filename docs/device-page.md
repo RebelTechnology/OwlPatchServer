@@ -15,9 +15,17 @@ reports. Nothing shows without a connected device. Refresh asks again for the li
 
 The tab asks the device for its settings when it opens and when another device becomes the target.
 
-**Read from the device, read-only.** Audio (sample rate, bit depth, data format, block size), Controls (program
+**Block size and latency.** The Audio table shows the block size and the sample rate the device reports. On
+firmware that reports a block size, the block size row also has a choice of sizes (16 to 512 samples, and the
+reported size if it is another) and a Set button. The page sends the setting, asks for the settings again and shows
+the block size the device reports afterwards. Firmware that reports no block size has no control, and the
+Latency table is not shown. The Latency table lists each size with its latency, the block size divided by the
+sample rate: one block of output, in milliseconds. The codec and the input add to it. Without a reported sample
+rate the latency shows a dash.
+
+**Read from the device, read-only.** Audio (sample rate, bit depth, data format), Controls (program
 change button, bootloader lock) and CV (input and output offset and scale). A value that has not arrived shows a
-dash. The page changes none of these. Bootloader lock and audio settings are shown only.
+dash. The page changes none of these. Bootloader lock and the other audio settings are shown only.
 
 **Codec.** Bypass and left/right swap are reported by the device, so the page shows their state and a button that
 switches to the opposite one. Input gain, output gain and the input high-pass filter can be set but are not

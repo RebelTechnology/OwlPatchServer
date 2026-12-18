@@ -4,7 +4,7 @@
 # Disconnect shows only while connected and returns the page to not connected; the device information (a
 # long error text, the UUID, the firmware) keeps the page's font and stays inside its box without
 # overlapping its labels; the Settings tab shows what the device reports read-only, offers the codec settings of
-# the device and sends a setting as a configuration message.
+# the device, changes the block size with its latency and sends a setting as a configuration message.
 #
 #   test/smoke-device-page.sh      (builds spa/dist if missing; screenshots in test/out/device-page)
 set -u
@@ -117,6 +117,13 @@ is "(() => { const tr = [...document.querySelectorAll('tr')].find(t => t.firstCh
 is "['Input gain', 'Output gain', 'MIDI input channel', 'MIDI output channel', 'Input high-pass filter'].every(l => { const tr = [...document.querySelectorAll('tr')].find(t => t.firstChild.textContent === l); return tr && !tr.querySelector('.device-value') && /does not report/.test(tr.textContent); })" "a setting the device cannot report is shown as a value, or is missing for the OWL Modular"
 ab eval "(() => { [...[...document.querySelectorAll('tr')].find(t => t.firstChild.textContent === 'Codec bypass').querySelectorAll('button')].find(b => b.textContent === 'Switch on').click(); return 1; })()" >/dev/null 2>&1
 is "window.__midi.log.some(m => String.fromCharCode(...m.slice(4, -1)) === 'BY1' && m[3] === 3)" "Switch on did not send the bypass setting"
+# Block size: the control, the latency of each size, and the change sent as a configuration message.
+is "(() => { const tr = [...document.querySelectorAll('tr')].find(t => t.firstChild.textContent === 'Block size'); return !!tr.querySelector('select') && !!tr.querySelector('button'); })()" "the block size has no control"
+is "[...document.querySelectorAll('tr')].some(t => t.firstChild.textContent === '64 samples (current)' && t.lastChild.textContent === '1.33 ms')" "the latency of the current block size is not shown"
+is "document.body.textContent.includes('One block of output')" "the latency does not say what it counts"
+ab eval "(() => { const sel = [...document.querySelectorAll('tr')].find(t => t.firstChild.textContent === 'Block size').querySelector('select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, '128'); sel.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()" >/dev/null 2>&1
+ab eval "(() => { [...[...document.querySelectorAll('tr')].find(t => t.firstChild.textContent === 'Block size').querySelectorAll('button')].find(b => b.textContent === 'Set').click(); return 1; })()" >/dev/null 2>&1
+is "window.__midi.log.some(m => String.fromCharCode(...m.slice(4, -1)) === 'BS80' && m[3] === 3)" "Set did not send the block size setting"
 ab screenshot --full "$OUT/device-settings.png" >/dev/null 2>&1
 check_errors
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   parseConfiguration, configurationMessage, codecSupport, gainRange, formatSetting, REPORTED_SETTINGS, REPORTED_NAMES,
-  NO_CODEC_SETTINGS
+  NO_CODEC_SETTINGS, supportsBlockSize, blockLatency, formatLatency, blockSizeChoices
 } from './deviceSettings';
 
 const message = text => [0xF0, 0x7D, 0x20, 0x03, ...Array.from(text, c => c.charCodeAt(0)), 0xF7];
@@ -86,5 +86,34 @@ describe('codecSupport', () => {
     expect(gainRange('Xibeca v22')).toEqual({ min: -128, max: 127 });
     expect(gainRange('Genius v22')).toEqual({ min: 0, max: 127 });
     expect(gainRange(null)).toEqual({ min: 0, max: 127 });
+  });
+});
+
+describe('block size', () => {
+  it('calculates the latency of one block in milliseconds', () => {
+    expect(blockLatency(48, 48000)).toBeCloseTo(1, 10);
+    expect(blockLatency(64, 48000)).toBeCloseTo(1.3333, 4);
+    expect(blockLatency(512, 96000)).toBeCloseTo(5.3333, 4);
+  });
+
+  it('has no latency when the block size or the sample rate is not known', () => {
+    expect(blockLatency(64, undefined)).toBeNull();
+    expect(blockLatency(undefined, 48000)).toBeNull();
+    expect(blockLatency(0, 48000)).toBeNull();
+    expect(formatLatency(null)).toBe('–');
+    expect(formatLatency(1.3333)).toBe('1.33 ms');
+    expect(formatLatency(10.667)).toBe('10.7 ms');
+  });
+
+  it('is supported only by firmware that reports it', () => {
+    expect(supportsBlockSize({ FS: 48000, BS: 64 })).toBe(true);
+    expect(supportsBlockSize({ FS: 48000 })).toBe(false);
+    expect(supportsBlockSize({})).toBe(false);
+    expect(supportsBlockSize(undefined)).toBe(false);
+  });
+
+  it('lists the reported size among the choices when it is not a usual one', () => {
+    expect(blockSizeChoices(64)).toEqual([16, 32, 64, 128, 256, 512]);
+    expect(blockSizeChoices(48)).toEqual([16, 32, 48, 64, 128, 256, 512]);
   });
 });
