@@ -97,3 +97,32 @@ export function formatSetting(definition, value) {
 	if (definition.flag) return value ? 'On' : 'Off';
 	return definition.unit ? `${value} ${definition.unit}` : String(value);
 };
+
+// Block sizes the page offers. The list is a choice, not a report: a device keeps whatever size it reports, and
+// that size is added to the choices when it is not one of these.
+export const BLOCK_SIZES = [16, 32, 64, 128, 256, 512];
+
+// A device that reports its block size (BS) is one whose firmware has the setting, and takes a new one the same
+// way. Firmware older than that reports no block size at all, so no control is offered for it.
+export function supportsBlockSize(settings) {
+	return Number.isInteger(settings && settings.BS) && settings.BS > 0;
+};
+
+// The time the device takes to play one block of audio: block size divided by sample rate, in milliseconds.
+// This is the delay of the output buffer alone; the codec and the device's input add to it. Null when either
+// value is not known.
+export function blockLatency(blockSize, sampleRate) {
+	if (!(blockSize > 0) || !(sampleRate > 0)) return null;
+	return blockSize / sampleRate * 1000;
+};
+
+export function formatLatency(ms) {
+	return ms === null || ms === undefined ? '–' : `${ms.toFixed(ms < 10 ? 2 : 1)} ms`;
+};
+
+// The block sizes to list for a device that reports blockSize, in ascending order.
+export function blockSizeChoices(blockSize) {
+	const sizes = Number.isInteger(blockSize) && blockSize > 0 && !BLOCK_SIZES.includes(blockSize)
+		? [...BLOCK_SIZES, blockSize] : BLOCK_SIZES;
+	return [...sizes].sort((a, b) => a - b);
+};

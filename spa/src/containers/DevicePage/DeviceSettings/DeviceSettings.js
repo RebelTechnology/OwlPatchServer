@@ -9,6 +9,10 @@ import {
   codecSupport,
   gainRange,
   formatSetting,
+  supportsBlockSize,
+  blockSizeChoices,
+  blockLatency,
+  formatLatency,
   MIDI_CHANNELS,
   midiChannelLabel
 } from '../../../lib/deviceSettings';
@@ -41,7 +45,8 @@ class DeviceSettings extends Component {
       inputGain: '',
       outputGain: '',
       inputChannel: '',
-      outputChannel: ''
+      outputChannel: '',
+      blockSize: ''
     };
   }
 
@@ -74,6 +79,12 @@ class DeviceSettings extends Component {
     this.setSetting(name, value, `${label} ${value}`);
   }
 
+  setBlockSize() {
+    const value = parseInt(this.state.blockSize, 10);
+    if (Number.isNaN(value)) return;
+    this.setSetting('BS', value, `block size ${value} samples`);
+  }
+
   setChannel(direction) {
     const key = direction + 'Channel';
     const channel = parseInt(this.state[key], 10);
@@ -96,7 +107,65 @@ class DeviceSettings extends Component {
 
   renderValue(name) {
     const def = definition(name);
+    if (name === 'BS') return this.renderBlockSize(def);
     return <tr key={name}><td>{def.label}</td><td><DeviceValue>{formatSetting(def, this.props.settings[name])}</DeviceValue></td></tr>;
+  }
+
+  // The block size is changed only on firmware that reports it; the page then shows the size the device reports
+  // after the change, not the one chosen.
+  renderBlockSize(def) {
+    const { settings } = this.props;
+    const supported = supportsBlockSize(settings);
+
+    return (
+      <tr key="BS">
+        <td>{def.label}</td>
+        <td>
+          <DeviceValue>{formatSetting(def, settings.BS)}</DeviceValue>
+          {supported && (
+            <div>
+              <select value={this.state.blockSize} aria-label="New block size"
+                      onChange={e => this.setState({ blockSize: e.target.value })}>
+                <option value="">Choose</option>
+                {blockSizeChoices(settings.BS).map(size => <option key={size} value={size}>{size} samples</option>)}
+              </select>
+              <button onClick={() => this.setBlockSize()} disabled={this.state.blockSize === ''}>Set</button>
+            </div>
+          )}
+        </td>
+      </tr>
+    );
+  }
+
+  renderLatency() {
+    const { settings } = this.props;
+    if (!supportsBlockSize(settings)) return null;
+
+    const rate = settings.FS;
+    return (
+      <div className={styles['table-wrapper']}>
+        <table>
+          <caption>Latency</caption>
+          <tbody>
+            {blockSizeChoices(settings.BS).map(size => (
+              <tr key={size}>
+                <td>{size} samples{size === settings.BS ? ' (current)' : ''}</td>
+                <td><DeviceValue>{formatLatency(blockLatency(size, rate))}</DeviceValue></td>
+              </tr>
+            ))}
+            <tr>
+              <td colSpan="2">
+                <span className={styles.note}>
+                  One block of output: the block size divided by the sample rate
+                  {rate > 0 ? ` (${rate} Hz)` : ', which the device has not reported'}. The codec and the
+                  input add to it.
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
   }
 
   renderCodec() {
@@ -200,6 +269,8 @@ class DeviceSettings extends Component {
         {Object.keys(settings).length === 0 && (
           <div className={styles.waiting}>Waiting for the device to report its settings. Refresh asks again.</div>
         )}
+
+        {this.renderLatency()}
 
         {this.renderCodec()}
 
